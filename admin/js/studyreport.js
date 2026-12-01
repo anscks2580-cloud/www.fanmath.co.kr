@@ -321,15 +321,18 @@ window.srImport = async function (file) {
     srMsg(`시험지 유형 ${nt}장 반영 — 보고서를 만드는 중...`, 'success');
     const g = (await srGenerate(true)) || { made: 0, failed: ['보고서 생성이 멈춤(월·집계 모듈 확인)'], targets: 0 };
     // 3) 의견은 집계 뒤에 덮어써야 남음. 보고서가 없는 학생(퇴원·고등 등)은 건너뜀
-    let n2 = 0; const miss = [];
+    let n2 = 0; const miss = []; const keptRv = [];
     for (const r of list) {
       if (!r.id || typeof r.comment !== 'string' || !r.comment.trim()) continue;
       try {
+        const cur = await getDoc(doc(db, 'studentReports', r.id));
+        if (!cur.exists()) { miss.push(r.studentName || r.id); continue; }
+        if (cur.data().status === 'reviewed' || cur.data().status === 'sent') { keptRv.push(r.studentName || r.id); continue; }   // 선생님이 검수한 의견은 덮어쓰지 않음
         await updateDoc(doc(db, 'studentReports', r.id), { comment: r.comment.trim(), commentImportedAt: new Date().toISOString() });
         n2++;
       } catch (e) { miss.push(r.studentName || r.id); }
     }
-    srMsg(`${g.failed.length || !g.made ? '⚠️' : '✅'} 완료 — 시험지 유형 ${nt}장${ntMiss.length ? `(없는 시험지 ${ntMiss.length}장 건너뜀)` : ''} · 보고서 ${g.made}/${g.targets}명 생성${g.failed.length ? ` (저장 실패 ${g.failed.length}명: ${g.failed.slice(0, 3).join(' / ')})` : ''} · 선생님 의견 ${n2}명 반영${miss.length ? ` (보고서가 없어 건너뜀: ${miss.join(', ')})` : ''}`, g.failed.length || !g.made ? 'error' : 'success');
+    srMsg(`${g.failed.length || !g.made ? '⚠️' : '✅'} 완료 — 시험지 유형 ${nt}장${ntMiss.length ? `(없는 시험지 ${ntMiss.length}장 건너뜀)` : ''} · 보고서 ${g.made}/${g.targets}명 생성${g.failed.length ? ` (저장 실패 ${g.failed.length}명: ${g.failed.slice(0, 3).join(' / ')})` : ''} · 선생님 의견 ${n2}명 반영${keptRv.length ? ` · 검수 완료라 의견 유지 ${keptRv.length}명` : ''}${miss.length ? ` (보고서가 없어 건너뜀: ${miss.join(', ')})` : ''}`, g.failed.length || !g.made ? 'error' : 'success');
     srLoad();
   } catch (e) {
     srMsg('가져오기 오류: ' + e.message, 'error');
