@@ -1943,6 +1943,35 @@ window.onWeekOffsetChange = function() {
   if (!editingWeeklyDoc) {
     document.getElementById('weekLabel').textContent = getWeekLabel(new Date(), weeklySelectedOffset);
   }
+  updateWeeklySubmitBtnLabel();
+}
+// 제출 버튼에 저장될 주차를 같이 표시 (주차 잘못 선택 방지)
+function weekShort(offset) {
+  const m = getTargetMonday(new Date(), offset), e = new Date(m); e.setDate(m.getDate() + 6);
+  return `${m.getMonth()+1}/${m.getDate()}~${e.getMonth()+1}/${e.getDate()}`;
+}
+function updateWeeklySubmitBtnLabel() {
+  const b = document.getElementById('weeklySubmitBtn');
+  if (!b || editingWeeklyDoc) return;
+  b.textContent = `제출하기 (${weekShort(weeklySelectedOffset)} 주)`;
+}
+window.updateWeeklySubmitBtnLabel = updateWeeklySubmitBtnLabel;
+// 덮어쓰기 전에 이전 내용을 기록 안에 보관 (최근 5개)
+function makePrevVersion(old) {
+  if (!old) return null;
+  const t = old.submittedAt?.toDate ? old.submittedAt.toDate().toISOString() : (old.submittedAt || null);
+  return { weekKey: old.weekKey || '', weekLabel: old.weekLabel || '', memo: old.memo || '',
+    ratings: old.ratings || {}, ratingsLabel: old.ratingsLabel || {}, submittedAt: t, replacedAt: new Date().toISOString() };
+}
+function withPrev(old) {
+  const list = Array.isArray(old?.prevVersions) ? old.prevVersions.slice() : [];
+  const pv = makePrevVersion(old);
+  if (pv) list.unshift(pv);
+  return list.slice(0, 5);
+}
+function fmtTs(v) {
+  const d = v?.toDate ? v.toDate() : (v ? new Date(v) : null);
+  return d && !isNaN(d) ? `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
 }
 function getMonthLabel(d = new Date()) { return `${d.getFullYear()}년 ${d.getMonth()+1}월`; }
 function scoreBadge(score, total) {
@@ -1975,7 +2004,7 @@ function showPortal() {
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('portalScreen').style.display='block';
   document.getElementById('teacherBadge').textContent = currentTeacher.name + ' 선생님';
-  buildWeekOffsetOptions();
+  buildWeekOffsetOptions(); updateWeeklySubmitBtnLabel();
   document.getElementById('weekLabel').textContent = getWeekLabel(new Date(), weeklySelectedOffset);
   const todayStr = new Date().toISOString().split('T')[0];
   document.getElementById('t-date').value = todayStr;
@@ -2197,7 +2226,14 @@ window.submitWeekly = async function() {
   const weekLabel = editingWeeklyDoc ? editingWeeklyDoc.weekLabel : getWeekLabel(new Date(), weeklySelectedOffset);
   const ratingLabel = {5:'상',4:'중상',3:'중',2:'중하',1:'하'};
   try {
-    await setDoc(doc(db, 'weeklyReports', `${currentTeacher.uid}_${studentId}_${weekKey}`), {
+    const ref_ = doc(db, 'weeklyReports', `${currentTeacher.uid}_${studentId}_${weekKey}`);
+    const exist = await getDoc(ref_);
+    const old = exist.exists() ? exist.data() : null;
+    if (old && !editingWeeklyDoc) {
+      const preview = (old.memo || '').slice(0, 60);
+      if (!confirm(`⚠️ ${student?.name} 학생의 [${weekLabel}] 주간성취도가 이미 있습니다.\n(작성: ${fmtTs(old.submittedAt)})\n\n기존 내용: ${preview || '(메모 없음)'}${(old.memo||'').length > 60 ? '…' : ''}\n\n주차를 제대로 선택했는지 확인해 주세요.\n덮어쓰면 기존 내용은 '이전 기록'으로 보관되어 나중에 복원할 수 있습니다.\n\n덮어쓸까요?`)) return;
+    }
+    await setDoc(ref_, {
       teacherUid:  currentTeacher.uid,
       teacherName: currentTeacher.name,
       studentId, studentName: student?.name || '',
@@ -2210,6 +2246,7 @@ window.submitWeekly = async function() {
         attitude: ratingLabel[weeklyRatings.attitude],
         clinic:   ratingLabel[weeklyRatings.clinic],
       },
+      prevVersions: old ? withPrev(old) : [],
       submittedAt: serverTimestamp()
     });
     showAlert(ok, editingWeeklyDoc ? `✅ ${student?.name} 학생의 기록이 수정되었습니다.` : `✅ ${student?.name} 학생의 주간성취도가 제출되었습니다.`, 'ok');
@@ -2280,6 +2317,7 @@ window.cancelEditWeekly = function() {
   const offsetSel = document.getElementById('weekOffsetSelect');
   if (offsetSel) offsetSel.disabled = false;
   document.getElementById('weeklySubmitBtn').textContent = '제출하기';
+  updateWeeklySubmitBtnLabel();
   document.getElementById('weeklyCancelEditBtn').style.display = 'none';
   resetWeekly();
 };
@@ -2327,6 +2365,14 @@ window.loadWeeklyHistory = async function loadWeeklyHistory() {
               style="padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid rgba(245,197,24,0.4);background:rgba(245,197,24,0.1);color:var(--purple, #5B3FA6);cursor:pointer;font-family:inherit;">
               수정
             </button>
+            <button onclick="openMoveWeek('${docId}')"
+              style="padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:rgba(91,63,166,0.08);color:var(--purple, #5B3FA6);cursor:pointer;font-family:inherit;">
+              주차 변경
+            </button>
+            ${(data.prevVersions||[]).length ? `<button onclick="togglePrevVersions('${docId}')"
+              style="padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid rgba(30,24,56,0.2);background:rgba(30,24,56,0.05);color:var(--muted);cursor:pointer;font-family:inherit;">
+              이전 기록 ${data.prevVersions.length}
+            </button>` : ''}
             <button onclick="deleteWeeklyReport('${docId}')"
               style="padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid rgba(214,69,69,0.3);background:rgba(214,69,69,0.1);color:#D64545;cursor:pointer;font-family:inherit;">
               삭제
@@ -2337,6 +2383,8 @@ window.loadWeeklyHistory = async function loadWeeklyHistory() {
           과제 ${rl.homework||'-'} &nbsp;·&nbsp; 수업태도 ${rl.attitude||'-'} &nbsp;·&nbsp; 클리닉 ${rl.clinic||'-'}
           ${data.memo ? `<br>📌 ${data.memo}` : ''}
         </div>
+        <div id="mv-${docId}" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(91,63,166,0.06);font-size:12px;"></div>
+        <div id="pv-${docId}" style="display:none;margin-top:8px;"></div>
       `;
       el.appendChild(div);
     });
@@ -2525,6 +2573,80 @@ async function loadMonthlyHistory() {
     el.innerHTML = `<div class="empty-state" style="color:#D64545;">오류: ${e.message}</div>`;
   }
 }
+
+// ── 주간성취도 주차 변경 (잘못된 주차로 저장한 기록 옮기기) ──
+window.openMoveWeek = function(docId) {
+  const box = document.getElementById('mv-' + docId);
+  if (!box) return;
+  if (box.style.display === 'block') { box.style.display = 'none'; return; }
+  const data = weeklyReportsCache[docId];
+  const labels = ['이번 주', '저번 주', '2주 전', '3주 전', '4주 전', '5주 전', '6주 전', '7주 전'];
+  const opts = labels.map((lb, i) => {
+    const k = getWeekKey(new Date(), i);
+    return `<option value="${i}" ${k === data.weekKey ? 'disabled' : ''}>${lb} (${weekShort(i)})${k === data.weekKey ? ' — 현재' : ''}</option>`;
+  }).join('');
+  box.innerHTML = `옮길 주차: <select id="mvsel-${docId}" style="font-size:12px;padding:3px 6px;border-radius:6px;">${opts}</select>
+    <button onclick="moveWeeklyReport('${docId}')" style="margin-left:6px;padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid var(--gold);background:rgba(245,197,24,0.15);cursor:pointer;font-family:inherit;">옮기기</button>`;
+  box.style.display = 'block';
+};
+window.moveWeeklyReport = async function(docId) {
+  const data = weeklyReportsCache[docId];
+  const offset = parseInt(document.getElementById('mvsel-' + docId)?.value, 10);
+  if (!data || isNaN(offset)) return;
+  const newKey = getWeekKey(new Date(), offset), newLabel = getWeekLabel(new Date(), offset);
+  if (newKey === data.weekKey) return;
+  const newId = `${currentTeacher.uid}_${data.studentId}_${newKey}`;
+  try {
+    const exist = await getDoc(doc(db, 'weeklyReports', newId));
+    const target = exist.exists() ? exist.data() : null;
+    let msg = `${data.studentName} 학생 기록을\n[${data.weekLabel}] → [${newLabel}]\n로 옮길까요?`;
+    if (target) msg += `\n\n⚠️ 옮길 주차에 이미 기록이 있습니다 (메모: ${(target.memo||'없음').slice(0,40)}).\n기존 기록은 '이전 기록'으로 보관됩니다.`;
+    if (!confirm(msg)) return;
+    const { id, ...rest } = data;
+    const prev = [...(target ? withPrev(target) : []), ...(Array.isArray(rest.prevVersions) ? rest.prevVersions : [])].slice(0, 5);
+    await setDoc(doc(db, 'weeklyReports', newId), {
+      ...rest, weekKey: newKey, weekLabel: newLabel, prevVersions: prev,
+      movedFrom: data.weekKey, movedAt: new Date().toISOString(),
+    });
+    await deleteDoc(doc(db, 'weeklyReports', docId));
+    if (editingWeeklyDoc && editingWeeklyDoc.docId === docId) cancelEditWeekly();
+    alert(`✅ [${newLabel}]로 옮겼습니다.`);
+    await loadWeeklyHistory();
+  } catch (e) { alert('주차 변경 오류: ' + e.message); }
+};
+// ── 이전 기록 보기 / 복원 ──
+window.togglePrevVersions = function(docId) {
+  const box = document.getElementById('pv-' + docId);
+  if (!box) return;
+  if (box.style.display === 'block') { box.style.display = 'none'; return; }
+  const list = weeklyReportsCache[docId]?.prevVersions || [];
+  box.innerHTML = list.map((v, i) => {
+    const rl = v.ratingsLabel || {};
+    return `<div style="padding:8px 10px;margin-bottom:6px;border-radius:8px;border:1px dashed rgba(30,24,56,0.2);font-size:12px;color:var(--muted);">
+      <b>${v.weekLabel || v.weekKey}</b> · 작성 ${fmtTs(v.submittedAt)} · 덮어씀 ${fmtTs(v.replacedAt)}<br>
+      과제 ${rl.homework||'-'} · 수업태도 ${rl.attitude||'-'} · 클리닉 ${rl.clinic||'-'}${v.memo ? `<br>📌 ${v.memo}` : ''}
+      <div style="margin-top:6px;"><button onclick="restorePrevVersion('${docId}',${i})" style="padding:3px 10px;font-size:11px;border-radius:6px;border:1px solid var(--gold);background:rgba(245,197,24,0.12);cursor:pointer;font-family:inherit;">이 내용으로 복원</button></div>
+    </div>`;
+  }).join('');
+  box.style.display = 'block';
+};
+window.restorePrevVersion = async function(docId, idx) {
+  const data = weeklyReportsCache[docId];
+  const v = data?.prevVersions?.[idx];
+  if (!v) return;
+  if (!confirm('이 이전 내용으로 복원할까요?\n지금 내용은 다시 \'이전 기록\'으로 보관됩니다.')) return;
+  try {
+    const rest = data.prevVersions.filter((_, i) => i !== idx);
+    const cur = makePrevVersion(data);
+    await setDoc(doc(db, 'weeklyReports', docId), {
+      ...(() => { const { id, ...r } = data; return r; })(),
+      memo: v.memo || '', ratings: v.ratings || {}, ratingsLabel: v.ratingsLabel || {},
+      prevVersions: [cur, ...rest].slice(0, 5), restoredAt: new Date().toISOString(),
+    });
+    alert('✅ 복원했습니다.');
+    await loadWeeklyHistory();
+  } catch (e) { alert('복원 오류: ' + e.message); }
+};
 
 // ── 주간성취도 삭제 ──
 window.deleteWeeklyReport = async function(docId) {
