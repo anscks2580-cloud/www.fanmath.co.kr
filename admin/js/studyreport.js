@@ -126,58 +126,42 @@ window.srGenerate = async function (silent = false) {
   }
 };
 
-// ── 선생님 입력 현황 (관 › 선생님 › 반: 시험지 수 · 입력 학생 수 · 입력 건수) ──
-async function srLoadInput(month, teacherUid) {
+// ── 선생님별 검수 현황 (관 › 선생님: 전체 · 검수 안 함 · 검수 완료 · 발송) ──
+function srRenderReview(all) {
   let box = document.getElementById('srInput');
   if (!box) {
-    box = document.createElement('div'); box.id = 'srInput';
-    box.style.cssText = 'margin:0 0 14px;';
+    box = document.createElement('div'); box.id = 'srInput'; box.style.cssText = 'margin:0 0 14px;';
     const stat = document.getElementById('srStat'); stat.parentNode.insertBefore(box, stat);
   }
-  box.innerHTML = '<div style="font-size:12px;color:var(--muted);">선생님 입력 현황 불러오는 중...</div>';
-  try {
-    const [from, to] = srMonthRange(month);
-    const tSnap = await getDocs(query(collection(db, 'dailyTests'), where('date', '>=', from), where('date', '<=', to)));
-    const rSnap = await getDocs(query(collection(db, 'dailyTestResults'), where('date', '>=', from), where('date', '<=', to)));
-    const tests = []; tSnap.forEach((d) => tests.push({ id: d.id, ...d.data() }));
-    const res = []; rSnap.forEach((d) => res.push(d.data()));
-    const tName = teacherUid ? (srTeachers.find((x) => x.id === teacherUid)?.name || '') : '';
-    const agg = {};   // branch → teacher → class → {tests:Set, students:Set, n, allWrong}
-    const put = (t, cls) => {
-      const br = srBranchOfTeacher(t.teacherUid, t.teacherName);
-      const a = ((agg[br] = agg[br] || {})[t.teacherName || '-'] = agg[br][t.teacherName || '-'] || {});
-      return (a[cls || '-'] = a[cls || '-'] || { tests: new Set(), students: new Set(), n: 0, allWrong: 0 });
-    };
-    tests.forEach((t) => { if (!tName || t.teacherName === tName) put(t, t.classGroup).tests.add(t.id); });
-    res.forEach((r) => {
-      if (tName && r.teacherName !== tName) return;
-      const t = tests.find((x) => x.id === r.testId) || { teacherName: r.teacherName };
-      const c = put(t, r.classGroup); c.students.add(r.studentName); c.n++;
-      if (!r.absent && r.total && (r.wrong || []).length >= r.total) c.allWrong++;
-    });
-    // 선생님 목록에 있는데 입력이 하나도 없는 분도 표시
-    srTeachers.forEach((t) => {
-      if (tName && t.name !== tName) return;
-      const br = srBranchOfTeacher(t.id, t.name);
-      if (br === '공통') return;
-      (agg[br] = agg[br] || {})[t.name] = agg[br][t.name] || {};
-    });
-    const order = ['평촌관', '산본관', '공통', '미지정'];
-    const color = { '평촌관': 'var(--purple, #5B3FA6)', '산본관': '#C99A00', '공통': 'var(--muted)', '미지정': 'var(--muted)' };
-    const html = order.filter((b) => agg[b]).map((b) => {
-      const rows = Object.keys(agg[b]).sort((x, y) => x.localeCompare(y, 'ko')).map((tn) => {
-        const cls = agg[b][tn]; const keys = Object.keys(cls).sort((x, y) => x.localeCompare(y, 'ko'));
-        if (!keys.length) return `<tr><td>${srEsc(tn)}</td><td colspan="4" style="color:#D64545;">이번 달 입력 없음</td></tr>`;
-        return keys.map((k, i) => `<tr><td>${i ? '' : srEsc(tn)}</td><td>${srEsc(k)}</td><td class="r">${cls[k].tests.size}장</td><td class="r">${cls[k].students.size}명</td><td class="r">${cls[k].n}건${cls[k].allWrong ? ` <span style="color:#D64545;font-size:11px;">· 전부 오답 ${cls[k].allWrong}건 확인 필요</span>` : ''}</td></tr>`).join('');
+  if (!all.length) { box.innerHTML = ''; return; }
+  const agg = {};
+  all.forEach((r) => {
+    const br = srBranchOfTeacher(r.teacherUid, r.teacherName);
+    const k = r.teacherName || '-';
+    const t = ((agg[br] = agg[br] || {})[k] = agg[br][k] || { uid: r.teacherUid || '', all: 0, draft: 0, reviewed: 0, sent: 0 });
+    t.all++; t[r.status === 'sent' ? 'sent' : r.status === 'reviewed' ? 'reviewed' : 'draft']++;
+  });
+  const color = { '평촌관': 'var(--purple, #5B3FA6)', '산본관': '#C99A00', '공통': 'var(--muted)', '미지정': 'var(--muted)' };
+  const cur = document.getElementById('srTeacher').value;
+  box.innerHTML = `<div style="font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">✅ 선생님별 검수 현황 <span style="letter-spacing:0;">— 선생님 이름을 누르면 그 선생님 학생만 아래에 보여요</span></div>` +
+    ['평촌관', '산본관', '공통', '미지정'].filter((b) => agg[b]).map((b) => {
+      const rows = Object.keys(agg[b]).sort((x, y) => x.localeCompare(y, 'ko')).map((n) => {
+        const t = agg[b][n]; const done = t.draft === 0;
+        return `<tr style="cursor:pointer;${cur && cur === t.uid ? 'background:rgba(91,63,166,0.07);' : ''}" onclick="srPickTeacher('${srEsc(t.uid)}')">
+          <td style="font-weight:600;">${srEsc(n)}</td><td class="r">${t.all}명</td>
+          <td class="r" style="${t.draft ? 'color:#D64545;font-weight:700;' : 'color:var(--muted);'}">${t.draft}명</td>
+          <td class="r" style="color:#2E9E5B;">${t.reviewed}명</td><td class="r">${t.sent}명</td>
+          <td>${done ? '<span class="sr-st reviewed">검수 끝</span>' : `<span class="sr-st draft">${t.draft}명 남음</span>`}</td></tr>`;
       }).join('');
       return `<div style="margin-bottom:10px;"><div style="font-weight:700;font-size:13px;color:${color[b]};margin:4px 0;">${b}</div>
-        <table class="sr-table"><thead><tr><th>선생님</th><th>반</th><th class="r">시험지</th><th class="r">입력 학생</th><th class="r">오답 입력</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        <table class="sr-table"><thead><tr><th>선생님</th><th class="r">보고서</th><th class="r">검수 안 함</th><th class="r">검수 완료</th><th class="r">발송</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }).join('');
-    box.innerHTML = `<div style="font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">📝 ${srEsc(month)} 선생님 입력 현황</div>` + (html || '<div style="font-size:12px;color:var(--muted);">입력된 일일테스트가 없습니다.</div>');
-  } catch (e) {
-    box.innerHTML = `<div style="font-size:12px;color:#D64545;">입력 현황 오류: ${srEsc(e.message)}</div>`;
-  }
 }
+window.srPickTeacher = function (uid) {
+  const sel = document.getElementById('srTeacher');
+  sel.value = sel.value === uid ? '' : uid;   // 같은 선생님을 다시 누르면 전체로
+  srLoad();
+};
 
 // ── 현황 조회 ──
 window.srLoad = async function () {
@@ -186,11 +170,11 @@ window.srLoad = async function () {
   const body = document.getElementById('srBody');
   if (!month) { srMsg('보고 월을 골라주세요.', 'error'); return; }
   body.innerHTML = '<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">불러오는 중...</td></tr>';
-  srLoadInput(month, teacherUid);   // 선생님 입력 현황(관별) — 보고서가 없어도 항상 보이게
   try {
     const snap = await getDocs(query(collection(db, 'studentReports'), where('month', '==', month)));
     srRows = []; snap.forEach((d) => srRows.push({ id: d.id, ...d.data() }));
     srRows = srRows.filter((r) => !/과외/.test(String(r.classGroup || '')));   // 반이 과외인 학생은 월말보고서 해당 없음
+    srRenderReview(srRows);   // 선생님 필터와 상관없이 전체 기준
     if (teacherUid) srRows = srRows.filter((r) => r.teacherUid === teacherUid);
     srRows.sort((a, b) => (a.classGroup || '').localeCompare(b.classGroup || '', 'ko') || (a.studentName || '').localeCompare(b.studentName || '', 'ko'));
     const st = { draft: 0, reviewed: 0, sent: 0 };
@@ -198,7 +182,7 @@ window.srLoad = async function () {
     document.getElementById('srStat').innerHTML = srRows.length
       ? `<span>전체 <b>${srRows.length}</b>명</span><span>초안 <b>${st.draft}</b></span><span>검수 완료 <b>${st.reviewed}</b></span><span>발송 <b>${st.sent}</b></span>`
       : '';
-    if (!srRows.length) { body.innerHTML = `<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">${srEsc(month)} 보고서는 아직 만들어지지 않았습니다. 위의 선생님 입력 현황을 확인한 뒤 ① 내보내기 → Claude 정리 → ② 가져오기로 만들어 주세요.</td></tr>`; srMsg(`${month} 조회 완료 — 생성된 보고서 0명`, 'success'); return; }
+    if (!srRows.length) { body.innerHTML = `<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">${srEsc(month)} 보고서가 없습니다${teacherUid ? ' (이 선생님 담당 학생 없음)' : ''}. ① 내보내기 → Claude 정리 → ② 가져오기로 만들어 주세요.</td></tr>`; return; }
     const stLabel = { draft: '초안', reviewed: '검수 완료', sent: '발송됨' };
     body.innerHTML = srRows.map((r) => `
       <tr>
