@@ -41,7 +41,7 @@ function smSession(branch) {
 
 /* ── 탭 열기 ── */
 window.initSeminarTab = async function() {
-  await Promise.all([smLoadConfig(), smLoadList(), sfLoad(), srLoad()]);
+  await Promise.all([smLoadConfig(), smLoadList(), sfLoad(), smReviewLoad()]);
 };
 
 /* ── 설정 ── */
@@ -376,7 +376,7 @@ window.deleteSf = async function(id) {
 };
 
 /* ── 설명회 후기 ── */
-async function srLoad() {
+async function smReviewLoad() {
   const el = document.getElementById('srList'); if (!el) return;
   try {
     const snap = await getDocs(query(collection(db, 'seminarReviews'), orderBy('createdAt', 'desc')));
