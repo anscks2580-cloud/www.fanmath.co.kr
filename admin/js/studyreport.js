@@ -9,6 +9,14 @@
 let srCalc = null;        // report-calc.js 모듈
 let srRows = [];          // 현재 조회된 보고서들
 let srInited = false;
+let srTeachers = [];      // [{id,name,branch}] — 관 구분용
+
+// 선생님 → 관 (평촌관/산본관/공통)
+function srBranchOfTeacher(uid, name) {
+  const t = srTeachers.find((x) => (uid && x.id === uid) || (name && x.name === name));
+  const b = String(t?.branch || '');
+  return b.includes('산본') ? '산본관' : b.includes('평촌') ? '평촌관' : b ? '공통' : (name === '관리자' ? '공통' : '미지정');
+}
 
 const srEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 월말보고서 대상: 초·중등, 반이 과외인 학생 제외
@@ -33,7 +41,8 @@ window.initStudyReportTab = async function () {
     try {
       const ts = await getDocs(collection(db, 'teachers'));
       const sel = document.getElementById('srTeacher');
-      const opts = []; ts.forEach((t) => { if (t.data().role !== 'ta') opts.push({ id: t.id, name: t.data().name || '' }); });  // 조교 제외
+      const opts = []; ts.forEach((t) => { if (t.data().role !== 'ta') opts.push({ id: t.id, name: t.data().name || '', branch: t.data().branch || '' }); });  // 조교 제외
+      srTeachers = opts;
       opts.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       sel.innerHTML = '<option value="">전체</option>' + opts.map((t) => `<option value="${t.id}">${srEsc(t.name)}</option>`).join('');
     } catch (e) { /* 무시 */ }
@@ -48,8 +57,17 @@ async function srFetchMonth(month) {
   const tests = []; tSnap.forEach((d) => tests.push({ id: d.id, ...d.data() }));
   const rSnap = await getDocs(query(collection(db, 'dailyTestResults'), where('date', '>=', from), where('date', '<=', to)));
   const results = []; rSnap.forEach((d) => results.push({ id: d.id, ...d.data() }));
+  // 그 달 결과에 적힌 학년·반 기준으로도 대상 판단 (월말에 진급돼 지금 학년이 고1이어도, 그 달에 중3이었으면 보고서 대상)
+  const monthInfo = {};
+  results.forEach((r) => { if (!monthInfo[r.studentId] || r.date > monthInfo[r.studentId].date) monthInfo[r.studentId] = { grade: r.grade || '', classGroup: r.classGroup || '', date: r.date }; });
   const sSnap = await getDocs(collection(db, 'students'));
-  const students = []; sSnap.forEach((d) => { const s = { id: d.id, ...d.data() }; if (srIsMiddle(s) && s.status !== '퇴원') students.push(s); });
+  const students = [];
+  sSnap.forEach((d) => {
+    const s = { id: d.id, ...d.data() }; const m = monthInfo[s.id];
+    if (s.status === '퇴원') return;
+    if (m && m.grade) { if (srIsMiddle(m)) students.push({ ...s, grade: m.grade, classGroup: m.classGroup || s.classGroup }); }   // 그 달 학년·반으로 보고서 작성
+    else if (srIsMiddle(s)) students.push(s);
+  });
   return { tests, results, students };
 }
 
@@ -104,13 +122,67 @@ window.srGenerate = async function (silent = false) {
   }
 };
 
+// ── 선생님 입력 현황 (관 › 선생님 › 반: 시험지 수 · 입력 학생 수 · 입력 건수) ──
+async function srLoadInput(month, teacherUid) {
+  let box = document.getElementById('srInput');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'srInput';
+    box.style.cssText = 'margin:0 0 14px;';
+    const stat = document.getElementById('srStat'); stat.parentNode.insertBefore(box, stat);
+  }
+  box.innerHTML = '<div style="font-size:12px;color:var(--muted);">선생님 입력 현황 불러오는 중...</div>';
+  try {
+    const [from, to] = srMonthRange(month);
+    const tSnap = await getDocs(query(collection(db, 'dailyTests'), where('date', '>=', from), where('date', '<=', to)));
+    const rSnap = await getDocs(query(collection(db, 'dailyTestResults'), where('date', '>=', from), where('date', '<=', to)));
+    const tests = []; tSnap.forEach((d) => tests.push({ id: d.id, ...d.data() }));
+    const res = []; rSnap.forEach((d) => res.push(d.data()));
+    const tName = teacherUid ? (srTeachers.find((x) => x.id === teacherUid)?.name || '') : '';
+    const agg = {};   // branch → teacher → class → {tests:Set, students:Set, n, allWrong}
+    const put = (t, cls) => {
+      const br = srBranchOfTeacher(t.teacherUid, t.teacherName);
+      const a = ((agg[br] = agg[br] || {})[t.teacherName || '-'] = agg[br][t.teacherName || '-'] || {});
+      return (a[cls || '-'] = a[cls || '-'] || { tests: new Set(), students: new Set(), n: 0, allWrong: 0 });
+    };
+    tests.forEach((t) => { if (!tName || t.teacherName === tName) put(t, t.classGroup).tests.add(t.id); });
+    res.forEach((r) => {
+      if (tName && r.teacherName !== tName) return;
+      const t = tests.find((x) => x.id === r.testId) || { teacherName: r.teacherName };
+      const c = put(t, r.classGroup); c.students.add(r.studentName); c.n++;
+      if (!r.absent && r.total && (r.wrong || []).length >= r.total) c.allWrong++;
+    });
+    // 선생님 목록에 있는데 입력이 하나도 없는 분도 표시
+    srTeachers.forEach((t) => {
+      if (tName && t.name !== tName) return;
+      const br = srBranchOfTeacher(t.id, t.name);
+      if (br === '공통') return;
+      (agg[br] = agg[br] || {})[t.name] = agg[br][t.name] || {};
+    });
+    const order = ['평촌관', '산본관', '공통', '미지정'];
+    const color = { '평촌관': 'var(--purple, #5B3FA6)', '산본관': '#C99A00', '공통': 'var(--muted)', '미지정': 'var(--muted)' };
+    const html = order.filter((b) => agg[b]).map((b) => {
+      const rows = Object.keys(agg[b]).sort((x, y) => x.localeCompare(y, 'ko')).map((tn) => {
+        const cls = agg[b][tn]; const keys = Object.keys(cls).sort((x, y) => x.localeCompare(y, 'ko'));
+        if (!keys.length) return `<tr><td>${srEsc(tn)}</td><td colspan="4" style="color:#D64545;">이번 달 입력 없음</td></tr>`;
+        return keys.map((k, i) => `<tr><td>${i ? '' : srEsc(tn)}</td><td>${srEsc(k)}</td><td class="r">${cls[k].tests.size}장</td><td class="r">${cls[k].students.size}명</td><td class="r">${cls[k].n}건${cls[k].allWrong ? ` <span style="color:#D64545;font-size:11px;">· 전부 오답 ${cls[k].allWrong}건 확인 필요</span>` : ''}</td></tr>`).join('');
+      }).join('');
+      return `<div style="margin-bottom:10px;"><div style="font-weight:700;font-size:13px;color:${color[b]};margin:4px 0;">${b}</div>
+        <table class="sr-table"><thead><tr><th>선생님</th><th>반</th><th class="r">시험지</th><th class="r">입력 학생</th><th class="r">오답 입력</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }).join('');
+    box.innerHTML = `<div style="font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">📝 ${srEsc(month)} 선생님 입력 현황</div>` + (html || '<div style="font-size:12px;color:var(--muted);">입력된 일일테스트가 없습니다.</div>');
+  } catch (e) {
+    box.innerHTML = `<div style="font-size:12px;color:#D64545;">입력 현황 오류: ${srEsc(e.message)}</div>`;
+  }
+}
+
 // ── 현황 조회 ──
 window.srLoad = async function () {
   const month = document.getElementById('srMonth').value;
   const teacherUid = document.getElementById('srTeacher').value;
   const body = document.getElementById('srBody');
-  if (!month) return;
+  if (!month) { srMsg('보고 월을 골라주세요.', 'error'); return; }
   body.innerHTML = '<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">불러오는 중...</td></tr>';
+  srLoadInput(month, teacherUid);   // 선생님 입력 현황(관별) — 보고서가 없어도 항상 보이게
   try {
     const snap = await getDocs(query(collection(db, 'studentReports'), where('month', '==', month)));
     srRows = []; snap.forEach((d) => srRows.push({ id: d.id, ...d.data() }));
@@ -122,7 +194,8 @@ window.srLoad = async function () {
     document.getElementById('srStat').innerHTML = srRows.length
       ? `<span>전체 <b>${srRows.length}</b>명</span><span>초안 <b>${st.draft}</b></span><span>검수 완료 <b>${st.reviewed}</b></span><span>발송 <b>${st.sent}</b></span>`
       : '';
-    if (!srRows.length) { body.innerHTML = '<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">아직 생성된 보고서가 없습니다. ① 버튼으로 만들어 주세요.</td></tr>'; return; }
+    if (!srRows.length) { body.innerHTML = `<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">${srEsc(month)} 보고서는 아직 만들어지지 않았습니다. 위의 선생님 입력 현황을 확인한 뒤 ① 내보내기 → Claude 정리 → ② 가져오기로 만들어 주세요.</td></tr>`; srMsg(`${month} 조회 완료 — 생성된 보고서 0명`, 'success'); return; }
+    srMsg(`${month} 조회 완료 — 보고서 ${srRows.length}명`, 'success');
     const stLabel = { draft: '초안', reviewed: '검수 완료', sent: '발송됨' };
     body.innerHTML = srRows.map((r) => `
       <tr>
@@ -241,24 +314,20 @@ window.srImport = async function (file) {
       await updateDoc(doc(db, 'dailyTests', t.id), patch);
       nt++;
     }
-    // 2) 선생님 의견 반영
+    // 2) 보고서 생성(집계) — 처음 올릴 때는 보고서 문서가 아직 없으므로 먼저 만든다
     const list = Array.isArray(data) ? data : (data.reports || []);
-    let n = 0;
-    for (const r of list) {
-      if (!r.id || typeof r.comment !== 'string' || !r.comment.trim()) continue;
-      await updateDoc(doc(db, 'studentReports', r.id), { comment: r.comment.trim(), commentImportedAt: new Date().toISOString() });
-      n++;
-    }
     srMsg(`시험지 유형 ${nt}장 반영 — 보고서를 만드는 중...`, 'success');
     await srGenerate(true);
-    // 의견은 집계 뒤에 덮어써야 남음
-    let n2 = 0;
+    // 3) 의견은 집계 뒤에 덮어써야 남음. 보고서가 없는 학생(퇴원·고등 등)은 건너뜀
+    let n2 = 0; const miss = [];
     for (const r of list) {
       if (!r.id || typeof r.comment !== 'string' || !r.comment.trim()) continue;
-      await updateDoc(doc(db, 'studentReports', r.id), { comment: r.comment.trim(), commentImportedAt: new Date().toISOString() });
-      n2++;
+      try {
+        await updateDoc(doc(db, 'studentReports', r.id), { comment: r.comment.trim(), commentImportedAt: new Date().toISOString() });
+        n2++;
+      } catch (e) { miss.push(r.studentName || r.id); }
     }
-    srMsg(`✅ 완료 — 시험지 유형 ${nt}장 · 보고서 생성 · 선생님 의견 ${n2}명 반영`, 'success');
+    srMsg(`✅ 완료 — 시험지 유형 ${nt}장 · 보고서 생성 · 선생님 의견 ${n2}명 반영${miss.length ? ` (보고서가 없어 건너뜀: ${miss.join(', ')})` : ''}`, 'success');
     srLoad();
   } catch (e) {
     srMsg('가져오기 오류: ' + e.message, 'error');
