@@ -59,7 +59,9 @@ async function srFetchMonth(month) {
   const results = []; rSnap.forEach((d) => results.push({ id: d.id, ...d.data() }));
   // 그 달 결과에 적힌 학년·반 기준으로도 대상 판단 (월말에 진급돼 지금 학년이 고1이어도, 그 달에 중3이었으면 보고서 대상)
   const monthInfo = {};
-  results.forEach((r) => { if (!monthInfo[r.studentId] || r.date > monthInfo[r.studentId].date) monthInfo[r.studentId] = { grade: r.grade || '', classGroup: r.classGroup || '', date: r.date }; });
+  // 학년은 시험지 학년(r.grade)이 아니라 반 이름 앞의 학년(예: '고1 3-A' → 고1)을 우선 — 고등반이 중1 시험지를 풀어도 고등으로 판단
+  const gradeOfClass = (c) => { const m = /^(초|중|고)\s*(\d)/.exec(String(c || '').trim()); return m ? m[1] + m[2] : ''; };
+  results.forEach((r) => { if (!monthInfo[r.studentId] || r.date > monthInfo[r.studentId].date) monthInfo[r.studentId] = { grade: gradeOfClass(r.classGroup) || r.grade || '', classGroup: r.classGroup || '', date: r.date }; });
   const sSnap = await getDocs(collection(db, 'students'));
   const students = [];
   sSnap.forEach((d) => {
