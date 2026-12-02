@@ -278,6 +278,43 @@ table.qt .mv{cursor:pointer;color:#aab0b8;padding:0 4px}table.qt .mv:hover{color
 .sheet .sol .katex-display{margin:2px 0}
 .sheet .sol table{border-collapse:collapse;font-size:11px;margin-top:4px}
 .sheet .sol td{border:1px solid #ccc;padding:2px 6px}
+/* ══ 위클리 테스트 틀 ══ */
+.sheet.wk .wkhd{text-align:center;margin-bottom:5mm}
+.sheet.wk .wkhd .t1{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.25}
+.sheet.wk .wkhd .ws{color:#666;font-size:12.5px;margin-top:4px}
+.sheet.wk .wtb{width:100%;border-collapse:collapse;margin-top:12px;font-size:11.5px;table-layout:fixed}
+.sheet.wk .wtb th,.sheet.wk .wtb td{border:1px solid #888;height:8mm;padding:0 8px;text-align:center}
+.sheet.wk .wtb th{background:#ececec;font-weight:700;width:16%}
+.sheet.wk .wtb td.wg{font-size:22px;font-weight:800;width:30%}
+.sheet.wk .wtb td.wn{width:22%}
+.sheet.wk .wkmini{margin-bottom:5mm;padding-bottom:3mm;border-bottom:1px solid #ccc}
+.sheet.wk .wkmini b{display:block;font-size:15px;font-weight:800}
+.sheet.wk .wkmini span{display:block;font-size:11px;color:#777;margin-top:2px}
+.sheet.wk .cols{column-rule:1px solid #999;margin-top:2mm}
+/* 위클리: 왼쪽→오른쪽 순서(1 | 2 / 3 | 4)로 채우는 2칸 격자 + 가운데 세로줄 */
+.sheet.wk .cols.c2{column-count:auto;display:grid;grid-template-columns:1fr 1fr;column-gap:12mm;align-content:start;background:linear-gradient(#999,#999) center top/1px 100% no-repeat}
+.sheet.wk .cols.c2 .q{min-height:98mm;margin-bottom:4mm;display:block;min-width:0}
+.sheet.wk .q .wty{font-size:9.5px;color:#999;margin-bottom:3px}
+.sheet.wk .q .wrow{display:flex;gap:12px;align-items:flex-start}
+.sheet.wk .q .no{width:auto;min-width:22px;font-size:20px;font-weight:800;color:var(--sc,#e11d74);line-height:1.2}
+.sheet.wk .q .tsol{margin-left:0}
+.sheet.wk .wkft{position:absolute;left:18mm;right:18mm;bottom:7mm;display:flex;justify-content:space-between;font-size:10.5px;color:#777}
+.sheet.wk .wkft span{flex:1}.sheet.wk .wkft span:nth-child(2){text-align:center}.sheet.wk .wkft span:last-child{text-align:right}
+.sheet.wk .wkah{margin-bottom:5mm}
+.sheet.wk .wkah .wat{font-size:24px;font-weight:800}
+.sheet.wk .wkah .was{font-size:11.5px;color:#777;margin-top:3px}
+.sheet.wk .wkkh{font-size:14px;font-weight:800;padding-bottom:5px;border-bottom:2px solid #333;margin-bottom:6px}
+.sheet.wk .wkkey{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;margin-bottom:6mm}
+.sheet.wk .wkkey th,.sheet.wk .wkkey td{border:1px solid #c9c9d2;padding:5px 4px;text-align:center;overflow-wrap:anywhere}
+.sheet.wk .wkkey th{background:#fbe1ea;font-weight:700}
+.sheet.wk .wkkey .e{border-color:#eee;background:#fff}
+.sheet.wk .cols.c1{column-rule:none}
+.sheet.wk .sol.wks{border-bottom:1px dashed #bbb;padding-bottom:10px;margin-bottom:12px}
+.sheet.wk .sol .wsh{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.sheet.wk .sol .wno{font-size:20px;font-weight:800;color:var(--sc,#e11d74);min-width:26px}
+.sheet.wk .sol .wans{display:inline-flex;gap:8px;align-items:center;background:#eef3fb;border:1px solid #b9cbe6;border-radius:3px;padding:3px 10px;font-size:13px}
+.sheet.wk .sol .wans b{font-weight:800}
+.sheet.wk .sol .sbt{padding-left:38px}
 /* 출력 보기 */
 .printview{position:fixed;inset:0;background:#e4e6ea;z-index:40;display:none;flex-direction:column}
 .printview.on{display:flex}
@@ -861,7 +898,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
         </div>
         <div class="frow">
           <div><label>학년 선택</label><select id="f_grade"><option>초1</option><option>초2</option><option>초3</option><option>초4</option><option>초5</option><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option><option>N수</option></select></div>
-          <div></div><div></div>
+          <div id="f_frame_row" style="display:none"><label>시험지 틀 <span class="note">(관리자 전용)</span></label><select id="f_frame"><option value="basic">기본 학습지</option><option value="weekly">위클리 테스트</option></select></div><div></div>
         </div>
         <label>학습지 태그</label>
         <div id="tagRow"><span class="chip on">기본</span><span class="chip">연습문제</span><span class="chip">숙제</span><span class="chip">복습</span><span class="chip">일일 TEST</span><span class="chip">주간 TEST</span><span class="chip">단원 TEST</span><span class="chip">내신대비</span><span class="chip">오답</span><span class="chip">변형</span><span class="chip">클리닉</span></div>
@@ -1214,6 +1251,7 @@ let ME=null, STUDENTS=[], WS=[], TESTS=[], RESULTS=[];
 window.onLogin=async function(me){
   ME=me; $('whoami').textContent=`${me.name} · ${me.role==='admin'?'관리자':'선생님'}${me.branch?' · '+me.branch:''}`; $('loginBtn').textContent='로그아웃'; $('loginBtn').onclick=()=>FB.logout();
   $('m_login').classList.remove('on'); $('f_author').value=me.name;
+  $('f_frame_row').style.display=me.role==='admin'?'':'none'; if(me.role!=='admin') $('f_frame').value='basic';   // 위클리 테스트 틀은 관리자만
   if(me.data&&me.data.wsDiffRatio) RATIO=me.data.wsDiffRatio; else { const l=localStorage.getItem('wsDiffRatio'); if(l) RATIO=JSON.parse(l); }
   drawRatioBar();
   // 학습지 목록을 제일 먼저(저장해 둔 목록은 바로 보여 주고 새로 받아 바꿈), 문제 데이터·학생·출제 목록은 동시에 뒤에서 받음
@@ -1352,7 +1390,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
     document.querySelectorAll('#tagRow .chip').forEach(c=>c.classList.toggle('on',(w.tags||[]).includes(c.textContent)));
     color=o.color||'#5b3fd1'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':'');
     if(o.fs) $('f_fs').value=parseFloat(o.fs); if(o.gap) $('f_gap').value=parseFloat(o.gap); $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap').value=parseFloat(o.sgap||34); $('f_sgap_v').textContent=$('f_sgap').value+'px';
-    $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher;
+    $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher; $('f_frame').value=o.frame==='weekly'?'weekly':'basic';
     $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2); toast(copy?'복제한 학습지를 고쳐요 — 저장할 때 새 이름으로 저장돼요':'학습지를 고쳐요');
   }); }
 function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),sheetHTMLFrom(w)); }); }
@@ -1617,11 +1655,12 @@ document.querySelectorAll('#tagRow .chip').forEach(c=>c.onclick=()=>c.classList.
 let pvT=0;
 // 이름·출제자를 칠 때마다 시험지 전체(문제·수식·로고)를 다시 그려서 글자가 버벅였음 → 머리글 글자만 바꾸고, 크기·간격은 값만 바꿈
 function pvLight(id){ const pv=$('pv3'); if(!pv||!pv.querySelector('.sheet')) return false;
-  if(id==='f_title'){ const v=$('f_title').value; pv.querySelectorAll('.hd .t1').forEach(e=>e.textContent=v); return true; }
+  if(id==='f_title'){ const v=$('f_title').value; pv.querySelectorAll('.hd .t1,.wkhd .t1,.wkmini b,.sheet[data-sec="q"] .wkft .l,.sheet[data-sec="t"] .wkft .l').forEach(e=>e.textContent=v); pv.querySelectorAll('.wkah .was').forEach(e=>e.textContent=v+($('f_grade').value?' · '+$('f_grade').value:'')); return true; }
   if(id==='f_author'){ const v=$('f_author').value; pv.querySelectorAll('.hd .t3 .au').forEach(e=>e.textContent=v); return true; }
-  if(id==='f_grade') return true;
+  if(id==='f_grade'){ pv.querySelectorAll('.wkhd .wg').forEach(e=>e.textContent=$('f_grade').value); pv.querySelectorAll('.wkah .was').forEach(e=>e.textContent=$('f_title').value+' · '+$('f_grade').value); return true; }
   return false; }
-['f_title','f_author','f_grade','f_fs','f_gap','f_sgap','f_type','f_space','f_key','f_sol','f_solq','f_pgno','f_solref','f_teacher'].forEach(id=>$(id).addEventListener('input',()=>{ $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px'; if(pvLight(id)) return; clearTimeout(pvT); pvT=setTimeout(renderPreview,120); }));
+['f_title','f_author','f_grade','f_frame','f_fs','f_gap','f_sgap','f_type','f_space','f_key','f_sol','f_solq','f_pgno','f_solref','f_teacher'].forEach(id=>$(id).addEventListener('input',()=>{ $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px'; if(pvLight(id)) return; clearTimeout(pvT); pvT=setTimeout(renderPreview,120); }));
+$('f_frame').addEventListener('change',()=>{ if($('f_frame').value==='weekly'&&color==='#5b3fd1'){ color='#e11d74'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); renderPreview(); } });
 function rangeText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); const us=codes.map(c=>SEC_BY_CODE[c]?SEC_BY_CODE[c].name.replace(/^\d+\s*/,''):c); return us.length>2?`${us[0]} ~ ${us[us.length-1]}`:us.join(' · '); }
 // 학습지 이름 기본값 — 대단원 이름만 간단히 (예: 「도형의 방정식」, 둘이면 「A · B」, 셋 이상이면 「A ~ C」)
 function chapText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); const cs=[...new Set(codes.map(c=>SEC_BY_CODE[c]?String(SEC_BY_CODE[c].chName||SEC_BY_CODE[c].name||'').replace(/^[\dIVXⅠ-Ⅻ]+[.\s]*/,'').trim():c).filter(Boolean))]; return cs.length>2?`${cs[0]} ~ ${cs[cs.length-1]}`:cs.join(' · '); }
@@ -1632,14 +1671,15 @@ function fillStep3Defaults(){
   const gm=subj.match(/^(초|중)(\d)-\d/); const g=gm?gm[1]+gm[2]:({'공통수학1':'고1','공통수학2':'고1','대수':'고2','미적분Ⅰ':'고2','미적분1':'고2','확률과 통계':'고3'}[subj]); if(g) $('f_grade').value=g;
   if(ME) $('f_author').value=ME.name;
 }
-function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked}; }
-function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),createdAtStr:todayStr()}); }
+function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
+function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),createdAtStr:todayStr(),grade:$('f_grade').value}); }
 // 빠른정답: 한 줄을 세 칸으로 — 짧은 답 1칸, 좀 긴 답 2칸, 아주 긴 답 3칸(6 기준 2·4·6), 번호 순서 유지
 function keyW(ans){ const t=plain(String(ans||'')).replace(/\\(left|right|quad|qquad|displaystyle|text|mathrm)/g,'').replace(/\\[a-zA-Z]+/g,'#').replace(/[{}\s]/g,''); const n=t.length; return n<=14?2:n<=30?4:6; }   // 세 칸 기준(2·4·6) — 세로줄이 모든 줄에서 맞도록
 function keyRows(sel){ let out='', row=[], used=0;
   const flush=()=>{ if(!row.length) return; if(used<6) row[row.length-1].w+=6-used; out+='<div class="kr">'+row.map(c=>`<div class="ki w${c.w===2?1:c.w===6?3:0}" style="grid-column:span ${c.w}"><b>${String(c.i+1).padStart(2,'0')}</b><span>${ansK(c.p)}</span></div>`).join('')+'</div>'; row=[]; used=0; };
   sel.forEach((p,i)=>{ const w=longAns(p.answer)?2:keyW(p.answer); if(used+w>6) flush(); row.push({p,i,w}); used+=w; if(used>=6) flush(); }); flush(); return out; }
 function sheetHTMLFrom(w){
+  if((w.opts||{}).frame==='weekly') return weeklyHTMLFrom(w);
   const o=w.opts||{}; const sel=w.problemIds.map(byId).filter(Boolean);
   const t=esc(o.title), au=esc(o.author); const ds=(w.createdAtStr||todayStr()).replace(/-/g,'.');
   const st=`--sc:${o.color||'#5b3fd1'};--fs:${o.fs||'13.5px'};--gap:${o.gap||'36px'};--sgap:${o.sgap||'34px'};--sp:${o.sp||'50px'}`;
@@ -1667,6 +1707,33 @@ function sheetHTMLFrom(w){
     pages.push(`<div class="sheet ${o.space?'spc':''} tch" data-sec="t" style="${st}"><div class="tmark">교사용</div>${hd('')}<div class="cols ${o.space?'c1':'c2'}">${qBlocks(true)}</div></div>`);
   }
   return `<div class="wsdoc" data-pgno="${o.pgno!==false?1:0}" data-solref="${o.sol&&o.solref!==false?1:0}" data-keysol="${o.key&&o.sol?1:0}">${pages.join('')}</div>`;
+}
+// ══ 위클리 테스트 틀 (관리자 전용, 2026.12) ══
+// 주간 클리어(Weekly Clear) PDF 모양: 가운데 제목·범위 + 실시일자/학년/이름 표, 한 장에 4문항(2단×2), 「| 유형 |」 꼬리표·분홍 번호,
+// 아래 「제목 · n / N · 송우찬 수학학원」, 정답과 해설은 빠른 정답 표(위) + 1단 해설(정답 칸 + 해설, 점선 구분)
+function weeklyHTMLFrom(w){
+  const o=w.opts||{}; const sel=w.problemIds.map(byId).filter(Boolean);
+  const t=esc(o.title), g=esc(w.grade||o.grade||''), rg=esc(rangeText(sel)); const ds=(w.createdAtStr||todayStr()).replace(/-/g,'.');
+  const st=`--sc:${o.color||'#e11d74'};--fs:${o.fs||'13.5px'};--gap:${o.gap||'36px'};--sgap:${o.sgap||'34px'}`;
+  const dat=`data-wkt="${t}" data-wks="${rg?rg+' · ':''}${ds}"`;
+  const head=`<div class="wkhd"><div class="t1">${t}</div>${rg?`<div class="ws">${rg}</div>`:''}<table class="wtb"><tr><th>실시일자</th><td>${ds}</td><td rowspan="2" class="wg">${g}</td><th>이름</th><td class="wn"></td></tr><tr><td colspan="2">${sel.length}문제 / 송우찬수학학원</td><td colspan="2"></td></tr></table></div>`;
+  const ahead=`<div class="wkah"><div class="wat">정답과 해설</div><div class="was">${t}${g?' · '+g:''}</div></div>`;
+  const tans=(p,show)=>o.teacher?`<div class="tans${show?'':' hide'}"><span class="tbx"><b>정답</b>${ansK(p)}</span></div>`:'';
+  const tsol=(p,show)=>o.teacher?`<div class="tsol${show?'':' hide'}"><span class="tl">해설</span>${solK(p)}</div>`:'';
+  const qBlocks=(show)=>sel.map((p,i)=>`<div class="q" data-n="${i+1}"><div class="qc"><div class="wty">| ${esc(mfOf(p))} |</div><div class="wrow"><div class="no">${i+1}</div><div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div></div>${tans(p,show)}${tsol(p,show)}</div></div>`).join('');
+  const pages=[];
+  pages.push(`<div class="sheet wk" data-sec="q" ${dat} style="${st}">${head}<div class="cols c2">${qBlocks(false)}</div></div>`);
+  const keyTbl=()=>{ let h='<div class="wkkh">빠른 정답</div><table class="wkkey">'; for(let a=0;a<sel.length;a+=8){ const row=sel.slice(a,a+8); const pad=8-row.length;
+      h+=`<tr class="kn">${row.map((p,j)=>`<th>${a+j+1}</th>`).join('')}${'<th class="e"></th>'.repeat(pad)}</tr><tr>${row.map(p=>`<td>${ansK(p)}</td>`).join('')}${'<td class="e"></td>'.repeat(pad)}</tr>`; }
+    return h+'</table>'; };
+  if(o.sol){
+    const sols=sel.map((p,i)=>`<div class="sol wks" data-n="${i+1}"><div class="wsh"><span class="wno">${i+1}</span><span class="wans"><b>정답</b>${ansK(p)}</span></div>${o.solq?`<div class="sq"><span class="al">문제</span><div class="sqt">${qK(p)}${p.figure?`<img src="${p.figure}" style="max-width:28mm;display:block;margin-top:4px">`:''}</div></div>`:''}<div class="sbt">${solK(p)}</div></div>`).join('');
+    pages.push(`<div class="sheet wk" data-sec="sol" ${dat} style="${st}">${ahead}${o.key?keyTbl():''}<div class="cols c1">${sols}</div></div>`);
+  } else if(o.key){
+    pages.push(`<div class="sheet wk" data-sec="key" ${dat} style="${st}">${ahead}${keyTbl()}</div>`);
+  }
+  if(o.teacher) pages.push(`<div class="sheet wk tch" data-sec="t" ${dat} style="${st}"><div class="tmark">교사용</div>${head}<div class="cols c2">${qBlocks(true)}</div></div>`);
+  return `<div class="wsdoc" data-frame="wk" data-pgno="1" data-solref="0" data-keysol="0">${pages.join('')}</div>`;
 }
 // ══ A4 쪽 나누기 ══
 // 학습지를 그린 뒤 문항을 한 장(A4)씩 채워 넘치면 다음 장으로 넘김 → 쪽 번호(아래 가운데) · 문제 장마다 「해설 ○쪽」(오른쪽 위)
@@ -1737,6 +1804,7 @@ function paginateDoc(doc){
     }
     const newPage=()=>{ const pg=raw.cloneNode(false); pg.classList.add('pgd');
       if(first){ [...raw.children].forEach(ch=>{ if(ch!==box&&!ch.classList.contains('pg')) pg.appendChild(ch.cloneNode(true)); }); }
+      if(!first&&raw.dataset.wkt!==undefined&&(sec==='q'||sec==='t')){ const m=document.createElement('div'); m.className='wkmini'; const bb=document.createElement('b'); bb.textContent=raw.dataset.wkt; const sp=document.createElement('span'); sp.textContent=raw.dataset.wks||''; m.append(bb,sp); pg.appendChild(m); }
       const b=box.cloneNode(false); if(!first) b.classList.add('cont'); pg.appendChild(b);
       doc.insertBefore(pg,raw); first=false; cur={el:pg,box:b,sec}; pages.push(cur); };
     newPage();
@@ -1747,7 +1815,9 @@ function paginateDoc(doc){
   pages.forEach(p=>{ if(p.sec!=='key'&&p.sec!=='keysol') return; let prev=null, first=null; p.el.querySelectorAll('.keylist > .kr').forEach(r=>{ if(!first) first=r; if(!prev||r.offsetTop<prev.offsetTop||r.offsetTop===first.offsetTop) r.classList.add('ctop'); prev=r; }); });
   const pgno=doc.dataset.pgno==='1', solref=doc.dataset.solref==='1';
   const solPg={}; pages.forEach((p,i)=>{ if(p.sec==='sol'||p.sec==='keysol') p.el.querySelectorAll('.sol[data-n]').forEach(x=>{ solPg[x.dataset.n]=i+1; }); });
+  const wk=doc.dataset.frame==='wk';
   pages.forEach((p,i)=>{
+    if(wk){ const d=document.createElement('div'); d.className='wkft'; const l=document.createElement('span'); l.className='l'; l.textContent=(p.sec==='q'||p.sec==='t')?(p.el.dataset.wkt||''):'정답과 해설'; const c=document.createElement('span'); c.textContent=`${i+1} / ${pages.length}`; const r=document.createElement('span'); r.textContent='송우찬 수학학원'; d.append(l,c,r); p.el.appendChild(d); return; }
     if(pgno){ const d=document.createElement('div'); d.className='pg'; d.textContent=String(i+1); p.el.appendChild(d); }
     if(solref&&p.sec==='q'){ const ps=[...new Set([...p.el.querySelectorAll('.q[data-n]')].map(x=>solPg[x.dataset.n]).filter(Boolean))].sort((a,b)=>a-b);
       if(ps.length){ const d=document.createElement('div'); d.className='solref'; d.innerHTML=`해설 <b>${ps.length>1?ps[0]+'~'+ps[ps.length-1]:ps[0]}</b>쪽`; p.el.appendChild(d); } }
