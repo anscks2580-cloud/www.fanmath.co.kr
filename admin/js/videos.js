@@ -249,19 +249,17 @@ function renderVideos() {
         <!-- 그룹 내용 (기본 접힘) -->
         <div id="${groupId}" style="display:none;">
           ${items.map(v => `
-            <div class="assign-item" style="flex-wrap:wrap;gap:8px;align-items:center;
+            <div class="assign-item vrow" data-vid="${v.id}" style="flex-wrap:wrap;gap:8px;align-items:center;
               border-top:1px solid rgba(30,24,56,0.04);">
+              <span class="vrow-grip" title="잡고 위아래로 끌면 순서가 바뀌어요">⠿</span>
               <input type="checkbox" class="video-check" data-id="${v.id}" data-group="${groupId}"
                 onchange="updateCheckedCount()"
                 style="width:15px;height:15px;cursor:pointer;flex-shrink:0;accent-color:var(--gold);">
               <span title="${v.code ? '클릭하면 복사됩니다' : '영상 고유 코드'}" ${v.code ? `onclick="copyText('${v.code}', this)"` : ''}
                 style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11px;flex-shrink:0;min-width:92px;
                 color:${v.code ? 'var(--gold)' : 'var(--muted)'};${v.code ? 'cursor:pointer;' : ''}">${v.code || '코드 없음'}</span>
-              <input id="order-${v.id}" type="number" min="1" value="${v.order != null ? v.order : ''}"
-                placeholder="순서"
-                style="width:52px;padding:4px 6px;background:#F7F6FB;border:1px solid rgba(30,24,56,0.15);
-                  border-radius:6px;color:var(--purple, #5B3FA6);font-size:12px;font-family:inherit;text-align:center;
-                  -moz-appearance:textfield;color-scheme:light;">
+              <input id="order-${v.id}" type="hidden" value="${v.order != null ? v.order : ''}">
+              <span class="vrow-num" id="ordlbl-${v.id}">${v.order != null ? v.order : '–'}</span>
               <input id="title-${v.id}" type="text" value="${(v.title||'').replace(/"/g,'&quot;')}"
                 style="flex:1;min-width:160px;padding:4px 8px;background:#F7F6FB;border:1px solid rgba(30,24,56,0.15);
                   border-radius:6px;color:var(--off-white);font-size:12px;font-family:inherit;color-scheme:light;">
@@ -1685,3 +1683,125 @@ function showMsg(id, msg, type) {
   setTimeout(() => el.style.display = 'none', 5000);
 }
 
+
+
+// ══ 강의 목록: 끌어서 순서 바꾸기 (HCS 학습지 문제 배열과 같은 모션) ══
+// 잡은 줄은 손(마우스)을 따라오고, 나머지 줄은 자리를 비켜 줌. 놓으면 바로 저장.
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `
+    #videoAdminList .vrow{position:relative;cursor:grab;touch-action:pan-y;user-select:none;transition:box-shadow .15s,border-color .15s}
+    #videoAdminList .vrow:hover{border-color:rgba(91,63,166,.28)}
+    #videoAdminList .vrow.lift{z-index:5;background:#fff;box-shadow:0 14px 34px rgba(30,24,56,.28);cursor:grabbing;border-color:var(--purple,#5B3FA6)}
+    #videoAdminList .vrow-grip{font-size:16px;line-height:1;color:var(--muted);padding:2px 2px;cursor:grab;flex-shrink:0;letter-spacing:-2px}
+    #videoAdminList .vrow:hover .vrow-grip{color:var(--purple,#5B3FA6)}
+    #videoAdminList .vrow-num{min-width:26px;text-align:center;font-size:12px;font-weight:700;color:var(--purple,#5B3FA6);flex-shrink:0;
+      background:rgba(91,63,166,.08);border-radius:6px;padding:3px 4px}
+    body.vdragging,body.vdragging *{cursor:grabbing!important;user-select:none!important}`;
+  document.head.appendChild(css);
+
+  let D = null;
+  const rowsOf = (box) => [...box.querySelectorAll(':scope > .vrow')];
+  function scrollerOf(el) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  const isDoc = (s) => s === document.scrollingElement || s === document.documentElement;
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const row = e.target.closest('#videoAdminList .vrow');
+    if (!row || e.target.closest('button,a,input,select,textarea,label')) return;
+    const box = row.parentElement, list = rowsOf(box), sc = scrollerOf(box);
+    D = { row, box, sc, list, y0: e.clientY, y: e.clientY, st0: sc.scrollTop, from: list.indexOf(row), to: list.indexOf(row),
+          started: false, tops: list.map(x => x.offsetTop), hs: list.map(x => x.offsetHeight) };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!D) return;
+    D.y = e.clientY;
+    if (!D.started) {
+      if (Math.abs(e.clientY - D.y0) < 6) return;
+      D.started = true;
+      D.row.classList.add('lift');
+      document.body.classList.add('vdragging');
+      D.list.forEach(x => { if (x !== D.row) x.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; });
+      requestAnimationFrame(tick);
+    }
+    update();
+  });
+
+  function tick() {
+    if (!D || !D.started) return;
+    const sc = D.sc, top = isDoc(sc) ? 0 : sc.getBoundingClientRect().top, bot = isDoc(sc) ? window.innerHeight : sc.getBoundingClientRect().bottom;
+    let v = 0;
+    if (D.y < top + 60) v = -Math.ceil((top + 60 - D.y) / 4);
+    else if (D.y > bot - 60) v = Math.ceil((D.y - (bot - 60)) / 4);
+    if (v) { const b = sc.scrollTop; sc.scrollTop += v; if (sc.scrollTop !== b) update(); }
+    requestAnimationFrame(tick);
+  }
+
+  function update() {
+    const dy = D.y - D.y0 + (D.sc.scrollTop - D.st0);
+    D.row.style.transform = `translateY(${dy}px) scale(1.01)`;
+    const gap = 8, h = D.hs[D.from] + gap, mid = D.tops[D.from] + dy + D.hs[D.from] / 2;
+    let to = D.from;
+    D.tops.forEach((t, k) => { if (k > D.from && mid > t + D.hs[k] / 2) to = k; });
+    if (to === D.from) D.tops.forEach((t, k) => { if (k < D.from && mid < t + D.hs[k] / 2) to = Math.min(to, k); });
+    D.to = to;
+    D.list.forEach((x, k) => {
+      if (x === D.row) return;
+      let off = 0;
+      if (D.from < to && k > D.from && k <= to) off = -h;
+      if (D.from > to && k >= to && k < D.from) off = h;
+      x.style.transform = off ? `translateY(${off}px)` : '';
+    });
+  }
+
+  window.addEventListener('pointerup', () => {
+    if (!D) return;
+    const d = D; D = null;
+    document.body.classList.remove('vdragging');
+    if (!d.started) return;
+    const before = new Map(d.list.map(x => [x, x.getBoundingClientRect().top]));
+    d.list.forEach(x => { x.style.transition = 'none'; x.style.transform = ''; });
+    d.row.classList.remove('lift');
+    const order = [...d.list];
+    if (d.to !== d.from) { const [m] = order.splice(d.from, 1); order.splice(d.to, 0, m); }
+    order.forEach(x => d.box.appendChild(x));
+    order.forEach(x => {
+      const dd = before.get(x) - x.getBoundingClientRect().top;
+      if (!dd) return;
+      x.style.transform = `translateY(${dd}px)`;
+      requestAnimationFrame(() => { x.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; x.style.transform = ''; });
+    });
+    if (d.to !== d.from) saveDragOrder(order);
+  });
+
+  // 화면에 보이는 순서대로 같은 카테고리(태그)끼리 1번부터 다시 매겨 저장
+  async function saveDragOrder(rows) {
+    const counter = new Map(), writes = [];
+    rows.forEach(r => {
+      const v = videosCache.find(x => x.id === r.dataset.vid);
+      if (!v) return;
+      const key = v.tag || '__no_tag__';
+      const n = (counter.get(key) || 0) + 1;
+      counter.set(key, n);
+      const inp = document.getElementById('order-' + v.id), lbl = document.getElementById('ordlbl-' + v.id);
+      if (inp) inp.value = n;
+      if (lbl) lbl.textContent = n;
+      if (v.order !== n) writes.push(updateDoc(doc(db, 'videos', v.id), { order: n }).then(() => { v.order = n; }));
+    });
+    if (!writes.length) return;
+    try {
+      await Promise.all(writes);
+      showToast('✅ 순서 저장 완료');
+    } catch (e) {
+      showToast('❌ 순서 저장 실패: ' + e.message);
+      await loadVideos();
+    }
+  }
+})();
