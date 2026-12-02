@@ -108,7 +108,7 @@
     <button class="admin-tab" onclick="switchTab('satclinic',this);initSatClinicTab()">🏥 토요클리닉</button>
     <button class="admin-tab" onclick="switchTab('dailyreport',this);initDailyReportTab()">📋 관리부 마감</button>
     <button class="admin-tab" onclick="switchTab('weeklylog',this);initWeeklyLogTab()">📅 주간업무일지</button>
-    <button class="admin-tab" onclick="switchTab('attendance',this);initAttendanceTab()">✅ 학생 출결</button>
+    <button class="admin-tab" onclick="switchTab('attendance',this);initAttendanceTab();window.maInit&&maInit('maBox')">✅ 학생 출결</button>
     <button class="admin-tab" onclick="switchTab('records',this);initRecordsTab()">🗂 기록 조회</button>
     <button class="admin-tab" onclick="switchTab('adminmgmt',this);initAdminMgmtTab()">🔑 관리자 계정</button>
     <button class="admin-tab" onclick="switchTab('apexvideo',this);initApexVideoTab()">🎬 에이펙스 영상</button>
@@ -1929,6 +1929,12 @@
     </div>
 
     <div class="card">
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">📊 월별 정산 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 관별 · 종류별 · 수단별 건수와 비용</span>
+        <input type="month" id="pmSettleMonth" onchange="pmLoadSettle()" style="margin-left:auto;padding:6px 10px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);"></h3>
+      <div id="pmSettle"></div>
+    </div>
+
+    <div class="card">
       <h3>🔧 카톡 · 문자 연동 설정 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 원장 계정 전용 · 솔라피</span></h3>
       <div id="pmCfgBox"></div>
     </div>
@@ -2306,6 +2312,8 @@
 
   <!-- 학생 출결 -->
   <div class="tab-panel" id="tab-attendance">
+    <!-- 🚨 미등원 · 지각 알림 (학부모·학생에게 카톡·문자·앱 알림) — msg-alert.js · 서버 msgAlert -->
+    <div class="card" style="border-color:rgba(214,69,69,0.35);"><div id="maBox"></div></div>
     <div class="card" style="border-color:rgba(91,63,166,0.35);display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div style="flex:1;min-width:240px;">
         <h3 style="margin:0 0 4px;">😊 얼굴 인식 출결 (입구 아이패드)</h3>
@@ -3020,7 +3028,8 @@
 <script defer src="admin/js/absences.js?v=1794900000"></script>
 <script defer src="admin/js/absentsync.js?v=1795000000"></script>
 <script defer src="admin/js/checkinout.js?v=1795200000"></script>
-<script defer src="admin/js/parentmsg.js?v=1794400000"></script>
+<script defer src="admin/js/parentmsg.js?v=1796300000"></script>
+<script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=1794410790"></script>
 <script defer src="admin/js/promotion.js"></script>

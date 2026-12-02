@@ -7,7 +7,8 @@
        「문자만」으로 지정한 학생 → 지정 번호로 문자
        「보내지 않음」 → 제외
    - 실제 발송은 서버 함수 msgSend (솔라피) / 등원·하원은 서버가 자동(msgOnAttendance)
-   - 설정: msgConfig/main · msgConfig/secret   기록: msgLogs
+   - 미등원 · 지각 알림은 「학생 출결」 메뉴와 선생님 페이지에서 (msg-alert.js · 서버 msgAlert)
+   - 설정: msgConfig/main · msgConfig/secret   기록: msgLogs (건마다 cost = 보낸 시점 원가)
    - 평촌관 · 산본관은 항상 따로 (관 선택 후 그 관 학생만)
    모든 파일은 같은 전역 범위를 공유합니다 (db, studentsCache, httpsCallable 등)
    ═══════════════════════════════════════════════════════════ */
@@ -27,14 +28,22 @@ const PM_TYPES = {
 };
 // 서버(messaging.js)의 템플릿과 같은 글 — 미리보기·카카오 등록 안내용
 const PM_TPL = {
-  hw:      '[송우찬수학학원 #{관}] 숙제 안내\n\n#{학생} 학생의 #{날짜} 숙제입니다.\n\n#{숙제}\n\n지난 숙제와 출결은 학부모 페이지에서 확인하실 수 있습니다.',
-  att:     '[송우찬수학학원 #{관}] 출결 안내\n\n#{학생} 학생의 #{날짜} 출결입니다.\n\n#{출결}\n\n자세한 출결 기록은 학부모 페이지에서 확인하실 수 있습니다.',
-  weekly:  '[송우찬수학학원 #{관}] 주간 성취도\n\n#{학생} 학생의 #{주차} 주간 성취도입니다.\n\n#{평가}\n\n#{선생님} 선생님 말씀\n#{코멘트}\n\n학부모 페이지에서 선생님께 댓글을 남기실 수 있습니다.',
-  monthly: '[송우찬수학학원 #{관}] 월간 학습보고서\n\n#{학생} 학생의 #{월} 학습보고서가 나왔습니다.\n\n#{요약}\n\n전체 보고서는 학부모 페이지에서 확인하실 수 있습니다.',
-  inout:   '[송우찬수학학원 #{관}] #{구분} 알림\n\n#{학생} 학생이 #{시간}에 #{구분}했습니다.',
+  hw:        '[송우찬수학학원 #{관}] 숙제 안내\n\n#{학생} 학생의 #{날짜} 숙제입니다.\n\n#{숙제}\n\n지난 숙제와 출결은 학부모 페이지에서 확인하실 수 있습니다.',
+  att:       '[송우찬수학학원 #{관}] 출결 안내\n\n#{학생} 학생의 #{날짜} 출결입니다.\n\n#{출결}\n\n자세한 출결 기록은 학부모 페이지에서 확인하실 수 있습니다.',
+  weekly:    '[송우찬수학학원 #{관}] 주간 성취도\n\n#{학생} 학생의 #{주차} 주간 성취도입니다.\n\n#{평가}\n\n#{선생님} 선생님 말씀\n#{코멘트}\n\n학부모 페이지에서 선생님께 댓글을 남기실 수 있습니다.',
+  monthly:   '[송우찬수학학원 #{관}] 월간 학습보고서\n\n#{학생} 학생의 #{월} 학습보고서가 나왔습니다.\n\n#{요약}\n\n전체 보고서는 학부모 페이지에서 확인하실 수 있습니다.',
+  inout:     '[송우찬수학학원 #{관}] #{구분} 알림\n\n#{학생} 학생이 #{시간}에 #{구분}했습니다.',
+  absent:    '[송우찬수학학원 #{관}] 미등원 알림\n\n#{학생} 학생이 #{날짜} #{수업} 수업에 아직 등원하지 않았습니다.\n\n사정이 있으시면 학원으로 연락 부탁드립니다.\n학원 연락처: #{연락처}',
+  absentStu: '[송우찬수학학원 #{관}] 미등원 알림\n\n#{학생} 학생, #{날짜} #{수업} 수업에 아직 등원하지 않았어요.\n\n지금 어디인지 학원으로 연락 주세요.\n학원 연락처: #{연락처}',
+  late:      '[송우찬수학학원 #{관}] 지각 알림\n\n#{학생} 학생이 #{날짜} #{수업} 수업에 늦게 등원했습니다.\n등원 시간: #{시간}\n\n학원 연락처: #{연락처}',
 };
-const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', weekly: '주간 성취도', monthly: '월간 학습보고서', inout: '등원·하원 알림' };
-const PM_PRICE = { kakao: 13, sms: 18, lms: 45, app: 0 };  // 솔라피 기준, 부가세 별도
+const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', weekly: '주간 성취도', monthly: '월간 학습보고서', inout: '등원·하원 알림', absent: '미등원 알림 (학부모)', absentStu: '미등원 알림 (학생)', late: '지각 알림 (학부모)' };
+const PM_DEFAULT_PRICE = { kakao: 13, sms: 18, lms: 45, app: 0 };  // 건당 원가(부가세 별도) 기본값 — 연동 설정에서 바꿈
+const pmPrice = (ch) => { const p = pmCfg.prices || {}; const v = Number(p[ch]); return p[ch] !== '' && p[ch] != null && Number.isFinite(v) ? v : (PM_DEFAULT_PRICE[ch] || 0); };
+// 기록 한 줄의 원가 (보낸 시점에 저장된 cost 가 있으면 그것, 예전 기록은 수단 × 지금 단가)
+const pmCostOf = (x) => (x.ok === false ? 0 : (typeof x.cost === 'number' ? x.cost : (x.count || 1) * pmPrice(x.channel)));
+const PM_KIND_NAME = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자' };
+const PM_CH_NAME = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자', app: '앱 알림' };
 
 const pmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pmDigits = (v) => String(v || '').replace(/[^0-9]/g, '');
@@ -83,12 +92,14 @@ window.initParentMsgTab = async function () {
     wk.value = pmWeekKey(1);
     const t = pmToday(); const d = new Date(t.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1);
     document.getElementById('pmMonth').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const sm = document.getElementById('pmSettleMonth'); if (sm) sm.value = pmToday().slice(0, 7);
   }
   pmSyncUI();
   pmRenderStatus();
   pmRenderSettings();
   pmRenderRouteList();
   pmLoadLogs();
+  pmLoadSettle();
 };
 
 async function pmLoadBase() {
@@ -121,12 +132,15 @@ async function pmRenderStatus() {
   const cnt = { app: 0, kakao: 0, sms: 0, skip: 0 };
   list.forEach((s) => { cnt[pmRoute(s).ch]++; });
   const ready = pmSecretSet && pmDigits(pmCfg.from);
+  const tplAll = Object.keys(PM_TPL).length;
   const tplOk = Object.keys(PM_TPL).filter((k) => (pmCfg.templates || {})[k]).length;
+  const low = Number(pmCfg.lowBalance || 0), last = pmCfg.lastBalance;
   el.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
       <span style="font-weight:800;">${ready ? '<span style="color:#2E9E5B;">● 카톡·문자 연동됨</span>' : '<span style="color:#C8541F;">● 카톡·문자 연동 전</span>'}</span>
-      <span style="font-size:12.5px;color:var(--muted);">카톡 템플릿 ${tplOk}/5 등록${tplOk < 5 && ready ? ' (등록 전 종류는 문자로 나가요)' : ''}</span>
+      <span style="font-size:12.5px;color:var(--muted);">카톡 템플릿 ${tplOk}/${tplAll} 등록${tplOk < tplAll && ready ? ' (등록 전 종류는 문자로 나가요)' : ''}</span>
       <span style="font-size:12.5px;color:var(--muted);">· 등원·하원 자동 알림 ${pmCfg.autoAttendance ? '<b style="color:#2E9E5B;">켜짐</b>' : '꺼짐'}</span>
+      ${pmIsMaster() && last != null ? `<span style="font-size:12.5px;${low > 0 && last < low ? 'color:#D64545;font-weight:800;' : 'color:var(--muted);'}">· 충전 잔액 ${Math.round(last).toLocaleString()}원${low > 0 && last < low ? ' — 충전이 필요해요' : ''}</span>` : ''}
     </div>
     <div style="margin-top:8px;font-size:13px;"><b id="pmBrTag">${pmEsc(pmBranch)}</b> 재원생 ${list.length}명 받는 방법 —
       📱 앱 알림 <b>${cnt.app}</b> · 💬 카톡 <b>${cnt.kakao}</b> · ✉️ 문자 지정 <b>${cnt.sms}</b> · 보낼 수 없음 <b>${cnt.skip}</b></div>
@@ -135,10 +149,9 @@ async function pmRenderStatus() {
   try {
     const m = pmToday().slice(0, 7);
     const qs = await getDocs(query(collection(db, 'msgLogs'), where('month', '==', m)));
-    const c = { kakao: 0, sms: 0, lms: 0, app: 0 }; const cb = { 평촌관: 0, 산본관: 0 };
-    qs.forEach((d) => { const x = d.data(); if (!x.ok) return; const n = x.count || 1; if (c[x.channel] != null) c[x.channel] += n; if (cb[x.branch] != null && x.channel !== 'app') cb[x.branch] += n * (PM_PRICE[x.channel] || 0); });
-    const won = c.kakao * PM_PRICE.kakao + c.sms * PM_PRICE.sms + c.lms * PM_PRICE.lms;
-    document.getElementById('pmCost').innerHTML = `이번 달(${m.slice(5)}월) 보낸 건수 — 카톡 ${c.kakao} · 단문 문자 ${c.sms} · 장문 문자 ${c.lms} · 앱 다시 보냄 ${c.app} → 대략 <b style="color:var(--off-white);">${Math.round(won * 1.1).toLocaleString()}원</b> (부가세 포함 · 평촌관 ${Math.round(cb.평촌관 * 1.1).toLocaleString()}원 / 산본관 ${Math.round(cb.산본관 * 1.1).toLocaleString()}원)`;
+    const c = { kakao: 0, sms: 0, lms: 0, app: 0 }; const cb = { 평촌관: 0, 산본관: 0 }; let won = 0;
+    qs.forEach((d) => { const x = d.data(); if (x.ok === false || x.pending) return; const n = x.count || 1; if (c[x.channel] != null) c[x.channel] += n; const w = pmCostOf(x); won += w; if (cb[x.branch] != null) cb[x.branch] += w; });
+    document.getElementById('pmCost').innerHTML = `이번 달(${m.slice(5)}월) 보낸 건수 — 카톡 ${c.kakao} · 단문 문자 ${c.sms} · 장문 문자 ${c.lms} · 앱 알림 ${c.app} → 대략 <b style="color:var(--off-white);">${Math.round(won * 1.1).toLocaleString()}원</b> (부가세 포함 · 평촌관 ${Math.round(cb.평촌관 * 1.1).toLocaleString()}원 / 산본관 ${Math.round(cb.산본관 * 1.1).toLocaleString()}원)`;
   } catch (e) { const c = document.getElementById('pmCost'); if (c) c.textContent = ''; }
 }
 
@@ -286,11 +299,12 @@ window.pmRenderRouteList = function () {
   const cell = 'padding:7px 6px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:13px;vertical-align:middle;';
   const inp = 'padding:6px 8px;border:1px solid rgba(30,24,56,0.15);border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--off-white);';
   el.innerHTML = list.length ? `<div style="overflow-x:auto;max-height:420px;overflow-y:auto;"><table style="width:100%;border-collapse:collapse;min-width:680px;">
-    <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);position:sticky;top:0;background:#fff;"><th style="padding:6px;">반</th><th style="padding:6px;">이름</th><th style="padding:6px;">학부모 번호</th><th style="padding:6px;">지금 받는 방법</th><th style="padding:6px;">방식</th><th style="padding:6px;">문자 받을 번호</th><th></th></tr></thead><tbody>
+    <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);position:sticky;top:0;background:#fff;"><th style="padding:6px;">반</th><th style="padding:6px;">이름</th><th style="padding:6px;">학부모 번호</th><th style="padding:6px;">학생 번호</th><th style="padding:6px;">지금 받는 방법</th><th style="padding:6px;">방식</th><th style="padding:6px;">문자 받을 번호</th><th></th></tr></thead><tbody>
     ${list.map((s) => `<tr>
       <td style="${cell}color:var(--muted);">${pmEsc(s.classGroup || '-')}</td>
       <td style="${cell}"><b>${pmEsc(s.name)}</b></td>
       <td style="${cell}font-size:12px;">${s.parentPhone ? pmPhoneFmt(s.parentPhone) : '<span style="color:#C8541F;">없음</span>'}</td>
+      <td style="${cell}font-size:12px;">${pmDigits(s.phone).length >= 10 ? pmPhoneFmt(s.phone) : '<span style="color:var(--muted);">없음</span>'}</td>
       <td style="${cell}">${pmBadge(pmRoute(s))}</td>
       <td style="${cell}"><select id="pmMode-${s.id}" style="${inp}" onchange="document.getElementById('pmPh-${s.id}').style.visibility=this.value==='sms'?'visible':'hidden'">
         <option value="auto" ${(s.msgMode || 'auto') === 'auto' ? 'selected' : ''}>자동 (앱 → 카톡)</option>
@@ -323,15 +337,29 @@ function pmRenderSettings() {
   const box = document.getElementById('pmCfgBox'); if (!box) return;
   if (!pmIsMaster()) { box.innerHTML = '<div style="font-size:13px;color:var(--muted);">연동 설정은 원장 계정에서만 볼 수 있어요.</div>'; return; }
   const t = pmCfg.templates || {};
+  const fb = pmCfg.fromByBranch || {};
+  const pr = pmCfg.prices || {};
   const inp = 'width:100%;padding:9px 12px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);';
   const lab = 'display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;';
   box.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px;">
       <div><label style="${lab}">솔라피 키</label><input id="pmKey" style="${inp}" placeholder="${pmSecretSet ? '저장됨 (바꿀 때만 입력)' : '솔라피 → 개발/연동 → 키 관리'}"></div>
       <div><label style="${lab}">솔라피 비밀키</label><input id="pmSecret" type="password" style="${inp}" placeholder="${pmSecretSet ? '저장됨 (바꿀 때만 입력)' : ''}"></div>
-      <div><label style="${lab}">발신번호 (솔라피에 등록한 학원 번호)</label><input id="pmFrom" style="${inp}" value="${pmEsc(pmCfg.from || '')}" placeholder="0313868899"></div>
+      <div><label style="${lab}">기본 발신번호 (솔라피에 등록한 학원 번호)</label><input id="pmFrom" style="${inp}" value="${pmEsc(pmCfg.from || '')}" placeholder="0313868899"></div>
       <div><label style="${lab}">카카오 채널 연동 아이디 (PF로 시작)</label><input id="pmPf" style="${inp}" value="${pmEsc(pmCfg.pfId || '')}" placeholder="KA01PF..."></div>
+      <div><label style="${lab}"><span style="color:#5B3FA6;font-weight:700;">평촌관</span> 발신번호 (비우면 기본 번호)</label><input id="pmFrom-평촌관" style="${inp}" value="${pmEsc(fb['평촌관'] || '')}" inputmode="numeric"></div>
+      <div><label style="${lab}"><span style="color:#C99A0A;font-weight:700;">산본관</span> 발신번호 (비우면 기본 번호)</label><input id="pmFrom-산본관" style="${inp}" value="${pmEsc(fb['산본관'] || '')}" inputmode="numeric"></div>
     </div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">관별 발신번호도 솔라피에 발신번호로 등록돼 있어야 해요. 미등원·지각 알림 문구의 「학원 연락처」에는 그 관 발신번호가 들어가요.</div>
+
+    <div style="font-size:12.5px;font-weight:700;margin:16px 0 4px;">건당 원가 (부가세 별도 · 솔라피 요금표 기준으로 맞춰 주세요) — 이번 달 비용 · 월별 정산에 쓰여요</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+      ${[['kakao', '카톡'], ['sms', '단문 문자'], ['lms', '장문 문자']].map(([k, n]) => `<div><label style="${lab}margin-top:0;">${n}</label><input id="pmPrice-${k}" style="${inp}width:100px;" value="${pmEsc(pr[k] ?? '')}" placeholder="${PM_DEFAULT_PRICE[k]}" inputmode="decimal"></div>`).join('')}
+      <div><label style="${lab}margin-top:0;">잔액 경고 기준 (원)</label><input id="pmLow" style="${inp}width:120px;" value="${pmEsc(pmCfg.lowBalance || '')}" placeholder="예: 20000" inputmode="numeric"></div>
+      <button class="btn btn-sm" style="background:rgba(30,24,56,0.06);color:var(--off-white);" onclick="pmCheckBalance()">충전 잔액 확인</button>
+      <span id="pmBalance" style="font-size:12.5px;"></span>
+    </div>
+
     <div style="font-size:12.5px;font-weight:700;margin:16px 0 4px;">카톡 템플릿 아이디 — 아래 글을 솔라피에서 그대로 등록하고 승인되면 아이디를 붙여 넣으세요</div>
     ${Object.keys(PM_TPL).map((k) => `<div style="border:1px solid rgba(30,24,56,0.1);border-radius:10px;padding:10px 12px;margin-top:8px;">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b style="font-size:13px;">${PM_TPL_NAME[k]}</b>
@@ -342,6 +370,7 @@ function pmRenderSettings() {
       <button class="btn btn-primary" onclick="pmSaveCfg()">연동 설정 저장</button>
       <span style="flex:1;"></span>
       <input id="pmTestPhone" style="${inp}width:150px;" placeholder="시험 받을 번호" inputmode="numeric">
+      <select id="pmTestBr" style="${inp}width:auto;"><option value="평촌관">평촌관 번호로</option><option value="산본관">산본관 번호로</option></select>
       <select id="pmTestType" style="${inp}width:auto;">${Object.keys(PM_TPL).map((k) => `<option value="${k}">${PM_TPL_NAME[k]}</option>`).join('')}</select>
       <select id="pmTestCh" style="${inp}width:auto;"><option value="kakao">카톡</option><option value="sms">문자</option></select>
       <button class="btn btn-sm" style="background:#2E9E5B;color:#fff;" onclick="pmTest()">시험 발송</button>
@@ -353,12 +382,17 @@ window.pmSaveCfg = async function () {
   const key = document.getElementById('pmKey').value.trim(), sec = document.getElementById('pmSecret').value.trim();
   const from = pmDigits(document.getElementById('pmFrom').value);
   const templates = {}; Object.keys(PM_TPL).forEach((k) => { const v = document.getElementById('pmTpl-' + k).value.trim(); if (v) templates[k] = v; });
+  const fromByBranch = {}; ['평촌관', '산본관'].forEach((b) => { const v = pmDigits(document.getElementById('pmFrom-' + b).value); if (v) fromByBranch[b] = v; });
+  const prices = {}; ['kakao', 'sms', 'lms'].forEach((k) => { const v = document.getElementById('pmPrice-' + k).value.trim(); if (v !== '' && Number.isFinite(Number(v))) prices[k] = Number(v); });
+  const lowBalance = Number(pmDigits(document.getElementById('pmLow').value)) || 0;
   if ((key && !sec) || (!key && sec)) { alert('솔라피 키와 비밀키는 같이 넣어 주세요.'); return; }
   try {
     if (key) await setDoc(doc(db, 'msgConfig', 'secret'), { apiKey: key, apiSecret: sec, updatedAt: new Date().toISOString() });
     const ready = !!((key || pmSecretSet) && from);
-    await setDoc(doc(db, 'msgConfig', 'main'), { from, pfId: document.getElementById('pmPf').value.trim(), templates, ready, updatedAt: new Date().toISOString(), updatedBy: window.currentAdmin?.name || '' }, { merge: true });
-    await pmLoadBase(); pmRenderSettings(); pmRenderStatus();
+    await setDoc(doc(db, 'msgConfig', 'main'), { from, fromByBranch, pfId: document.getElementById('pmPf').value.trim(), templates, prices, lowBalance, ready, updatedAt: new Date().toISOString(), updatedBy: window.currentAdmin?.name || '' }, { merge: true });
+    // 비운 칸이 남지 않도록 관별 번호·단가는 통째로 바꿈
+    await updateDoc(doc(db, 'msgConfig', 'main'), { fromByBranch, prices });
+    await pmLoadBase(); pmRenderSettings(); pmRenderStatus(); pmLoadSettle();
     showMsg('pmCfgMsg', '✅ 저장했습니다.', 'success');
   } catch (e) { showMsg('pmCfgMsg', '저장 실패: ' + e.message, 'error'); }
 };
@@ -366,9 +400,19 @@ window.pmTest = async function () {
   const phone = pmDigits(document.getElementById('pmTestPhone').value);
   if (phone.length < 10) { alert('시험 받을 번호를 적어 주세요.'); return; }
   try {
-    const r = await httpsCallable(functionsInstance, 'msgTest')({ phone, type: document.getElementById('pmTestType').value, channel: document.getElementById('pmTestCh').value });
+    const r = await httpsCallable(functionsInstance, 'msgTest')({ phone, branch: document.getElementById('pmTestBr').value, type: document.getElementById('pmTestType').value, channel: document.getElementById('pmTestCh').value });
     showMsg('pmCfgMsg', `✅ 시험 발송 완료 (${r.data.sent === 'kakao' ? '카톡' : '문자'}) — 휴대폰을 확인하세요.`, 'success');
   } catch (e) { showMsg('pmCfgMsg', '시험 발송 실패: ' + e.message, 'error'); }
+};
+window.pmCheckBalance = async function () {
+  const el = document.getElementById('pmBalance'); el.textContent = '확인 중…'; el.style.color = 'var(--muted)';
+  try {
+    const r = (await httpsCallable(functionsInstance, 'msgBalance')({})).data;
+    const sum = (r.balance || 0) + (r.point || 0);
+    el.innerHTML = `잔액 <b>${Math.round(r.balance).toLocaleString()}원</b>${r.point ? ` + 포인트 ${Math.round(r.point).toLocaleString()}` : ''}${r.isLow ? ' — <b>충전이 필요해요</b>' : ''}`;
+    el.style.color = r.isLow ? '#D64545' : '#2E9E5B';
+    pmCfg.lastBalance = sum; pmRenderStatus();
+  } catch (e) { el.textContent = '잔액 확인 실패: ' + e.message; el.style.color = '#D64545'; }
 };
 window.pmSaveAuto = async function () {
   const on = document.getElementById('pmAutoAtt').checked;
@@ -390,14 +434,56 @@ async function pmLoadLogs() {
     const rows = []; qs.forEach((d) => { const x = d.data(); if (x.branch === pmBranch && x.sentAt) rows.push(x); });
     rows.sort((a, b) => (b.sentAt?.seconds || 0) - (a.sentAt?.seconds || 0));
     const chName = { kakao: '💬 카톡', sms: '✉️ 단문', lms: '✉️ 장문', app: '📱 앱' };
-    const tName = { ...Object.fromEntries(Object.entries(PM_TYPES).map(([k, v]) => [k, v.label])), inout: '등원·하원(자동)' };
     el.innerHTML = rows.length ? rows.slice(0, 80).map((x) => `<div style="display:flex;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid rgba(30,24,56,0.06);">
       <span style="color:var(--muted);width:92px;flex-shrink:0;">${x.sentAt.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
       <b style="width:64px;flex-shrink:0;">${pmEsc(x.studentName || '')}</b>
-      <span style="width:110px;flex-shrink:0;">${pmEsc(tName[x.type] || x.type)}</span>
-      <span style="color:var(--muted);flex:1;">${pmEsc(x.key || '')}</span>
+      <span style="width:120px;flex-shrink:0;">${pmEsc(PM_KIND_NAME[x.type] || x.type)}${x.who === 'student' ? ' · 학생' : ''}</span>
+      <span style="color:var(--muted);flex:1;">${pmEsc(x.key || '')}${x.by ? ' · ' + pmEsc(x.by) + (x.byRole === 'teacher' ? 'T' : '') : ''}</span>
       <span>${x.ok === false ? `<span style="color:#D64545;">실패 ${pmEsc(x.why || '')}</span>` : (chName[x.channel] || '')}</span></div>`).join('')
       : '<div style="color:var(--muted);font-size:13px;">이번 달 보낸 기록이 없습니다.</div>';
   } catch (e) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;">기록을 불러오지 못했습니다: ${pmEsc(e.message)}</div>`; }
 }
 window.pmLoadLogs = pmLoadLogs;
+
+// ══ 월별 정산 (관별 · 종류별 · 수단별 건수와 원가) ══
+async function pmLoadSettle() {
+  const el = document.getElementById('pmSettle'); if (!el) return;
+  const m = document.getElementById('pmSettleMonth')?.value || pmToday().slice(0, 7);
+  el.innerHTML = '<div style="color:var(--muted);font-size:13px;">불러오는 중…</div>';
+  try {
+    const qs = await getDocs(query(collection(db, 'msgLogs'), where('month', '==', m)));
+    const tbl = {};   // 관 → 종류 → 수단 → {n, won}
+    const tot = { 평촌관: { n: 0, won: 0 }, 산본관: { n: 0, won: 0 } };
+    let fail = 0;
+    qs.forEach((d) => {
+      const x = d.data();
+      if (x.pending) return;
+      if (x.ok === false) { fail++; return; }
+      const br = x.branch === '산본관' ? '산본관' : x.branch === '평촌관' ? '평촌관' : '기타';
+      const k = x.type || '기타', ch = x.channel || '기타', n = x.count || 1, w = pmCostOf(x);
+      ((tbl[br] = tbl[br] || {})[k] = tbl[br][k] || {});
+      const c = (tbl[br][k][ch] = tbl[br][k][ch] || { n: 0, won: 0 }); c.n += n; c.won += w;
+      if (tot[br]) { tot[br].n += n; tot[br].won += w; }
+    });
+    const chs = ['kakao', 'sms', 'lms', 'app'];
+    const cell = 'padding:6px 8px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:12.5px;text-align:right;';
+    const head = 'padding:6px 8px;font-size:11.5px;color:var(--muted);text-align:right;border-bottom:1px solid rgba(30,24,56,0.12);';
+    const brs = ['평촌관', '산본관', '기타'].filter((b) => tbl[b]);
+    el.innerHTML = brs.length ? brs.map((b) => {
+      const kinds = Object.keys(tbl[b]).sort((a, c) => Object.keys(PM_KIND_NAME).indexOf(a) - Object.keys(PM_KIND_NAME).indexOf(c));
+      let sumN = 0, sumW = 0;
+      const rows = kinds.map((k) => {
+        let rn = 0, rw = 0;
+        const tds = chs.map((ch) => { const c = tbl[b][k][ch]; if (c) { rn += c.n; rw += c.won; } return `<td style="${cell}">${c ? c.n.toLocaleString() : '<span style="color:var(--muted);">-</span>'}</td>`; }).join('');
+        sumN += rn; sumW += rw;
+        return `<tr><td style="${cell}text-align:left;">${pmEsc(PM_KIND_NAME[k] || k)}</td>${tds}<td style="${cell}font-weight:700;">${rn.toLocaleString()}</td><td style="${cell}font-weight:700;">${Math.round(rw * 1.1).toLocaleString()}원</td></tr>`;
+      }).join('');
+      return `<div style="margin-bottom:14px;"><div style="font-weight:800;color:${b === '산본관' ? '#C99A0A' : '#5B3FA6'};margin-bottom:4px;">${b}</div>
+        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:560px;">
+        <thead><tr><th style="${head}text-align:left;">종류</th>${chs.map((ch) => `<th style="${head}">${PM_CH_NAME[ch]}</th>`).join('')}<th style="${head}">합계 건수</th><th style="${head}">비용(부가세 포함)</th></tr></thead>
+        <tbody>${rows}<tr style="background:rgba(30,24,56,0.03);"><td style="${cell}text-align:left;font-weight:800;">합계</td>${chs.map(() => `<td style="${cell}"></td>`).join('')}<td style="${cell}font-weight:800;">${sumN.toLocaleString()}</td><td style="${cell}font-weight:800;">${Math.round(sumW * 1.1).toLocaleString()}원</td></tr></tbody></table></div></div>`;
+    }).join('') + `<div style="font-size:12px;color:var(--muted);line-height:1.6;">· 비용은 보낸 시점의 건당 원가 × 건수(부가세 10% 포함)로 계산한 대략값이에요. 카톡을 못 받아 문자로 대체된 건은 실제로는 문자 요금이 나가요 — 정확한 금액은 솔라피 사용 내역과 맞춰 보세요.<br>· 앱 알림은 무료예요.${fail ? ` · 실패 ${fail}건은 비용에서 빠져 있어요.` : ''}</div>`
+      : `<div style="color:var(--muted);font-size:13px;">${m.slice(0, 4)}년 ${Number(m.slice(5))}월 보낸 기록이 없습니다.</div>`;
+  } catch (e) { el.innerHTML = `<div style="color:#D64545;font-size:13px;">정산을 불러오지 못했습니다: ${pmEsc(e.message)}</div>`; }
+}
+window.pmLoadSettle = pmLoadSettle;

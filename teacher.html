@@ -482,6 +482,7 @@ select option:disabled { color:#6B6489; }
 <link rel="stylesheet" href="portal-v2.css?v=1795120000">
 <script src="portal-v2.js?v=1795120000"></script>
 <script defer src="teacher-v2-dash.js?v=1795120000"></script>
+<script type="module" src="msg-alert.js?v=1796300000"></script>
 </head>
 <body>
 
@@ -539,6 +540,7 @@ select option:disabled { color:#6B6489; }
        사이드바·오늘 할 일 바로가기(calGoTab)는 이 버튼들을 클릭해 메뉴를 엽니다. ══ -->
   <div class="teacher-tabs" id="tnavLegacy" hidden>
     <button class="teacher-tab active" onclick="switchTab('calendar',this);refreshTeacherCalendar()">📅 일정</button>
+    <button class="teacher-tab" onclick="switchTab('msgalert',this);window.maInit&&maInit('maBoxT')">미등원 · 지각 알림</button>
     <button class="teacher-tab" onclick="switchTab('hwlog',this);hwInit()">숙제 입력</button>
     <!-- HCS 시험지 현황 — 공지 전이라 숨김 (다시 열 때: 이 줄 주석 해제 + 아래 HCS_OPEN = true + 사이드바 메뉴 줄 주석 해제)
     <button class="teacher-tab" onclick="switchTab('sheets',this);shInit()">HCS 시험지 현황</button> -->
@@ -603,6 +605,11 @@ select option:disabled { color:#6B6489; }
         <button class="btn btn-gold btn-sm" style="flex:1;" onclick="closeTodayPopup()">닫기</button>
       </div>
     </div>
+  </div>
+
+  <!-- ══ 🚨 미등원 · 지각 알림 — 담당 학생만 · msg-alert.js · 서버 msgAlert ══ -->
+  <div class="tab-panel" id="tab-msgalert">
+    <div class="card"><div id="maBoxT"></div></div>
   </div>
 
   <!-- ══ HCS 시험지 현황 — HCS에서 출제한 시험지의 학생 답안 제출·점수·오답 시험지 (요일별: 그날 수업 있는 학생) ══ -->
@@ -6652,7 +6659,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
 <script type="module">
 (function () {
   const GROUPS = [
-    { id: 'home',    label: '홈',     icon: '📅', items: [{ id: 'calendar', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' }] },
+    { id: 'home',    label: '홈',     icon: '📅', items: [{ id: 'calendar', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' }, { id: 'msgalert', label: '미등원 · 지각 알림', desc: '오늘 내 반 학생 · 학부모·학생에게 바로 알림' }] },
     { id: 'reports', label: '보고서', icon: '📝', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },
       // { id: 'sheets',   label: 'HCS 시험지 현황', desc: '오늘 수업 학생 · 답안 제출 · 점수 · 틀린 문제 · 오답 시험지' },   // HCS 공지 전 — 숨김
