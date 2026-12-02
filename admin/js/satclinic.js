@@ -160,6 +160,7 @@ function scRender() {
     resEl.innerHTML = '';
     showMsg('clinicAdminMsg', `${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 해당 기간에 제출된 토요클리닉이 없습니다.`, 'error');
     document.getElementById('clinicExcelBtn').style.display = 'none';
+    document.getElementById('clinicSmsBtn').style.display = 'none';
     document.getElementById('clinicImgBtns').style.display = 'none';
     document.getElementById('scCanvasWrap').style.display = 'none';
     return;
@@ -212,6 +213,7 @@ function scRender() {
   resEl.innerHTML = html;
   showMsg('clinicAdminMsg', `✅ ${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 클리닉 ${satClinicView.length}명${multiDate ? ` · 토요일 ${dates.length}회` : ''}${none.length ? ` · 없음 제출 ${none.length}건` : ''}`, 'success');
   document.getElementById('clinicExcelBtn').style.display = satClinicView.length ? 'inline-flex' : 'none';
+  document.getElementById('clinicSmsBtn').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('clinicImgBtns').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('scCanvasWrap').style.display = 'none';
 }
@@ -362,4 +364,44 @@ window.downloadClinicExcel = function () {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '토요클리닉');
   XLSX.writeFile(wb, `토요클리닉_${scBranch}_${fromVal}_${toVal}.xlsx`);
+};
+
+// ══ 문자 발송용 명단 (.xls) — 문자 발송 프로그램에 그대로 올리는 양식 ══
+//   성명(필수) · 핸드폰번호(필수) · 문구1(시간) · 문구2(지참교재) · 문구3(클리닉 내용) + 오른쪽에 안내 문구
+//   화면에 보이는 조회 결과(관·필터 그대로) 기준, 학생마다 학생 번호·학부모 번호 한 줄씩
+//   토요일이 여러 날이면 날짜별로 파일을 따로 받음 (안내 문구의 날짜가 달라서)
+const scPhoneFmt = (v) => {
+  const d = String(v || '').replace(/[^0-9]/g, '');
+  if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return d;
+};
+window.downloadClinicSmsList = function () {
+  if (!satClinicView.length) { showMsg('clinicAdminMsg', '먼저 조회해 주세요.', 'error'); return; }
+  const dates = [...new Set(satClinicView.map((r) => r.date))];
+  const noPhone = [];
+  let files = 0;
+  dates.forEach((date, di) => {
+    const d = new Date(date + 'T00:00:00');
+    const guide = `[송우찬수학학원 토요클리닉 안내]  \n[성명] 학생의 ${d.getMonth() + 1}월 ${d.getDate()}일 ${SC_DOW[d.getDay()]}요일 추가 클리닉 일정 안내드립니다.  \n \n시간 : [문구1]  \n \n지참 교재 : [문구2] \n\n클리닉 내용 : [문구3]\n \n토요 추가 클리닉은 학생별 학습 상황에 따라 종료 시간이 결정됩니다. 기타 문의 사항 있으신 경우 학원으로 연락 주시면 상세히 안내해 드리겠습니다. 재원생들의 수학 실력 향상을 위해 최선을 다해 지도하겠습니다. 감사합니다.\n`;
+    const aoa = [['성명(필수)', '핸드폰번호(필수)', '문구1', '문구2', '문구3', '', '', guide]];
+    satClinicView.filter((r) => r.date === date).forEach((r) => {
+      const s = r.studentId ? studentsCache.find((x) => x.id === r.studentId) : null;
+      const phones = [...new Set([s?.phone, s?.msgPhone || s?.parentPhone, s?.msgPhone ? s?.parentPhone : ''].map(scPhoneFmt).filter(Boolean))];
+      if (!phones.length) { noPhone.push(r.studentName || ''); return; }
+      phones.forEach((ph) => aoa.push([r.studentName || '', ph, String(r.time || '').trim(), String(r.book || '').trim(), String(r.content || '').trim()]));
+    });
+    if (aoa.length < 2) return;
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 13 }, { wch: 16 }];
+    ws['!merges'] = [{ s: { r: 0, c: 7 }, e: { r: 10, c: 11 } }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '사용자');
+    // 여러 파일이면 브라우저가 막지 않게 조금씩 간격을 두고 받음
+    setTimeout(() => XLSX.writeFile(wb, `토요클리닉_문자명단_${scBranch}_${date}.xls`, { bookType: 'biff8' }), files * 600);
+    files++;
+  });
+  const uniq = [...new Set(noPhone)];
+  if (!files) { showMsg('clinicAdminMsg', '전화번호가 등록된 학생이 없어 명단을 만들 수 없습니다.', 'error'); return; }
+  showMsg('clinicAdminMsg', `✅ ${scBranch} 문자 발송용 명단을 받았습니다${files > 1 ? ` (토요일별 ${files}개 파일)` : ''}.${uniq.length ? ` ⚠️ 전화번호가 없어 빠진 학생: ${uniq.join(', ')}` : ''}`, uniq.length ? 'error' : 'success');
 };
