@@ -8,6 +8,8 @@
            Firestore videos/{영상ID}.pdfs = [{ name, path, size, uploadedAt, uploadedBy }]
    - 열람: 선생님 페이지 「주간 클리어」 (영상 목록 + PDF 내려받기)
            학생은 홈페이지 주간 클리어에서 영상만 (PDF는 선생님·관리자만)
+   - 삭제: 목록의 「삭제」 버튼 → 서버 함수 weeklyClearDelete
+           (비메오 영상 + 강의 목록(파이어베이스) + 붙은 PDF + 학생 시청 기록을 한 번에 지움. 되돌릴 수 없음)
    - 🔖 인덱스: 영상마다 문제 번호별 시작 위치 videos/{영상ID}.chapters = [{ t:초, label:'1번' }]
            (학생 홈페이지·선생님 페이지 영상 아래에 번호 버튼으로 표시 — video-chapters.js)
    (vimeo-upload.js 의 auApi · auTus 를 같이 씀)
@@ -78,6 +80,7 @@ function wcaRenderList() {
           ${wcaChStateHtml(v)}
           <button class="btn btn-secondary btn-sm" style="margin:0;${Array.isArray(v.chapters) && v.chapters.length ? 'border-color:var(--purple, #5B3FA6);color:var(--purple, #5B3FA6);font-weight:600;' : ''}" onclick="wcaOpenChapters('${v.id}')" title="문제 번호별 해설 위치(구간 인덱스)">🔖 인덱스${Array.isArray(v.chapters) && v.chapters.length ? ' ' + v.chapters.length : ''}</button>
           <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0;">+ PDF 추가<input type="file" accept=".pdf,application/pdf" multiple style="display:none;" onchange="wcaAddPdf('${v.id}',this)"></label>
+          <button class="btn btn-danger btn-sm" style="margin:0;" onclick="wcaDelVideo('${v.id}')" title="비메오 영상 · 강의 목록 · PDF를 모두 삭제">삭제</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
           ${pdfs.length ? pdfs.map((p, pi) => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(245,197,24,0.12);border:1px solid rgba(245,197,24,0.4);">
@@ -196,6 +199,36 @@ window.wcaDelPdf = async (id, i) => {
     await updateDoc(doc(db, 'videos', id), { pdfs }); v.pdfs = pdfs;
     wcaRenderList(); wcaMsg('PDF를 삭제했어요');
   } catch (e) { alert('삭제 실패: ' + e.message); }
+};
+
+// 영상 통째로 삭제: 비메오 영상 + 강의 목록(파이어베이스) + 붙은 PDF + 학생 시청 기록
+const wcaDelCall = httpsCallable(functionsInstance, 'weeklyClearDelete', { timeout: 120000 });
+window.wcaDelVideo = async (id) => {
+  const v = wca.videos.find((x) => x.id === id);
+  if (!v || wca.busy) return;
+  const grade = String(v.tag || '').replace('주간클리어_', '');
+  const n = Array.isArray(v.pdfs) ? v.pdfs.length : 0;
+  if (!confirm(`${grade} 「${v.title || '-'}」${v.code ? ' (' + v.code + ')' : ''} 을(를) 삭제할까요?\n\n아래가 모두 지워지고 되돌릴 수 없어요.\n · 비메오 영상\n · 홈페이지 강의 목록 (학생·선생님 화면에서 사라짐)\n · 붙어 있는 PDF ${n}개\n · 학생 시청 기록`)) return;
+  wca.busy = true;
+  wcaMsg(`「${wcaEsc(v.title || '-')}」 삭제하는 중... (비메오 · 파이어베이스)`);
+  try {
+    const r = (await wcaDelCall({ videoId: id })).data || {};
+    // 서버가 못 지운 PDF가 있으면 여기서 한 번 더 지움
+    let left = 0;
+    for (const p of (r.pdfLeft || [])) {
+      try { await deleteObject(ref(storage, p)); } catch (e) { if (e.code !== 'storage/object-not-found') left++; }
+    }
+    wca.videos = wca.videos.filter((x) => x.id !== id);
+    try { if (typeof videosCache !== 'undefined') { const k = videosCache.findIndex((x) => x.id === id); if (k >= 0) videosCache.splice(k, 1); } } catch (e) {}
+    wcaRenderList();
+    const vm = r.vimeo === 'deleted' ? '비메오 영상 삭제' : r.vimeo === 'gone' ? '비메오에는 이미 없던 영상' : '비메오 영상 없음';
+    wcaMsg(`🗑 ${wcaEsc(grade)} 「${wcaEsc(v.title || '-')}」 삭제했어요 · ${vm} · 강의 목록 삭제${n ? ' · PDF ' + n + '개 삭제' : ''}`
+      + (left ? ` <span style="color:#D64545;">(PDF ${left}개는 지우지 못했어요 — 알려주세요)</span>` : ''), left ? 'error' : 'success');
+  } catch (e) {
+    const notDeployed = ['functions/not-found', 'functions/internal', 'functions/unavailable'].includes(e.code);
+    wcaMsg('삭제 실패: ' + wcaEsc(auErr(e))
+      + (notDeployed ? '<br>(서버 배포 전이면 홈페이지 폴더의 _서버함수_추가 › 주간클리어삭제 › 주간클리어삭제_배포.bat 을 먼저 실행해 주세요)' : '<br>아무것도 지워지지 않았어요. 잠시 후 다시 눌러 주세요.'), 'error');
+  } finally { wca.busy = false; }
 };
 
 
