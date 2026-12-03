@@ -194,7 +194,7 @@ window.srLoad = async function () {
         <td class="r">${r.summary?.pct ?? '-'}%</td>
         <td class="r">${r.summary?.gradeBand ?? '-'}</td>
         <td><span class="sr-st ${r.status || 'none'}">${stLabel[r.status] || r.status || '-'}</span></td>
-        <td style="white-space:nowrap;"><a class="sr-link" href="report.html?id=${encodeURIComponent(r.id)}" target="_blank">미리보기</a>${r.status === 'sent' ? ` <a class="sr-link" href="#" style="color:#D97B1A;border-color:rgba(255,179,92,0.4);" onclick="srUnpublish('${r.id}');return false;">공개 취소</a>` : ''} <a class="sr-link" href="#" style="color:#D64545;border-color:rgba(214,69,69,0.3);" onclick="srDeleteReport('${r.id}');return false;">삭제</a></td>
+        <td style="white-space:nowrap;"><a class="sr-link" href="report.html?id=${encodeURIComponent(r.id)}" target="_blank">미리보기</a> <a class="sr-link" href="#" onclick="srReportPdfOne('${r.id}');return false;">PDF</a>${r.status === 'sent' ? ` <a class="sr-link" href="#" style="color:#D97B1A;border-color:rgba(255,179,92,0.4);" onclick="srUnpublish('${r.id}');return false;">공개 취소</a>` : ''} <a class="sr-link" href="#" style="color:#D64545;border-color:rgba(214,69,69,0.3);" onclick="srDeleteReport('${r.id}');return false;">삭제</a></td>
       </tr>`).join('');
   } catch (e) {
     body.innerHTML = `<tr><td colspan="9" style="color:#D64545;padding:20px;text-align:center;">오류: ${srEsc(e.message)}</td></tr>`;
@@ -388,3 +388,135 @@ async function srAutoCleanup() {
 // 자동 정리는 기본 꺼둠 (용량 비용이 월 수백 원 수준이라 보관이 이득). 켜려면 SR_AUTO_PURGE = true
 const SR_AUTO_PURGE = false;
 onAuthStateChanged(auth, (u) => { if (u && SR_AUTO_PURGE) setTimeout(() => { if (window.currentAdmin) srAutoCleanup(); }, 6000); });
+
+
+/* ═══════════════════════════════════════════════════════════
+   📄 학부모 발송용 보고서 PDF
+   - report.html?id=…&pdf=1 을 숨은 창에서 그린 뒤 그림으로 떠서 A4 PDF로 저장
+   - 카드가 페이지 중간에서 잘리지 않게 카드 단위로 페이지를 나눔
+   - 여러 명은 ZIP(평촌관/산본관 폴더 구분)
+   ═══════════════════════════════════════════════════════════ */
+function srLoadScript(src, ok) {
+  if (ok()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement('script'); sc.src = src;
+    sc.onload = () => resolve(); sc.onerror = () => reject(new Error('모듈을 불러오지 못했습니다: ' + src));
+    document.head.appendChild(sc);
+  });
+}
+async function srPdfLibs() {
+  await srLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', () => !!window.html2canvas);
+  await srLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => !!window.jspdf);
+}
+const srSafeName = (x) => String(x || '').replace(/[\\/:*?"<>|]/g, '_').trim();
+
+// 학생 소속 관 (학생 정보 → 담당 선생님 순서로 판단)
+const srBranchCache = {};
+async function srBranchOfReport(r) {
+  if (r.branch) return /산본/.test(r.branch) ? '산본관' : '평촌관';
+  const sid = String(r.id || '').slice(8);
+  if (sid && srBranchCache[sid] === undefined) {
+    try { const d = await getDoc(doc(db, 'students', sid)); srBranchCache[sid] = d.exists() ? String(d.data().branch || '') : ''; }
+    catch (e) { srBranchCache[sid] = ''; }
+  }
+  const b = srBranchCache[sid] || srBranchOfTeacher(r.teacherUid, r.teacherName);
+  return /산본/.test(b) ? '산본관' : '평촌관';
+}
+
+function srPdfFileName(r, branch) {
+  const [y, m] = String(r.month || '').split('-');
+  return srSafeName(`${branch}_${r.classGroup || r.grade || ''}_${r.studentName || '학생'}_${y}년 ${parseInt(m, 10)}월 학습보고서`) + '.pdf';
+}
+
+// 보고서 하나 → PDF Blob
+async function srRenderReportPdf(r, branch) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:760px;height:2400px;border:0;visibility:hidden;';
+  const ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { window.removeEventListener('message', onMsg); reject(new Error('보고서를 불러오는 데 시간이 너무 걸립니다')); }, 30000);
+    function onMsg(ev) {
+      const d = ev.data || {};
+      if (ev.source !== frame.contentWindow || (d.type !== 'reportReady' && d.type !== 'reportError')) return;
+      clearTimeout(timer); window.removeEventListener('message', onMsg);
+      d.type === 'reportReady' ? resolve() : reject(new Error(d.msg || '보고서 오류'));
+    }
+    window.addEventListener('message', onMsg);
+  });
+  frame.src = `report.html?id=${encodeURIComponent(r.id)}&pdf=1&branch=${encodeURIComponent(branch)}`;
+  document.body.appendChild(frame);
+  try {
+    await ready;
+    const fdoc = frame.contentDocument;
+    try { await fdoc.fonts.ready; } catch (e) {}
+    await new Promise((res) => setTimeout(res, 150));
+    const wrap = fdoc.querySelector('.wrap');
+    const wrapW = wrap.offsetWidth, wrapH = wrap.scrollHeight;
+    const top0 = wrap.getBoundingClientRect().top;
+    const blocks = [...wrap.children].map((el) => { const b = el.getBoundingClientRect(); return { top: b.top - top0, bottom: b.bottom - top0 }; });
+    const canvas = await window.html2canvas(wrap, { scale: 2, backgroundColor: '#FFFFFF', logging: false, useCORS: true, windowWidth: 760, scrollX: 0, scrollY: 0 });
+    const k = canvas.width / wrapW;
+    // A4 (여백 10mm) 한 페이지에 들어가는 높이(css px)
+    const MX = 10, MY = 10, CW = 210 - MX * 2, CH = 297 - MY * 2;
+    const pageH = wrapW * CH / CW;
+    const cuts = []; let start = 0;
+    for (const b of blocks) {
+      if (b.bottom - start > pageH && b.top > start + 1) { cuts.push([start, b.top - 4]); start = b.top - 4; }
+      while (b.bottom - start > pageH) { cuts.push([start, start + pageH]); start += pageH; }   // 한 카드가 한 페이지보다 길 때
+    }
+    cuts.push([start, wrapH]);
+    const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    cuts.forEach(([a, z], i) => {
+      const h = Math.max(1, Math.round((z - a) * k));
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, h);
+      ctx.drawImage(canvas, 0, Math.round(a * k), canvas.width, h, 0, 0, canvas.width, h);
+      if (i) pdf.addPage();
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', MX, MY, CW, (z - a) * CW / wrapW);
+    });
+    return pdf.output('blob');
+  } finally { frame.remove(); }
+}
+
+function srSaveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// 한 명
+window.srReportPdfOne = async function (id) {
+  const r = srRows.find((x) => x.id === id); if (!r) return;
+  try {
+    srMsg(`${r.studentName} 보고서 PDF 만드는 중...`, 'success');
+    await srPdfLibs();
+    const branch = await srBranchOfReport(r);
+    srSaveBlob(await srRenderReportPdf(r, branch), srPdfFileName(r, branch));
+    srMsg(`✅ ${r.studentName} 보고서 PDF를 받았습니다.`, 'success');
+  } catch (e) { srMsg('PDF 오류: ' + e.message, 'error'); }
+};
+
+// 조회된 보고서 전부 → ZIP (관별 폴더)
+window.srReportPdfZip = async function () {
+  const month = document.getElementById('srMonth').value;
+  if (!srRows.length) { srMsg('먼저 현황 조회로 보고서를 불러와 주세요.', 'error'); return; }
+  if (typeof JSZip === 'undefined') { srMsg('ZIP 모듈이 없습니다. 새로고침 후 다시 시도해 주세요.', 'error'); return; }
+  const drafts = srRows.filter((r) => r.status === 'draft').length;
+  if (!confirm(`지금 목록의 보고서 ${srRows.length}명을 PDF로 받을까요?${drafts ? `\n(검수 안 된 초안 ${drafts}명도 포함됩니다)` : ''}\n\n평촌관·산본관 폴더로 나눠 ZIP 한 파일로 받습니다. 한 명에 1~2초 걸립니다.`)) return;
+  try {
+    await srPdfLibs();
+    const zip = new JSZip(); const fail = []; const cnt = { 평촌관: 0, 산본관: 0 };
+    for (let i = 0; i < srRows.length; i++) {
+      const r = srRows[i];
+      srMsg(`보고서 PDF 만드는 중... (${i + 1}/${srRows.length}) ${r.studentName || ''}`, 'success');
+      try {
+        const branch = await srBranchOfReport(r);
+        zip.file(`${branch}/${srPdfFileName(r, branch)}`, await srRenderReportPdf(r, branch));
+        cnt[branch]++;
+      } catch (e) { fail.push(`${r.studentName || r.id}: ${e.message}`); }
+    }
+    if (!cnt.평촌관 && !cnt.산본관) { srMsg('만든 PDF가 없습니다. ' + fail.join(' / '), 'error'); return; }
+    srMsg('ZIP으로 묶는 중...', 'success');
+    srSaveBlob(await zip.generateAsync({ type: 'blob' }), `학습보고서_${month}_PDF.zip`);
+    srMsg(`✅ 보고서 PDF ${cnt.평촌관 + cnt.산본관}명 (평촌관 ${cnt.평촌관} · 산본관 ${cnt.산본관})을 받았습니다.${fail.length ? ' 실패 ' + fail.length + '명: ' + fail.join(' / ') : ''}`, fail.length ? 'error' : 'success');
+  } catch (e) { srMsg('PDF 오류: ' + e.message, 'error'); }
+};

@@ -64,6 +64,8 @@
   body.embed .wrap { padding:0 0 8px; max-width:none; }
   body.embed .head { border-radius:12px; padding:16px 18px; }
   body.embed .foot { display:none; }
+  body.pdf { background:#fff; }
+  body.pdf .wrap { width:720px; max-width:none; padding:20px 16px 8px; }
   @media print { body { background:#fff; } .wrap { max-width:none; padding:0; } .card { break-inside:avoid; } .demo { display:none; } }
 </style>
 <!-- 앱 설치(PWA) -->
@@ -85,6 +87,9 @@ const $app = document.getElementById('app');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const params = new URLSearchParams(location.search);
 if (params.get('embed')) document.body.classList.add('embed');
+if (params.get('pdf')) document.body.classList.add('pdf');
+// PDF 저장(관리자 일괄 다운로드)용: 그리기가 끝나면 부모 창에 알림
+function reportSignal(type, extra) { try { window.parent.postMessage({ type, id: params.get('id') || 'demo', ...(extra || {}) }, '*'); } catch (e) {} }
 function reportHeight() { try { const h = document.documentElement.scrollHeight; window.parent.postMessage({ type: 'reportHeight', id: params.get('id') || 'demo', h }, '*'); } catch (e) {} }
 new ResizeObserver(() => reportHeight()).observe(document.body);
 
@@ -125,10 +130,13 @@ function render(rep) {
   const bars = (rows, lbFn) => rows.length ? `<div class="bars">${rows.map((r) => `
       <div class="bar"><span class="lb">${lbFn(r)}</span><div class="tr"><div class="fl ${barCls(r.pct)}" style="width:${r.pct}%"></div></div><span class="pc">${r.pct}%</span></div>`).join('')}</div>` : '<div class="list .none" style="color:var(--muted);font-size:12px;">자료가 없습니다.</div>';
   const maxW = Math.max(1, ...rep.weekly.map((w) => w.pct || 0));
+  // 관 구분 (보고서에 관이 없으면 주소의 branch, 그래도 없으면 평촌관)
+  const BR = /산본/.test(rep.branch || params.get('branch') || '') ? '산본관' : '평촌관';
+  const PHONE = BR === '산본관' ? '031-346-8899' : '031-386-8899';
 
   $app.innerHTML = `
     <div class="head">
-      <div class="brand">SONGMATH · 평촌관</div>
+      <div class="brand">SONGMATH · ${BR}</div>
       <h1>${y}년 ${parseInt(m, 10)}월 학습 보고서</h1>
       <div class="who">${esc(rep.studentName)} 학생 <span style="opacity:.6">·</span> ${esc(rep.grade)} ${rep.classGroup ? `<span class="badge" style="background:rgba(255,255,255,.12);color:#F0C040;">${esc(rep.classGroup)}</span>` : ''}</div>
       <div class="period">학습 반영 기간 ${y}.${m}.01 – ${y}.${m}.${last} · 일일테스트 ${s.tests}회 기준</div>
@@ -179,8 +187,9 @@ function render(rep) {
 
     <p class="foot">* 등급은 보고서 기간에 푼 일일테스트 정답률로 산정합니다. 1등급 90% 이상 · 2등급 80% 이상 · 3등급 70% 이상 · 4등급 50% 이상 · 5등급 50% 미만.<br>
     * 난이도는 문항별 전국 정답률을 기준으로 하(1)~최상(5)으로 나눈 학원 자체 기준입니다. 잘하는 유형은 정답률 ${CRITERIA.strongPct}% 이상, 보완할 유형은 ${CRITERIA.weakPct}% 미만입니다.<br>
-    * 송우찬수학학원 평촌관 · 문의 031-386-8899</p>`;
+    * 송우찬수학학원 ${BR} · 문의 ${PHONE}</p>`;
   setTimeout(reportHeight, 50);
+  setTimeout(() => reportSignal('reportReady'), 80);
 }
 
 if (params.get('demo')) {
@@ -200,9 +209,9 @@ if (params.get('demo')) {
       if (!user) { location.replace('login.html?next=' + encodeURIComponent(location.pathname + location.search)); return; }
       try {
         const snap = await getDoc(doc(db, 'studentReports', id));
-        if (!snap.exists()) { $app.innerHTML = '<div class="empty">보고서를 찾을 수 없습니다.</div>'; return; }
+        if (!snap.exists()) { $app.innerHTML = '<div class="empty">보고서를 찾을 수 없습니다.</div>'; reportSignal('reportError', { msg: '보고서 없음' }); return; }
         render(snap.data());
-      } catch (e) { $app.innerHTML = `<div class="empty">보고서를 열 수 없습니다.<br><small>${esc(e.message)}</small></div>`; }
+      } catch (e) { $app.innerHTML = `<div class="empty">보고서를 열 수 없습니다.<br><small>${esc(e.message)}</small></div>`; reportSignal('reportError', { msg: e.message }); }
     });
   }
 }
