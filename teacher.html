@@ -5992,7 +5992,7 @@ function nextLabel() {
 const nameHit = (sh, s) => { const nm = String(s.name || '').trim(); return nm.length >= 2 && (String(sh.fileName || '').includes(nm) || String(sh.title || '').includes(nm)); };
 function dtAutoAssign() {
   if (!dtSel.cls || !dtSheets.length) return;
-  allStudents.filter((s) => clsOf(s) === dtSel.cls).forEach((s) => {
+  dtPool().filter(dtInCls).forEach((s) => {
     const cur = sheetByKey(dtAssign[s.id]);
     const hit = dtSheets.find((sh) => nameHit(sh, s));
     const r = dtEntered[s.id];
@@ -6012,6 +6012,12 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 const clsOf = (s) => String(s.classGroup || '').trim() || NO_CLASS;
+// (2026.12.04) 저장한 시험을 다시 열 때는 「저장 당시 학생」을 그대로 보여 줌
+//   반 이름이 바뀌었거나(반 편성) 학생이 다른 반·다른 선생님으로 옮겨 가도 예전 오답 기록이 그대로 열리게 함
+let dtOpenedIds = null;     // 다시 연 시험에 오답이 저장돼 있는 학생 id (새 시험 입력 중에는 null)
+let dtOpenedExtra = [];     // 그중 지금은 내 담당 명단에 없는 학생 (저장된 이름으로 표시)
+const dtPool = () => (dtOpenedExtra.length ? allStudents.concat(dtOpenedExtra) : allStudents);
+const dtInCls = (s) => clsOf(s) === dtSel.cls || !!(dtOpenedIds && dtOpenedIds.has(s.id));
 function dtClassList() {
   const set = new Map();
   allStudents.forEach((s) => { const c = clsOf(s); set.set(c, (set.get(c) || 0) + 1); });
@@ -6038,11 +6044,13 @@ function dtRenderClassBtns() {
       <button type="button" class="dt-acc-h" onclick="dtOpenGradeSet('${g}')"><span class="ar">${open ? '▾' : '▸'}</span><b>${g}</b><small>${cls.length}개 반 · ${cls.reduce((a, [, n]) => a + n, 0)}명</small>${picked && !open ? `<span class="sel">${esc(picked[0])}</span>` : ''}</button>
       ${open ? `<div class="dt-acc-b">${cls.map(([c, n]) => `<button class="rating-btn ${dtSel.cls === c ? 'selected' : ''}" data-cls="${esc(c)}" onclick="dtPickClass(this.dataset.cls, this)">${esc(c)} <span style="opacity:.6;font-size:11px;">${n}</span></button>`).join('')}</div>` : ''}
     </div>`;
-  }).join('');
+  }).join('') + (dtOpened && dtSel.cls && !list.some(([c]) => c === dtSel.cls)
+    ? `<div style="margin-top:8px;padding:9px 12px;border-radius:10px;background:rgba(245,197,24,0.14);font-size:12.5px;line-height:1.6;">📌 저장 당시 반: <b>${esc(dtSel.cls)}</b> — 지금은 반 이름이 바뀌어 위 목록에 없습니다. 아래 표에는 <b>저장 당시 학생과 오답</b>이 그대로 나오며, 고친 뒤 저장해도 됩니다.</div>` : '');
 }
 window.dtOpenGradeSet = function (g) { dtOpenGrade = dtOpenGrade === g ? '' : g; dtRenderClassBtns(); };
 window.dtPickClass = function (c, btn) {
   dtSel.cls = c;
+  dtOpenedIds = null; dtOpenedExtra = [];
   dtRenderClassBtns();
   dtExcluded = new Set();
   dtAutoAssign();
@@ -6230,7 +6238,7 @@ async function dtParsePdf(file) {
 // ── 학생 표 ──
 function dtVisibleStudents() {
   if (!dtSel.cls) return [];
-  return allStudents.filter((s) => clsOf(s) === dtSel.cls && !dtExcluded.has(s.id));
+  return dtPool().filter((s) => dtInCls(s) && !dtExcluded.has(s.id));
 }
 window.dtExclude = function (sid) {
   dtExcluded.add(sid);
@@ -6368,7 +6376,9 @@ window.dtSaveAll = async function () {
       const old = dtSavedRes[s.id];
       if (old && old !== testId) batch.delete(doc(db, 'dailyTestResults', `${old}_${s.id}`));
     });
-    Object.entries(dtSavedRes).forEach(([sid, tid]) => { if (!visibleIds.has(sid)) batch.delete(doc(db, 'dailyTestResults', `${tid}_${sid}`)); });
+    // 화면에서 직접 뺀 학생의 기록만 지움 — 명단에서 찾을 수 없는 학생의 예전 기록은 지우지 않음
+    const poolIds = new Set(dtPool().map((s) => s.id));
+    Object.entries(dtSavedRes).forEach(([sid, tid]) => { if (!visibleIds.has(sid) && poolIds.has(sid)) batch.delete(doc(db, 'dailyTestResults', `${tid}_${sid}`)); });
     await batch.commit();
     dtSavedRes = {};
     list.forEach((s) => { dtSavedRes[s.id] = sheetOf(s.id).test.id; });
@@ -6390,6 +6400,7 @@ window.dtSaveAll = async function () {
 function dtClearState() {
   dtSheets = []; dtSessionId = ''; dtOpened = false; dtAssign = {}; dtSavedRes = {}; dtEntered = {};
   dtSel.cls = ''; dtExcluded = new Set();
+  dtOpenedIds = null; dtOpenedExtra = [];
 }
 window.dtResetAll = function () {
   dtClearState();
@@ -6480,10 +6491,14 @@ window.dtOpenTest = async function (id) {
       dtEntered[r.studentId] = { wrong: new Set(r.wrong || []), absent: !!r.absent };
       dtAssign[r.studentId] = sh.key;
       dtSavedRes[r.studentId] = sh.test.id;
+      if (!allStudents.some((s) => s.id === r.studentId) && !dtOpenedExtra.some((s) => s.id === r.studentId))
+        dtOpenedExtra.push({ id: r.studentId, name: r.studentName || '(이름 없음)', grade: r.studentGrade || '', classGroup: r.classGroup || t.classGroup || '' });
     });
   }
+  dtOpenedIds = new Set(Object.keys(dtSavedRes));
   // 저장 당시 뺐던 학생은 다시 열어도 빠진 채로
   dtExcluded = new Set(allStudents.filter((s) => clsOf(s) === dtSel.cls && !dtSavedRes[s.id]).map((s) => s.id));
+  dtRenderClassBtns();
   dtRenderSheets(); dtRenderGrid(); dtRenderTests();
   $('tab-dailytest').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
