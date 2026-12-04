@@ -88,6 +88,7 @@ window.runPromotion = async function() {
       await updateDoc(doc(db, 'students', s.id), {
         grade:      s.newGrade,
         classGroup: s.newClassGroup,
+        wcGrade:    '',   // 주간 클리어 실제 학년 표시 지움 (진급하면 학년 그대로 봄)
       });
       ok++;
     } catch(e) {

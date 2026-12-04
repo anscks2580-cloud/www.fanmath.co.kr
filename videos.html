@@ -1053,7 +1053,8 @@ onAuthStateChanged(auth, async (user) => {
       const teacherName = (sd.teacherName || '').trim();
 
       // 시청 진행률 기록용 학생 프로필
-      myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName };
+      // wcGrade: 주간 클리어를 볼 학년 — 반 편성으로 학년을 미리 올린 학생은 실제 학년(한 학년 아래)이 들어 있음. 없으면 학년 그대로
+      myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName, wcGrade: String(sd.wcGrade || grade).trim() };
       await loadMyProgress();
 
       if (Array.isArray(sd.assignedTags)) {
@@ -1130,7 +1131,7 @@ onAuthStateChanged(auth, async (user) => {
       // 주간 클리어: 일반 동영상강의 화면에서는 빼고, 주간 클리어 화면에서만 보여줌
       wcIsStaff = isAdmin || isTeacher;
       const wcAll = allVideos.filter(v => isWcTag(v.tag));
-      const myGrade = myProfile ? (myProfile.grade || '').trim() : '';
+      const myGrade = myProfile ? (myProfile.wcGrade || myProfile.grade || '').trim() : '';
       const wcMine = wcIsStaff ? wcAll : wcAll.filter(v => v.tag === WC_PREFIX + myGrade || myVideos.includes(v));
       myVideos = IS_WC ? wcMine : myVideos.filter(v => !isWcTag(v.tag));
       renderVideos();
@@ -1532,7 +1533,7 @@ function renderVideos() {
 
   if (!list.length) {
     grid.innerHTML = `<div style="text-align:center;padding:60px;color:var(--muted);">
-      ${isLoggedIn ? (q ? `"${currentSearch}"에 해당하는 강의가 없습니다.` : (IS_WC && !wcIsStaff && myProfile && !['중1','중2','중3'].includes((myProfile.grade || '').trim()) ? '주간 클리어는 중1·중2·중3 학생 대상 강의입니다.' : '등록된 강의가 없습니다.')) : ''}
+      ${isLoggedIn ? (q ? `"${currentSearch}"에 해당하는 강의가 없습니다.` : (IS_WC && !wcIsStaff && myProfile && !['중1','중2','중3'].includes((myProfile.wcGrade || myProfile.grade || '').trim()) ? '주간 클리어는 중1·중2·중3 학생 대상 강의입니다.' : '등록된 강의가 없습니다.')) : ''}
     </div>`;
     return;
   }

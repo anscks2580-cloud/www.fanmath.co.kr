@@ -2890,7 +2890,7 @@ window.loadTeacherWatchStatus = async function(force) {
     myStudents.forEach(s => {
       const tags = [...new Set((Array.isArray(s.assignedTags) ? s.assignedTags : [])
         .map(t => (t || '').trim()).filter(Boolean)
-        .concat(['중1','중2','중3'].includes((s.grade || '').trim()) ? ['주간클리어_' + s.grade.trim()] : []))];
+        .concat(['중1','중2','중3'].includes(String(s.wcGrade || s.grade || '').trim()) ? ['주간클리어_' + String(s.wcGrade || s.grade).trim()] : []))];
       tags.forEach(a => {
         if (!videosByTag.has(a)) videosByTag.set(a, twsVideosForTag(a, twsAllVideosCache));
         const vids = videosByTag.get(a);
