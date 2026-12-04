@@ -1528,7 +1528,7 @@ select option:disabled { color:#6B6489; }
     <div class="card">
       <div class="card-title">🧬 변형문제 요청하기</div>
       <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:-4px 0 12px;">
-        원본 문제(PDF 또는 사진)를 올리고 변형 방식을 고르면 원장님이 검수한 뒤 제작합니다. 완성된 문제는 HCS 문제은행에 원본과 같은 단원·유형으로 등록됩니다.
+        원본 문제(PDF 또는 사진)를 올리고 변형 방식을 고르면 원장님이 검수한 뒤 제작합니다. 시험지가 완성되면 알림이 뜨고, 이 화면에서 바로 내려받을 수 있습니다. 완성된 시험지는 아래 목록에서 전체 선생님이 함께 쓸 수 있습니다.
       </div>
       <div class="sm-up">
         <div class="sm-form">
@@ -1557,8 +1557,13 @@ select option:disabled { color:#6B6489; }
       </div>
     </div>
     <div class="card">
-      <div class="card-title">📋 내 변형문제 요청 <span style="font-size:12px;color:var(--muted);font-weight:400;">요청 → 검수 완료 → 제작 중 → HCS 등록 완료</span></div>
+      <div class="card-title">📋 내 변형문제 요청 <span style="font-size:12px;color:var(--muted);font-weight:400;">요청 → 검수 완료 → 제작 중 → 시험지 제작 완료</span></div>
       <div id="vrList"><div class="empty-state"><div class="icon">📭</div>불러오는 중...</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📚 완성된 변형 시험지 <span style="font-size:12px;color:var(--muted);font-weight:400;">전체 선생님 공유 · 필요하면 내려받아 쓰세요</span></div>
+      <div id="vrShareFilters" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+      <div id="vrShareList"><div class="empty-state"><div class="icon">📭</div>불러오는 중...</div></div>
     </div>
   </div>
 
@@ -6684,7 +6689,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
       { id: 'pastexams', label: '기출문제', desc: '시험명 › 학년 › 지역 PDF' },
       { id: 'textbooks', label: '시중교재', desc: '학교급 › 학년 › 교재 PDF' },
       { id: 'submaterials', label: '부교재 프린트', desc: '학교별 부교재 프린트 · 관 › 학년 › 학교 · 올리기 · 다운로드' },
-      { id: 'varreq', label: '변형문제 요청', desc: '원본 PDF·사진 올려 변형문제 요청 · 숫자만 변경 / 조건 변경 · 진행 상태' },
+      { id: 'varreq', label: '변형문제 요청', desc: '원본 PDF·사진 올려 변형문제 요청 · 진행 상태 · 완성된 변형 시험지 내려받기(전체 선생님 공유)' },
       { id: 'examorig', label: '기말고사 원본', desc: '2026년 2학기 기말고사 원본 시험지 · 관 › 학년 › 학교 · 올리기 · 확인' },
     ] },
     { id: 'manual',  label: '매뉴얼', icon: '📖', items: [{ id: 'manual', label: '전임강사 매뉴얼', desc: '검색 · 목차' }] },
@@ -6800,11 +6805,11 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
   <div style="width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:var(--bg-card,#fff);border:1px solid rgba(124,58,237,0.35);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(30,24,56,0.2);">
     <div style="font-size:30px;line-height:1;margin-bottom:8px;">📚</div>
     <div style="font-size:19px;font-weight:700;margin-bottom:4px;">새 자료가 올라왔어요</div>
-    <div style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;">자료실 › 기출문제에서 바로 볼 수 있습니다.</div>
+    <div id="pxNoticeSub" style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;">자료실 › 기출문제에서 바로 볼 수 있습니다.</div>
     <div id="pxNoticeBody"></div>
     <div style="display:flex;gap:8px;margin-top:18px;">
       <button class="btn btn-outline btn-sm" style="flex:1;" onclick="pxNoticeClose()">확인</button>
-      <button class="btn btn-gold btn-sm" style="flex:1;" onclick="pxNoticeGo()">기출문제 보러 가기</button>
+      <button class="btn btn-gold btn-sm" style="flex:1;" id="pxNoticeGoBtn" onclick="pxNoticeGo()">기출문제 보러 가기</button>
     </div>
   </div>
 </div>
@@ -6816,7 +6821,7 @@ const db = getFirestore(getApp());
 const auth = getAuth(getApp());
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FIRST_DAYS = 3;          // 이 컴퓨터에서 처음 볼 때는 최근 3일 치만 보여줌
-let unsub = null, curUid = null, shownMax = 0;
+let unsub = null, curUid = null, shownMax = 0, pxGoVar = false;
 const key = () => 'swc_px_notice_seen_' + curUid;
 function seenAt() {
   try { const v = localStorage.getItem(key()); if (v) return +v; } catch (e) {}
@@ -6829,11 +6834,17 @@ function when(ms) {
 }
 function show(items) {
   const body = document.getElementById('pxNoticeBody');
+  // 변형 시험지 제작 완료 알림만 있으면 「변형문제 요청」 화면으로, 아니면 기출문제로 안내
+  pxGoVar = items.length > 0 && items.every((it) => it.kind === '변형시험지');
+  const sub = document.getElementById('pxNoticeSub'), goBtn = document.getElementById('pxNoticeGoBtn');
+  if (sub) sub.textContent = pxGoVar ? '자료실 › 변형문제 요청 › 완성된 변형 시험지에서 내려받을 수 있습니다.' : (items.some((it) => it.kind === '변형시험지') ? '기출문제는 자료실 › 기출문제, 변형 시험지는 자료실 › 변형문제 요청에서 볼 수 있습니다.' : '자료실 › 기출문제에서 바로 볼 수 있습니다.');
+  if (goBtn) goBtn.textContent = pxGoVar ? '변형 시험지 보러 가기' : '기출문제 보러 가기';
   body.innerHTML = items.map((it) => {
-    const isVar = it.kind === '변형문제';
-    return `<div style="border:1px solid ${isVar ? 'rgba(245,197,24,.55)' : 'rgba(124,58,237,.3)'};border-radius:12px;padding:12px 14px;margin-bottom:8px;">
+    const isDone = it.kind === '변형시험지';
+    const isVar = it.kind === '변형문제' || isDone;
+    return `<div style="border:1px solid ${isDone ? 'rgba(46,158,91,.5)' : isVar ? 'rgba(245,197,24,.55)' : 'rgba(124,58,237,.3)'};border-radius:12px;padding:12px 14px;margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
-        <span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${isVar ? 'rgba(245,197,24,.18)' : 'rgba(124,58,237,.1)'};color:${isVar ? '#a07800' : '#6d28d9'};">${isVar ? '📝 변형문제' : '📚 기출문제'}</span>
+        <span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${isDone ? 'rgba(46,158,91,.14)' : isVar ? 'rgba(245,197,24,.18)' : 'rgba(124,58,237,.1)'};color:${isDone ? '#1f7a44' : isVar ? '#a07800' : '#6d28d9'};">${isDone ? '🧬 변형 시험지 제작 완료' : isVar ? '📝 변형문제' : '📚 기출문제'}</span>
         <span style="font-size:12px;color:var(--muted,#888);">${esc(when(it.at))}</span>
       </div>
       <div style="font-weight:700;font-size:15px;">${esc(it.exam || '')}</div>
@@ -6846,7 +6857,7 @@ function markSeen() { if (curUid && shownMax) { try { localStorage.setItem(key()
 window.pxNoticeClose = () => { document.getElementById('pxNoticeModal').style.display = 'none'; markSeen(); };
 window.pxNoticeGo = () => {
   window.pxNoticeClose();
-  if (typeof window.calGoTab === 'function') window.calGoTab('pastexams', 'initPastExamsTab');
+  if (typeof window.calGoTab === 'function') { if (pxGoVar) window.calGoTab('varreq', 'vrInit'); else window.calGoTab('pastexams', 'initPastExamsTab'); }
 };
 onAuthStateChanged(auth, async (user) => {
   if (unsub) { unsub(); unsub = null; }
@@ -6894,8 +6905,13 @@ const app = getApp(), auth = getAuth(app), db = getFirestore(app), storage = get
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function note(id, msg, type) { const el = $(id); if (!el) return; el.textContent = msg; el.className = `alert ${type}`; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 6000); }
-const VR_STEPS = ['요청', '검수 완료', '제작 중', 'HCS 등록 완료'];
-const VR_COLOR = { '요청': '#8A84A3', '검수 완료': '#2F7FD6', '제작 중': '#D97B1A', 'HCS 등록 완료': '#2E9E5B', '반려': '#D64545' };
+const VR_DONE = '시험지 제작 완료';
+const VR_STEPS = ['요청', '검수 완료', '제작 중', VR_DONE];
+const VR_COLOR = { '요청': '#8A84A3', '검수 완료': '#2F7FD6', '제작 중': '#D97B1A', [VR_DONE]: '#2E9E5B', '반려': '#D64545' };
+// 예전 마지막 단계 「HCS 등록 완료」로 저장된 요청은 「시험지 제작 완료」와 같게 봄
+const vrSt = (r) => (r.status === 'HCS 등록 완료' ? VR_DONE : (r.status || '요청'));
+const vrDoneLinks = (r) => (r.doneFiles || []).map((f) => `<a href="#" class="btn btn-gold btn-sm" style="margin:0 6px 6px 0;" onclick="vrOpen('${esc(f.path)}');return false;">⬇ ${esc(f.name)}</a>`).join('');
+let vrShareRows = [], vrShareBranch = 'all';
 const SUBJ = { '공수1': '공통수학1', '공수2': '공통수학2', '확통': '확률과 통계' };
 let me = null, vrPicked = [], vrBusy = false, vrRows = [];
 const meReady = new Promise((resolve) => {
@@ -6965,9 +6981,10 @@ async function vrLoad() {
     vrRows = []; snap.forEach((d) => vrRows.push({ id: d.id, ...d.data() }));
     vrRows.sort((a, b) => String(b.createdAtStr || '').localeCompare(String(a.createdAtStr || '')));
   } catch (e) { el.innerHTML = `<div class="empty-state">불러오기 오류: ${esc(e.message)}</div>`; return; }
+  vrLoadShare();
   if (!vrRows.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📭</div>아직 요청한 변형문제가 없습니다.</div>'; return; }
   el.innerHTML = vrRows.map((r) => {
-    const st = r.status || '요청';
+    const st = vrSt(r);
     const idx = VR_STEPS.indexOf(st);
     const bar = st === '반려' ? `<span style="color:#D64545;font-weight:800;">반려</span>` :
       VR_STEPS.map((s, i) => `<span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;${i <= idx ? `background:${VR_COLOR[s]};color:#fff;` : 'background:rgba(30,24,56,0.05);color:var(--muted);'}">${s}</span>`).join('<span style="color:var(--muted);">›</span>');
@@ -6979,11 +6996,35 @@ async function vrLoad() {
           <div style="font-size:12.5px;margin-top:4px;">${(r.files || []).map((f) => `<a href="#" onclick="vrOpen('${esc(f.path)}');return false;" style="margin-right:10px;">📄 ${esc(f.name)}</a>`).join('')}</div>
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:8px;">${bar}</div>
           ${r.reviewNote ? `<div style="font-size:12.5px;margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(245,197,24,0.12);">💬 ${esc(r.reviewNote)}</div>` : ''}
-          ${st === 'HCS 등록 완료' && r.hcsCount ? `<div style="font-size:12.5px;margin-top:6px;color:#2E9E5B;font-weight:700;">HCS에 ${r.hcsCount}문제 등록됨 — HCS에서 「변형요청」 교재로 찾을 수 있어요</div>` : ''}
+          ${st === VR_DONE ? `<div style="margin-top:8px;"><div style="font-size:12.5px;color:#2E9E5B;font-weight:700;margin-bottom:6px;">✅ 완성된 시험지${(r.doneFiles || []).length ? '' : ' — 파일 준비 중'}</div>${vrDoneLinks(r)}</div>` : ''}
         </div>
         ${st === '요청' ? `<button class="btn btn-danger btn-sm" onclick="vrCancel('${r.id}')">요청 취소</button>` : ''}
       </div></div>`;
   }).join('');
+}
+// ── 완성된 변형 시험지: 전체 선생님 공유 목록 (평촌관 · 산본관 구분) ──
+async function vrLoadShare() {
+  const el = $('vrShareList'); if (!el) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'variantRequests'), where('status', 'in', [VR_DONE, 'HCS 등록 완료'])));
+    vrShareRows = []; snap.forEach((d) => { const x = { id: d.id, ...d.data() }; if ((x.doneFiles || []).length) vrShareRows.push(x); });
+    vrShareRows.sort((a, b) => String(b.doneAtStr || b.updatedAtStr || '').localeCompare(String(a.doneAtStr || a.updatedAtStr || '')));
+  } catch (e) { el.innerHTML = `<div class="empty-state">불러오기 오류: ${esc(e.message)}</div>`; return; }
+  vrRenderShare();
+}
+window.vrShareSet = (b) => { vrShareBranch = b; vrRenderShare(); };
+function vrRenderShare() {
+  const el = $('vrShareList'), fl = $('vrShareFilters'); if (!el) return;
+  const n = (b) => vrShareRows.filter((r) => b === 'all' || r.branch === b).length;
+  if (fl) fl.innerHTML = [['all', '전체', ''], ['평촌관', '평촌관', '#5B3FA6'], ['산본관', '산본관', '#B8860B']].map(([v, l, c]) =>
+    `<button type="button" class="btn btn-sm ${vrShareBranch === v ? 'btn-gold' : 'btn-outline'}" style="${vrShareBranch !== v && c ? `color:${c};` : ''}" onclick="vrShareSet('${v}')">${l} ${n(v)}</button>`).join('');
+  const list = vrShareRows.filter((r) => vrShareBranch === 'all' || r.branch === vrShareBranch);
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📭</div>아직 완성된 변형 시험지가 없습니다.</div>'; return; }
+  el.innerHTML = list.map((r) => `<div class="history-item" style="padding:12px 16px;border-bottom:1px solid rgba(30,24,56,0.06);">
+      <div style="font-weight:700;"><span style="color:${r.branch === '산본관' ? '#B8860B' : '#5B3FA6'};">[${esc(r.branch)}]</span> ${esc(SUBJ[r.subject] || r.subject)} · ${r.mode === '조건' ? '조건 변경' : '숫자만 변경'} · 원본당 ${esc(r.count)}개 <small style="color:var(--muted);font-weight:400;">${esc(r.teacherName)} 선생님 요청 · 완성 ${esc(String(r.doneAtStr || r.updatedAtStr || '').slice(0, 10))}</small></div>
+      ${r.memo ? `<div style="font-size:12.5px;color:var(--muted);margin-top:3px;">${esc(r.memo)}</div>` : ''}
+      <div style="margin-top:8px;">${vrDoneLinks(r)}</div>
+    </div>`).join('');
 }
 window.vrOpen = async (path) => { try { window.open(await getDownloadURL(ref(storage, path)), '_blank'); } catch (e) { alert('파일을 열 수 없습니다: ' + e.message); } };
 window.vrCancel = async function (id) {

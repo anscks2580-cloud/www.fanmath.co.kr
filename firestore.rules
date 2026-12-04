@@ -652,9 +652,10 @@ service cloud.firestore {
     }
 
     // ── variantRequests/{요청번호}: 선생님 변형문제 요청 (2026.11.21) — teacher.html 「변형문제 요청」 → 원장 검수 → 제작 → HCS 등록
-    // 선생님: 본인 요청만 보고 만들기(상태 '요청'으로만), 아직 '요청' 상태일 때만 취소(삭제). 관리자: 전부 보고 진행 상태 변경
+    // 선생님: 만들기는 본인 것만(상태 '요청'으로만), 아직 '요청' 상태일 때만 취소(삭제). 관리자: 전부 보고 진행 상태 변경
+    // (2026.12.04) 완성된 변형 시험지를 전체 선생님이 함께 쓰도록 선생님은 모든 요청을 읽을 수 있음
     match /variantRequests/{docId} {
-      allow read: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow read: if isAdmin() || isTeacher();
       allow create: if isTeacher() && request.resource.data.teacherUid == request.auth.uid
         && request.resource.data.status == '요청';
       allow update: if isAdmin();

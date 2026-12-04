@@ -215,7 +215,8 @@ window.closeConsultRecord = function() {
 
 // ══════ 상담 결과 이미지 (카카오톡 전달용) ══════
 // 학부모(·학생) 설문 결과만 세로형 PNG 한 장으로 만들어 관리부에서 학부모님께 전달
-// 개인정보(학교·학년·연락처·성적 등 상담신청서 인적사항)와 내부용 정보(방문 경로·진행 상태·문항별 응답)는 넣지 않습니다.
+// (2026.12.04) 상담신청서에 기입한 기본 정보(학교·학년·연락처·진도·시험 점수 등)를 맨 위에 모두 넣습니다.
+// 내부용 정보(방문 경로·진행 상태·문항별 응답)는 넣지 않습니다.
 const CI = { blob: null, name: '', visit: null };
 function ciLoadLib() {
   if (window.html2canvas) return Promise.resolve();
@@ -304,6 +305,7 @@ function ciCardHtml(d, prof, CF) {
       <div class="dt">학습 성향 설문 결과${date ? ' · ' + date : ''}</div>
     </div>
     <div class="b">
+      ${rows.length ? `<div class="sec"><div class="st"><i></i>학생 기본 정보</div><div class="info">${rows.map((r) => `<div class="${r[2] || ''}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div></div>` : ''}
       ${surveys || '<div class="sec"><div class="st"><i></i>학습 성향 설문 결과</div><p class="none">아직 진행한 설문이 없습니다.</p></div>'}
       <p class="ft">설문 결과는 응답하신 실제 학습 행동을 바탕으로 정리한 <b>상담 참고 자료</b>이며 심리검사가 아닙니다.<br>송우찬수학학원 ${e(d.branch || '평촌관')} · ${String(d.branch || '').includes('산본') ? '031-346-8899' : '031-386-8899'}</p>
     </div>
