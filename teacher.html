@@ -6695,36 +6695,43 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
 <!-- ══════════ 사이드바 메뉴 — 숨긴 기존 탭 버튼(#tnavLegacy)을 눌러 전환하므로 switchTab·초기화 함수는 그대로 ══════════ -->
 <script type="module">
 (function () {
+  // (2026.12.05) 메뉴 간소화 — 관리자 페이지처럼 그룹 하나 = 사이드바 한 줄, 열면 화면 위쪽 탭으로 나눠 보기
+  //   tab: 위쪽 탭에 보이는 이름 (없으면 label)
   const GROUPS = [
-    { id: 'home',    label: '홈',     icon: '📅', items: [{ id: 'calendar', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' }, { id: 'msgalert', label: '미등원 · 지각 알림', desc: '오늘 내 반 학생 · 학부모·학생에게 바로 알림' }] },
-    { id: 'reports', label: '보고서', icon: '📝', items: [
+    { id: 'home',    label: '오늘',      icon: '📅', items: [
+      { id: 'calendar', tab: '일정 · 할 일', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' },
+      { id: 'msgalert', tab: '미등원 · 지각 알림', label: '미등원 · 지각 알림', desc: '오늘 내 반 학생 · 학부모·학생에게 바로 알림' },
+    ] },
+    { id: 'class',   label: '수업 기록', icon: '✏️', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },
       // { id: 'sheets',   label: 'HCS 시험지 현황', desc: '오늘 수업 학생 · 답안 제출 · 점수 · 틀린 문제 · 오답 시험지' },   // HCS 공지 전 — 숨김
-      { id: 'weekly',   label: '주간성취도', desc: '중등부 · 금요일까지', middleOnly: true },
-      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 시험지 등록 · 오답 입력', middleOnly: true },
-      { id: 'reportreview', label: '보고서 검수', desc: '월간 학습보고서 의견 확인 · 확정', middleOnly: true },
-      { id: 'parentcomments', label: '학부모 댓글', desc: '주간성취도·보고서에 달린 학부모 댓글 · 답글' },
-      { id: 'monthly',  label: '월말보고서', desc: '다음 달 3일까지' },
-      { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },
-      { id: 'examscore', label: '시험 점수 입력', desc: '2026년 2학기 기말고사 · 담당 학생 점수 · 입력/미입력 구분' },
       { id: 'progress', label: '반별 진도',  desc: '지난주 진도 · 금요일까지' },
       { id: 'clinic',   label: '토요클리닉', desc: '토요 클리닉 보고' },
+      { id: 'examscore', tab: '시험 점수', label: '시험 점수 입력', desc: '2026년 2학기 기말고사 · 담당 학생 점수 · 입력/미입력 구분' },
     ] },
-    { id: 'video',   label: '영상',   icon: '🎬', items: [
+    { id: 'reports', label: '보고서',    icon: '📝', items: [
+      { id: 'weekly',   label: '주간성취도', desc: '중등부 · 금요일까지', middleOnly: true },
+      { id: 'monthly',  label: '월말보고서', desc: '다음 달 3일까지' },
+      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 시험지 등록 · 오답 입력', middleOnly: true },
+      { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },
+      { id: 'reportreview', label: '보고서 검수', desc: '월간 학습보고서 의견 확인 · 확정', middleOnly: true },
+      { id: 'parentcomments', label: '학부모 댓글', desc: '주간성취도·보고서에 달린 학부모 댓글 · 답글' },
+    ] },
+    { id: 'video',   label: '영상',      icon: '🎬', items: [
       { id: 'videos',      label: '강의 목록',        desc: '학원 강의 영상' },
       { id: 'weeklyclear', label: '주간 클리어',      desc: 'Weekly Clear · 중1·중2·중3 강의 · 영상 코드 · PDF 내려받기' },
-      { id: 'myroom',      label: '보충강의실 업로드', desc: '내 비메오 폴더에 직접 업로드' },
-      { id: 'watchstatus', label: '학생 시청현황',    desc: '담당 학생 시청 기록' },
+      { id: 'watchstatus', tab: '시청현황', label: '학생 시청현황',    desc: '담당 학생 시청 기록' },
+      { id: 'myroom',      tab: '보충강의실 업로드', label: '보충강의실 업로드', desc: '내 비메오 폴더에 직접 업로드' },
     ] },
-    { id: 'library', label: '자료실', icon: '📚', items: [
-      { id: 'meetingdocs', label: '회의 자료', desc: '관리자가 올린 회의 PDF (미리보기)' },
+    { id: 'library', label: '자료실',    icon: '📚', items: [
       { id: 'pastexams', label: '기출문제', desc: '시험명 › 학년 › 지역 PDF' },
       { id: 'textbooks', label: '시중교재', desc: '학교급 › 학년 › 교재 PDF' },
       { id: 'submaterials', label: '부교재 프린트', desc: '학교별 부교재 프린트 · 관 › 학년 › 학교 · 올리기 · 다운로드' },
-      { id: 'varreq', label: '변형문제 요청', desc: '원본 PDF·사진 올려 변형문제 요청 · 진행 상태 · 완성된 변형 시험지 내려받기(전체 선생님 공유)' },
       { id: 'examorig', label: '기말고사 원본', desc: '2026년 2학기 기말고사 원본 시험지 · 관 › 학년 › 학교 · 올리기 · 확인' },
+      { id: 'varreq', label: '변형문제 요청', desc: '원본 PDF·사진 올려 변형문제 요청 · 진행 상태 · 완성된 변형 시험지 내려받기(전체 선생님 공유)' },
+      { id: 'meetingdocs', label: '회의 자료', desc: '관리자가 올린 회의 PDF (미리보기)' },
     ] },
-    { id: 'manual',  label: '매뉴얼', icon: '📖', items: [{ id: 'manual', label: '전임강사 매뉴얼', desc: '검색 · 목차' }] },
+    { id: 'manual',  label: '매뉴얼',    icon: '📖', items: [{ id: 'manual', label: '전임강사 매뉴얼', desc: '검색 · 목차' }] },
   ];
   const $ = (id) => document.getElementById(id);
   const legacy = $('tnavLegacy'), groupsEl = $('tnavGroups');
@@ -6753,35 +6760,44 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
     GROUPS.forEach((g) => {
       const items = g.items.filter(visible);
       if (!items.length) return;
-      const single = items.length === 1 && g.items.length === 1;
+      // 그룹마다 사이드바 한 줄 (누르면 그 그룹 첫 화면, 안쪽은 위쪽 탭으로)
+      const on = groupOf[current] === g;
       const wrap = document.createElement('div');
-      wrap.className = 'ad-group open' + (single ? ' single' : '') + (groupOf[current] === g ? ' has-active' : '');
+      wrap.className = 'ad-group single' + (on ? ' has-active' : '');
       const head = document.createElement('button');
-      head.type = 'button'; head.className = 'ad-group-btn';
+      head.type = 'button'; head.className = 'ad-group-btn' + (on ? ' active-single' : '');
       head.innerHTML = '<span class="ic">' + g.icon + '</span><span class="lb">' + esc(g.label) + '</span>';
-      if (single) head.addEventListener('click', () => open(items[0].id));
-      if (single && items[0].id === current) head.classList.add('active-single');
+      head.addEventListener('click', () => open(on ? current : items[0].id));
+      head.style.color = on ? 'var(--gold)' : '';
       wrap.appendChild(head);
-      if (!single) {
-        const list = document.createElement('div'); list.className = 'ad-items';
-        items.forEach((m) => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'ad-item' + (m.id === current ? ' active' : ''); b.dataset.menu = m.id;
-          b.innerHTML = '<span>' + esc(m.label) + '</span>';
-          b.addEventListener('click', () => open(m.id));
-          list.appendChild(b);
-        });
-        wrap.appendChild(list);
-      }
       groupsEl.appendChild(wrap);
     });
-    groupsEl.querySelectorAll('.ad-group.single .ad-group-btn').forEach((b) => b.style.color = b.classList.contains('active-single') ? 'var(--gold)' : '');
     const m = itemById[current], g = groupOf[current];
-    const title = $('tnavTitle'); if (title) title.textContent = m ? (g.items.length > 1 ? g.label + ' › ' + m.label : m.label) : '';
+    const sibs = g ? g.items.filter(visible) : [];
+    const title = $('tnavTitle'); if (title) title.textContent = m ? (sibs.length > 1 ? g.label + ' › ' + (m.tab || m.label) : m.label) : '';
     const crumb = $('tnavCrumb');
     if (crumb) crumb.innerHTML = !m || current === 'calendar' ? '' :
-      '<b>' + esc(g.label) + '</b><span class="sep">›</span><span class="now">' + esc(m.label) + '</span>' + (m.desc ? '<span class="desc">· ' + esc(m.desc) + '</span>' : '');
+      '<b>' + esc(g.label) + '</b><span class="sep">›</span><span class="now">' + esc(m.tab || m.label) + '</span>' + (m.desc ? '<span class="desc">· ' + esc(m.desc) + '</span>' : '');
     document.title = (m && current !== 'calendar' ? m.label + ' | ' : '') + '선생님 포털 | 송우찬수학학원';
+    renderSubtabs(m, sibs);
+  }
+
+  // 위쪽 탭 줄 — 열린 화면 바로 위에 붙음 (한 번에 한 화면만)
+  function renderSubtabs(m, sibs) {
+    let bar = $('tnavSubtabs');
+    const panel = m ? $('tab-' + m.id) : null;
+    if (!m || sibs.length < 2 || !panel) { if (bar) bar.style.display = 'none'; return; }
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'tnavSubtabs';
+      bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:0 0 16px;padding:4px;border-radius:12px;background:rgba(30,24,56,0.05);position:sticky;top:0;z-index:20;';
+    }
+    panel.parentNode.insertBefore(bar, panel);
+    bar.style.display = 'flex';
+    bar.innerHTML = sibs.map((x) => {
+      const on = x.id === m.id;
+      return '<button type="button" data-sub="' + x.id + '" style="flex:0 0 auto;padding:8px 14px;border-radius:9px;border:none;cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:' + (on ? 800 : 600) + ';background:' + (on ? 'var(--bg-card, #fff)' : 'transparent') + ';color:' + (on ? 'var(--purple, #5B3FA6)' : 'var(--muted, #888)') + ';box-shadow:' + (on ? '0 1px 4px rgba(30,24,56,0.12)' : 'none') + ';">' + esc(x.tab || x.label) + '</button>';
+    }).join('');
+    bar.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => open(b.dataset.sub)));
   }
 
   function open(id) {
