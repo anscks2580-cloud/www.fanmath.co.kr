@@ -6855,11 +6855,12 @@ function show(items) {
   if (sub) sub.textContent = pxGoVar ? '자료실 › 변형문제 요청 › 완성된 변형 시험지에서 내려받을 수 있습니다.' : (items.some((it) => it.kind === '변형시험지') ? '기출문제는 자료실 › 기출문제, 변형 시험지는 자료실 › 변형문제 요청에서 볼 수 있습니다.' : '자료실 › 기출문제에서 바로 볼 수 있습니다.');
   if (goBtn) goBtn.textContent = pxGoVar ? '변형 시험지 보러 가기' : '기출문제 보러 가기';
   body.innerHTML = items.map((it) => {
-    const isDone = it.kind === '변형시험지';
+    const isOrig = it.kind === '원본작업완료';
+    const isDone = it.kind === '변형시험지' || isOrig;
     const isVar = it.kind === '변형문제' || isDone;
     return `<div style="border:1px solid ${isDone ? 'rgba(46,158,91,.5)' : isVar ? 'rgba(245,197,24,.55)' : 'rgba(124,58,237,.3)'};border-radius:12px;padding:12px 14px;margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
-        <span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${isDone ? 'rgba(46,158,91,.14)' : isVar ? 'rgba(245,197,24,.18)' : 'rgba(124,58,237,.1)'};color:${isDone ? '#1f7a44' : isVar ? '#a07800' : '#6d28d9'};">${isDone ? '🧬 변형 시험지 제작 완료' : isVar ? '📝 변형문제' : '📚 기출문제'}</span>
+        <span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${isDone ? 'rgba(46,158,91,.14)' : isVar ? 'rgba(245,197,24,.18)' : 'rgba(124,58,237,.1)'};color:${isDone ? '#1f7a44' : isVar ? '#a07800' : '#6d28d9'};">${isOrig ? '✅ 기말고사 원본 작업 완료' : isDone ? '🧬 변형 시험지 제작 완료' : isVar ? '📝 변형문제' : '📚 기출문제'}</span>
         <span style="font-size:12px;color:var(--muted,#888);">${esc(when(it.at))}</span>
       </div>
       <div style="font-weight:700;font-size:15px;">${esc(it.exam || '')}</div>
@@ -7675,7 +7676,7 @@ function eoRenderList() {
         return `<div class="sm-row">
           <span class="sm-ic">${smIsImg(it) ? '🖼' : '📄'}</span>
           <div class="sm-info">
-            <div class="sm-t">${esc(it.fileName || it.title)}${t > dayAgo ? '<span class="mt-new">NEW</span>' : ''}</div>
+            <div class="sm-t">${esc(it.fileName || it.title)}${it.workDone ? '<span style="margin-left:6px;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:rgba(46,158,91,.14);color:#1f7a44;">✅ 작업 완료</span>' : (t > dayAgo ? '<span class="mt-new">NEW</span>' : '')}</div>
             <div class="sm-m">${esc(it.uploaderName || '')} 선생님${d ? ` · ${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` : ''}${it.size ? ' · ' + smSize(it.size) : ''}</div>
           </div>
           <div class="sm-acts">
