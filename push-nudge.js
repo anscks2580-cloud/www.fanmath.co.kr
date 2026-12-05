@@ -33,8 +33,7 @@
       + '<div style="font-size:19px;font-weight:800;margin:12px 0 8px;word-break:keep-all;">' + (denied ? '휴대폰에서 알림이 막혀 있어요' : '알림을 켜 주세요') + '</div>'
       + '<div style="font-size:14px;line-height:1.6;color:#4A4560;word-break:keep-all;">' + cur.what + '</div>'
       + (denied ? '<div style="text-align:left;font-size:13.5px;line-height:1.8;background:#F5F2FB;border-radius:12px;padding:12px 14px;margin-top:14px;">' + how + '</div>' : '')
-      + '<button type="button" data-a="on" style="display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#5B3FA6;color:#fff;font-size:16px;font-weight:800;">' + (busy ? '확인 중…' : denied ? (isIOS ? '설정 열기' : '켰어요 · 다시 확인') : '알림 켜기') + '</button>'
-      + (denied && isIOS ? '<button type="button" data-a="re" style="display:block;width:100%;margin-top:8px;padding:11px;border:1px solid #D5D0E0;border-radius:12px;background:#fff;color:#1E1838;font-size:14px;font-weight:700;">켰어요 · 다시 확인</button>' : '')
+      + '<button type="button" data-a="on" style="display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#5B3FA6;color:#fff;font-size:16px;font-weight:800;">' + (busy ? '확인 중…' : denied ? '켰어요 · 다시 확인' : '알림 켜기') + '</button>'
       + (cur.force ? '<div style="font-size:12px;color:#8A8599;margin-top:12px;word-break:keep-all;">선생님 · 관리부는 알림을 켜야 앱을 쓸 수 있어요.</div>'
                    : '<button type="button" data-a="later" style="display:block;width:100%;margin-top:6px;padding:10px;border:0;background:transparent;color:#8A8599;font-size:13.5px;">나중에</button>')
       + '</div>';
@@ -50,10 +49,7 @@
     if (!cur || busy) return;
     if (a === 'later') { close(); return; }
     if (a === 're') { await recheck(); return; }
-    if (cur.state() === 'denied') {
-      if (isIOS) { try { location.href = 'app-settings:'; } catch (e) {} return; }   // 돌아오면 자동으로 다시 확인
-      await recheck(); return;
-    }
+    if (cur.state() === 'denied') { await recheck(); return; }   // 설정에서 켜고 돌아오면 자동으로도 다시 확인
     busy = true; draw();
     try { await cur.enable(); } catch (e) {}
     busy = false; draw();
