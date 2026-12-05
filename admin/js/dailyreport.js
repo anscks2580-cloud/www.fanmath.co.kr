@@ -31,9 +31,14 @@ window.initDailyReportTab = function() {
     document.getElementById('dr-branch').addEventListener('change', () => drFillConsult(false));
     document.getElementById('dr-date').addEventListener('change', () => drFillConsult(false));
     document.getElementById('dr-consult').addEventListener('input', () => { drConsultAuto = null; });
+    // 비고(신규/퇴원): 그날 새로 등록 · 퇴원한 학생
+    document.getElementById('dr-branch').addEventListener('change', () => drFillNote(false));
+    document.getElementById('dr-date').addEventListener('change', () => drFillNote(false));
+    document.getElementById('dr-note').addEventListener('input', () => { drNoteAuto = null; });
   }
   drFillAbsent(false);
   drFillConsult(false);
+  drFillNote(false);
   drFillHomework();
   // 이미 적어 둔 수업반이 있으면(불러오기 등) 그대로 두고 체크만 맞춤, 비어 있으면 자동 선택
   const apply = () => {
@@ -585,4 +590,58 @@ window.drFillConsult = async function (force) {
   if (force && cur && !canAuto && cur !== text && !confirm('상담 및 테스트 칸에 직접 적은 내용이 있습니다.\n그날 들어온 상담 신청으로 바꿀까요?')) return;
   if (force || canAuto) { ta.value = text; drConsultAuto = text; }
   if (info) info.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">상담 신청 기준 ${list.length}건 (${branch} · 방문 신청서)</div>`;
+};
+
+
+// ══════════════════════════════════════════
+// 비고(신규/퇴원) 자동 입력 (2026.12.05)
+//  - 신규: 그 날짜에 학생 명단에 올라간 학생 (가입 승인 · 직접 등록 — students.createdAt, 한국 시간 기준)
+//  - 퇴원: 그 날짜로 퇴원 처리한 학생 (퇴원일 leaveDate)
+//    예) 신규 - 박한빛(고1 · 김영진T)
+//        퇴원 - 이영희(중2 · 신민훈T)
+//  - 손으로 고친 뒤에는 「🔄 학생 명단에서 불러오기」 버튼으로만 덮어씀
+// ══════════════════════════════════════════
+let drNoteAuto = '';
+function drKstDate(v) {
+  const d = v && v.toDate ? v.toDate() : (v ? new Date(v) : null);
+  if (!d || isNaN(d)) return '';
+  return new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+}
+function drNoteBox() {
+  const ta = document.getElementById('dr-note');
+  if (!ta) return null;
+  const lbl = ta.parentElement.querySelector('label');
+  if (lbl && !document.getElementById('drNoteBtn')) {
+    lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'drNoteBtn';
+    b.textContent = '🔄 학생 명단에서 불러오기';
+    b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
+    b.onclick = () => drFillNote(true);
+    lbl.appendChild(b);
+  }
+  let el = document.getElementById('drNoteInfo');
+  if (!el) { el = document.createElement('div'); el.id = 'drNoteInfo'; ta.insertAdjacentElement('afterend', el); }
+  return el;
+}
+window.drFillNote = async function (force) {
+  const ta = document.getElementById('dr-note');
+  const branch = document.getElementById('dr-branch')?.value;
+  const date = document.getElementById('dr-date')?.value;
+  const info = drNoteBox();
+  if (!ta || !branch || !date) return;
+  if ((typeof studentsCache === 'undefined' || !studentsCache.length) && typeof loadStudents === 'function') { try { await loadStudents(); } catch (e) {} }
+  const act = (typeof studentsCache !== 'undefined' ? studentsCache : []);
+  const wd = (typeof withdrawnCache !== 'undefined' ? withdrawnCache : []);
+  const tl = (n) => { const t = String(n || '').trim(); return t ? (/[Tt]$/.test(t) ? t.replace(/t$/, 'T') : t + 'T') : '담당 미지정'; };
+  const desc = (s) => `${s.name || ''}(${[s.grade, tl(s.teacherName)].filter(Boolean).join(' · ')})`;
+  const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+  const fresh = act.concat(wd).filter((s) => s.branch === branch && drKstDate(s.createdAt) === date).sort(byName);
+  const left = wd.filter((s) => s.branch === branch && String(s.leaveDate || '').slice(0, 10) === date).sort(byName);
+  const text = [...fresh.map((s) => '신규 - ' + desc(s)), ...left.map((s) => '퇴원 - ' + desc(s))].join('\n');
+  const cur = ta.value.trim();
+  const canAuto = !cur || cur === '-' || (drNoteAuto !== null && cur === String(drNoteAuto).trim());
+  if (force && cur && !canAuto && cur !== text && !confirm('비고(신규/퇴원) 칸에 직접 적은 내용이 있습니다.\n학생 명단 기준으로 바꿀까요?')) return;
+  if (force || canAuto) { ta.value = text; drNoteAuto = text; }
+  if (info) info.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">학생 명단 기준 신규 ${fresh.length}명 · 퇴원 ${left.length}명 (${branch})</div>`;
 };

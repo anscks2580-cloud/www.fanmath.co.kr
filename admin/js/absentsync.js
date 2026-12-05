@@ -58,6 +58,18 @@ window.absentBuild = async function (branch, dateStr) {
       Object.entries((attReasons || {})[dateStr] || {}).forEach(([k, v]) => { if (String(v || '').trim()) reasons[k] = v; });
     }
   } catch (e) {}
+  // (2026.12.05) 등원 기록(앱 코드 · 얼굴 · 수동 — attendance)도 근거로 씀
+  //   그날 이 관에 등원 기록이 하나라도 있으면(=등원 체크를 쓴 날), 수업 요일인데 등원 기록이 없는 학생은 결석(등원 기록 없음)
+  //   · 출결 체크에서 직접 출석으로 바꾼 학생 · 과외 학생은 제외 · 아직 안 온 미래 날짜는 판단 안 함
+  const checkedIn = new Set();
+  let useCheckin = false;
+  try {
+    const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    if (dateStr <= kst) {
+      const as = await getDocs(query(collection(db, 'attendance'), where('date', '==', dateStr)));
+      as.forEach((d) => { const r = d.data() || {}; if (r.uid) checkedIn.add(r.uid); if (r.branch === branch) useCheckin = true; });
+    }
+  } catch (e) { console.warn('등원 기록 불러오기 실패', e); }
   const absMap = typeof absMapFor === 'function' ? absMapFor(dateStr) : {};
   const out = [];
   (studentsCache || []).forEach((s) => {
@@ -66,13 +78,14 @@ window.absentBuild = async function (branch, dateStr) {
     const st = status[s.id];
     const scheduled = (s.days || []).includes(dayName);
     if (!scheduled && !abs) return;
-    const isAbsent = abs ? st !== 'none' : st === 'absent';
+    const noCheckin = !abs && !st && useCheckin && scheduled && !checkedIn.has(s.id) && !/과외/.test(String(s.classGroup || ''));
+    const isAbsent = abs ? st !== 'none' : (st === 'absent' || noCheckin);
     if (!isAbsent) return;
     out.push({
       sid: s.id, name: s.name || '', grade: s.grade || '', cls: s.classGroup || '',
       teacher: absTeacherLabel(s.teacherName),
       reason: String(reasons[s.id] || '').trim(),   // 사유는 관리부가 출결 체크에서 입력한 것만
-      abs, warn: absNeedsCheck(abs),
+      abs, warn: absNeedsCheck(abs), noCheckin,
     });
   });
   out.sort((a, b) => a.teacher.localeCompare(b.teacher, 'ko') || a.cls.localeCompare(b.cls, 'ko') || a.name.localeCompare(b.name, 'ko'));
@@ -84,7 +97,7 @@ window.absentText = function (items) {
   const groups = {};
   items.forEach((it) => { (groups[it.teacher] = groups[it.teacher] || []).push(it); });
   return Object.keys(groups).sort((a, b) => (a === '담당 미지정') - (b === '담당 미지정') || a.localeCompare(b, 'ko'))
-    .map((t) => [t, ...groups[t].map((it) => `${it.name} - ${it.reason || '사유 미입력'}`)].join('\n'))
+    .map((t) => [t, ...groups[t].map((it) => `${it.name} - ${it.reason || (it.noCheckin ? '미등원(등원 기록 없음)' : '사유 미입력')}`)].join('\n'))
     .join('\n');
 };
 
