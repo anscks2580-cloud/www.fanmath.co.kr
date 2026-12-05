@@ -374,6 +374,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // staffTokens: 선생님·관리부·조교 앱 알림 주소 (2026.12.05) — 정식 앱에서 알림을 허용하면 app-mark.js 가 저장,
+    //   서버 함수(staffNotify.js)가 읽어서 학부모 댓글 · 결석 사유서 알림을 보냄. 학생·학부모는 쓸 수 없음
+    match /staffTokens/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isSignedIn() && request.auth.uid == uid && (isTeacher() || isAdmin()) &&
+        request.resource.data.keys().hasOnly(['fcmToken', 'role', 'platform', 'updatedAt']);
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
     // accountDeletionRequests: 앱 안 「계정 삭제 요청」 (학생 앱·학부모 페이지) — 본인만 요청·조회, 관리자가 처리
     match /accountDeletionRequests/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());

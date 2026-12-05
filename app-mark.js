@@ -4,6 +4,8 @@
    - 페이지를 열면 appStatus/{uid} 에 「정식 앱 설치 · 휴대폰 · 알림 허용 여부 · 최근 접속」 기록
      → 관리자 페이지 「앱 설치 현황」 · 원장 페이지에서 확인
    - 알림을 아직 한 번도 묻지 않았으면 처음 한 번 「알림 허용」을 물어봄
+   - (2026.12.05) 알림을 허용했으면 이 휴대폰의 알림 주소를 staffTokens/{uid} 에 저장
+       → 서버 함수(staffNotify.js)가 학부모 댓글 · 결석 사유서 알림을 보냄
    - 사용: <script src="native-app.js"></script>
            <script type="module" src="app-mark.js?role=teacher"></script>  (role: admin · teacher · ta)
    ═══════════════════════════════════════════════════════════ */
@@ -48,6 +50,13 @@ async function start() {
     if (perm === 'granted') data.pushOn = true;
     else if (perm === 'denied') data.pushOn = false;
     try { await setDoc(doc(db, 'appStatus', user.uid), data, { merge: true }); } catch (e) { console.warn('[앱 기록]', e.message); }
+    // 알림 주소 저장 (허용 안 했으면 빈 값 → 서버가 보내지 않음). 확인 실패(unsupported)면 그대로 둠
+    if (perm !== 'granted' && perm !== 'denied') return;
+    let token = '';
+    if (perm === 'granted' && N && N.token) { try { token = (await N.token(false)) || ''; } catch (e) {} }
+    try {
+      await setDoc(doc(db, 'staffTokens', user.uid), { fcmToken: token, role, platform: data.platform, updatedAt: serverTimestamp() }, { merge: true });
+    } catch (e) { console.warn('[알림 주소]', e.message); }
   });
 }
 
