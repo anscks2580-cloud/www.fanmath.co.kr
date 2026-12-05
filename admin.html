@@ -105,6 +105,7 @@
     <button class="admin-tab" onclick="switchTab('monthly',this);initMonthlyTab()">📝 월말보고서</button>
     <button class="admin-tab" onclick="switchTab('studyreport',this);initStudyReportTab()">📈 학습보고서 생성</button>
     <button class="admin-tab" onclick="switchTab('homeworklog',this);initHomeworkLogTab();shsInit()">📒 숙제 입력</button>
+    <button class="admin-tab" onclick="switchTab('pushclose',this);initPushCloseTab()">🔔 알림 마감</button>
     <button class="admin-tab" onclick="switchTab('parentmsg',this);initParentMsgTab()">💬 학부모 발송</button>
     <button class="admin-tab" onclick="switchTab('satclinic',this);initSatClinicTab()">🏥 토요클리닉</button>
     <button class="admin-tab" onclick="switchTab('examscore',this);initExamScoreTab()">✏️ 시험 점수</button>
@@ -1951,6 +1952,27 @@
     </div>
   </div>
 
+  <!-- ══ 🔔 알림 마감 — 숙제 입력 · HCS 시험지 출제 알림을 반별로 확인하고 마감 때 한 번에 (admin/js/pushclose.js) ══ -->
+  <div class="tab-panel" id="tab-pushclose">
+    <div class="card">
+      <h3>🔔 알림 마감 <span style="font-size:12px;color:var(--muted);font-weight:400;">숙제 입력 · HCS 시험지 출제 → 반별 확인 후 학생 · 학부모 앱 알림</span></h3>
+      <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px;">
+        선생님이 숙제를 입력하거나 HCS에서 시험지를 출제해도 <b>바로 알림이 가지 않습니다.</b> 반별로 확인하고 「마감」을 누르면 학생별로 묶어서 한 번에 갑니다.<br>
+        등원 · 하원 · 주간성취도 · 월말보고서 · 댓글 · 결석 사유서 · 공지는 지금처럼 바로 갑니다.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+        <select id="pcBranch" class="form-input" style="width:auto;" onchange="pcSetBranch(this.value)"><option value="평촌관">평촌관</option><option value="산본관">산본관</option></select>
+        <input type="date" id="pcDate" class="form-input" style="width:auto;" onchange="pcSetDate(this.value)">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="pcSetDate(document.getElementById('pcDate').value)">새로고침</button>
+        <span style="flex:1;"></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="pcSelBtn" onclick="pcCloseSelected()" disabled>체크한 반 마감</button>
+        <button type="button" class="btn btn-primary btn-sm" id="pcAllBtn" onclick="pcCloseAll()" disabled>대기 중인 반 전부 마감</button>
+      </div>
+      <div id="pcSummary" style="font-size:13.5px;margin-bottom:10px;"></div>
+      <div id="pcBody"></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-homeworklog">
     <style>
       .hl-cls { padding:7px 12px; border-radius:20px; border:1px solid rgba(30,24,56,0.15); background:rgba(30,24,56,0.05); color:var(--off-white); font-size:13px; font-family:inherit; cursor:pointer; }
@@ -3052,6 +3074,7 @@
 <script defer src="admin/js/parents.js?v=1795270000"></script>
 <script defer src="admin/js/homeworklog.js?v=1794660000"></script>
 <script defer src="admin/js/sheetstatus.js?v=1794660000"></script>
+<script defer src="admin/js/pushclose.js?v=1796570000"></script>
 <script defer src="admin/js/satclinic.js?v=1795778236"></script>
 <script defer src="admin/js/examscores.js?v=1796434000"></script>
 <script defer src="admin/js/dailyreport.js?v=1794410790"></script>
@@ -3082,7 +3105,7 @@
 <script defer src="admin/js/vimeo-upload.js?v=1793190000"></script>
 <script defer src="admin/js/weeklyclear.js?v=1796300000"></script>
 <script defer src="admin/js/exammaterials.js?v=1792850000"></script>
-<script defer src="admin/js/nav.js?v=1796540000"></script>
+<script defer src="admin/js/nav.js?v=1796570000"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
