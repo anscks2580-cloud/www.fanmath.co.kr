@@ -157,7 +157,7 @@ window.suApprove = async function (uid) {
       const teacherUid = document.getElementById('su-t-' + uid).value;
       const teacherName = teacherUid ? ((suTeachers.find((t) => t.id === teacherUid) || {}).name || '') : '';
       const csv = (document.getElementById('su-cs-' + uid) || {}).value || '';
-      const classGroup = (csv === '__custom' ? (document.getElementById('su-c-' + uid).value || '') : csv).trim();
+      const classGroup = (window.swcClassName || ((x) => x))((csv === '__custom' ? (document.getElementById('su-c-' + uid).value || '') : csv).trim());
       if (!name) { suMsg('학생 이름을 넣어 주세요.', true); return; }
       const dup = suStudents.find((s) => s.name === name);
       if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n같은 학생이 두 번 가입한 게 아니라 동명이인이면 그대로 승인하세요.\n(학부모는 아이디가 같아도 비밀번호(학부모 번호)로 구분돼요)\n\n이 이름으로 승인할까요?`)) return;

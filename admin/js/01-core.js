@@ -237,3 +237,9 @@ window.switchTab = (id, btn) => {
 
 window.doLogout = async () => { await signOut(auth); };
 
+// 반 이름 형식 통일 (2026.12.05) — 고1-3A → 고1 3-A · (중2)2-A → 중2 2-A (이미 새 형식이면 그대로)
+window.swcClassName = function (v) {
+  return String(v || '').trim()
+    .replace(/\((초|중|고)([1-6])\)\s*(\d+)\s*-\s*([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4')
+    .replace(/(초|중|고)([1-6])-(\d+)([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4');
+};

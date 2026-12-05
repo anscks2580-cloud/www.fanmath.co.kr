@@ -210,7 +210,7 @@ window.createStudent = async () => {
   const teacherUid = document.getElementById('n-teacher').value;
   const teacherName = teacherUid ? (teachersCache.find(t => t.id === teacherUid)?.name || '') : '';
   const days = [...document.querySelectorAll('.n-day:checked')].map(c => c.value);
-  const classGroup = document.getElementById('n-classgroup').value.trim();
+  const classGroupRaw = document.getElementById('n-classgroup').value.trim(); const classGroup = window.swcClassName ? swcClassName(classGroupRaw) : classGroupRaw;
   const parentPhone = (document.getElementById('n-parentphone')?.value || '').replace(/[^0-9]/g, '');
   if (!name || !phone) { showMsg('createMsg','이름과 전화번호를 입력해주세요.','error'); return; }
   if (phone.length < 6) { showMsg('createMsg','전화번호가 너무 짧습니다 (비밀번호로 쓰이므로 6자리 이상).','error'); return; }
@@ -384,7 +384,7 @@ window.saveEditStudent = async function() {
   const teacherUid = document.getElementById('edit-teacher').value;
   const teacherName = teacherUid ? (teachersCache.find(t => t.id === teacherUid)?.name || '') : '';
   const days       = [...document.querySelectorAll('.edit-day:checked')].map(cb => cb.value);
-  const classGroup = document.getElementById('edit-classgroup').value.trim();
+  const classGroupRaw = document.getElementById('edit-classgroup').value.trim(); const classGroup = window.swcClassName ? swcClassName(classGroupRaw) : classGroupRaw;
   const assignedTags = collectCheckedTags('edit-tagChecklist');
 
   if (!name || !phone) { showMsg('editStudentMsg', '이름과 전화번호를 입력해주세요.', 'error'); return; }
