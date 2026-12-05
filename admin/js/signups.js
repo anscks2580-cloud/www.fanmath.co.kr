@@ -101,8 +101,8 @@ function suRender() {
       <td><b>${suEsc(r.name)}</b>${r.want === 'parent' ? ' <span style="font-size:11px;color:var(--muted);">학부모님</span>' : ''}<div style="font-size:11px;color:var(--muted);">${suEsc(r.school || '')} ${suEsc(r.grade || '')}</div></td>
       <td style="white-space:nowrap;font-size:12px;">${suEsc(suPhone(r.phone))} <span style="color:#2E9E5B;">✓</span></td>
       <td style="white-space:nowrap;font-size:12px;">${suEsc(via)}${idLine}</td>
-      <td>${setting}</td>
-      <td style="white-space:nowrap;"><button class="btn-sm" onclick="suApprove('${r.id}')" style="background:var(--gold);color:var(--on-gold);border:none;padding:7px 12px;border-radius:6px;font-weight:700;cursor:pointer;">승인</button>
+      <td class="mc-full">${setting}</td>
+      <td class="mc-full" style="white-space:nowrap;"><button class="btn-sm" onclick="suApprove('${r.id}')" style="background:var(--gold);color:var(--on-gold);border:none;padding:7px 12px;border-radius:6px;font-weight:700;cursor:pointer;">승인</button>
         <button class="btn-sm" onclick="suReject('${r.id}')" style="background:transparent;color:#D64545;border:1px solid rgba(214,69,69,0.4);padding:6px 10px;border-radius:6px;cursor:pointer;">거절</button></td>
     </tr>`;
   }).join('');
@@ -112,7 +112,7 @@ function suRender() {
       ${done.map((r) => `<tr><td>${suTime(r.doneAt)}</td><td>${suEsc(r.branch)}</td><td>${r.want === 'parent' ? '학부모' : '학생'}</td><td>${suEsc(r.name)}${r.linkedName && r.want === 'parent' ? ' → ' + suEsc(r.linkedName) : ''}</td><td>${suEsc(suPhone(r.phone))}</td><td>${r.status === 'approved' ? '<span style="color:#2E9E5B;font-weight:700;">승인</span>' : '<span style="color:#D64545;">거절</span>'}${r.doneBy ? ' · ' + suEsc(r.doneBy) : ''}</td></tr>`).join('')}
       </tbody></table></details>` : '';
   box.innerHTML = chips + (filt.length
-    ? `<div style="overflow-x:auto;"><table class="preview-table" style="font-size:13px;"><thead><tr><th>신청</th><th>관</th><th>구분</th><th>이름 (학교·학년)</th><th>휴대폰</th><th>가입</th><th>승인 설정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ? `<div style="overflow-x:auto;"><table class="preview-table m-cards" style="font-size:13px;"><thead><tr><th>신청</th><th>관</th><th>구분</th><th>이름 (학교·학년)</th><th>휴대폰</th><th>가입</th><th>승인 설정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<div style="color:var(--muted);font-size:13px;padding:14px 4px;">승인 기다리는 신청이 없어요.</div>`) + doneHtml;
 }
 window.suTeacherOptionsHtml = (branch) => suTeacherOptions(branch, '');

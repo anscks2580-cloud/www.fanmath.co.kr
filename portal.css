@@ -150,3 +150,33 @@ nav.ad-top { height:var(--ad-top-h); padding-top:var(--ad-safe-t); }
 @media (max-width:768px) {
   nav.ad-top { height:var(--ad-top-h); padding-top:var(--ad-safe-t); }
 }
+
+/* ── 휴대폰 글자 줄바꿈 정리 (관리자·선생님·원장 페이지 공통) — 2026.12 ──
+   한글 이름·낱말이 한 글자씩 세로로 쪼개지지 않게: 낱말 단위로만 줄바꿈하고,
+   자리가 모자라면 줄 전체가 다음 줄로 내려가거나(묶음) 옆으로 밀어서 봄(표) */
+body { word-break:keep-all; overflow-wrap:break-word; }
+.btn, .badge, th { white-space:nowrap; }
+@media (max-width:768px) {
+  /* 표: 화면보다 넓으면 표 안에서 옆으로 밀어서 보기 (글자를 쪼개지 않음) */
+  .ad-main :not([style*="overflow-x"]):not([style*="overflow:auto"]):not(.sm-table-wrap) > table { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .ad-main [style*="overflow-x"], .ad-main .sm-table-wrap { -webkit-overflow-scrolling:touch; max-width:100%; }
+  /* 한 줄 묶음(이름 + 정보 + 버튼): 자리가 모자라면 다음 줄로 */
+  .student-item { flex-wrap:wrap; row-gap:8px; }
+  .student-item .student-name { flex:1 1 100%; }
+  .ad-main [style*="display:flex"]:not([style*="nowrap"]):not([style*="column"]),
+  .ad-main [style*="display: flex"]:not([style*="nowrap"]):not([style*="column"]) { flex-wrap:wrap; }
+  /* 입력 칸 묶음: 컴퓨터용 3~4칸 배치를 휴대폰에서는 들어가는 만큼만 한 줄에 */
+  .ad-main .form-row { grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)) !important; }
+  .ad-main .form-row > *, .ad-main .form-group { min-width:0; }
+  .ad-main .form-group input, .ad-main .form-group select, .ad-main .form-group textarea { max-width:100%; min-width:0; }
+  .ad-main .card { max-width:100%; }
+  /* 표를 휴대폰에서는 한 건씩 카드로 (class="m-cards") — 옆으로 밀지 않고 한눈에 */
+  .ad-main table.m-cards, .ad-main table.m-cards tbody { display:block; width:100%; }
+  .ad-main table.m-cards thead { display:none; }
+  .ad-main table.m-cards tr { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:12px; margin-bottom:10px; border:1px solid var(--border-soft); border-radius:12px; background:rgba(255,255,255,.55); }
+  .ad-main table.m-cards td { display:block; padding:0; border:none; }
+  .ad-main table.m-cards td.mc-full { flex:1 1 100%; }
+  .ad-main table.m-cards td.mc-full select, .ad-main table.m-cards td.mc-full input { font-size:14px !important; padding:9px 10px !important; flex:1 1 120px; max-width:none !important; }
+  .ad-main table.m-cards td.mc-full .btn-sm { padding:10px 20px !important; font-size:14px; }
+  .ad-main img, .ad-main video, .ad-main iframe { max-width:100%; }
+}
