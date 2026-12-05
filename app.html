@@ -279,6 +279,7 @@ button { font-family:inherit; cursor:pointer; }
 .toast.on { opacity:1; }
 </style>
 <script src="native-app.js?v=1794940000"></script>
+<script src="/push-nudge.js?v=1796610000"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -1038,14 +1039,20 @@ document.addEventListener('visibilitychange', () => {
 // 앱 알림 (숙제 등록 알림) — mypage.html과 같은 방식 (students/{uid}.fcmToken)
 // ══════════════════════════════════════
 let pushState = 'hidden', pushErr = '', pushListening = false;
+// 알림을 안 켠 학생에게 앱을 열 때마다 큰 안내창 (push-nudge.js · 정식 앱만)
 async function pushInit() {
+  await pushInitCore();
+  if (window.SWCPushNudge) window.SWCPushNudge.open({ key: 'student_' + me.uid, what: '숙제와 시험지가 나오면 휴대폰 알림으로 바로 알려 줘요.',
+    state: () => pushState, enable: () => window.enablePush(), refresh: () => pushInitCore() });
+}
+async function pushInitCore() {
   // 정식 앱(앱스토어·플레이스토어): 휴대폰 기본 알림
   if (window.SWCNative && window.SWCNative.is) {
     const p = await window.SWCNative.permission();
     if (stu.fcmToken === '' && p !== 'denied' && p !== 'unsupported') { pushState = 'muted'; renderPush(); return; }
     if (p === 'granted') { pushState = 'on'; renderPush(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; renderPush(); } }
     else if (p === 'denied') { pushState = 'denied'; renderPush(); }
-    else if (p === 'prompt') { pushState = 'off'; renderPush(); window.enablePush(); }
+    else if (p === 'prompt') { pushState = 'off'; renderPush(); await window.enablePush(); }
     else { pushState = 'unsupported'; renderPush(); }
     return;
   }

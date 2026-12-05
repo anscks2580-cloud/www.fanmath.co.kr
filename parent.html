@@ -131,6 +131,7 @@
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
 <script src="native-app.js?v=1794940000"></script>
+<script src="/push-nudge.js?v=1796610000"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -590,7 +591,14 @@ const isAppMode = () => window.matchMedia('(display-mode: standalone)').matches 
 async function clearShownNotifications() {
   try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) return; (await reg.getNotifications()).forEach((n) => n.close()); } catch (e) {}
 }
-async function pushInit() {
+// 알림을 안 켠 학부모에게 앱을 열 때마다 큰 안내창 (push-nudge.js · 정식 앱만)
+function pNudge() {
+  if (!window.SWCPushNudge || !viewer || viewer.role !== 'parent') return;
+  window.SWCPushNudge.open({ key: 'parent_' + me.uid, what: '등원 · 하원, 숙제, 주간 성취도, 월간 보고서, 선생님 답글, 공지를 휴대폰 알림으로 바로 받아요.',
+    state: () => pushState, enable: () => window.pEnablePush(), refresh: () => pushInitCore() });
+}
+async function pushInit() { await pushInitCore(); pNudge(); }
+async function pushInitCore() {
   if (viewer.role !== 'parent') { pushState = 'hidden'; return; }
   // 정식 앱(앱스토어·플레이스토어): 휴대폰 기본 알림
   if (window.SWCNative && window.SWCNative.is) {
@@ -598,7 +606,7 @@ async function pushInit() {
     if (pMuted() && p !== 'denied' && p !== 'unsupported') { pushState = 'muted'; render(); return; }
     if (p === 'granted') { pushState = 'on'; render(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; render(); } }
     else if (p === 'denied') { pushState = 'denied'; render(); }
-    else if (p === 'prompt') { pushState = 'off'; render(); window.pEnablePush(); }
+    else if (p === 'prompt') { pushState = 'off'; render(); await window.pEnablePush(); }
     else { pushState = 'unsupported'; render(); }
     return;
   }
