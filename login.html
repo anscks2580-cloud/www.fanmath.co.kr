@@ -335,8 +335,11 @@ if (savedId) {
 //  · 이메일(@ 포함)로 입력하면 그대로, 이름으로 입력하면 이름@songmath.kr 로 로그인
 //  · 로그인 후 계정 종류 확인: 관리자 → admin.html, 조교 → ta.html, 선생님 → teacher.html, 학생 → index.html(첫 화면, 앱으로 실행하면 app.html), 학부모 → parent.html
 //  · 학부모: 같은 학생 이름으로 입력하되 비밀번호가 학부모 전화번호 → 학생 계정 로그인이 실패하면 이름.p@songmath.kr(학부모 계정)로 한 번 더 시도
+//  · (2026.12.05) 동명이인 학부모: 아이디는 똑같이 학생 이름, 비밀번호로 구분
+//      → 내부 계정은 이름.p · 이름.2.p · 이름.3.p · 이름.4.p @songmath.kr 로 나뉘어 있고, 비밀번호가 맞는 계정으로 들어감
 //  · 학생은 브라우저를 닫으면 로그아웃(기존 방식), 학부모는 로그인 유지
 //  · 관리자·선생님·조교·원장은 로그인 유지하되 8시간이 지나면 자동 로그아웃 (session-limit.js)
+const PARENT_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];   // 학부모 계정 (동명이인은 .2.p 부터) — admin/js/parents.js 와 같게
 window.loginStudent = async function() {
   const id = document.getElementById('s-name').value.trim();
   const pwRaw = document.getElementById('s-pw').value.trim();
@@ -358,14 +361,19 @@ window.loginStudent = async function() {
   try {
     await setPersistence(auth, IN_APP ? browserLocalPersistence : browserSessionPersistence); // 앱에서는 모든 계정 로그인 유지
     let cred = null, lastErr = null;
-    const emails = id.includes('@') ? [email] : [email, id + '.p@songmath.kr']; // 학생 → 학부모 순서
+    const emails = id.includes('@') ? [email] : [email, ...PARENT_SUFFIX.map(x => id + x + '@songmath.kr')]; // 학생 → 학부모(동명이인 순서) 순서
+    let disabledErr = null;
     outer: for (const em of emails) {
       for (const pw of pwList) {
         try { cred = await signInWithEmailAndPassword(auth, em, pw); break outer; }
-        catch (e) { if (e.code === 'auth/user-disabled') { lastErr = e; break outer; } lastErr = e; }
+        catch (e) {
+          lastErr = e;
+          if (e.code === 'auth/user-disabled') { disabledErr = e; break; }   // 퇴원한 같은 이름 계정 → 다음 계정 계속 시도
+          if (e.code === 'auth/too-many-requests') break outer;
+        }
       }
     }
-    if (!cred) throw lastErr;
+    if (!cred) throw (lastErr && lastErr.code === 'auth/too-many-requests') ? lastErr : (disabledErr || lastErr);
     if (await routeUser(cred.user)) return;
     // 직접 가입한 계정(아직 승인 전 · 가입 정보 입력 전) → 회원가입 화면에서 이어서
     window.location.replace('signup.html');
@@ -373,6 +381,7 @@ window.loginStudent = async function() {
   } catch(e) {
     showErr('s-err', e && e.code === 'auth/user-disabled'
       ? '퇴원 처리되어 사용이 중지된 계정입니다. 학원으로 문의해주세요.'
+      : e && e.code === 'auth/too-many-requests' ? '로그인 시도가 너무 많아요. 잠시 뒤 다시 해 주세요.'
       : '아이디 또는 비밀번호가 올바르지 않습니다.');
     btn.disabled = false; btn.textContent = '로그인';
   }
@@ -424,7 +433,7 @@ window.changePassword = async function() {
 
   try {
     // 1) 현재 비밀번호로 재인증 — 학생 계정 먼저, 안 열리면 학부모 계정(이름.p@songmath.kr)
-    const emails = name.includes('@') ? [name] : [name + '@songmath.kr', name + '.p@songmath.kr'];
+    const emails = name.includes('@') ? [name] : [name + '@songmath.kr', ...PARENT_SUFFIX.map(x => name + x + '@songmath.kr')];
     let cred = null, email = '', lastErr = null;
     for (const em of emails) {
       try { cred = await signInWithEmailAndPassword(auth, em, curPw); email = em; break; } catch (e) { lastErr = e; }
@@ -434,7 +443,7 @@ window.changePassword = async function() {
     await reauthenticateWithCredential(cred.user, credential);
     // 학생과 학부모가 같은 비밀번호를 쓰면 로그인 때 항상 학생으로 들어가므로 막음
     if (!name.includes('@')) {
-      const other = email.endsWith('.p@songmath.kr') ? name + '@songmath.kr' : name + '.p@songmath.kr';
+      const other = email.endsWith('.p@songmath.kr') ? name + '@songmath.kr' : email.replace('@songmath.kr', '.p@songmath.kr');
       let clash = false;
       try { const { getApps, initializeApp: ia } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
             const { getAuth: ga, signInWithEmailAndPassword: si, signOut: so } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");

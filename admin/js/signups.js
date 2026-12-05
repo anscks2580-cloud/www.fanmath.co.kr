@@ -116,7 +116,7 @@ function suRender() {
           <select id="su-cs-${r.id}" style="${sel}max-width:170px;" onchange="suClassPick('${r.id}')">${suClassOptions('', r.branch)}</select>
           <input id="su-c-${r.id}" placeholder="반 이름 입력" style="${sel}width:100px;display:none;">
           <input id="su-p-${r.id}" value="${suEsc(r.parentPhone || '')}" inputmode="tel" placeholder="학부모 휴대폰" style="${sel}width:125px;" title="학부모 계정 자동 생성 — 아이디: 학생 이름 · 비밀번호: 이 번호">
-        </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 동명이인이면 이름 뒤에 숫자를 붙여 주세요</div>` : ''}`;
+        </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 같은 학생이 두 번 가입한 건 아닌지 확인해 주세요 (동명이인이면 그대로 승인해도 돼요 · 학부모 로그인은 비밀번호로 구분)</div>` : ''}`;
     } else {
       setting = `<select id="su-s-${r.id}" style="${sel}min-width:220px;">${suStudentOptions(r)}</select>
         ${suStudents.some((s) => s.name === r.name) ? '' : `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 「${suEsc(r.name)}」 학생이 명단에 없어요 — 자녀 학생을 먼저 승인 · 등록한 뒤 연결해 주세요</div>`}`;
@@ -160,7 +160,7 @@ window.suApprove = async function (uid) {
       const classGroup = (csv === '__custom' ? (document.getElementById('su-c-' + uid).value || '') : csv).trim();
       if (!name) { suMsg('학생 이름을 넣어 주세요.', true); return; }
       const dup = suStudents.find((s) => s.name === name);
-      if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n동명이인이면 [취소]를 누르고 이름 뒤에 숫자를 붙여 주세요. (예: ${name}2)\n그래도 이 이름으로 등록할까요?`)) return;
+      if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n같은 학생이 두 번 가입한 게 아니라 동명이인이면 그대로 승인하세요.\n(학부모는 아이디가 같아도 비밀번호(학부모 번호)로 구분돼요)\n\n이 이름으로 승인할까요?`)) return;
       const pphone = String(document.getElementById('su-p-' + uid)?.value || '').replace(/[^0-9]/g, '');
       if (pphone && !/^01[0-9]{8,9}$/.test(pphone)) { suMsg('학부모 휴대폰 번호를 확인해 주세요.', true); return; }
       if (!confirm(`${branch} ${grade} ${name} 학생으로 승인할까요?${pphone ? `\n\n학부모 계정도 같이 만들어요\n· 아이디: ${name}\n· 비밀번호: ${pphone}` : '\n\n(학부모 번호가 없어서 학부모 계정은 만들지 않아요 — 나중에 학생 관리에서 추가)'}`)) return;

@@ -13,11 +13,18 @@ let pFilter = 'all';
 
 // ── 핵심: 학생에 학부모 전화번호 연결 (계정 생성/비번 변경 포함) ──
 // 반환: 'created' | 'updated' | 'unchanged'
+// (2026.12.05) 동명이인 학부모: 아이디는 똑같이 학생 이름, 비밀번호(학부모 번호)로 구분
+//   · 내부 계정은 이름.p → 이름.2.p → 이름.3.p → 이름.4.p @songmath.kr 순서로 비어 있는 것을 씀 (login.html 이 차례로 시도)
+//   · 실제로 쓴 계정 주소는 students.parentEmail · parents.email 에 기록
+const P_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
+const pEmailOf = (s) => s.parentEmail || `${s.name}.p@songmath.kr`;
+async function pIsActiveStudent(id) {
+  try { const d = await getDoc(doc(db, 'students', id)); return d.exists() && d.data().status !== '퇴원'; } catch (e) { return true; }
+}
 window.linkParentAccount = async function (student, parentPhoneRaw) {
   const phone = pDigits(parentPhoneRaw);
   if (!phone) throw new Error('학부모 전화번호가 비어 있습니다.');
   if (phone.length < 6) throw new Error('전화번호가 너무 짧습니다 (비밀번호로 쓰이므로 6자리 이상).');
-  const email = `${student.name}.p@songmath.kr`;
 
   if (student.parentUid) {
     if (pDigits(student.parentPhone) === phone) return 'unchanged';
@@ -29,7 +36,7 @@ window.linkParentAccount = async function (student, parentPhoneRaw) {
     }
     // 번호 변경 = 비밀번호 변경: 예전 번호로 로그인해서 바꿈
     try {
-      const cred = await signInWithEmailAndPassword(secondaryAuth, email, pDigits(student.parentPhone));
+      const cred = await signInWithEmailAndPassword(secondaryAuth, pEmailOf(student), pDigits(student.parentPhone));
       await updatePassword(cred.user, phone);
       await signOut(secondaryAuth);
     } catch (e) {
@@ -40,21 +47,41 @@ window.linkParentAccount = async function (student, parentPhoneRaw) {
     return 'updated';
   }
 
-  // 새 계정
-  let uid;
-  try {
-    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, phone);
-    uid = cred.user.uid;
-    await signOut(secondaryAuth);
-  } catch (e) {
-    if (e.code === 'auth/email-already-in-use') {
-      // 계정은 있는데 연결 문서가 없는 경우(이전 시도 중단 등): 그 번호로 로그인해서 uid 확보
-      try { const cred = await signInWithEmailAndPassword(secondaryAuth, email, phone); uid = cred.user.uid; await signOut(secondaryAuth); }
-      catch (e2) { throw new Error('이미 학부모 계정이 있지만 번호가 달라 연결할 수 없습니다. 담당자에게 알려주세요.'); }
-    } else throw e;
+  // 새 계정 — 비어 있는 주소를 차례로 찾음
+  let uid = '', usedEmail = '';
+  for (const suf of P_SUFFIX) {
+    const em = `${student.name}${suf}@songmath.kr`;
+    try {
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, em, phone);
+      uid = cred.user.uid; usedEmail = em; await signOut(secondaryAuth); break;
+    } catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
+
+    // 이미 있는 주소: 같은 번호로 열리는지
+    let openUid = '';
+    try { const cred = await signInWithEmailAndPassword(secondaryAuth, em, phone); openUid = cred.user.uid; await signOut(secondaryAuth); } catch (e2) {}
+    if (openUid) {
+      const pd = await getDoc(doc(db, 'parents', openUid));
+      const other = pd.exists() ? String(pd.data().studentId || '') : '';
+      if (!other || other === student.id || !(await pIsActiveStudent(other))) {
+        if (other && other !== student.id) await updateDoc(doc(db, 'students', other), { parentUid: '' }).catch(() => {});
+        uid = openUid; usedEmail = em; break;
+      }
+      throw new Error(`같은 이름(${student.name}) 학생의 학부모 번호와 똑같아요. 학부모 번호를 다시 확인해 주세요.`);
+    }
+
+    // 번호가 달라 안 열림 → 서버가 확인: 주인 없는 계정(퇴원·삭제·하다 만 것)이면 새 번호로 바꿔 연결, 다른 재원생 것이면 다음 주소로
+    let r = null;
+    try { r = (await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'parentFix', studentId: student.id, phone, email: em })).data; }
+    catch (e3) {
+      if (/mode 는/.test(String(e3.message || ''))) throw new Error('예전에 만들어진 같은 이름의 학부모 계정이 있어요. 「_서버함수_추가 › 비밀번호발급 › 비밀번호발급_배포.bat」을 한 번 실행한 뒤, 학생 카드 › 정보 수정에서 학부모 번호를 다시 저장해 주세요.');
+      throw new Error(e3.message || '학부모 계정을 연결하지 못했어요.');
+    }
+    if (r && r.result === 'relinked') return 'created';
+    // r.result === 'taken' → 다음 주소(이름.2.p …)
   }
-  await setDoc(doc(db, 'parents', uid), { studentId: student.id, studentName: student.name, phone, createdAt: new Date().toISOString() });
-  await updateDoc(doc(db, 'students', student.id), { parentPhone: phone, parentUid: uid });
+  if (!uid) throw new Error(`같은 이름(${student.name})의 학부모 계정이 이미 4개 있어요. 담당자에게 알려주세요.`);
+  await setDoc(doc(db, 'parents', uid), { studentId: student.id, studentName: student.name, phone, email: usedEmail, createdAt: new Date().toISOString() });
+  await updateDoc(doc(db, 'students', student.id), { parentPhone: phone, parentUid: uid, parentEmail: usedEmail });
   return 'created';
 };
 
@@ -68,7 +95,8 @@ window.renameParentAccount = async function (student, oldName, newName) {
     return r.data && r.data.result === 'renamed' ? 'renamed' : 'none';
   }
   if (!student.parentPhone) return 'none';
-  const oldEmail = `${oldName}.p@songmath.kr`, newEmail = `${newName}.p@songmath.kr`;
+  const oldEmail = student.parentEmail || `${oldName}.p@songmath.kr`;
+  const newEmail = newName + oldEmail.slice(oldName.length);   // 동명이인 주소(.2.p 등)는 그대로 유지
   let user;
   try { user = (await signInWithEmailAndPassword(secondaryAuth, oldEmail, pDigits(student.parentPhone))).user; }
   catch (e) { throw new Error(`학부모 계정 아이디를 바꾸지 못했습니다 (학부모가 비밀번호를 바꾼 것 같습니다). 학부모는 당분간 '${oldName}' 으로 로그인해야 합니다.`); }
@@ -84,7 +112,8 @@ window.renameParentAccount = async function (student, oldName, newName) {
     return 'recreated';
   }
   await signOut(secondaryAuth);
-  await updateDoc(doc(db, 'parents', student.parentUid), { studentName: newName, updatedAt: new Date().toISOString() });
+  await updateDoc(doc(db, 'parents', student.parentUid), { studentName: newName, email: newEmail, updatedAt: new Date().toISOString() });
+  if (student.parentEmail) await updateDoc(doc(db, 'students', student.id), { parentEmail: newEmail }).catch(() => {});
   return 'renamed';
 };
 
