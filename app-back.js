@@ -26,12 +26,6 @@
   document.addEventListener('DOMContentLoaded', lockZoom);
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
   document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-  var lastTap = 0;
-  document.addEventListener('touchend', function (e) {
-    var now = Date.now();
-    if (now - lastTap < 300 && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); // 두 번 눌러 확대
-    lastTap = now;
-  }, { passive: false });
   try {
     var st = document.createElement('style');
     st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y;}';
