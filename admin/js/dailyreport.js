@@ -27,8 +27,13 @@ window.initDailyReportTab = function() {
     // 숙제 표: 관·날짜 바꾸면 다시 받음
     document.getElementById('dr-branch').addEventListener('change', () => drFillHomework());
     document.getElementById('dr-date').addEventListener('change', () => drFillHomework());
+    // 상담 및 테스트: 관·날짜 바꾸면 그날 들어온 상담 신청서로 다시 채움 (손으로 고쳤으면 그대로)
+    document.getElementById('dr-branch').addEventListener('change', () => drFillConsult(false));
+    document.getElementById('dr-date').addEventListener('change', () => drFillConsult(false));
+    document.getElementById('dr-consult').addEventListener('input', () => { drConsultAuto = null; });
   }
   drFillAbsent(false);
+  drFillConsult(false);
   drFillHomework();
   // 이미 적어 둔 수업반이 있으면(불러오기 등) 그대로 두고 체크만 맞춤, 비어 있으면 자동 선택
   const apply = () => {
@@ -513,4 +518,71 @@ window.drFillHomework = async function () {
     ? `「숙제 입력」 ${branch} 숙제 ${drHwRows.length}건 — 이 표가 보고서 이미지 아래에 그대로 붙어요`
     : `「숙제 입력」에 ${branch} ${date} 숙제가 아직 없어요 (입력하면 「🔄 숙제 입력에서 불러오기」를 눌러 주세요)`;
   if (document.getElementById('drPreviewWrap')?.style.display === 'block' && typeof previewDailyReport === 'function') previewDailyReport();
+};
+
+
+// ══════════════════════════════════════════
+// 상담 및 테스트 자동 입력 (2026.12.05)
+//  - 그 날짜에 이 관으로 들어온 방문 상담 신청서(QR · 태블릿 — consultForms)를 이름 순서대로 채움
+//    예) 박한빛(평촌중 2) 학생·학부모 상담
+//  - 홈페이지에서 온라인으로만 신청한 건(방문 전)은 넣지 않음 · 목록에서 숨긴 신청도 뺌
+//  - 손으로 고친 뒤에는 「🔄 상담 신청에서 불러오기」 버튼으로만 덮어씀 (출결 현황과 같은 방식)
+// ══════════════════════════════════════════
+let drConsultAuto = '';
+let drConsultSeq = 0;
+function drConsultBox() {
+  const ta = document.getElementById('dr-consult');
+  if (!ta) return null;
+  const lbl = ta.parentElement.querySelector('label');
+  if (lbl && !document.getElementById('drConsultBtn')) {
+    lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'drConsultBtn';
+    b.textContent = '🔄 상담 신청에서 불러오기';
+    b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
+    b.onclick = () => drFillConsult(true);
+    lbl.appendChild(b);
+  }
+  let el = document.getElementById('drConsultInfo');
+  if (!el) { el = document.createElement('div'); el.id = 'drConsultInfo'; ta.insertAdjacentElement('afterend', el); }
+  return el;
+}
+window.drFillConsult = async function (force) {
+  const ta = document.getElementById('dr-consult');
+  const branch = document.getElementById('dr-branch')?.value;
+  const date = document.getElementById('dr-date')?.value;
+  const info = drConsultBox();
+  if (!ta || !branch || !date) return;
+  const my = ++drConsultSeq;
+  let list = [];
+  try {
+    const start = new Date(date + 'T00:00:00'), end = new Date(start.getTime() + 86400000);
+    const snap = await getDocs(query(collection(db, 'consultForms'),
+      where('createdAt', '>=', Timestamp.fromDate(start)), where('createdAt', '<', Timestamp.fromDate(end))));
+    snap.forEach((d) => {
+      const x = d.data() || {};
+      if (x.hidden) return;
+      const visit = x.flowVersion || x.source === 'qr' || x.source === 'tablet';   // 방문해서 쓴 신청서만
+      if (!visit) return;
+      const b = String(x.branch || '').includes('산본') ? '산본관' : '평촌관';
+      if (b !== branch) return;
+      list.push(x);
+    });
+  } catch (e) {
+    if (my === drConsultSeq && info) info.innerHTML = `<div style="font-size:11.5px;color:#D64545;margin-top:4px;">상담 신청을 불러오지 못했어요: ${String(e.message || e.code).replace(/</g, '&lt;')}</div>`;
+    return;
+  }
+  if (my !== drConsultSeq) return;
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+  list.sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
+  const who = (v) => v === 'both' ? '학생·학부모 상담' : v === 'parent' ? '학부모 상담' : '상담';
+  const text = list.map((x) => {
+    const sg = String(x.schoolGrade || '').trim();
+    return `${String(x.studentName || '이름없음').trim()}${sg ? `(${sg})` : ''} ${who(x.visitWith)}`;
+  }).join('\n');
+  const cur = ta.value.trim();
+  const canAuto = !cur || cur === '-' || (drConsultAuto !== null && cur === String(drConsultAuto).trim());
+  if (force && cur && !canAuto && cur !== text && !confirm('상담 및 테스트 칸에 직접 적은 내용이 있습니다.\n그날 들어온 상담 신청으로 바꿀까요?')) return;
+  if (force || canAuto) { ta.value = text; drConsultAuto = text; }
+  if (info) info.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">상담 신청 기준 ${list.length}건 (${branch} · 방문 신청서)</div>`;
 };
