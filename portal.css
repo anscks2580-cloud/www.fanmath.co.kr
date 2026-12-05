@@ -138,3 +138,15 @@ nav.ad-top {
   nav.ad-top { height:56px; padding:0 12px; }
   .ad-top-right .btn { padding:6px 10px; }
 }
+
+/* ── 아이폰 상단(시계·배터리 영역) 겹침 방지 — 2026.12 ──
+   정식 앱·홈 화면 앱에서 화면이 상태 표시줄 밑까지 그려지므로
+   상단 바를 그 높이만큼 아래로 내림. 컴퓨터·일반 브라우저는 0이라 변화 없음 */
+:root { --ad-safe-t: env(safe-area-inset-top, 0px); --ad-top-h: calc(64px + var(--ad-safe-t)); }
+nav.ad-top { height:var(--ad-top-h); padding-top:var(--ad-safe-t); }
+@media (max-width:1023px) {
+  :root { --ad-top-h: calc(56px + var(--ad-safe-t)); }
+}
+@media (max-width:768px) {
+  nav.ad-top { height:var(--ad-top-h); padding-top:var(--ad-safe-t); }
+}
