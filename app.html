@@ -91,9 +91,11 @@ button { font-family:inherit; cursor:pointer; }
 .empty { color:var(--mute); font-size:13.5px; text-align:center; padding:22px 10px; }
 
 /* 최근 수강 강의 (가로로 넘기기) */
-.hscroll { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; margin:0 -16px; padding:0 16px 4px; scrollbar-width:none; }
+.hscroll { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 16px; margin:0 -16px; padding:0 16px 4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
 .hscroll::-webkit-scrollbar { display:none; }
-.rc { flex:0 0 78%; max-width:320px; scroll-snap-align:start; background:#fff; border-radius:16px; overflow:hidden; border:0; text-align:left; color:var(--ink); box-shadow:0 1px 3px rgba(30,24,56,.06); padding:0; }
+.hscroll::after { content:''; flex:0 0 6px; }   /* 마지막 카드 오른쪽 여백 */
+/* (2026.12.05) 카드가 화면 왼쪽 끝에 붙고 너무 크던 것 → 다른 칸과 같은 여백, 다음 카드가 살짝 보이게 */
+.rc { flex:0 0 62%; max-width:250px; scroll-snap-align:start; background:#fff; border-radius:16px; overflow:hidden; border:0; text-align:left; color:var(--ink); box-shadow:0 1px 3px rgba(30,24,56,.06); padding:0; }
 .rc .bar { background:linear-gradient(90deg, #7C5CD6, #5B3FA6); color:#fff; font-size:12.5px; font-weight:700; padding:10px 14px; display:flex; align-items:center; }
 .rc .bar .pl { margin-left:auto; width:26px; height:26px; border-radius:50%; background:#fff; color:var(--p); display:flex; align-items:center; justify-content:center; font-size:11px; }
 .rc .bd { padding:12px 14px 14px; }
