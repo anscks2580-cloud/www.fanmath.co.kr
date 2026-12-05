@@ -38,6 +38,34 @@
   }
   const tName = (uid) => ((typeof teachersCache !== 'undefined' ? teachersCache : []).find((t) => t.id === uid) || {}).name || '';
 
+  // 엑셀 내려받기: 평촌관 · 산본관을 시트로 나눠 한 파일에 (걸러 보기와 상관없이 전체)
+  window.xsExcel = async function () {
+    if (typeof XLSX === 'undefined') { alert('엑셀 도구를 불러오지 못했습니다. 새로고침 후 다시 해 주세요.'); return; }
+    if (!st.loaded) await window.initExamScoreTab(true);
+    const all = (typeof studentsCache !== 'undefined' ? studentsCache : [])
+      .filter((s) => gIdx(s.grade) < 99 && !/과외/.test(String(s.classGroup || '')));
+    const header = ['담당 선생님', '학생', '학년', '학교', '반', '입력 여부', '점수', '입력한 선생님', '입력 시각'];
+    const wb = XLSX.utils.book_new();
+    let total = 0;
+    BRANCHES.forEach((b) => {
+      const list = all.filter((s) => s.branch === b).sort((x, y) =>
+        ko(tName(x.teacherUid) || x.teacherName, tName(y.teacherUid) || y.teacherName) || gIdx(x.grade) - gIdx(y.grade) || ko(x.classGroup, y.classGroup) || ko(x.name, y.name));
+      total += list.length;
+      const rows = list.map((s) => {
+        const r = st.saved[s.id];
+        return [tName(s.teacherUid) || s.teacherName || '', s.name || '', s.grade || '', s.school || '', s.classGroup || '',
+          r ? (r.status || '') : '미입력', r && r.status === '응시' && typeof r.score === 'number' ? r.score : '',
+          r ? (r.teacherName || tName(r.teacherUid) || '') : '', r ? when(r.updatedAt) : ''];
+      });
+      const ws = XLSX.utils.aoa_to_sheet([header].concat(rows));
+      ws['!cols'] = [12, 10, 6, 14, 12, 9, 7, 13, 12].map((w) => ({ wch: w }));
+      XLSX.utils.book_append_sheet(wb, ws, b);
+    });
+    if (!total) { alert('내려받을 학생이 없습니다.'); return; }
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    XLSX.writeFile(wb, `시험점수_${EXAM.name.replace(/\s/g, '')}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.xlsx`);
+  };
+
   function render() {
     const all = (typeof studentsCache !== 'undefined' ? studentsCache : [])
       .filter((s) => gIdx(s.grade) < 99 && !/과외/.test(String(s.classGroup || '')));
