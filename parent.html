@@ -653,16 +653,6 @@ window.pEnablePush = async () => {
   } catch (e) { pushState = 'error'; pushErr = e.message; }
   render();
 };
-// 알림 테스트 — 이 계정에 등록된 휴대폰 전부에 시험 알림 1건 + 휴대폰별 결과 표시 (2026.12.05)
-window.pTestPush = async () => {
-  try {
-    const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js');
-    let mine = ''; try { mine = localStorage.getItem(pMyTokKey()) || ''; } catch (e) {}
-    const r = (await httpsCallable(getFunctions(app, 'asia-northeast3'), 'appNotifyTest')({ mine })).data || {};
-    const lines = (r.results || []).map((x, i) => `${x.mine ? '▶ 이 휴대폰' : '휴대폰 ' + (i + 1)}: ${x.r === 'ok' ? '보냄 ✅' : '실패 ❌ ' + (x.code || x.r)}`);
-    alert(`알림 테스트\n등록된 휴대폰 ${(r.results || []).length}대${mine ? '' : ' (이 휴대폰은 아직 등록 안 됨)'}\n\n${lines.join('\n') || (r.why || '보낼 곳 없음')}\n\n몇 초 안에 알림이 오는지 확인해 주세요.`);
-  } catch (e) { alert('알림 테스트를 하지 못했어요: ' + (e.message || e)); }
-};
 window.pInstallApp = () => { if (window.swcOpenInstall) window.swcOpenInstall(); };
 // 알림 켜기·끄기 스위치 — 끄면 이 휴대폰의 알림 주소를 비워서(빈 값) 서버가 보내지 않음
 window.pTogglePush = async () => {
@@ -681,7 +671,7 @@ function pushHtml() {
   const what = '등원·하원 · 숙제 · 주간 성취도 · 월간 보고서 · 선생님 답글 · 공지';
   if (pushState === 'need-app') return `<div class="card" style="background:#FFF9E6;border-color:#F0C040;display:flex;align-items:center;gap:12px;"><div style="font-size:26px;">📲</div><div style="flex:1;"><div style="font-weight:800;font-size:14.5px;">앱으로 설치하면 알림을 받을 수 있어요</div><div style="font-size:12px;color:var(--ink-2);margin-top:2px;">아이폰은 홈 화면에 설치한 앱에서만 알림이 와요. 설치 후 앱에서 다시 로그인해 주세요.</div></div><button onclick="pInstallApp()" style="background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;white-space:nowrap;">앱 설치</button></div>`;
   const on = pushState === 'on', busy = pushState === 'working';
-  const sub = on ? `${what} 알림을 이 휴대폰으로 받아요 · <a href="javascript:void(0)" onclick="pTestPush()" style="color:var(--accent);font-weight:700;">알림 테스트</a>`
+  const sub = on ? `${what} 알림을 이 휴대폰으로 받아요`
     : busy ? '알림 설정 중이에요…'
     : pushState === 'denied' ? '휴대폰에서 알림이 막혀 있어요. 휴대폰 설정 › 애플리케이션 › 송우찬수학학원 › 알림을 켠 뒤 앱을 다시 열어 주세요.'
     : pushState === 'error' ? '알림을 켜지 못했어요. 스위치를 다시 눌러 주세요. ' + esc(pushErr)
