@@ -59,6 +59,31 @@ function suTeacherOptions(branch, sel) {
     + `<optgroup label="${suEsc(branch)}">${same.map(opt).join('')}</optgroup>`
     + (other.length ? `<optgroup label="다른 관">${other.map(opt).join('')}</optgroup>` : '');
 }
+// 반 목록 — 고른 담당 선생님이 그 관에서 실제로 맡고 있는 반(재원생의 반 이름)만 보여 줌 (2026.12.05)
+function suClassOptions(teacherUid, branch) {
+  if (!teacherUid) return '<option value="">반 (담당 선생님 먼저 선택)</option><option value="__custom">직접 입력…</option>';
+  const m = new Map();
+  suStudents.forEach((s) => {
+    if (s.teacherUid !== teacherUid || (branch && s.branch !== branch)) return;
+    const c = String(s.classGroup || '').trim(); if (!c) return;
+    m.set(c, (m.get(c) || 0) + 1);
+  });
+  const list = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko', { numeric: true }));
+  return `<option value="">${list.length ? '반 선택 (나중에 지정)' : '이 선생님 ' + suEsc(branch) + ' 개설 반 없음'}</option>`
+    + list.map(([c, n]) => `<option value="${suEsc(c)}">${suEsc(c)} (${n}명)</option>`).join('')
+    + '<option value="__custom">직접 입력…</option>';
+}
+window.suClassRefresh = function (id) {
+  const b = document.getElementById('su-b-' + id), t = document.getElementById('su-t-' + id), c = document.getElementById('su-cs-' + id), i = document.getElementById('su-c-' + id);
+  if (!c) return;
+  c.innerHTML = suClassOptions(t ? t.value : '', b ? b.value : '');
+  if (i) { i.value = ''; i.style.display = 'none'; }
+};
+window.suClassPick = function (id) {
+  const c = document.getElementById('su-cs-' + id), i = document.getElementById('su-c-' + id);
+  if (!c || !i) return;
+  if (c.value === '__custom') { i.style.display = ''; i.focus(); } else { i.value = ''; i.style.display = 'none'; }
+};
 function suStudentOptions(r) {
   const same = suStudents.filter((s) => s.branch === r.branch), other = suStudents.filter((s) => s.branch !== r.branch);
   const guess = same.find((s) => s.name === r.name) || other.find((s) => s.name === r.name);
@@ -85,10 +110,11 @@ function suRender() {
       const dup = suStudents.filter((s) => s.name === r.name);
       setting = `<div style="display:flex;gap:5px;flex-wrap:wrap;">
           <input id="su-n-${r.id}" value="${suEsc(r.name)}" style="${sel}width:90px;" title="학생 이름 (동명이인이면 뒤에 숫자)">
-          <select id="su-b-${r.id}" style="${sel}" onchange="document.getElementById('su-t-${r.id}').innerHTML=suTeacherOptionsHtml(this.value)">${SU_BRANCHES.map((b) => `<option ${b === r.branch ? 'selected' : ''}>${b}</option>`).join('')}</select>
+          <select id="su-b-${r.id}" style="${sel}" onchange="document.getElementById('su-t-${r.id}').innerHTML=suTeacherOptionsHtml(this.value);suClassRefresh('${r.id}')">${SU_BRANCHES.map((b) => `<option ${b === r.branch ? 'selected' : ''}>${b}</option>`).join('')}</select>
           <select id="su-g-${r.id}" style="${sel}">${SU_GRADES.map((g) => `<option ${g === r.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
-          <select id="su-t-${r.id}" style="${sel}max-width:170px;">${suTeacherOptions(r.branch, '')}</select>
-          <input id="su-c-${r.id}" placeholder="반 (선택)" style="${sel}width:90px;">
+          <select id="su-t-${r.id}" style="${sel}max-width:170px;" onchange="suClassRefresh('${r.id}')">${suTeacherOptions(r.branch, '')}</select>
+          <select id="su-cs-${r.id}" style="${sel}max-width:170px;" onchange="suClassPick('${r.id}')">${suClassOptions('', r.branch)}</select>
+          <input id="su-c-${r.id}" placeholder="반 이름 입력" style="${sel}width:100px;display:none;">
           <input id="su-p-${r.id}" value="${suEsc(r.parentPhone || '')}" inputmode="tel" placeholder="학부모 휴대폰" style="${sel}width:125px;" title="학부모 계정 자동 생성 — 아이디: 학생 이름 · 비밀번호: 이 번호">
         </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 동명이인이면 이름 뒤에 숫자를 붙여 주세요</div>` : ''}`;
     } else {
@@ -130,7 +156,8 @@ window.suApprove = async function (uid) {
       const grade = document.getElementById('su-g-' + uid).value;
       const teacherUid = document.getElementById('su-t-' + uid).value;
       const teacherName = teacherUid ? ((suTeachers.find((t) => t.id === teacherUid) || {}).name || '') : '';
-      const classGroup = (document.getElementById('su-c-' + uid).value || '').trim();
+      const csv = (document.getElementById('su-cs-' + uid) || {}).value || '';
+      const classGroup = (csv === '__custom' ? (document.getElementById('su-c-' + uid).value || '') : csv).trim();
       if (!name) { suMsg('학생 이름을 넣어 주세요.', true); return; }
       const dup = suStudents.find((s) => s.name === name);
       if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n동명이인이면 [취소]를 누르고 이름 뒤에 숫자를 붙여 주세요. (예: ${name}2)\n그래도 이 이름으로 등록할까요?`)) return;
