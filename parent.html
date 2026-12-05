@@ -139,7 +139,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, mdw as shMdw } from "./sheet-core.js?v=1794660000";   // HCS 시험지 연동(기한·제출 여부)
 
@@ -166,7 +166,9 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const p = await getDoc(doc(db, 'parents', user.uid));
     let studentId;
-    if (p.exists()) { studentId = p.data().studentId; viewer = { role: 'parent', name: '' }; savedFcm = p.data().fcmToken ?? null; }
+    if (p.exists()) { studentId = p.data().studentId; viewer = { role: 'parent', name: '' }; savedFcm = p.data().fcmToken ?? null; savedTokens = Array.isArray(p.data().fcmTokens) ? p.data().fcmTokens : [];
+      // 예전 방식으로 알림을 꺼 둔 계정(fcmToken 빈 값) → 이 휴대폰도 꺼진 상태로 시작
+      try { if (savedFcm === '' && localStorage.getItem('swcPushMuted_' + user.uid) === null) localStorage.setItem('swcPushMuted_' + user.uid, '1'); } catch (e) {} }
     else {
       const s = await getDoc(doc(db, 'students', user.uid));
       if (s.exists()) { studentId = user.uid; viewer = { role: 'student', name: s.data().name || '' }; } // 학생 계정으로도 열람 가능
@@ -549,15 +551,39 @@ window.pAskDelete = async () => {
   render = function () { __pRender(); try { if (viewer && viewer.role === 'parent' && !isTeacherView()) { const f = document.createElement('div'); f.style.cssText = 'text-align:center;font-size:12px;color:var(--muted);margin:22px 0 10px;'; f.innerHTML = '<a href="privacy.html" style="color:var(--muted);">개인정보처리방침</a> · <button onclick="pAskDelete()" style="border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;font-family:inherit;padding:0;">계정 삭제 요청</button>'; $app.appendChild(f); } } catch (e) {} }; }
 window.pLogout = async () => {
   // 이 휴대폰에서 로그아웃 → 이 계정 알림이 이 휴대폰으로 더 오지 않게 알림 주소 지움
-  try { if (savedFcm && me && viewer && viewer.role === 'parent') await updateDoc(doc(db, 'parents', me.uid), { fcmToken: null }); } catch (e) {}
+  try { if (me && viewer && viewer.role === 'parent') await pDropMyToken(); } catch (e) {}
   await signOut(auth); location.replace('login.html'); };
 
 const tabDot = (type) => comments.some((c) => c.targetType === type && (isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent))) ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '';
 // ══ 앱 알림(등원·하원·숙제·주간성취도·월간보고서·선생님 답글·공지) ══
-//  · 학부모가 「알림 켜기」를 누르면 이 휴대폰의 알림 주소를 parents/{uid}.fcmToken 에 저장
+//  · 학부모가 「알림 켜기」를 누르면 이 휴대폰의 알림 주소를 parents/{uid}.fcmTokens(휴대폰마다) · fcmToken(마지막) 에 저장
 //  · 서버(학부모알림 함수)가 일이 생기면 그 주소로 알림을 보냄
 //  · 아이폰은 홈 화면에 설치한 앱에서만 알림을 받을 수 있음
-let savedFcm = null, pushState = 'hidden', pushErr = '', pushListening = false;
+let savedFcm = null, savedTokens = [], pushState = 'hidden', pushErr = '', pushListening = false;
+// 같은 학부모 계정으로 휴대폰 여러 대(엄마 · 아빠) 로그인 → 휴대폰마다 알림 주소를 fcmTokens 에 따로 저장 (2026.12.05)
+//  · 알림 끄기 · 로그아웃은 이 휴대폰 것만 지움 (다른 휴대폰 알림은 그대로)
+const pMyTokKey = () => 'swcPushTok_' + (me ? me.uid : '');
+const pMuteKey = () => 'swcPushMuted_' + (me ? me.uid : '');
+const pMuted = () => { try { return localStorage.getItem(pMuteKey()) === '1'; } catch (e) { return false; } };
+async function pKeepToken(token) {
+  let old = ''; try { old = localStorage.getItem(pMyTokKey()) || ''; } catch (e) {}
+  if (old && old !== token && savedTokens.includes(old)) { try { await updateDoc(doc(db, 'parents', me.uid), { fcmTokens: arrayRemove(old) }); savedTokens = savedTokens.filter((t) => t !== old); } catch (e) {} }
+  if (token !== savedFcm || !savedTokens.includes(token)) {
+    await updateDoc(doc(db, 'parents', me.uid), { fcmToken: token, fcmTokens: arrayUnion(token) });
+    savedFcm = token; if (!savedTokens.includes(token)) savedTokens.push(token);
+  }
+  try { localStorage.setItem(pMyTokKey(), token); localStorage.removeItem(pMuteKey()); } catch (e) {}
+}
+async function pDropMyToken() {
+  let mine = ''; try { mine = localStorage.getItem(pMyTokKey()) || ''; } catch (e) {}
+  if (!mine) return;
+  const rest = savedTokens.filter((t) => t !== mine);
+  const up = { fcmTokens: arrayRemove(mine) };
+  if (savedFcm === mine) up.fcmToken = rest[0] || null;
+  await updateDoc(doc(db, 'parents', me.uid), up);
+  savedTokens = rest; if ('fcmToken' in up) savedFcm = up.fcmToken;
+  try { localStorage.removeItem(pMyTokKey()); } catch (e) {}
+}
 const isIOSdev = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAppMode = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || (window.SWCNative&&window.SWCNative.is)||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 // 앱을 열면 휴대폰 알림창에 쌓인 학원 알림은 지움 (이미 앱에서 확인하므로)
@@ -569,7 +595,7 @@ async function pushInit() {
   // 정식 앱(앱스토어·플레이스토어): 휴대폰 기본 알림
   if (window.SWCNative && window.SWCNative.is) {
     const p = await window.SWCNative.permission();
-    if (savedFcm === '' && p !== 'denied' && p !== 'unsupported') { pushState = 'muted'; render(); return; }
+    if (pMuted() && p !== 'denied' && p !== 'unsupported') { pushState = 'muted'; render(); return; }
     if (p === 'granted') { pushState = 'on'; render(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; render(); } }
     else if (p === 'denied') { pushState = 'denied'; render(); }
     else if (p === 'prompt') { pushState = 'off'; render(); window.pEnablePush(); }
@@ -581,7 +607,7 @@ async function pushInit() {
   let ok = ('Notification' in window) && ('serviceWorker' in navigator);
   if (ok) { try { ok = await isSupported(); } catch (e) { ok = false; } }
   if (!ok) { pushState = (isIOSdev && !isAppMode()) ? 'need-app' : 'unsupported'; render(); return; }
-  if (savedFcm === '' && Notification.permission !== 'denied') { pushState = 'muted'; render(); return; }
+  if (pMuted() && Notification.permission !== 'denied') { pushState = 'muted'; render(); return; }
   if (Notification.permission === 'granted') { pushState = 'on'; render(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; render(); } }
   else if (Notification.permission === 'denied') { pushState = 'denied'; render(); }
   else { pushState = 'off'; render(); }
@@ -590,7 +616,7 @@ async function pushSaveToken() {
   if (window.SWCNative && window.SWCNative.is) {
     const token = await window.SWCNative.token(true);
     if (!token) throw new Error('알림이 허용되지 않았어요');
-    if (token !== savedFcm) { await updateDoc(doc(db, 'parents', me.uid), { fcmToken: token }); savedFcm = token; }
+    await pKeepToken(token);
     try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: true, native: window.SWCNative.platform, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
     return;
   }
@@ -598,7 +624,7 @@ async function pushSaveToken() {
   await navigator.serviceWorker.ready;
   const messaging = getMessaging(app);
   const token = await getToken(messaging, { serviceWorkerRegistration: reg });
-  if (token && token !== savedFcm) { await updateDoc(doc(db, 'parents', me.uid), { fcmToken: token }); savedFcm = token; }
+  if (token) await pKeepToken(token);
   try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: true, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
   if (!pushListening) {
     pushListening = true;
@@ -633,7 +659,7 @@ window.pTogglePush = async () => {
   if (pushState === 'on') {
     if (!confirm('학원 알림을 끌까요?\n끄면 등원·하원·숙제·보고서 알림이 휴대폰으로 오지 않아요.')) return;
     pushState = 'working'; render();
-    try { await updateDoc(doc(db, 'parents', me.uid), { fcmToken: '' }); savedFcm = ''; pushState = 'muted'; }
+    try { await pDropMyToken(); try { localStorage.setItem(pMuteKey(), '1'); } catch (e) {} pushState = 'muted'; }
     catch (e) { pushState = 'on'; alert('알림을 끄지 못했어요: ' + (e.message || e)); }
     try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: false, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
     render(); return;

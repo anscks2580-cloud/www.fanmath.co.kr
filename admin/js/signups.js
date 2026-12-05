@@ -89,7 +89,8 @@ function suRender() {
           <select id="su-g-${r.id}" style="${sel}">${SU_GRADES.map((g) => `<option ${g === r.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
           <select id="su-t-${r.id}" style="${sel}max-width:170px;">${suTeacherOptions(r.branch, '')}</select>
           <input id="su-c-${r.id}" placeholder="반 (선택)" style="${sel}width:90px;">
-        </div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 동명이인이면 이름 뒤에 숫자를 붙여 주세요</div>` : ''}`;
+          <input id="su-p-${r.id}" value="${suEsc(r.parentPhone || '')}" inputmode="tel" placeholder="학부모 휴대폰" style="${sel}width:125px;" title="학부모 계정 자동 생성 — 아이디: 학생 이름 · 비밀번호: 이 번호">
+        </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 동명이인이면 이름 뒤에 숫자를 붙여 주세요</div>` : ''}`;
     } else {
       setting = `<select id="su-s-${r.id}" style="${sel}min-width:220px;">${suStudentOptions(r)}</select>
         ${suStudents.some((s) => s.name === r.name) ? '' : `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 「${suEsc(r.name)}」 학생이 명단에 없어요 — 자녀 학생을 먼저 승인 · 등록한 뒤 연결해 주세요</div>`}`;
@@ -133,14 +134,22 @@ window.suApprove = async function (uid) {
       if (!name) { suMsg('학생 이름을 넣어 주세요.', true); return; }
       const dup = suStudents.find((s) => s.name === name);
       if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n동명이인이면 [취소]를 누르고 이름 뒤에 숫자를 붙여 주세요. (예: ${name}2)\n그래도 이 이름으로 등록할까요?`)) return;
-      if (!confirm(`${branch} ${grade} ${name} 학생으로 승인할까요?`)) return;
+      const pphone = String(document.getElementById('su-p-' + uid)?.value || '').replace(/[^0-9]/g, '');
+      if (pphone && !/^01[0-9]{8,9}$/.test(pphone)) { suMsg('학부모 휴대폰 번호를 확인해 주세요.', true); return; }
+      if (!confirm(`${branch} ${grade} ${name} 학생으로 승인할까요?${pphone ? `\n\n학부모 계정도 같이 만들어요\n· 아이디: ${name}\n· 비밀번호: ${pphone}` : '\n\n(학부모 번호가 없어서 학부모 계정은 만들지 않아요 — 나중에 학생 관리에서 추가)'}`)) return;
       await setDoc(doc(db, 'students', uid), {
         name, phone: String(r.phone || ''), grade, branch, school: r.school || '', assignedTags: [],
         teacherUid, teacherName, days: [], classGroup, createdAt: now,
         selfSignup: true, signupVia: r.via || '', loginId: r.loginId || '',
       });
       await updateDoc(doc(db, 'signups', uid), { status: 'approved', doneAt: now, doneBy: suWho(), studentId: uid, linkedName: name, branch });
-      suMsg(`✅ ${branch} ${name} 학생을 승인했어요. 영상 접근(강의 배정)·등원 요일은 학생 관리에서 지정해 주세요.`);
+      // 학부모 계정 자동 생성 (아이디 학생 이름 · 비밀번호 학부모 번호) — admin/js/parents.js
+      let pNote = '';
+      if (pphone && typeof window.linkParentAccount === 'function') {
+        try { await linkParentAccount({ id: uid, name }, pphone); pNote = ` 학부모 계정도 만들었어요 (아이디 ${name} · 비밀번호 ${pphone}).`; }
+        catch (e) { pNote = ` ⚠ 학부모 계정은 만들지 못했어요: ${e.message} — 학생 관리에서 다시 넣어 주세요.`; }
+      }
+      suMsg(`✅ ${branch} ${name} 학생을 승인했어요.${pNote} 영상 접근(강의 배정)·등원 요일은 학생 관리에서 지정해 주세요.`, pNote.includes('⚠'));
     } else {
       const sid = document.getElementById('su-s-' + uid).value;
       if (!sid) { suMsg('연결할 자녀(학생)를 골라 주세요.', true); return; }
