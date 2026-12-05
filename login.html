@@ -270,7 +270,9 @@ async function markApp(uid, role, studentId) {
     const platform = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? '아이폰' : /Android/.test(ua) ? '안드로이드' : '컴퓨터';
     const ref = doc(db, 'appStatus', uid);
     const old = await getDoc(ref).catch(() => null);
-    const data = { role, platform, installed: true, lastSeen: serverTimestamp() };
+    // 정식 앱(앱스토어·플레이스토어)이면 native 에 ios/android, 홈 화면 바로가기면 '' — 관리자·원장 페이지 「앱 설치 현황」에서 구분
+    const isNative = /SongmathApp/.test(ua) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const data = { role, platform, installed: true, native: isNative ? (platform === '아이폰' ? 'ios' : 'android') : '', lastSeen: serverTimestamp() };
     if (studentId) data.studentId = studentId;
     if (!old || !old.exists()) data.firstSeen = serverTimestamp();
     await setDoc(ref, data, { merge: true });

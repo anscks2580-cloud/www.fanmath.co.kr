@@ -274,6 +274,7 @@ a.lk:hover { text-decoration:underline; }
     <button class="dr-tab" data-tab="comment" onclick="drTab('comment')">학부모 댓글 · 출결</button>
     <button class="dr-tab" data-tab="cal" onclick="drTab('cal')">관리부 달력 · 전체</button>
     <button class="dr-tab" data-tab="act" onclick="drTab('act')">선생님 활동</button>
+    <button class="dr-tab" data-tab="app" onclick="drTab('app')">📲 앱 설치 현황</button>
   </div>
 
   <!-- ══ 하루 ══ -->
@@ -352,12 +353,21 @@ a.lk:hover { text-decoration:underline; }
     </div>
   </section>
 
+  <!-- ══ 앱 설치 현황 (관리자 페이지와 같은 화면 · app-status-board.js) ══ -->
+  <section class="dr-panel" id="pn-app">
+    <div class="card">
+      <div class="card-hd"><h3>📲 앱 설치 · 알림 현황</h3><span class="r" style="font-size:12.5px;color:var(--muted)">선생님 · 관리부 · 조교 · 학생 · 학부모</span></div>
+      <div id="appBoard"></div>
+    </div>
+  </section>
+
   <!-- ══ 댓글 ══ -->
   <section class="dr-panel" id="pn-comment">
     <div class="card" id="cmBox"></div>
   </section>
 </div>
 
+<script src="app-status-board.js?v=1796530000"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signOut, onAuthStateChanged, signInWithEmailAndPassword, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -439,8 +449,9 @@ window.drTab = (t) => {
   if (t === 'comment') renderComments();
   if (t === 'cal') renderOfficeCal();
   if (t === 'act') renderActivity();
+  if (t === 'app' && window.SWCAppBoard) SWCAppBoard.mount($('appBoard'), { db, collection, getDocs, branch: S.branch });
 };
-window.drSetBranch = (b) => { S.branch = b; try { localStorage.setItem('swc_director_branch', b); } catch (e) {} renderAll(); clRender(); if (S.tab === 'cal') renderOfficeCal(); if (S.tab === 'act') renderActivity(); };
+window.drSetBranch = (b) => { S.branch = b; try { localStorage.setItem('swc_director_branch', b); } catch (e) {} renderAll(); clRender(); if (S.tab === 'cal') renderOfficeCal(); if (S.tab === 'act') renderActivity(); if (S.tab === 'app' && window.SWCAppBoard) SWCAppBoard.set('branch', b); };
 window.drReload = async () => { await loadBase(); S.comments = null; S.absences = null; OC.admins = null; renderAll(); if (S.tab === 'cal') renderOfficeCal(); if (S.tab === 'act') renderActivity(); };
 window.drDayMove = (n) => { S.day = ymd(addDays(parseYmd(S.day), n)); renderDay(); };
 window.drDaySet = (v) => { if (v) { S.day = v; renderDay(); } };
@@ -1236,7 +1247,7 @@ onAuthStateChanged(auth, async (user) => {
   CL.me = String(user.email || '').toLowerCase().split('@')[0];
   try { await loadBase(); } catch (e) { gate(`<h2>불러오기 오류</h2><p>${esc(e.message)}</p>`); return; }
   const want = (location.hash || '').replace('#', '');
-  if (['day', 'week', 'month', 'comment', 'cal', 'act'].includes(want)) drTab(want);
+  if (['day', 'week', 'month', 'comment', 'cal', 'act', 'app'].includes(want)) drTab(want);
   renderAll();
   clStart(user.email);
 });

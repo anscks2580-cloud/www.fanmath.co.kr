@@ -1,0 +1,54 @@
+/* ═══════════════════════════════════════════════════════════
+   정식 앱 사용 기록 (선생님 · 관리부 · 조교 페이지) — 2026.12.05
+   - 정식 앱(앱스토어·플레이스토어) 안에서만 동작. 인터넷 창·홈 화면 바로가기에서는 아무 일도 안 함
+   - 페이지를 열면 appStatus/{uid} 에 「정식 앱 설치 · 휴대폰 · 알림 허용 여부 · 최근 접속」 기록
+     → 관리자 페이지 「앱 설치 현황」 · 원장 페이지에서 확인
+   - 알림을 아직 한 번도 묻지 않았으면 처음 한 번 「알림 허용」을 물어봄
+   - 사용: <script src="native-app.js"></script>
+           <script type="module" src="app-mark.js?role=teacher"></script>  (role: admin · teacher · ta)
+   ═══════════════════════════════════════════════════════════ */
+import { getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const role = new URL(import.meta.url).searchParams.get('role') || '';
+const UA = navigator.userAgent || '';
+const IS_NATIVE = /SongmathApp/.test(UA) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function start() {
+  // 페이지가 파이어베이스를 준비할 때까지 기다림 (최대 15초)
+  let app = null;
+  for (let i = 0; i < 150 && !(app = getApps()[0]); i++) await sleep(100);
+  if (!app) return;
+  const auth = getAuth(app), db = getFirestore(app);
+  let done = '';
+  onAuthStateChanged(auth, async (user) => {
+    if (!user || done === user.uid) return;
+    done = user.uid;
+    for (let i = 0; i < 30 && !window.SWCNative; i++) await sleep(100);
+    const N = window.SWCNative;
+    let perm = 'unsupported';
+    if (N && N.is) {
+      try {
+        perm = await N.permission();
+        if (perm === 'prompt') {
+          let asked = false;
+          try { asked = !!localStorage.getItem('swcPushAsked_' + user.uid); } catch (e) {}
+          if (!asked) {
+            try { localStorage.setItem('swcPushAsked_' + user.uid, '1'); } catch (e) {}
+            try { await N.token(true); } catch (e) {}
+            perm = await N.permission();
+          }
+        }
+      } catch (e) {}
+    }
+    const nat = (N && N.platform && N.platform !== 'web') ? N.platform : (/iPhone|iPad|iPod/.test(UA) ? 'ios' : 'android');
+    const data = { role, installed: true, native: nat, platform: nat === 'ios' ? '아이폰' : '안드로이드', lastSeen: serverTimestamp() };
+    if (perm === 'granted') data.pushOn = true;
+    else if (perm === 'denied') data.pushOn = false;
+    try { await setDoc(doc(db, 'appStatus', user.uid), data, { merge: true }); } catch (e) { console.warn('[앱 기록]', e.message); }
+  });
+}
+
+if (IS_NATIVE && role) start();

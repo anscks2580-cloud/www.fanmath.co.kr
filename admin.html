@@ -126,6 +126,7 @@
     <button class="admin-tab" onclick="switchTab('meetingdocs',this);initMeetingDocsTab()">🗒 회의 자료</button>
     <button class="admin-tab" onclick="switchTab('pwissue',this);initPwIssueTab()">🔐 비밀번호 발급</button>
     <button class="admin-tab" onclick="switchTab('signups',this);initSignupsTab()">🙋 가입 승인</button>
+    <button class="admin-tab" onclick="switchTab('appstatus',this);initAppStatusTab()">📲 앱 설치 현황</button>
     <button class="admin-tab" onclick="switchTab('varreq',this);initVarReqTab()">🧬 변형문제 요청</button>
     <button class="admin-tab" onclick="switchTab('homepopup',this);initHomePopupTab()">🪟 홈페이지 팝업</button>
   </div>
@@ -765,6 +766,14 @@
   </div>
 
   <!-- ══ 🙋 가입 승인 (signup.html 에서 직접 가입한 학생·학부모 → 승인 · admin/js/signups.js) ══ -->
+  <!-- ══ 📲 앱 설치 현황 (선생님·관리부·조교·학생·학부모 — 정식 앱 설치·알림 · app-status-board.js, 원장 페이지와 같은 화면) ══ -->
+  <div class="tab-panel" id="tab-appstatus">
+    <div class="card">
+      <h3>📲 앱 설치 · 알림 현황 <span style="font-size:12px;color:var(--muted);font-weight:400;">선생님 · 관리부 · 조교 · 학생 · 학부모 (평촌관 · 산본관)</span></h3>
+      <div id="appStatusBoard"></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-signups">
     <div class="card">
       <h3>🙋 가입 승인 <span style="font-size:12px;color:var(--muted);font-weight:400;">홈페이지 회원가입(카카오 · 네이버 · 구글 · 아이디 + 휴대폰 인증)</span></h3>
@@ -3072,13 +3081,15 @@
 <script defer src="admin/js/vimeo-upload.js?v=1793190000"></script>
 <script defer src="admin/js/weeklyclear.js?v=1796300000"></script>
 <script defer src="admin/js/exammaterials.js?v=1792850000"></script>
-<script defer src="admin/js/nav.js?v=1796433000"></script>
+<script defer src="admin/js/nav.js?v=1796530000"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
 <script defer src="admin/js/deleterequests.js?v=1794900000"></script>
 <script defer src="admin/js/examorig-notice.js?v=1796432400"></script>
 <script defer src="admin/js/pwissue.js?v=1795270000"></script>
+<script defer src="app-status-board.js?v=1796530000"></script>
+<script defer>window.initAppStatusTab = function () { const box = document.getElementById('appStatusBoard'); if (box && window.SWCAppBoard) SWCAppBoard.mount(box, { db, collection, getDocs }); };</script>
 <script defer src="admin/js/signups.js?v=1796520000"></script>
 <script defer src="admin/js/varreq.js?v=1796371200"></script>
 
@@ -3158,5 +3169,8 @@
   <div class="ck-frame-wrap"><iframe class="ck-frame" id="ckFrame" title="상담지 작성" src="about:blank" allow="autoplay; fullscreen; picture-in-picture"></iframe></div>
 </div>
 
+<!-- 정식 앱 안에서 열었을 때: 앱 설치·알림 허용 기록 (관리자·원장 페이지 「앱 설치 현황」) -->
+<script src="native-app.js?v=1796530000"></script>
+<script type="module" src="app-mark.js?role=admin&v=1796530000"></script>
 </body>
 </html>
