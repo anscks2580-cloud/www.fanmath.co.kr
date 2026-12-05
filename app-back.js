@@ -1,4 +1,94 @@
 /* ═══════════════════════════════════════════════════════════
+   정식 앱 공통 (아이폰 · 안드로이드) — 2026.12.05
+   ① 화면 확대 막기 — 댓글 칸 등을 누르면 화면이 커진 채 안 줄어드는 문제. 어떤 경우에도 확대되지 않게
+   ② 당겨서 새로고침 — 화면 맨 위에서 아래로 당겼다 놓으면 새로고침
+        · 답 입력 중 지워지면 안 되는 화면(시험지 풀이 · 얼굴 출석)은 제외
+        · 글 쓰는 중(입력 칸 선택 중) · 안쪽 목록을 넘기는 중 · 그리기 칸에서는 동작 안 함
+        · 화면 일부만 막으려면 그 요소에 data-no-pull 속성
+   인터넷 창에서는 아무 일도 안 함
+   ═══════════════════════════════════════════════════════════ */
+(function () {
+  var UA = navigator.userAgent || '';
+  var isApp = /SongmathApp/.test(UA) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (!isApp) return;
+
+  // ① 확대 막기
+  function lockZoom() {
+    var m = document.querySelector('meta[name="viewport"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); }
+    var c = (m.getAttribute('content') || 'width=device-width, initial-scale=1.0')
+      .split(',').map(function (x) { return x.trim(); })
+      .filter(function (x) { return x && !/^(maximum-scale|minimum-scale|user-scalable)\s*=/.test(x); });
+    c.push('maximum-scale=1', 'user-scalable=no');
+    m.setAttribute('content', c.join(', '));
+  }
+  lockZoom();
+  document.addEventListener('DOMContentLoaded', lockZoom);
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  var lastTap = 0;
+  document.addEventListener('touchend', function (e) {
+    var now = Date.now();
+    if (now - lastTap < 300 && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); // 두 번 눌러 확대
+    lastTap = now;
+  }, { passive: false });
+  try {
+    var st = document.createElement('style');
+    st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y;}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+
+  // ② 당겨서 새로고침
+  var file = ((location.pathname || '/').replace(/\/+$/, '').split('/').pop()) || 'index.html';
+  if (['sheet.html', 'face-kiosk.html'].indexOf(file) >= 0) return;
+  var NEED = 80, startY = 0, startX = 0, pulling = false, armed = false, dist = 0, tip = null;
+  function pageTop() { return (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0) <= 0; }
+  function blocked(el) {
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (a && a.isContentEditable)) return true;
+    for (var n = el; n && n !== document.body && n.nodeType === 1; n = n.parentNode) {
+      if (n.tagName === 'CANVAS' || n.tagName === 'IFRAME' || n.tagName === 'VIDEO' || (n.hasAttribute && n.hasAttribute('data-no-pull'))) return true;
+      if (n.type === 'range') return true;
+      if (n.scrollTop > 0) return true; // 안쪽 목록을 넘기는 중
+      try { if (getComputedStyle(n).position === 'fixed') return true; } catch (e) {} // 떠 있는 창 · 메뉴
+    }
+    return false;
+  }
+  function showTip() {
+    if (tip) return;
+    tip = document.createElement('div');
+    tip.style.cssText = 'position:fixed;left:50%;top:0;z-index:2147483000;transform:translate(-50%,-60px);margin-top:env(safe-area-inset-top,0px);padding:8px 16px;border-radius:999px;background:rgba(30,24,56,.92);color:#fff;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap;';
+    document.body.appendChild(tip);
+  }
+  function hideTip() { if (tip) { tip.remove(); tip = null; } }
+  document.addEventListener('touchstart', function (e) {
+    pulling = false; armed = false; dist = 0;
+    if (!e.touches || e.touches.length !== 1 || !pageTop() || blocked(e.target)) return;
+    startY = e.touches[0].clientY; startX = e.touches[0].clientX; pulling = true;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!pulling) return;
+    if (e.touches.length !== 1) { pulling = false; hideTip(); return; }
+    var dy = e.touches[0].clientY - startY, dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy < 0 || dx > dy || !pageTop()) { if (dy < -5 || dx > 30) { pulling = false; hideTip(); } return; }
+    dist = dy * 0.5;
+    if (dist < 12) return;
+    showTip();
+    armed = dist >= NEED;
+    tip.textContent = armed ? '↻ 놓으면 새로고침' : '↓ 당겨서 새로고침';
+    tip.style.transform = 'translate(-50%,' + Math.min(dist - 40, 60) + 'px)';
+  }, { passive: true });
+  function end() {
+    if (!pulling) return;
+    pulling = false;
+    if (armed && tip) { tip.textContent = '새로고침 중…'; setTimeout(function () { location.reload(); }, 120); return; }
+    hideTip();
+  }
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', function () { pulling = false; hideTip(); }, { passive: true });
+})();
+
+/* ═══════════════════════════════════════════════════════════
    아이폰 정식 앱 「뒤로」 버튼 — 2026.12.05
    - 아이폰에는 안드로이드 같은 뒤로가기 버튼이 없어서, 정식 앱(아이폰)에서만 왼쪽 아래에 「‹ 뒤로」를 띄움
    - 인터넷 창 · 홈 화면 바로가기 · 안드로이드에서는 아무 일도 안 함
