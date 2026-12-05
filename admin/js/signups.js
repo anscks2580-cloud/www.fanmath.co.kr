@@ -51,8 +51,13 @@ function suChip(group, val, label, cur, n) {
 window.suSetFilter = function (g, v) { if (g === 'branch') suBranch = v; else suWant = v; suRender(); };
 
 function suTeacherOptions(branch, sel) {
-  const list = suTeachers.filter((t) => !t.branch || t.branch === branch || String(t.branch).includes(branch));
-  return '<option value="">담당 선생님 (나중에 지정)</option>' + list.map((t) => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${suEsc(t.name)}${t.branch ? ' (' + suEsc(t.branch) + ')' : ''}</option>`).join('');
+  // 학년·관과 상관없이 모든 선생님을 고를 수 있게 함 — 신청한 관 선생님을 위에, 다른 관 선생님은 아래 묶음으로
+  const inB = (t) => !t.branch || t.branch === branch || String(t.branch).includes(branch) || String(t.branch).includes('공통');
+  const same = suTeachers.filter(inB), other = suTeachers.filter((t) => !inB(t));
+  const opt = (t) => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${suEsc(t.name)}${t.branch ? ' (' + suEsc(t.branch) + ')' : ''}</option>`;
+  return '<option value="">담당 선생님 (나중에 지정)</option>'
+    + `<optgroup label="${suEsc(branch)}">${same.map(opt).join('')}</optgroup>`
+    + (other.length ? `<optgroup label="다른 관">${other.map(opt).join('')}</optgroup>` : '');
 }
 function suStudentOptions(r) {
   const same = suStudents.filter((s) => s.branch === r.branch), other = suStudents.filter((s) => s.branch !== r.branch);
