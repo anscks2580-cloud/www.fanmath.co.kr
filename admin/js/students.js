@@ -37,26 +37,61 @@ async function loadRosterReview() {
 }
 window.loadRosterReview = loadRosterReview;
 
+// ── 학생 목록 (2026.12.05 개편) ──
+//   · 관(전체·평촌관·산본관) × 보기(선생님별 · 학년별 · 가나다) 로 나눠서 보여 줌
+//   · 학생을 누르면 학생 카드(기본 정보 + 시청현황) — admin/js/watchstatus.js 의 openStudentCard
+let stBranch = 'all', stView = 'teacher';
+const stEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ST_GRADE_ORDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
+window.stSet = function (k, v) { if (k === 'branch') stBranch = v; else stView = v; renderStudents(); };
+
 window.renderStudents = function renderStudents() {
   const el = document.getElementById('studentList');
+  if (!el) return;
   const q = (document.getElementById('studentSearch')?.value || '').trim().toLowerCase();
-  const list = q ? studentsCache.filter(s => s.name.toLowerCase().includes(q)) : studentsCache;
+  const branches = ['평촌관', '산본관', ...[...new Set(studentsCache.map(s => s.branch).filter(b => b && b !== '평촌관' && b !== '산본관'))]];
+  const inB = studentsCache.filter(s => stBranch === 'all' || s.branch === stBranch);
+  const list = q ? inB.filter(s => String(s.name || '').toLowerCase().includes(q) || String(s.teacherName || '').toLowerCase().includes(q) || String(s.classGroup || '').toLowerCase().includes(q)) : inB;
+
+  const chip = (k, v, label, cur, n) => `<button type="button" onclick="stSet('${k}','${v}')" style="padding:6px 13px;border-radius:16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid ${cur === v ? 'var(--purple, #5B3FA6)' : 'var(--border)'};background:${cur === v ? 'var(--purple, #5B3FA6)' : 'transparent'};color:${cur === v ? '#fff' : 'var(--off-white)'};">${label}${n != null ? ` <b style="opacity:.8;">${n}</b>` : ''}</button>`;
+  const bar = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+      ${chip('branch', 'all', '전체', stBranch, studentsCache.length)}${branches.map(b => chip('branch', b, b, stBranch, studentsCache.filter(s => s.branch === b).length)).join('')}
+      <span style="width:14px;"></span>
+      ${chip('view', 'teacher', '선생님별', stView)}${chip('view', 'grade', '학년별', stView)}${chip('view', 'name', '가나다', stView)}
+    </div>`;
 
   if (!list.length) {
-    el.innerHTML = `<div style="color:var(--muted);font-size:13px;">${q ? '검색 결과가 없습니다.' : '등록된 학생이 없습니다.'}</div>`;
+    el.innerHTML = bar + `<div style="color:var(--muted);font-size:13px;padding:10px 0;">${q ? '검색 결과가 없습니다.' : '학생이 없습니다.'}</div>`;
     return;
   }
-  el.innerHTML = list.map(s => `
-    <div class="student-item">
-      <div class="student-name">${s.name}</div>
-      <span class="student-meta">${s.grade} · ${s.branch}</span>
-      <span class="student-meta" style="color:var(--purple, #5B3FA6);font-size:12px;">${s.teacherName ? s.teacherName + ' T' : '미배정'}</span>
-      <span class="student-meta" style="font-size:11px;">${(s.days||[]).join('·') || '-'}</span>
-      <span class="student-meta" style="font-size:11px;color:${s.classGroup ? 'var(--gold)' : 'var(--muted)'};">${s.classGroup || '반 미배정'}</span>
-      <span class="student-meta" style="font-size:11px;">영상접근 ${(s.assignedTags||[]).length}개</span>
-      <button class="btn btn-secondary btn-sm" onclick="openEditModal('${s.id}')">✏️ 수정</button>
-      <button class="btn btn-danger btn-sm" onclick="withdrawStudent('${s.id}','${s.name}')">퇴원</button>
-    </div>`).join('');
+  const byName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'ko');
+  const card = (s) => `<button type="button" onclick="openStudentCard('${s.id}')" style="text-align:left;cursor:pointer;font-family:inherit;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card, #fff);color:var(--off-white);display:flex;flex-direction:column;gap:2px;min-width:0;">
+      <span style="font-weight:800;font-size:14px;">${stEsc(s.name)}${stBranch === 'all' ? ` <span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:8px;background:${s.branch === '산본관' ? 'rgba(46,120,200,0.12)' : 'rgba(91,63,166,0.12)'};">${stEsc(String(s.branch || '').replace('관', ''))}</span>` : ''}</span>
+      <span style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${stEsc(s.grade || '')}${stView !== 'teacher' ? ' · ' + stEsc(s.teacherName ? s.teacherName + 'T' : '미배정') : ''}</span>
+      <span style="font-size:11.5px;color:${s.classGroup ? 'var(--gold)' : 'var(--muted)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${stEsc(s.classGroup || '반 미배정')}</span>
+    </button>`;
+  const grid = (arr) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">${arr.map(card).join('')}</div>`;
+
+  let groups;
+  if (stView === 'teacher') {
+    const m = new Map();
+    list.forEach(s => { const k = s.teacherName || '담당 미배정'; if (!m.has(k)) m.set(k, []); m.get(k).push(s); });
+    groups = [...m.entries()].sort((a, b) => (a[0] === '담당 미배정') - (b[0] === '담당 미배정') || a[0].localeCompare(b[0], 'ko')).map(([k, arr]) => [k === '담당 미배정' ? k : k + ' 선생님', arr]);
+  } else if (stView === 'grade') {
+    const m = new Map();
+    list.forEach(s => { const k = s.grade || '학년 없음'; if (!m.has(k)) m.set(k, []); m.get(k).push(s); });
+    const oi = (g) => { const i = ST_GRADE_ORDER.indexOf(g); return i < 0 ? 99 : i; };
+    groups = [...m.entries()].sort((a, b) => oi(a[0]) - oi(b[0]));
+  } else {
+    groups = [['전체 (가나다순)', list]];
+  }
+  const open = q || groups.length <= 3;
+  el.innerHTML = bar + groups.map(([k, arr]) => {
+    arr = arr.slice().sort(stView === 'teacher' ? (x, y) => String(x.classGroup || '힣').localeCompare(String(y.classGroup || '힣'), 'ko', { numeric: true }) || byName(x, y) : byName);
+    return `<details ${open || stView === 'name' ? 'open' : ''} style="border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;">
+      <summary style="cursor:pointer;font-weight:800;font-size:14px;">${stEsc(k)} <span style="font-weight:600;color:var(--muted);font-size:12.5px;">${arr.length}명</span></summary>
+      <div style="margin-top:10px;">${grid(arr)}</div></details>`;
+  }).join('');
 }
 
 function renderAssignSelect() {
@@ -217,7 +252,7 @@ window.openEditModal = function(uid) {
   document.getElementById('edit-branch').value = s.branch || '평촌관';
   document.getElementById('edit-classgroup').value = s.classGroup || '';
   document.getElementById('edit-parentphone').value = s.parentPhone || '';
-  document.getElementById('edit-parentStatus').textContent = s.parentUid ? `✅ 학부모 계정 연결됨 (아이디 ${s.name} · 비밀번호 ${s.parentPwIssued ? '발급된 비밀번호 — 「비밀번호 발급」 메뉴에서 확인' : (s.parentPhone || '')})` : '학부모 계정 없음 — 번호를 넣고 저장하면 만들어집니다';
+  document.getElementById('edit-parentStatus').textContent = s.parentUid ? `✅ 학부모 계정 연결됨 (아이디 ${s.name} · 비밀번호 ${s.parentPwIssued ? '발급된 비밀번호' : (s.parentPhone || '')})` : '학부모 계정 없음 — 번호를 넣고 저장하면 만들어집니다';
 
   // 선생님 드롭다운 채우기
   const tSel = document.getElementById('edit-teacher');

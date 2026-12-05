@@ -342,3 +342,99 @@ window.renderWatchStatus = function renderWatchStatus() {
   `;
 };
 
+
+// ══════════════════════════════════════════
+// 학생 한 명 시청현황 (학생 관리 › 학생 목록에서 학생을 누르면 열림) — 2026.12.05
+//   · 영상 메뉴의 「시청현황」은 없애고 여기로 옮김
+//   · 접근 권한이 걸린 강의별로 묶어서 영상마다 시청률 · 완료 · 마지막 시청 시각
+//   · 기말고사 자료실(/exam)에서 본 영상도 따로 묶어서 보여 줌
+// ══════════════════════════════════════════
+window.openStudentCard = window.openStudentWatch = async function (uid) {
+  const s = (studentsCache || []).find(x => x.id === uid);
+  if (!s) return;
+  let m = document.getElementById('swModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'swModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(10,8,20,0.55);z-index:3000;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow-y:auto;';
+    m.addEventListener('click', e => { if (e.target === m) m.style.display = 'none'; });
+    document.body.appendChild(m);
+  }
+  m.style.display = 'flex';
+  const ph = (v) => { const d = String(v || '').replace(/[^0-9]/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : (d || '-'); };
+  const via = { kakao: '카카오', naver: '네이버', google: '구글', id: '아이디' };
+  const created = (() => { const t = s.createdAt; const d = t && t.toDate ? t.toDate() : (t ? new Date(t) : null); return d && !isNaN(d) ? `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` : '-'; })();
+  const cell = (k, v) => `<div style="padding:8px 10px;border-radius:8px;background:rgba(30,24,56,0.035);"><div style="font-size:11px;color:var(--muted);">${k}</div><div style="font-size:13.5px;font-weight:700;margin-top:2px;word-break:keep-all;">${v}</div></div>`;
+  const info = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:16px;">
+      ${cell('관', wsEsc(s.branch || '-'))}${cell('학년', wsEsc(s.grade || '-') + (s.school ? ' <span style="font-weight:500;color:var(--muted);">' + wsEsc(s.school) + '</span>' : ''))}
+      ${cell('담당 선생님', wsEsc(s.teacherName ? s.teacherName + ' 선생님' : '미배정'))}${cell('반', wsEsc(s.classGroup || '미배정'))}
+      ${cell('등원 요일', wsEsc((s.days || []).join(' · ') || '-'))}${cell('학생 휴대폰', wsEsc(ph(s.phone)))}
+      ${cell('학부모 휴대폰', wsEsc(ph(s.parentPhone)) + (s.parentUid ? ' <span style="color:#2E9E5B;font-size:11px;">계정 ✓</span>' : ' <span style="color:var(--muted);font-size:11px;">계정 없음</span>'))}
+      ${cell('가입', (s.selfSignup ? '직접 가입' + (s.signupVia ? ' · ' + wsEsc(via[s.signupVia] || s.signupVia) : '') : '관리자 등록') + ' <span style="font-weight:500;color:var(--muted);">' + created + '</span>')}
+    </div>`;
+  const head = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:160px;"><div style="font-size:19px;font-weight:800;">${wsEsc(s.name)}</div></div>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('swModal').style.display='none';openEditModal('${s.id}')">✏️ 정보 수정</button>
+      <button class="btn btn-danger btn-sm" onclick="document.getElementById('swModal').style.display='none';withdrawStudent('${s.id}',${wsEsc(JSON.stringify(s.name || ''))})">퇴원</button>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('swModal').style.display='none'">닫기</button>
+    </div>${info}<div style="font-size:14px;font-weight:800;margin:4px 0 10px;">📺 시청현황</div>`;
+  const box = (inner) => `<div class="card" style="width:100%;max-width:760px;margin:0;background:var(--bg-card, #fff);">${head}${inner}</div>`;
+  m.innerHTML = box('<div style="color:var(--muted);font-size:13px;padding:10px 0;">불러오는 중...</div>');
+
+  try {
+    if (!videosCache.length) { try { await loadVideos(); } catch (e) {} }
+    const snap = await getDocs(query(collection(db, 'videoProgress'), where('studentUid', '==', uid)));
+    const prog = new Map(), exam = [];
+    snap.forEach(d => { const p = d.data(); if (String(p.videoId || '').startsWith('exam_')) exam.push(p); else prog.set(p.videoId, p); });
+
+    const tagInfo = new Map(); let order = 0;
+    getTagCategories().forEach(cat => (cat.tags || []).forEach(t => { if (!tagInfo.has(t.v)) tagInfo.set(t.v, { label: t.l, cat: cat.label, order: order++ }); }));
+    const tags = [...new Set((Array.isArray(s.assignedTags) ? s.assignedTags : []).map(t => (t || '').trim()).filter(Boolean))];
+    const courses = tags.map(a => {
+      const info = tagInfo.get(a) || { label: a, cat: '기타', order: 99999 };
+      const vids = wsVideosForTag(a, videosCache).map(v => {
+        const p = prog.get(v.id);
+        return { title: v.title || '', percent: p ? (p.percent || 0) : 0, completed: p ? !!p.completed : false, last: p ? p.lastWatchedAt : null };
+      });
+      return { ...info, tag: a, vids };
+    }).filter(c => c.vids.length).sort((x, y) => x.order - y.order || x.label.localeCompare(y.label, 'ko'));
+    if (exam.length) courses.push({ label: '2학기 기말고사 내신 자료실 (본 영상)', cat: '기말고사', tag: 'exam', vids: exam.map(p => ({ title: p.videoTitle || '기말고사 영상', percent: p.percent || 0, completed: !!p.completed, last: p.lastWatchedAt || null })) });
+
+    if (!courses.length) {
+      m.innerHTML = box(`<div style="color:var(--muted);font-size:13px;padding:10px 0;">${tags.length ? '접근 권한이 걸린 강의에 영상이 없어요.' : '영상 접근 권한이 걸린 강의가 없어요. 「정보 수정」에서 영상 접근 권한을 지정해 주세요.'}</div>`);
+      return;
+    }
+    const all = courses.flatMap(c => c.vids);
+    const tot = all.length, done = all.filter(v => v.completed).length, none = all.filter(v => v.percent === 0).length;
+    const avg = tot ? Math.round(all.reduce((a, v) => a + v.percent, 0) / tot) : 0;
+    const sum = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;">
+        <span style="padding:5px 10px;border-radius:8px;background:rgba(91,63,166,0.08);">강의 <b>${courses.length}</b>개 · 영상 <b>${tot}</b>개</span>
+        <span style="padding:5px 10px;border-radius:8px;background:rgba(46,158,91,0.10);color:#2E9E5B;">완료 <b>${done}</b>개</span>
+        <span style="padding:5px 10px;border-radius:8px;background:rgba(214,69,69,0.08);color:#D64545;">미시청 <b>${none}</b>개</span>
+        <span style="padding:5px 10px;border-radius:8px;background:rgba(245,197,24,0.12);">평균 시청률 <b>${avg}%</b></span>
+      </div>`;
+    const body = courses.map((c, i) => {
+      const n = c.vids.length, d = c.vids.filter(v => v.completed).length;
+      const a = n ? Math.round(c.vids.reduce((x, v) => x + v.percent, 0) / n) : 0;
+      return `<details ${i === 0 ? 'open' : ''} style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:8px;">
+        <summary style="cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none;">
+          <div style="flex:1;"><b>${wsEsc(c.label)}</b> <span style="font-size:11px;color:var(--muted);">${wsEsc(c.cat)}</span></div>
+          <span style="font-size:12px;color:#2E9E5B;font-weight:700;">${d}/${n} 완료</span>
+          <div style="width:110px;">${wsBar(a, a >= 90 ? '#2E9E5B' : 'var(--gold)')}</div>
+        </summary>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;">
+          ${c.vids.map(v => `<tr style="border-top:1px solid rgba(30,24,56,0.06);">
+            <td style="padding:6px 4px;">${wsEsc(v.title)}</td>
+            <td style="padding:6px 4px;width:120px;">${wsBar(v.percent, v.completed ? '#2E9E5B' : (v.percent ? 'var(--gold)' : '#D64545'))}</td>
+            <td style="padding:6px 4px;width:50px;font-weight:700;color:${v.completed ? '#2E9E5B' : (v.percent ? 'var(--muted)' : '#D64545')};">${v.completed ? '완료' : (v.percent ? '시청 중' : '미시청')}</td>
+            <td style="padding:6px 4px;width:80px;color:var(--muted);white-space:nowrap;">${wsFormatDate(v.last)}</td>
+          </tr>`).join('')}
+        </table>
+      </details>`;
+    }).join('');
+    m.innerHTML = box(sum + body);
+  } catch (e) {
+    console.error(e);
+    m.innerHTML = box(`<div style="color:#D64545;font-size:13px;padding:10px 0;">불러오지 못했어요: ${wsEsc(e.message || e.code)}</div>`);
+  }
+};

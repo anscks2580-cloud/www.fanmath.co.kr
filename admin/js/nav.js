@@ -13,13 +13,8 @@
     ] },
     { id: 'student', label: '학생', icon: '👥', items: [
       { id: 'students',    label: '학생 관리',      desc: '학생 등록 · 정보 수정 · 계정', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '계정', '학생계정', '명단', '삭제'] },
-      { id: 'classassign', label: '반 배정',        desc: '엑셀로 수업 반 일괄 배정', keywords: ['반', '반배정', '클래스', 'class', '반편성', '분반'] },
-      { id: 'assign',      label: '강의 배정',      desc: '학생별 영상 접근 권한', keywords: ['강의배정', '배정', '수강', '권한', '강의권한', '태그'] },
       { id: 'signups',     label: '가입 승인',      desc: '홈페이지에서 직접 가입한 학생 · 학부모 승인 (평촌관 · 산본관)', keywords: ['가입', '회원가입', '가입승인', '승인', '신규', '신입생', '카카오', '네이버', '구글', '간편가입'] },
       { id: 'appstatus',   label: '앱 설치 현황',   desc: '선생님 · 관리부 · 조교 · 학생 · 학부모 정식 앱 설치 · 알림 켜짐 확인 (평촌관 · 산본관)', keywords: ['앱', '앱설치', '앱 설치', '설치', '알림', '푸시', '알람', '앱스토어', '플레이스토어', '설치현황', '미설치'] },
-      { id: 'excel',       label: '엑셀 일괄 등록', sub: '일괄 작업', desc: '엑셀 양식으로 학생 한꺼번에 등록', keywords: ['엑셀', 'excel', '일괄', '일괄등록', '대량등록', '업로드', 'xlsx'] },
-      { id: 'promotion',   label: '일괄 진급',      sub: '일괄 작업', desc: '새 학기 학년 올리기', keywords: ['진급', '학년', '학년변경', '새학기', '승급'] },
-      { id: 'pwissue',     label: '비밀번호 발급',  sub: '일괄 작업', desc: '학생·학부모 새 비밀번호 발급 → 문자·카톡 보낼 명단', keywords: ['비밀번호', '비번', '암호', '발급', '재발급', '앱 출시', '학부모 비밀번호', '학생 비밀번호', '난수'] },
     ] },
     { id: 'reports', label: '수업 보고', icon: '📊', items: [
       { id: 'weekly',     label: '주간성취도', desc: '선생님이 제출한 중등부 주간성취도', keywords: ['성취도', '주간', '주간성취도', '테스트', '점수', '성적'] },
@@ -28,15 +23,11 @@
       { id: 'studyreport', label: '학습보고서 생성', desc: '일일테스트 오답 → 학생별 월간 학습보고서', keywords: ['학습보고서', '보고서 생성', '일일테스트', '오답', '월간보고서', '성취도', '매쓰플랫', '등급'] },
       { id: 'satclinic',  label: '토요클리닉', desc: '토요 추가클리닉 보고', keywords: ['토요', '토요클리닉', '클리닉', '주말', '보충'] },
       { id: 'examscore',  label: '시험 점수',   desc: '선생님이 입력한 기말고사 점수 · 평촌관/산본관 · 선생님별 · 미입력 확인', keywords: ['시험', '시험점수', '시험 점수', '점수', '성적', '기말고사', '기말', '내신', '미입력'] },
-      { id: 'clinicroom', label: '클리닉실',   desc: '선생님 시간표 기반 클리닉실 배치', keywords: ['클리닉', '클리닉실', '보충', '질문', '시간표'] },
     ] },
     { id: 'video', label: '영상', icon: '🎬', items: [
       { id: 'videos',      label: '강의 목록',      desc: '영상 등록 · 태그 · 비메오 동기화 · 업로드', keywords: ['강의', '강의목록', '영상', '동영상', '폴더', '비메오', 'vimeo', '인강', '업로드'] },
       { id: 'weeklyclear', label: '주간 클리어',    desc: '중1·중2·중3 주간 영상 + PDF 올리기 (선생님 페이지에서 PDF 내려받기)', keywords: ['주간', '주간클리어', '주간 클리어', 'weekly', 'weekly clear', '위클리', '중등', 'pdf', '자료', '업로드'] },
-      { id: 'videocode',   label: '영상 코드 조회', desc: '영상 고유 코드 검색', keywords: ['코드', '영상코드', '고유번호', '강의번호', '영상번호', '강의코드', '검색', '몇강'] },
-      { id: 'watchstatus', label: '시청현황',       desc: '학생별 영상 시청 기록', keywords: ['시청', '시청현황', '수강현황', '시청기록', '학습현황', '영상시청'] },
       { id: 'apexvideo',   label: '에이펙스 영상',  desc: '에이펙스관 전용 영상', keywords: ['영상', '에이펙스', 'apex', '동영상'] },
-      { id: 'promo',       label: '홍보영상',       desc: '로비 TV · 홈페이지 홍보영상', keywords: ['영상', '홍보', '홍보영상', '프로모션', '마케팅', '동영상', '로비'] },
       { id: 'exammaterials', label: '기말고사 자료', desc: '평촌 학원 연합 /exam 자료실 (비메오 영상 · PDF)', keywords: ['기말고사', '기말', '시험대비', '연합', 'exam', '자료실', '중간고사', '학원연합', '인어스', '에이펙스', '레몬'] },
     ] },
     { id: 'library', label: '자료실', icon: '📚', items: [
@@ -48,7 +39,6 @@
     { id: 'consult', label: '상담', icon: '📥', items: [
       { id: 'consult',     label: '상담 신청',     desc: '홈페이지 · QR 상담 접수와 기록', keywords: ['상담', '상담신청', '문의', '입학', '신규상담', '접수', '상담지', '태블릿', '방문상담', 'qr', 'QR', '큐알', '상담 기록', '설문', '학부모 설문', '학생 설문', '학습 성향', '라운지', '상담 링크'] },
       { id: 'consultdeck', label: '상담자료 관리', desc: '학부모 상담 프레젠테이션(중등·고등) · 설명회 자료 · 학교별 분석자료', keywords: ['상담자료', '상담 자료', '프레젠테이션', '학부모 상담', '중등 상담', '고등 상담', '설명회', '설명회 자료', '학교별 분석', '학교 분석', '분석자료', '기타 상담자료'] },
-      { id: 'seminar',     label: '설명회 신청',   desc: '설명회 안내 설정 · 참석 신청자 명단 · 엑셀', keywords: ['설명회', '설명회 신청', '참석', '참석 신청', '참석자', '예비고1', '신청자', '명단', '예약', '입학설명회', 'rsvp', 'seminar'] },
     ] },
     { id: 'office', label: '관리부', icon: '🗂', items: [
       { id: 'attendance',  label: '학생 출결',    desc: '미등원·지각 알림 · 출석 코드 · 출결 입력', keywords: ['미등원', '지각 알림', '미등원 알림', '출결', '출석', '결석', '지각', '조퇴', '출석부', '출석코드', '얼굴', '얼굴인식', '얼굴 등록', '키오스크', '아이패드', '입구'] },
@@ -71,6 +61,13 @@
       { id: 'adminmgmt', label: '관리자 계정', desc: '관리자 계정 · 역할 · 비밀번호', keywords: ['관리자', '관리자계정', '비밀번호', '비번', '암호', '계정', '권한', '설정', '역할', 'admin'] },
     ] },
   ];
+
+  // 메뉴에서 뺀 탭 (2026.12.05) — 기존 화면 코드는 그대로 두고 메뉴에만 안 보이게 함
+  //   · 반 배정 · 강의 배정 · 엑셀 일괄 등록 · 일괄 진급 · 비밀번호 발급 · 영상 코드 조회 · 홍보영상
+  //   · 클리닉실 → 조교 페이지에서만 사용
+  //   · 시청현황 → 학생 관리 › 학생 목록에서 학생을 누르면 열림
+  //   · 설명회 신청 → 나중에 쓸 때 아래 목록에서 'seminar'만 지우고 상담 그룹에 메뉴 한 줄 다시 넣으면 됨
+  const HIDDEN_MENUS = ['classassign', 'assign', 'excel', 'promotion', 'pwissue', 'clinicroom', 'videocode', 'watchstatus', 'promo', 'seminar'];
 
   // 역할별 기본 노출 그룹 (null = 전체). 계정마다 menuGroups로 직접 지정하면 그게 우선.
   const ROLE_PRESETS = {
@@ -97,7 +94,7 @@
   // 등록 안 된 기존 버튼이 있으면 '설정' 그룹에 임시로 추가 (누락 방지)
   legacy.querySelectorAll('.admin-tab').forEach((btn) => {
     const mt = (btn.getAttribute('onclick') || '').match(/switchTab\('([^']+)'/);
-    if (!mt || itemById[mt[1]]) return;
+    if (!mt || itemById[mt[1]] || HIDDEN_MENUS.includes(mt[1])) return;
     const m = { id: mt[1], label: btn.textContent.replace(/^[^가-힣A-Za-z0-9]+/, '').trim(), keywords: [], group: 'settings' };
     groupById.settings.items.push(m); items.push(m); itemById[m.id] = m;
     console.warn('[메뉴] ADMIN_GROUPS에 없는 탭을 설정 그룹에 임시 배치:', m.id);
