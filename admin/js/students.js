@@ -40,10 +40,11 @@ window.loadRosterReview = loadRosterReview;
 // ── 학생 목록 (2026.12.05 개편) ──
 //   · 관(전체·평촌관·산본관) × 보기(선생님별 · 학년별 · 가나다) 로 나눠서 보여 줌
 //   · 학생을 누르면 학생 카드(기본 정보 + 시청현황) — admin/js/watchstatus.js 의 openStudentCard
-let stBranch = 'all', stView = 'teacher';
+let stBranch = 'all', stView = 'teacher', stGroup = '';
 const stEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ST_GRADE_ORDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
-window.stSet = function (k, v) { if (k === 'branch') stBranch = v; else stView = v; renderStudents(); };
+window.stSet = function (k, v) { if (k === 'branch') { stBranch = v; stGroup = ''; } else if (k === 'group') stGroup = v; else { stView = v; stGroup = ''; } renderStudents(); };
+window.stSetGroup = function (btn) { stSet('group', btn.dataset.g); };
 
 window.renderStudents = function renderStudents() {
   const el = document.getElementById('studentList');
@@ -85,13 +86,16 @@ window.renderStudents = function renderStudents() {
   } else {
     groups = [['전체 (가나다순)', list]];
   }
-  const open = q || groups.length <= 3;
-  el.innerHTML = bar + groups.map(([k, arr]) => {
+  // 선생님 · 학년을 위쪽 버튼으로 하나씩 골라서 보기 (아래로 쭉 이어지지 않게) — 검색 중일 때만 결과를 한꺼번에
+  const section = (k, arr) => {
     arr = arr.slice().sort(stView === 'teacher' ? (x, y) => String(x.classGroup || '힣').localeCompare(String(y.classGroup || '힣'), 'ko', { numeric: true }) || byName(x, y) : byName);
-    return `<details ${open || stView === 'name' ? 'open' : ''} style="border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;">
-      <summary style="cursor:pointer;font-weight:800;font-size:14px;">${stEsc(k)} <span style="font-weight:600;color:var(--muted);font-size:12.5px;">${arr.length}명</span></summary>
-      <div style="margin-top:10px;">${grid(arr)}</div></details>`;
-  }).join('');
+    return `<div style="margin-bottom:14px;"><div style="font-weight:800;font-size:14px;margin-bottom:8px;">${stEsc(k)} <span style="font-weight:600;color:var(--muted);font-size:12.5px;">${arr.length}명</span></div>${grid(arr)}</div>`;
+  };
+  if (q || groups.length === 1) { el.innerHTML = bar + groups.map(([k, arr]) => section(k, arr)).join(''); return; }
+  if (!groups.some(([k]) => k === stGroup)) stGroup = groups[0][0];
+  const gchip = ([k, arr]) => { const on = k === stGroup; return `<button type="button" data-g="${stEsc(k)}" onclick="stSetGroup(this)" style="padding:7px 12px;border-radius:9px;font-size:13px;font-weight:${on ? 800 : 600};cursor:pointer;font-family:inherit;border:1px solid ${on ? 'var(--gold)' : 'var(--border)'};background:${on ? 'rgba(245,197,24,0.16)' : 'transparent'};color:var(--off-white);">${stEsc(k.replace(' 선생님', ''))} <span style="color:var(--muted);font-weight:600;">${arr.length}</span></button>`; };
+  el.innerHTML = bar + `<div style="display:flex;gap:5px;flex-wrap:wrap;padding:10px;border-radius:12px;background:rgba(30,24,56,0.04);margin-bottom:14px;">${groups.map(gchip).join('')}</div>`
+    + section(stGroup, (groups.find(([k]) => k === stGroup) || [, []])[1]);
 }
 
 function renderAssignSelect() {

@@ -219,6 +219,8 @@ window.suReject = async function (uid) {
 // 왼쪽 메뉴 「가입 승인」 옆에 대기 건수 표시 (관리자 로그인 확인 뒤 한 번 + 5분마다)
 function suBadge() {
   const n = suRows.filter((r) => r.status === 'pending').length;
+  // 묶음 메뉴(학생 관리 › 가입 승인)로 바뀐 뒤에는 메뉴 쪽 숫자 표시로 (nav.js) — 2026.12.05
+  if (typeof window.adminSetBadge === 'function') { window.adminSetBadge('signups', n); return; }
   document.querySelectorAll('[data-menu="signups"]').forEach((b) => {
     let t = b.querySelector('.su-badge');
     if (!n) { if (t) t.remove(); return; }
