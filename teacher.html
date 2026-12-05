@@ -6,7 +6,7 @@
 <title>선생님 포털 | 송우찬수학학원</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="portal.css?v=1796520000">
+<link rel="stylesheet" href="portal.css?v=1796540000">
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.1.0/dist/tus.min.js"></script>
 <style>
 /* ── 레이아웃 ── */
@@ -483,6 +483,7 @@ select option:disabled { color:#6B6489; }
 <script src="portal-v2.js?v=1795120000"></script>
 <script defer src="teacher-v2-dash.js?v=1795120000"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
+<script src="/app-back.js?v=1796540000"></script>
 </head>
 <body>
 
@@ -517,7 +518,7 @@ select option:disabled { color:#6B6489; }
   </a>
   <div class="ad-top-title" id="tnavTitle">일정</div>
   <div class="ad-top-right">
-    <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;">📋 오늘 할 일<span class="cal-badge" id="calTodayBadge"></span></button>
+    <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;">📋<span class="tb-lbl"> 오늘 할 일</span><span class="cal-badge" id="calTodayBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;" title="결석 사유서">📝<span class="cal-badge" id="absBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('parentcomments')" style="display:inline-flex;align-items:center;" title="학부모 댓글">💬<span class="cal-badge" id="pcBadge"></span></button>
     <span class="badge-name" id="teacherBadge">선생님</span>
@@ -4175,6 +4176,7 @@ let calAutoChecks = {};  // 해야 할 업무 '완료' 체크 { autoKey: teacher
 let calViewMonth = null; // Date (해당 월 1일)
 let calSelected = null;  // 'YYYY-MM-DD'
 let calLoaded = false;
+let calAutoLoading = false;   // 「해야 할 업무」 확인 중 (달력은 먼저 보여 줌)
 
 function calYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function calParse(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
@@ -4245,7 +4247,19 @@ async function calMyDocs(col) {
 
 // ── 자동 할 일 계산 ──
 async function calBuildAutoTodos() {
-  await loadMyAbsences(); // 결석 사유서도 같이 새로 불러옴
+  // 2026.12 속도 개선: 필요한 기록을 한꺼번에(동시에) 불러온 뒤 계산 — 예전에는 하나씩 차례로 기다려서 느렸음
+  const soft = (p) => { p.catch(() => {}); return p; };
+  const uid = currentTeacher.uid;
+  const pre = {
+    abs: soft(loadMyAbsences()),   // 결석 사유서도 같이 새로 불러옴
+    students: soft(getDocs(query(collection(db, 'students'), where('teacherUid', '==', uid)))),
+    weekly: soft(calMyDocs('weeklyReports')),
+    progress: soft(calMyDocs('progressReports')),
+    monthly: soft(calMyDocs('monthlyReports')),
+    sat: soft(calMyDocs('satClinicReports')),
+    hw: soft(getDocs(query(collection(db, 'homeworkLogs'), where('teacherUid', '==', uid)))),
+  };
+  try { await pre.abs; } catch (e) {}
   const list = [];
   const now = new Date(); now.setHours(0,0,0,0);
   const dow = now.getDay();
@@ -4264,7 +4278,7 @@ async function calBuildAutoTodos() {
   // 담당 학생
   let my = [];
   try {
-    const sSnap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid)));
+    const sSnap = await pre.students;
     sSnap.forEach(d => { if (d.data().status !== '퇴원') my.push({ id: d.id, ...d.data() }); });
   } catch (e) { my = (typeof myStudents !== 'undefined' ? myStudents : []); }
 
@@ -4272,7 +4286,7 @@ async function calBuildAutoTodos() {
   try {
     const wTargets = my.filter(isWeeklyTarget);
     if (wTargets.length) {
-      const rows = await calMyDocs('weeklyReports');
+      const rows = await pre.weekly;
       const done = new Set(rows.filter(r => r.weekKey === lastWeekKey).map(r => r.studentId));
       const left = wTargets.filter(s => !done.has(s.id));
       list.push(left.length ? {
@@ -4288,7 +4302,7 @@ async function calBuildAutoTodos() {
 
   // ② 반별 진도 (지난주분, 금요일까지)
   try {
-    const rows = await calMyDocs('progressReports');
+    const rows = await pre.progress;
     const sent = rows.some(r => r.weekKey === lastWeekKey);
     list.push({ key: `progress:${lastWeekKey}`, level: sent ? 'soon' : dueLevel, tab: 'progress', sysDone: sent,
       title: '반별 진도 입력', detail: sent ? `${lastWeekLabel}분 · 제출 완료` : `${lastWeekLabel}분 · ${dueLabel}` });
@@ -4296,7 +4310,7 @@ async function calBuildAutoTodos() {
 
   // ③ 월말보고서 (다음 달 3일 마감)
   try {
-    const rows = await calMyDocs('monthlyReports');
+    const rows = await pre.monthly;
     const has = m => rows.some(r => r.month === m);
     const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const prevKey = `${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
@@ -4327,7 +4341,7 @@ async function calBuildAutoTodos() {
     const satStr = calYmd(sat);
     const daysSince = Math.round((now - sat) / 86400000);
     if (daysSince <= 4 && !calIsOff(satStr)) {
-      const rows = await calMyDocs('satClinicReports');
+      const rows = await pre.sat;
       const sent = rows.some(r => r.date === satStr);
       list.push(sent ? {
         key: `clinic:${satStr}`, level: 'soon', tab: 'clinic', tabInit: 'initClinicTab', sysDone: true,
@@ -4358,7 +4372,7 @@ async function calBuildAutoTodos() {
       const clsMap = new Map();
       my.forEach(s => { if ((s.days || []).includes(dayName) && !/과외/.test(String(s.classGroup || ''))) { const c = String(s.classGroup || '').trim() || '(반 미배정)'; clsMap.set(c, (clsMap.get(c) || 0) + 1); } });
       if (clsMap.size) {
-        const hs = await getDocs(query(collection(db, 'homeworkLogs'), where('teacherUid', '==', currentTeacher.uid)));
+        const hs = await pre.hw;
         const doneCls = new Set();
         hs.forEach(d => { const r = d.data(); if (r.date === todayStr) doneCls.add(String(r.classGroup || '').trim() || '(반 미배정)'); });
         const left = [...clsMap.keys()].filter(c => !doneCls.has(c));
@@ -4387,8 +4401,10 @@ window.initTeacherCalendar = async function () {
 window.refreshTeacherCalendar = async function (withPopup = false) {
   if (!currentTeacher) return;
   await Promise.all([calLoadEvents(), calLoadTodos()]);
-  await calBuildAutoTodos();
-  calLoaded = true;
+  // 달력·학원 일정·내 할 일은 바로 보여 주고, 「해야 할 업무」(제출 현황 확인)는 다 확인되면 이어서 채움
+  calLoaded = true; calAutoLoading = true;
+  calRenderAll();
+  try { await calBuildAutoTodos(); } finally { calAutoLoading = false; }
   calRenderAll();
   if (withPopup) {
     const key = 'swc_today_popup_' + currentTeacher.uid;
@@ -4450,6 +4466,7 @@ function calSecHtml(label, done, total) {
     + (total ? `<div class="cal-prog-bar"><i style="width:${Math.round(done / total * 100)}%"></i></div>` : '');
 }
 function calAutoSecHtml(items) {
+  if (calAutoLoading && !items.length) return `<div class="cal-sec">해야 할 업무</div><div class="cal-empty" style="padding:6px 0;">제출 현황 확인 중...</div>`;
   return calSecHtml('해야 할 업무', items.filter(calAutoDone).length, items.length);
 }
 function calTodoSecHtml(dateStr) {
@@ -6774,13 +6791,22 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
     window.scrollTo({ top: 0 });
   }
   const orig = window.switchTab;
+  const backStack = [];   // 아이폰 앱 「뒤로」 버튼용 — 지나온 메뉴 (app-back.js)
+  let goingBack = false;
   window.switchTab = function (id, btn) {
+    const prev = current;
     orig(id, btn || legacyBtn(id));
     current = id;
+    if (!goingBack && prev && prev !== id) { backStack.push(prev); if (backStack.length > 30) backStack.shift(); }
     render();
     try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    if (window.SWCBack) SWCBack.update();
   };
   window.teacherOpenMenu = open;
+  if (window.SWCBack) SWCBack.register({
+    canBack: () => current !== 'calendar',
+    back: () => { goingBack = true; try { open(backStack.pop() || 'calendar'); } finally { goingBack = false; } },
+  });
 
   let hashOpened = false;
   window.tnavRefresh = function (opt) {

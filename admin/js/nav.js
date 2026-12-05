@@ -202,15 +202,24 @@
 
   // switchTab을 감싸서 어떤 경로로 탭이 바뀌어도 사이드바가 따라오게
   const origSwitch = window.switchTab;
+  const backStack = [];   // 아이폰 앱 「뒤로」 버튼용 — 지나온 메뉴 (app-back.js)
+  let goingBack = false;
   window.switchTab = function (id, btn) {
+    const prev = current;
     origSwitch(id, btn || legacyBtn(id));
     current = id;
+    if (!goingBack && prev && prev !== id) { backStack.push(prev); if (backStack.length > 30) backStack.shift(); }
     syncActive();
     if (id !== 'home') pushRecent(id);
     renderRecentBlock();
     try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    if (window.SWCBack) SWCBack.update();
   };
   window.adminOpenMenu = (id) => openMenu(id);
+  if (window.SWCBack) SWCBack.register({
+    canBack: () => current !== 'home',
+    back: () => { goingBack = true; try { openMenu(backStack.pop() || 'home', { force: true }); } finally { goingBack = false; } },
+  });
   window.adminMenuLabel = (id) => { const m = itemById[id]; return m ? (groupById[m.group].label + ' › ' + m.label) : id; };
   window.adminMenuVisible = (id) => { const m = itemById[id]; return !!m && isVisible(m.group); };
   window.adminGroupVisible = (gid) => isVisible(gid);
