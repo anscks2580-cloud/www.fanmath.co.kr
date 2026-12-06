@@ -305,6 +305,13 @@ async function routeUser(user) {
     window.location.replace(IN_APP ? 'app.html' : 'index.html');
     return true;
   }
+  // 출결 기기 계정 (입구 아이패드·출결 전용 휴대폰) — 번호 입력 출결은 checkin-pad.html, 얼굴 인식은 face-kiosk.html
+  const kioskDoc = await getDoc(doc(db, 'kiosks', uid)).catch(() => null);
+  if (kioskDoc && kioskDoc.exists()) {
+    await setPersistence(auth, browserLocalPersistence);
+    window.location.replace(kioskDoc.data().mode === 'pad' ? 'checkin-pad.html' : 'face-kiosk.html');
+    return true;
+  }
   const parentDoc = await getDoc(doc(db, 'parents', uid));
   if (parentDoc.exists()) {
     await setPersistence(auth, browserLocalPersistence); // 학부모는 로그인 유지

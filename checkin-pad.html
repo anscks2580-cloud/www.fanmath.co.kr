@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>출결체크 | 송우찬수학학원</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#4B3391">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<style>
+:root{
+  --p1:#4B3391; --p2:#5B3FA6; --p3:#7B5CC9; --p-soft:#F3EFFC; --p-line:#DCD3F3;
+  --y1:#F5C518; --y2:#FFE27A; --ink:#2A1E55; --muted:#8A84A3; --out:#3E2A80;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#fff;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;}
+
+/* ── 전체 배치: 세로(위 머리 · 아래 번호판) / 가로(왼쪽 머리 · 오른쪽 번호판) ── */
+#app{height:100%;display:grid;grid-template-rows:auto auto 1fr;}
+@media (orientation:landscape) and (min-width:700px){
+  #app{grid-template-columns:44% 56%;grid-template-rows:auto 1fr;}
+  .hd{grid-row:1 / span 2;}
+  .ask{grid-column:2;}
+  .pad{grid-column:2;}
+}
+
+/* ── 머리 (보라) ── */
+.hd{position:relative;overflow:hidden;color:#fff;padding:calc(var(--safe-t) + 22px) 26px 26px;
+  background:radial-gradient(520px 320px at 100% 0%,rgba(255,226,122,.22),transparent 60%),
+             radial-gradient(480px 360px at 0% 100%,rgba(123,92,201,.55),transparent 65%),
+             linear-gradient(150deg,var(--p1) 0%,var(--p2) 55%,var(--p3) 100%);
+  display:flex;flex-direction:column;gap:18px;}
+.hd::after{content:"";position:absolute;right:-60px;bottom:-60px;width:220px;height:220px;border-radius:50%;
+  border:28px solid rgba(255,255,255,.06);pointer-events:none;}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand img{width:58px;height:58px;border-radius:16px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;}
+.brand .t1{font-size:25px;font-weight:800;letter-spacing:-.6px;line-height:1.15;}
+.brand .t2{margin-top:5px;display:inline-block;font-size:13px;font-weight:800;color:var(--ink);background:var(--y1);
+  padding:3px 10px;border-radius:999px;}
+.clock{display:flex;flex-direction:column;gap:4px;}
+.clock .d{font-size:17px;font-weight:700;opacity:.9;}
+.clock .t{font-size:52px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1;}
+.clock .t span{opacity:.55;}
+@media (orientation:landscape) and (min-width:700px){
+  .hd{justify-content:center;padding:40px 36px;}
+  .clock .t{font-size:72px;}
+}
+@media (max-height:700px) and (orientation:portrait){
+  .hd{padding-top:calc(var(--safe-t) + 14px);padding-bottom:16px;gap:12px;}
+  .clock .t{font-size:40px;}
+}
+
+/* ── 안내 + 입력칸 ── */
+.ask{background:var(--p-soft);padding:20px 16px 18px;text-align:center;border-bottom:1px solid var(--p-line);}
+.ask .q{word-break:keep-all;font-size:19px;font-weight:800;color:var(--p2);letter-spacing:-.4px;}
+.ask .q small{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--muted);}
+.slots{display:flex;justify-content:center;gap:12px;margin-top:14px;}
+.slot{width:58px;height:66px;border-radius:16px;background:#fff;border:2px solid var(--p-line);
+  display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:var(--p1);
+  transition:border-color .15s,transform .15s;}
+.slot.on{border-color:var(--p2);box-shadow:0 0 0 4px rgba(91,63,166,.12);}
+.slot.fill{animation:pop .18s ease;}
+.slots.shake{animation:shake .4s;}
+@keyframes pop{from{transform:scale(.8)}to{transform:scale(1)}}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.ask .err{min-height:20px;margin-top:10px;font-size:14px;font-weight:700;color:#C8341F;}
+@media (orientation:landscape) and (min-width:700px){ .ask{display:flex;flex-direction:column;justify-content:center;} }
+
+/* ── 번호판 ── */
+.pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:1px;background:var(--p-line);
+  padding-bottom:var(--safe-b);min-height:0;}
+.key{background:#fff;border:0;font-family:inherit;font-size:40px;font-weight:600;color:var(--p2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:background .1s;}
+.key:active,.key.pressed{background:var(--p-soft);}
+.key.fn{font-size:24px;font-weight:800;color:var(--p1);background:#FAF8FF;}
+.key.go{background:linear-gradient(135deg,var(--p3),var(--p2));color:#fff;font-size:26px;font-weight:800;}
+.key.go:active,.key.go.pressed{filter:brightness(.92);}
+.key.go[disabled]{opacity:.55;}
+
+/* ── 결과 팝업 ── */
+#pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;
+  background:rgba(42,30,85,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:20;}
+#pop.on{display:flex;}
+.card{width:100%;max-width:560px;border-radius:26px;padding:38px 28px 32px;text-align:center;color:#fff;
+  background:linear-gradient(150deg,var(--p1),var(--p2) 60%,var(--p3));box-shadow:0 24px 70px rgba(42,30,85,.45);
+  animation:rise .3s cubic-bezier(.2,.9,.3,1.2);}
+.card.out{background:linear-gradient(150deg,#2E1F66,var(--out) 60%,#5B3FA6);}
+.card.warn{background:linear-gradient(150deg,#7A5A00,#B8860B);}
+.card.err{background:linear-gradient(150deg,#8E2416,#C8341F);}
+.card .ic{width:74px;height:74px;margin:0 auto 16px;border-radius:50%;background:var(--y1);color:var(--ink);
+  font-size:40px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.card .nm{font-size:40px;font-weight:800;letter-spacing:-1px;line-height:1.25;}
+.card .msg{font-size:30px;font-weight:800;letter-spacing:-.6px;margin-top:6px;line-height:1.3;}
+.card .sub{font-size:16px;font-weight:600;opacity:.85;margin-top:12px;line-height:1.5;}
+@keyframes rise{from{transform:translateY(24px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+
+/* 형제 선택 */
+.card.pick{background:#fff;color:var(--ink);}
+.card.pick .msg{color:var(--p1);font-size:26px;}
+.pick-list{display:flex;flex-direction:column;gap:10px;margin-top:20px;}
+.pick-list button{border:2px solid var(--p-line);background:var(--p-soft);border-radius:16px;padding:16px;font-family:inherit;
+  font-size:24px;font-weight:800;color:var(--p1);cursor:pointer;}
+.pick-list button small{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-top:3px;}
+.pick-list button.all{background:linear-gradient(135deg,var(--p3),var(--p2));color:#fff;border-color:transparent;}
+.pick-list button.cancel{background:#fff;color:var(--muted);font-size:18px;}
+
+/* ── 로그인 · 설정 ── */
+#panel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;z-index:30;
+  background:linear-gradient(150deg,var(--p1),var(--p2) 60%,var(--p3));}
+#panel.on{display:flex;}
+.box{width:100%;max-width:380px;background:#fff;border-radius:24px;padding:30px 24px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.25);}
+.box img{width:64px;height:64px;border-radius:16px;}
+.box h2{font-size:22px;margin:12px 0 6px;color:var(--p1);}
+.box p{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:16px;}
+.box input{width:100%;padding:14px;border:2px solid var(--p-line);border-radius:12px;font-size:16px;font-family:inherit;margin-bottom:10px;outline:none;-webkit-user-select:text;user-select:text;}
+.box input:focus{border-color:var(--p2);}
+.box button{width:100%;padding:15px;border:0;border-radius:12px;background:var(--p2);color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;margin-top:4px;}
+.box button.ghost{background:var(--p-soft);color:var(--p1);}
+.box .er{color:#C8341F;font-size:13.5px;min-height:18px;margin-top:10px;}
+.opt{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid #EEE9F8;font-size:16px;font-weight:700;text-align:left;}
+.sw{width:54px;height:32px;border-radius:999px;background:#D6D2E3;position:relative;cursor:pointer;transition:background .2s;flex:none;}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.sw.on{background:var(--p2);}
+.sw.on::after{left:25px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hd">
+    <div class="brand">
+      <img id="logo" src="/assets/icons/apple-touch-icon.png" alt="">
+      <div><div class="t1">송우찬수학학원</div><div class="t2" id="brName">출결체크</div></div>
+    </div>
+    <div class="clock"><div class="d" id="cDate"></div><div class="t" id="cTime"></div></div>
+  </div>
+  <div class="ask">
+    <div class="q">학부모님 번호 뒷자리 4자리를 입력하세요<small>입력하면 등원 · 하원이 자동으로 체크돼요</small></div>
+    <div class="slots" id="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="pad" id="pad">
+    <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+    <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+    <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+    <button class="key fn" data-k="del">지움</button><button class="key" data-k="0">0</button><button class="key go" data-k="go" id="goBtn">입력</button>
+  </div>
+</div>
+<div id="pop"></div>
+<div id="panel"></div>
+
+<script>
+// 시계 (인터넷 연결과 상관없이 바로 표시)
+(function () {
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const kstNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  const p = (n) => String(n).padStart(2, '0');
+  const todayKST = () => { const k = kstNow(); return `${k.getFullYear()}-${p(k.getMonth() + 1)}-${p(k.getDate())}`; };
+  const nowKST = () => new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+  function tick() {
+    const k = kstNow();
+    document.getElementById('cDate').textContent = `${k.getFullYear()}년 ${k.getMonth() + 1}월 ${k.getDate()}일 ${DAYS[k.getDay()]}요일`;
+    document.getElementById('cTime').innerHTML = `${p(k.getHours())}<span>:</span>${p(k.getMinutes())}<span>:</span>${p(k.getSeconds())}`;
+  }
+  tick(); setInterval(tick, 1000);
+  window.SWC_CLOCK = { todayKST, nowKST };
+})();
+</script>
+
+<script type="module">
+// ══════════════════════════════════════
+// 출결체크 전용 화면 (번호 입력 패드)
+//  · 관리자 페이지 「얼굴 인식 출결 관리 → 입구 기기 계정」에서 종류 「번호 입력 출결」로 만든 계정으로 로그인
+//    (학원 앱에서 이 계정으로 로그인하면 자동으로 이 화면만 뜸)
+//  · 학부모 휴대폰 번호 뒷자리 4자리 → 그 관 학생 찾기 → 오늘 첫 입력이면 등원, 등원 후 일정 시간 지나면 하원
+//  · 기록(attendance)이 생기면 서버 함수가 자동으로 학부모에게 알림
+//      앱 설치 학부모 → 앱 알림 / 앱 없는 학부모 → 솔라피 카톡
+//  · 같은 번호 학생(형제·자매)이 여럿이면 이름을 골라서 체크 (함께 온 경우 「모두」)
+//  · 로고를 5번 연속 누르면 설정 (음성 안내 · 번호 가리기 · 로그아웃)
+// ══════════════════════════════════════
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA",
+  authDomain: "songmath.firebaseapp.com",
+  projectId: "songmath",
+  storageBucket: "songmath.firebasestorage.app",
+  messagingSenderId: "936295436575",
+  appId: "1:936295436575:web:d1e201508719850cfbe02a"
+});
+const auth = getAuth(app), db = getFirestore(app);
+setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const digits = (t) => String(t || '').replace(/\D/g, '');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 기기 설정 (이 기기에만 저장)
+const OPT_KEY = 'swc_pad_opts';
+let opts = { voice: true, mask: false };
+try { opts = { ...opts, ...JSON.parse(localStorage.getItem(OPT_KEY) || '{}') }; } catch (e) {}
+const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch (e) {} };
+
+let kiosk = null;          // { uid, branch, label }
+let byLast4 = {};          // '1234' → [{ uid, ...학생 }]
+let minOut = 30;           // 등원 후 이 시간(분)이 지나야 하원으로 처리
+let unsubs = [];
+let code = '';
+let busy = false;
+
+// 시계·날짜 함수는 위쪽 일반 스크립트(인터넷이 늦어도 바로 표시)
+const { todayKST, nowKST } = window.SWC_CLOCK;
+
+// ── 화면 꺼짐 방지 (지원하는 기기만) ──
+let wake = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+// ── 음성 안내 ──
+function say(text) {
+  if (!opts.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05;
+    const v = speechSynthesis.getVoices().find((x) => /ko/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+// ── 입력칸 ──
+function drawSlots() {
+  const s = $('slots').children;
+  for (let i = 0; i < 4; i++) {
+    const ch = code[i];
+    s[i].textContent = ch === undefined ? '' : (opts.mask ? '＊' : ch);
+    s[i].classList.toggle('on', i === code.length);
+    if (ch !== undefined && i === code.length - 1) { s[i].classList.remove('fill'); void s[i].offsetWidth; s[i].classList.add('fill'); }
+  }
+}
+function setErr(t) { $('err').textContent = t || ''; if (t) { const s = $('slots'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); } }
+function press(k) {
+  if (busy || !kiosk) return;
+  keepAwake();
+  if (k === 'del') { code = code.slice(0, -1); setErr(''); }
+  else if (k === 'go') { submit(); return; }
+  else if (/^\d$/.test(k) && code.length < 4) { code += k; setErr(''); }
+  drawSlots();
+}
+$('pad').addEventListener('click', (e) => { const b = e.target.closest('.key'); if (b) press(b.dataset.k); });
+document.addEventListener('keydown', (e) => {
+  if ($('panel').classList.contains('on')) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('del');
+  else if (e.key === 'Enter') press('go');
+  else if (e.key === 'Escape') closePop();
+});
+
+// ── 결과 팝업 ──
+let popTimer = null;
+function closePop() { clearTimeout(popTimer); $('pop').classList.remove('on'); $('pop').innerHTML = ''; }
+function showPop(html, cls, ms) {
+  clearTimeout(popTimer);
+  $('pop').innerHTML = `<div class="card ${cls || ''}">${html}</div>`;
+  $('pop').classList.add('on');
+  if (ms) popTimer = setTimeout(closePop, ms);
+}
+$('pop').addEventListener('click', (e) => { if (e.target.id === 'pop' || !e.target.closest('.pick')) closePop(); });
+
+// ── 체크 ──
+async function submit() {
+  if (code.length !== 4) { setErr('4자리를 모두 입력해 주세요.'); return; }
+  const list = byLast4[code] || [];
+  const entered = code;
+  code = ''; drawSlots();
+  if (!list.length) {
+    setErr('등록된 번호가 없어요. 선생님께 말씀해 주세요.');
+    showPop(`<div class="ic">!</div><div class="msg">등록된 번호가 없어요</div><div class="sub">입력한 번호 뒷자리 ${opts.mask ? '＊＊＊＊' : esc(entered)}<br>번호를 다시 확인하거나 선생님께 말씀해 주세요.</div>`, 'err', 3000);
+    say('등록된 번호가 없습니다');
+    return;
+  }
+  if (list.length === 1) { await checkMany([list[0]]); return; }
+  // 같은 번호 학생이 여럿 (형제·자매)
+  showPop(`<div class="msg">누구인가요?</div><div class="sub" style="color:var(--muted);">같은 번호로 등록된 학생이 ${list.length}명이에요</div>
+    <div class="pick-list">
+      ${list.map((s, i) => `<button data-i="${i}">${esc(s.name)}<small>${esc([s.grade, s.classGroup].filter(Boolean).join(' · '))}</small></button>`).join('')}
+      <button class="all" data-i="all">모두 체크</button>
+      <button class="cancel" data-i="x">취소</button>
+    </div>`, 'pick', 20000);
+  $('pop').querySelector('.pick-list').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = b.dataset.i;
+    if (i === 'x') { closePop(); return; }
+    checkMany(i === 'all' ? list : [list[+i]]);
+  };
+}
+
+// 한 학생 처리 → { kind, name, time, note }
+async function checkOne(s) {
+  const today = todayKST();
+  const ref = doc(db, 'attendance', `${s.uid}_${today}`);
+  const cur = await getDoc(ref);
+  if (!cur.exists()) {
+    const time = nowKST();
+    await setDoc(ref, {
+      uid: s.uid, name: s.name || '', branch: s.branch || kiosk.branch, grade: s.grade || '', classGroup: s.classGroup || '',
+      date: today, time, method: 'pad', kioskUid: kiosk.uid, createdAt: serverTimestamp(),
+    });
+    return { kind: 'in', name: s.name, time };
+  }
+  const a = cur.data();
+  if (a.outTime) return { kind: 'done', name: s.name, time: a.outTime, note: `등원 ${a.time || '-'} · 하원 ${a.outTime}` };
+  const at = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : 0;
+  const mins = at ? (Date.now() - at) / 60000 : 999;
+  if (mins < minOut) return { kind: 'already', name: s.name, time: a.time || '' };
+  const time = nowKST();
+  await updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' });
+  return { kind: 'out', name: s.name, time, note: `등원 ${a.time || '-'}` };
+}
+
+async function checkMany(students) {
+  busy = true; $('goBtn').disabled = true;
+  showPop(`<div class="msg">확인 중…</div>`, '', 0);
+  const results = [];
+  for (const s of students) {
+    try { results.push(await checkOne(s)); }
+    catch (e) { results.push({ kind: 'error', name: s.name, note: e.code === 'permission-denied' ? '권한이 없어요 (관리부에 알려 주세요)' : '인터넷 연결을 확인해 주세요' }); }
+  }
+  const LOOK = {
+    in:      { cls: '',     ic: '✓', msg: '등원 체크 되었습니다.', voice: '등원했습니다' },
+    out:     { cls: 'out',  ic: '✓', msg: '하원 체크 되었습니다.', voice: '하원했습니다. 조심히 가세요' },
+    already: { cls: 'warn', ic: '!', msg: '이미 등원 체크했어요.', voice: '이미 등원했습니다' },
+    done:    { cls: 'warn', ic: '✓', msg: '오늘 출결이 끝났어요.', voice: '오늘 출결이 끝났습니다' },
+    error:   { cls: 'err',  ic: '×', msg: '체크하지 못했어요.', voice: '체크하지 못했습니다' },
+  };
+  const subOf = (r) => ({
+    in: `${r.time} · 학부모님께 알림이 전송돼요`,
+    out: `${r.time} · ${r.note} · 조심히 가세요!`,
+    already: `${r.time} 등원 · 하원은 수업이 끝난 뒤 다시 입력해 주세요`,
+    done: r.note, error: r.note,
+  })[r.kind];
+  if (results.length === 1) {
+    const r = results[0], L = LOOK[r.kind];
+    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} 학생</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : 2600);
+    say(`${r.name} 학생 ${L.voice}`);
+  } else {
+    const main = results.find((r) => r.kind === 'error') ? 'err' : (results.every((r) => r.kind === 'out') ? 'out' : '');
+    showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div></div>`).join('')}`, main, 3600);
+    say(results.map((r) => `${r.name} ${LOOK[r.kind].voice}`).join('. '));
+  }
+  try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+  busy = false; $('goBtn').disabled = false;
+}
+
+// ── 로그인 · 설정 ──
+function showPanel(html) { $('panel').innerHTML = `<div class="box">${html}</div>`; $('panel').classList.add('on'); }
+function hidePanel() { $('panel').classList.remove('on'); $('panel').innerHTML = ''; }
+function showLogin(err) {
+  showPanel(`<img src="/assets/icons/apple-touch-icon.png" alt=""><h2>출결체크 화면</h2>
+    <p>관리자 페이지에서 만든 <b>출결 기기 계정</b>으로 로그인해 주세요.<br>한 번 로그인하면 계속 유지돼요.</p>
+    <input id="lid" placeholder="아이디 (예: checkin-pc)" autocapitalize="off" autocorrect="off">
+    <input id="lpw" type="password" placeholder="비밀번호">
+    <button id="lbtn">로그인</button><div class="er" id="ler">${esc(err || '')}</div>`);
+  const go = async () => {
+    let id = $('lid').value.trim().toLowerCase(); const pw = $('lpw').value;
+    if (!id || !pw) return;
+    if (!id.includes('@')) id += '@songmath.kr';
+    $('lbtn').disabled = true; $('lbtn').textContent = '확인 중…';
+    try { await signInWithEmailAndPassword(auth, id, pw); }
+    catch (e) { $('ler').textContent = '아이디 또는 비밀번호가 맞지 않아요.'; $('lbtn').disabled = false; $('lbtn').textContent = '로그인'; }
+  };
+  $('lbtn').onclick = go; $('lpw').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+function showSettings() {
+  showPanel(`<h2>출결체크 설정</h2><p>${esc(kiosk ? (kiosk.label || kiosk.branch) : '')}</p>
+    <div class="opt">출석 안내 음성<div class="sw ${opts.voice ? 'on' : ''}" data-o="voice"></div></div>
+    <div class="opt">입력번호 가리기(별표 표시)<div class="sw ${opts.mask ? 'on' : ''}" data-o="mask"></div></div>
+    <button id="sClose" style="margin-top:18px;">닫기</button>
+    <button id="sOut" class="ghost">로그아웃</button>`);
+  $('panel').querySelectorAll('.sw').forEach((el) => el.onclick = () => {
+    const k = el.dataset.o; opts[k] = !opts[k]; saveOpts(); el.classList.toggle('on', opts[k]); drawSlots();
+    if (k === 'voice' && opts.voice) say('음성 안내를 켰습니다');
+  });
+  $('sClose').onclick = hidePanel;
+  $('sOut').onclick = async () => { if (confirm('로그아웃할까요?\n다시 쓰려면 출결 기기 계정으로 로그인해야 해요.')) { hidePanel(); await signOut(auth); } };
+}
+// 로고 5번 연속 누르면 설정
+let taps = 0, tapT = null;
+$('logo').addEventListener('click', () => {
+  taps++; clearTimeout(tapT); tapT = setTimeout(() => { taps = 0; }, 1500);
+  if (taps >= 5) { taps = 0; if (kiosk) showSettings(); }
+});
+
+onAuthStateChanged(auth, async (user) => {
+  unsubs.forEach((u) => { try { u(); } catch (e) {} }); unsubs = [];
+  kiosk = null; byLast4 = {};
+  if (!user) { showLogin(); return; }
+  const k = await getDoc(doc(db, 'kiosks', user.uid)).catch(() => null);
+  if (!k || !k.exists()) {
+    showPanel(`<h2>출결 기기 계정이 아니에요</h2><p>관리자 페이지 → 얼굴 인식 출결 관리 → 「입구 기기 계정」에서 만든 계정으로 로그인해 주세요.</p><button id="out">로그아웃</button>`);
+    $('out').onclick = () => signOut(auth); return;
+  }
+  kiosk = { uid: user.uid, ...k.data() };
+  $('brName').textContent = `${kiosk.branch} 출결체크`;
+  hidePanel();
+  drawSlots();
+  keepAwake();
+  // 하원 기준 시간 (얼굴 인식 출결 「인식 설정」과 같은 값 사용)
+  unsubs.push(onSnapshot(doc(db, 'settings', 'faceKiosk'), (d) => {
+    const v = d.exists() ? Number(d.data().minOutMinutes) : NaN; minOut = v > 0 ? v : 30;
+  }, () => {}));
+  // 이 관 학생 명단 (실시간) → 학부모 번호 뒷자리별로 묶기
+  unsubs.push(onSnapshot(query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
+    const m = {};
+    snap.forEach((d) => {
+      const s = d.data(); if (s.status === '퇴원') return;
+      const p = digits(s.parentPhone); if (p.length < 4) return;
+      const key = p.slice(-4);
+      (m[key] = m[key] || []).push({ uid: d.id, ...s });
+    });
+    Object.values(m).forEach((arr) => arr.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')));
+    byLast4 = m;
+  }, (e) => { setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e); }));
+});
+</script>
+</body>
+</html>

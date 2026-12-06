@@ -87,7 +87,7 @@ table.fa th { background:#FAF9FD; color:var(--muted); font-weight:700; font-size
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { FIREBASE_CONFIG, BRANCHES, FACE_MODEL, DEFAULT_SETTINGS, loadHuman, startCamera, stopCamera, detectMainFace, bestMatch, packEmbedding, samplesFromDoc, esc } from './face-common.js?v=1';
+import { FIREBASE_CONFIG, BRANCHES, FACE_MODEL, DEFAULT_SETTINGS, loadHuman, startCamera, stopCamera, detectMainFace, bestMatch, packEmbedding, samplesFromDoc, esc } from './face-common.js?v=2';
 
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app), db = getFirestore(app);
@@ -185,7 +185,7 @@ function renderReg() {
       ${list.map((s) => { const p = profiles[s.id]; return `<tr>
         <td style="color:var(--muted);">${esc(s.classGroup || '-')}</td>
         <td><b>${esc(s.name)}</b></td><td>${esc(s.grade || '')}</td>
-        <td>${p ? `<span class="bd ok">등록됨</span> <small style="color:var(--muted);">${fmtDate(p.registeredAt)}</small>` : '<span class="bd no">미등록</span>'}</td>
+        <td>${p ? `<span class="bd ok">등록됨</span> <small style="color:var(--muted);">${fmtDate(p.registeredAt)}${Array.isArray(p.learned) && p.learned.length ? ` · 자동 학습 ${p.learned.length}장` : ''}</small>` : '<span class="bd no">미등록</span>'}</td>
         <td style="color:var(--muted);font-size:11.5px;">${p && p.consent ? `${fmtDate(p.consent.at)} · ${esc((p.consent.by || '').split('@')[0])}` : '-'}</td>
         <td style="text-align:right;white-space:nowrap;">
           <button class="fa-btn ${p ? 'sub' : ''}" onclick="faOpenReg('${s.id}')">${p ? '다시 등록' : '얼굴 등록'}</button>
@@ -255,7 +255,7 @@ window.faStartCapture = async () => {
     if (Date.now() - t0 > 60000) { err.textContent = '시간이 너무 오래 걸렸어요. 밝은 곳에서 다시 시도해 주세요.'; break; }
     msg.textContent = POSE_HINT[reg.samples.length];
     let r;
-    try { r = await detectMainFace(video); } catch (e) { await sleep(200); continue; }
+    try { r = await detectMainFace(video, settings.spoofCheck); } catch (e) { await sleep(200); continue; }
     if (!reg || !reg.running) break;
     if (!r.face) { msg.textContent = '얼굴이 보이지 않아요 — 원 안에 얼굴을 맞춰 주세요'; await sleep(150); continue; }
     if (r.count > 1) { msg.textContent = '한 명만 화면에 나오게 해 주세요'; await sleep(150); continue; }
@@ -307,15 +307,16 @@ function renderKiosk() {
     <div class="fa-card">
       <h3>입구 기기 계정</h3>
       <div class="fa-note" style="margin-bottom:10px;">입구 아이패드는 관리자 계정이 아니라 <b>이 전용 계정</b>으로 로그인합니다. 이 계정은 자기 관 학생의 얼굴 인식과 등원·하원 기록만 할 수 있어요 (다른 화면·정보는 못 봄).</div>
-      <table class="fa"><thead><tr><th>관</th><th>아이디</th><th>이름</th><th>만든 날</th><th></th></tr></thead><tbody>
-        ${kiosks.map((k) => `<tr><td><b class="bd ${k.branch === '평촌관' ? 'pc' : 'sb'}">${esc(k.branch)}</b></td><td>${esc(k.email || '')}</td><td>${esc(k.label || '')}</td><td>${fmtDate(k.createdAt)}</td>
-          <td style="text-align:right;"><button class="fa-btn red" onclick="faKioskOff('${k.id}')">사용 중지</button></td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);">아직 없어요. 아래에서 관마다 하나씩 만들어 주세요.</td></tr>'}
+      <table class="fa"><thead><tr><th>관</th><th>종류</th><th>아이디</th><th>이름</th><th>만든 날</th><th></th></tr></thead><tbody>
+        ${kiosks.map((k) => `<tr><td><b class="bd ${k.branch === '평촌관' ? 'pc' : 'sb'}">${esc(k.branch)}</b></td><td>${k.mode === 'pad' ? '번호 입력 출결' : '얼굴 인식'}</td><td>${esc(k.email || '')}</td><td>${esc(k.label || '')}</td><td>${fmtDate(k.createdAt)}</td>
+          <td style="text-align:right;"><button class="fa-btn red" onclick="faKioskOff('${k.id}')">사용 중지</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);">아직 없어요. 아래에서 관마다 하나씩 만들어 주세요.</td></tr>'}
       </tbody></table>
     </div>
     <div class="fa-card">
       <h3>새로 만들기</h3>
       <div class="fa-row">
         <select id="kBr">${BRANCHES.map((b) => `<option>${b}</option>`).join('')}</select>
+        <select id="kMode"><option value="pad">번호 입력 출결 (학부모 번호 뒷자리)</option><option value="face">얼굴 인식</option></select>
         <input type="text" id="kId" placeholder="아이디 (예: kiosk-pc)" style="width:160px;"> <span class="fa-note">@songmath.kr</span>
         <input type="password" id="kPw" placeholder="비밀번호 (8자 이상)" style="width:150px;">
         <input type="text" id="kLabel" placeholder="이름 (예: 평촌관 입구 아이패드)" style="width:200px;">
@@ -323,9 +324,13 @@ function renderKiosk() {
       </div>
       <div class="fa-err" id="kErr"></div>
     </div>`;
-  const br = document.getElementById('kBr'), id = document.getElementById('kId'), lb = document.getElementById('kLabel');
-  const fill = () => { id.value = br.value === '평촌관' ? 'kiosk-pc' : 'kiosk-sb'; lb.value = `${br.value} 입구 아이패드`; };
-  br.onchange = fill; fill();
+  const br = document.getElementById('kBr'), md = document.getElementById('kMode'), id = document.getElementById('kId'), lb = document.getElementById('kLabel');
+  const fill = () => {
+    const pad = md.value === 'pad', bc = br.value === '평촌관' ? 'pc' : 'sb';
+    id.value = (pad ? 'checkin-' : 'kiosk-') + bc;
+    lb.value = pad ? `${br.value} 출결체크` : `${br.value} 입구 아이패드`;
+  };
+  br.onchange = fill; md.onchange = fill; fill();
 }
 window.faKioskNew = async () => {
   const err = document.getElementById('kErr'); err.textContent = '';
@@ -333,15 +338,18 @@ window.faKioskNew = async () => {
   const id = document.getElementById('kId').value.trim().toLowerCase();
   const pw = document.getElementById('kPw').value;
   const label = document.getElementById('kLabel').value.trim();
+  const mode = document.getElementById('kMode').value === 'pad' ? 'pad' : 'face';
   if (!/^[a-z0-9._-]{3,30}$/.test(id)) { err.textContent = '아이디는 영문 소문자·숫자·-·_ 3~30자로 써 주세요.'; return; }
   if (pw.length < 8) { err.textContent = '비밀번호는 8자 이상으로 해 주세요.'; return; }
   const email = `${id}@songmath.kr`;
   try {
     const cred = await createUserWithEmailAndPassword(auth2, email, pw);
-    await setDoc(doc(db, 'kiosks', cred.user.uid), { branch, email, label, createdAt: Timestamp.now(), createdBy: me.email || me.uid });
+    await setDoc(doc(db, 'kiosks', cred.user.uid), { branch, email, label, mode, createdAt: Timestamp.now(), createdBy: me.email || me.uid });
     await signOut(auth2).catch(() => {});
-    kiosks.push({ id: cred.user.uid, branch, email, label, createdAt: Timestamp.now() });
-    alert(`만들었어요.\n\n아이디: ${email}\n비밀번호: 방금 입력한 것\n\n입구 아이패드에서 face-kiosk.html 을 열고 이 계정으로 로그인하세요.`);
+    kiosks.push({ id: cred.user.uid, branch, email, label, mode, createdAt: Timestamp.now() });
+    alert(mode === 'pad'
+      ? `만들었어요.\n\n아이디: ${id}\n비밀번호: 방금 입력한 것\n\n출결용 기기에서 학원 앱을 깔고 이 아이디로 로그인하면 출결체크 화면만 떠요.`
+      : `만들었어요.\n\n아이디: ${email}\n비밀번호: 방금 입력한 것\n\n입구 아이패드에서 face-kiosk.html 을 열고 이 계정으로 로그인하세요.`);
     renderKiosk();
   } catch (e) {
     err.textContent = e.code === 'auth/email-already-in-use' ? '이미 있는 아이디예요. 다른 아이디를 써 주세요.' : ('만들기 실패: ' + e.message);
@@ -364,9 +372,11 @@ function renderSet() {
         <tr><td style="width:220px;"><b>같은 사람 기준 점수</b></td><td><input type="number" id="sTh" step="0.01" min="0.4" max="0.85" value="${s.threshold}" style="width:80px;">
           <span class="fa-note">기본 0.55 · 높이면 다른 학생으로 잘못 찍힐 일은 줄지만 인식이 느려져요</span></td></tr>
         <tr><td><b>닮은 학생 구분 차이</b></td><td><input type="number" id="sMg" step="0.01" min="0" max="0.3" value="${s.margin}" style="width:80px;"> <span class="fa-note">기본 0.05</span></td></tr>
-        <tr><td><b>연속 인식 횟수</b></td><td><input type="number" id="sSk" min="1" max="8" value="${s.streak}" style="width:80px;"> <span class="fa-note">기본 3</span></td></tr>
+        <tr><td><b>연속 인식 횟수</b></td><td><input type="number" id="sSk" min="1" max="8" value="${s.streak}" style="width:80px;"> <span class="fa-note">기본 2 · 낮을수록 빠름</span></td></tr>
         <tr><td><b>사진·화면 속임 방지</b></td><td><label><input type="checkbox" id="sSp" ${s.spoofCheck ? 'checked' : ''}> 켜기</label>
           <span class="fa-note">실제 얼굴인데 자꾸 막히면 잠시 끄고 알려 주세요</span></td></tr>
+        <tr><td><b>자동 학습</b></td><td><label><input type="checkbox" id="sAl" ${s.autoLearn ? 'checked' : ''}> 켜기</label>
+          <span class="fa-note">확실하게 인식된 얼굴을 학생당 하루 1장씩 추가 저장(최대 10장) → 쓸수록 인식이 좋아져요</span></td></tr>
         <tr><td><b>하원으로 볼 최소 시간</b></td><td><input type="number" id="sOut" min="5" max="240" value="${s.minOutMinutes}" style="width:80px;"> 분
           <span class="fa-note">등원 후 이 시간 안에 다시 찍으면 「이미 등원」으로만 안내</span></td></tr>
       </table>
@@ -379,8 +389,9 @@ window.faSaveSet = async () => {
     ...settings,
     threshold: Math.min(0.85, Math.max(0.4, num('sTh', 0.55))),
     margin: Math.min(0.3, Math.max(0, num('sMg', 0.05))),
-    streak: Math.round(Math.min(8, Math.max(1, num('sSk', 3)))),
+    streak: Math.round(Math.min(8, Math.max(1, num('sSk', 2)))),
     spoofCheck: document.getElementById('sSp').checked,
+    autoLearn: document.getElementById('sAl').checked,
     minOutMinutes: Math.round(Math.min(240, Math.max(5, num('sOut', 30)))),
   };
   try { await setDoc(doc(db, 'settings', 'faceKiosk'), { ...next, updatedAt: Timestamp.now() }); settings = next; document.getElementById('sMsg').textContent = '저장했어요. 입구 화면에는 바로 반영돼요.'; }
@@ -397,7 +408,8 @@ function renderHelp() {
     <h3>평소 사용</h3>
     · 학생이 입구 화면을 보면 <b>처음 인식 = 등원, 두 번째 인식(${settings.minOutMinutes}분 이후) = 하원</b>으로 기록되고, 학부모님께 지금처럼 앱 알림 또는 카톡·문자가 갑니다.<br>
     · 관리자 페이지 「학생 출결 → 등원·하원」 표에 <b>얼굴</b>로 표시됩니다. 잘못 찍힌 건 거기서 취소하면 됩니다.<br>
-    · 등록 안 된 학생, 동의 안 한 학생은 지금처럼 코드 입력이나 관리부 수동 체크를 씁니다.<br><br>
+    · 등록 안 된 학생, 동의 안 한 학생은 지금처럼 코드 입력이나 관리부 수동 체크를 씁니다.<br>
+    · <b>자동 학습</b>: 확실하게 인식된 날마다 그 학생 얼굴을 1장씩 더 배워서 인식이 점점 빨라져요. 헷갈린 인식은 배우지 않아요. 「다시 등록」하면 배운 것도 초기화됩니다.<br><br>
     <h3>개인정보</h3>
     · 사진은 저장하지 않고 얼굴 특징값만 저장합니다. 인식은 아이패드 안에서만 이루어집니다.<br>
     · 퇴원하면 이 화면 위쪽에 「남아 있는 얼굴 정보」가 뜹니다 → 바로 삭제하세요. 동의 철회 시에도 해당 학생 [삭제].<br>

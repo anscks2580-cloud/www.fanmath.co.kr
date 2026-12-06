@@ -315,7 +315,12 @@ service cloud.firestore {
           || (isKiosk() && request.resource.data.method == 'face'
               && request.resource.data.branch == kioskBranch()
               && docId == request.resource.data.uid + '_' + request.resource.data.date
-              && exists(/databases/$(database)/documents/faceProfiles/$(request.resource.data.uid))));
+              && exists(/databases/$(database)/documents/faceProfiles/$(request.resource.data.uid)))
+          // 출결체크 전용 화면(번호 입력): 자기 관 학생만, 문서 id = 학생uid_날짜
+          || (isKiosk() && request.resource.data.method == 'pad'
+              && request.resource.data.branch == kioskBranch()
+              && docId == request.resource.data.uid + '_' + request.resource.data.date
+              && get(/databases/$(database)/documents/students/$(request.resource.data.uid)).data.get('branch', '') == kioskBranch()));
       allow read: if isSignedIn() &&
         (resource == null || resource.data.uid == request.auth.uid || isParentOf(resource.data.uid) || isTeacher() || isAdmin()
           || (isKiosk() && resource.data.get('branch', '') == kioskBranch()));
@@ -325,7 +330,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outTime', 'outAt', 'outMethod'])) ||
         (isKiosk() && resource.data.get('branch', '') == kioskBranch()
           && resource.data.get('outTime', null) == null
-          && request.resource.data.outMethod == 'face'
+          && request.resource.data.outMethod in ['face', 'pad']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outTime', 'outAt', 'outMethod']));
       allow delete: if isAdmin();
     }
