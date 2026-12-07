@@ -141,6 +141,10 @@ service cloud.firestore {
       allow update: if isSignedIn() && request.auth.uid == uid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmToken', 'fcmTokens']) &&
         (!('fcmTokens' in request.resource.data) || (request.resource.data.fcmTokens is list && request.resource.data.fcmTokens.size() <= 10));
+      // (2026.12.07) 학원이 만들어 준 학부모 계정은 첫 로그인 때 비밀번호를 한 번 바꿈 → 바꿨다는 표시(pwChanged)만 본인이 남김 (pw-force.js)
+      allow update: if isSignedIn() && request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pwChanged', 'pwChangedAt']) &&
+        request.resource.data.pwChanged == true;
     }
 
     // ── students: 학생 본인·학부모 읽기, 선생님/관리자는 전체 조회 및 관리 ──
@@ -155,6 +159,10 @@ service cloud.firestore {
         request.resource.data.get('goalUniv', '').size() <= 40 &&
         request.resource.data.get('goalDept', '').size() <= 40 &&
         request.resource.data.get('goalMsg', '').size() <= 40;
+      // (2026.12.07) 학원이 등록해 준 학생 계정은 첫 로그인 때 비밀번호를 한 번 바꿈 → 바꿨다는 표시(pwChanged)만 본인이 남김 (pw-force.js)
+      allow update: if isSignedIn() && request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pwChanged', 'pwChangedAt']) &&
+        request.resource.data.pwChanged == true;
     }
 
     // ── consultForms: 상담 기록 ──

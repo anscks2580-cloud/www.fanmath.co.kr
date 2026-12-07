@@ -234,7 +234,7 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, reauthenticateWithCredential, EmailAuthProvider, updatePassword, setPersistence, browserSessionPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 
 const firebaseConfig = {
@@ -367,12 +367,12 @@ window.loginStudent = async function() {
 
   try {
     await setPersistence(auth, IN_APP ? browserLocalPersistence : browserSessionPersistence); // 앱에서는 모든 계정 로그인 유지
-    let cred = null, lastErr = null;
+    let cred = null, lastErr = null, usedPw = '';
     const emails = id.includes('@') ? [email] : [email, ...PARENT_SUFFIX.map(x => id + x + '@songmath.kr')]; // 학생 → 학부모(동명이인 순서) 순서
     let disabledErr = null;
     outer: for (const em of emails) {
       for (const pw of pwList) {
-        try { cred = await signInWithEmailAndPassword(auth, em, pw); break outer; }
+        try { cred = await signInWithEmailAndPassword(auth, em, pw); usedPw = pw; break outer; }
         catch (e) {
           lastErr = e;
           if (e.code === 'auth/user-disabled') { disabledErr = e; break; }   // 퇴원한 같은 이름 계정 → 다음 계정 계속 시도
@@ -381,6 +381,8 @@ window.loginStudent = async function() {
       }
     }
     if (!cred) throw (lastErr && lastErr.code === 'auth/too-many-requests') ? lastErr : (disabledErr || lastErr);
+    // (2026.12.07) 학원이 만들어 준 학생·학부모 계정(휴대폰 번호 비밀번호)은 여기서 한 번 비밀번호를 바꾸고 들어감 — pw-force.js
+    if (window.swcPwForce && !(await window.swcPwForce(cred.user, usedPw))) { btn.disabled = false; btn.textContent = '로그인'; return; }
     if (await routeUser(cred.user)) return;
     // 직접 가입한 계정(아직 승인 전 · 가입 정보 입력 전) → 회원가입 화면에서 이어서
     window.location.replace('signup.html');
@@ -460,6 +462,10 @@ window.changePassword = async function() {
     }
     // 2) 새 비밀번호로 변경
     await updatePassword(cred.user, newPw);
+    // (2026.12.07) 한 번 바꿨으면 로그인 때 다시 바꾸라고 하지 않음
+    for (const col of ['students', 'parents']) {
+      try { const r = doc(db, col, cred.user.uid); if ((await getDoc(r)).exists()) await updateDoc(r, { pwChanged: true, pwChangedAt: serverTimestamp() }); } catch (e) {}
+    }
     await auth.signOut();
     okEl.style.display = 'block';
     // 입력 초기화
@@ -486,5 +492,7 @@ function showErr(id, msg) {
 document.getElementById('s-name').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('s-pw').focus(); });
 document.getElementById('s-pw').addEventListener('keydown', e => { if(e.key==='Enter') loginStudent(); });
 </script>
+<script>window.SWC_PW_FORCE_MANUAL = true;</script>
+<script type="module" src="/pw-force.js?v=20261207"></script>
 </body>
 </html>

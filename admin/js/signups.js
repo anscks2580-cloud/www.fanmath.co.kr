@@ -8,6 +8,12 @@
        · 그 학생에 학부모 계정이 아직 없으면 parentUid 로, 이미 있으면 parentUids 목록에 추가
    - 거절: 신청을 「거절」로 바꾸고 그 휴대폰 번호(phones/{번호})를 풀어 줌
    - 평촌관 · 산본관 따로 보고 처리
+   - (2026.12.07) 학원이 이미 등록해 둔 학생이 직접 또 가입한 경우 「기존 학생과 통합」을 골라 승인
+       → 새로 가입한 계정(아이디·비밀번호)으로 바뀌고 기존 기록(반·수강·출결·숙제·시청·보고서·학부모)은 모두 옮겨지며 기존 계정은 없어짐
+       → 서버 함수 studentMerge (_서버함수_추가/계정통합)
+   - (2026.12.07) 승인할 때 학년 · 관 · 담당 선생님 · 반 기준으로 강의(수강)와 등원 요일을 자동으로 넣음
+       · 강의: 학년·담당 선생님 추천 강의(recommendTags) + 같은 반 학생들이 모두 듣고 있는 강의
+       · 등원 요일: 같은 반 학생들이 가장 많이 쓰는 요일
    ═══════════════════════════════════════════════════════════ */
 const suEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const suPhone = (v) => { const d = String(v || '').replace(/[^0-9]/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : d; };
@@ -60,7 +66,7 @@ function suTeacherOptions(branch, sel) {
     + (other.length ? `<optgroup label="다른 관">${other.map(opt).join('')}</optgroup>` : '');
 }
 // 반 목록 — 고른 담당 선생님이 그 관에서 실제로 맡고 있는 반(재원생의 반 이름)만 보여 줌 (2026.12.05)
-function suClassOptions(teacherUid, branch) {
+function suClassOptions(teacherUid, branch, sel) {
   if (!teacherUid) return '<option value="">반 (담당 선생님 먼저 선택)</option><option value="__custom">직접 입력…</option>';
   const m = new Map();
   suStudents.forEach((s) => {
@@ -70,9 +76,64 @@ function suClassOptions(teacherUid, branch) {
   });
   const list = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko', { numeric: true }));
   return `<option value="">${list.length ? '반 선택 (나중에 지정)' : '이 선생님 ' + suEsc(branch) + ' 개설 반 없음'}</option>`
-    + list.map(([c, n]) => `<option value="${suEsc(c)}">${suEsc(c)} (${n}명)</option>`).join('')
+    + list.map(([c, n]) => `<option value="${suEsc(c)}" ${sel && sel === c ? 'selected' : ''}>${suEsc(c)} (${n}명)</option>`).join('')
     + '<option value="__custom">직접 입력…</option>';
 }
+
+// ── 자동 수강신청 (2026.12.07): 학년·관·담당 선생님·반 기준 강의 + 등원 요일 ──
+function suAutoEnroll(branch, grade, teacherUid, teacherName, classGroup, skipId) {
+  const tags = new Set(typeof recommendTags === 'function' ? recommendTags(grade, branch, teacherName) : []);
+  let days = [];
+  const peers = classGroup ? suStudents.filter((s) => s.id !== skipId && s.branch === branch && String(s.classGroup || '').trim() === classGroup && (!teacherUid || s.teacherUid === teacherUid)) : [];
+  if (peers.length) {
+    // 같은 반 학생 모두가 듣는 강의
+    let common = null;
+    peers.forEach((s) => { const t = new Set(Array.isArray(s.assignedTags) ? s.assignedTags : []); common = common === null ? t : new Set([...common].filter((x) => t.has(x))); });
+    (common || []).forEach((t) => tags.add(t));
+    // 같은 반에서 가장 많이 쓰는 등원 요일
+    const cnt = new Map();
+    peers.forEach((s) => { const k = (Array.isArray(s.days) ? s.days : []).join(','); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
+    const best = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best) days = best[0].split(',');
+  }
+  return { tags: [...tags], days, peers: peers.length };
+}
+
+// ── 기존 학생과 통합 (2026.12.07): 같은 이름 · 같은 학생 번호 · 같은 학부모 번호인 재원생 ──
+function suMergeCands(r) {
+  const ph = String(r.phone || '').replace(/[^0-9]/g, ''), pp = String(r.parentPhone || '').replace(/[^0-9]/g, '');
+  const d = (v) => String(v || '').replace(/[^0-9]/g, '');
+  return suStudents.filter((s) => s.id !== r.id && !s.selfSignup)
+    .map((s) => {
+      let sc = 0; const why = [];
+      if (s.name === r.name) { sc += 3; why.push('이름'); }
+      if (ph && d(s.phone) === ph) { sc += 4; why.push('학생 번호'); }
+      if (pp && d(s.parentPhone) === pp) { sc += 2; why.push('학부모 번호'); }
+      if (sc && s.branch === r.branch) sc += 1;
+      return { s, sc, why };
+    })
+    .filter((x) => x.why.length && (x.why.includes('이름') || x.why.includes('학생 번호') || x.why.length >= 2))
+    .sort((a, b) => b.sc - a.sc);
+}
+function suMergeOptions(r, cands, selId) {
+  return `<option value="">통합 안 함 (새 학생으로 등록)</option>`
+    + cands.map((c) => `<option value="${c.s.id}" ${c.s.id === selId ? 'selected' : ''}>기존 ${suEsc(c.s.name)} · ${suEsc(c.s.branch || '')} ${suEsc(c.s.grade || '')} ${suEsc(c.s.classGroup || '')}${c.s.teacherName ? ' · ' + suEsc(c.s.teacherName) : ''} (같은 ${c.why.join('·')})</option>`).join('');
+}
+// 통합할 기존 학생을 고르면 관 · 학년 · 담당 · 반을 기존 학생 것으로 채움
+window.suMergePick = function (id) {
+  const m = document.getElementById('su-m-' + id); if (!m) return;
+  const o = suStudents.find((s) => s.id === m.value);
+  const note = document.getElementById('su-mn-' + id);
+  if (note) note.style.display = o ? '' : 'none';
+  if (!o) return;
+  const b = document.getElementById('su-b-' + id), g = document.getElementById('su-g-' + id), t = document.getElementById('su-t-' + id), c = document.getElementById('su-cs-' + id);
+  if (b && o.branch) { b.value = o.branch; t.innerHTML = suTeacherOptions(o.branch, o.teacherUid || ''); }
+  else if (t) t.value = o.teacherUid || '';
+  if (g && o.grade) g.value = o.grade;
+  if (c) c.innerHTML = suClassOptions(o.teacherUid || '', o.branch || (b && b.value), String(o.classGroup || '').trim());
+  const p = document.getElementById('su-p-' + id);
+  if (p && !p.value && o.parentPhone) p.value = String(o.parentPhone).replace(/[^0-9]/g, '');
+};
 window.suClassRefresh = function (id) {
   const b = document.getElementById('su-b-' + id), t = document.getElementById('su-t-' + id), c = document.getElementById('su-cs-' + id), i = document.getElementById('su-c-' + id);
   if (!c) return;
@@ -107,16 +168,21 @@ function suRender() {
     const idLine = r.via === 'id' && r.loginId ? `<div style="font-size:11px;color:var(--muted);">${suEsc(r.loginId)}</div>` : '';
     let setting;
     if (r.want === 'student') {
-      const dup = suStudents.filter((s) => s.name === r.name);
-      setting = `<div style="display:flex;gap:5px;flex-wrap:wrap;">
-          <input id="su-n-${r.id}" value="${suEsc(r.name)}" style="${sel}width:90px;" title="학생 이름 (동명이인이면 뒤에 숫자)">
-          <select id="su-b-${r.id}" style="${sel}" onchange="document.getElementById('su-t-${r.id}').innerHTML=suTeacherOptionsHtml(this.value);suClassRefresh('${r.id}')">${SU_BRANCHES.map((b) => `<option ${b === r.branch ? 'selected' : ''}>${b}</option>`).join('')}</select>
-          <select id="su-g-${r.id}" style="${sel}">${SU_GRADES.map((g) => `<option ${g === r.grade ? 'selected' : ''}>${g}</option>`).join('')}</select>
-          <select id="su-t-${r.id}" style="${sel}max-width:170px;" onchange="suClassRefresh('${r.id}')">${suTeacherOptions(r.branch, '')}</select>
-          <select id="su-cs-${r.id}" style="${sel}max-width:170px;" onchange="suClassPick('${r.id}')">${suClassOptions('', r.branch)}</select>
+      const cands = suMergeCands(r);
+      const best = cands.length && cands[0].sc >= 4 ? cands[0].s : null;   // 이름+관 또는 학생 번호가 같으면 기본으로 통합 선택
+      const bBranch = best ? (best.branch || r.branch) : r.branch, bGrade = best ? (best.grade || r.grade) : r.grade;
+      const bT = best ? (best.teacherUid || '') : '', bC = best ? String(best.classGroup || '').trim() : '';
+      const mergeHtml = cands.length ? `<div style="margin-bottom:5px;"><select id="su-m-${r.id}" style="${sel}min-width:260px;border-color:#D64545;" onchange="suMergePick('${r.id}')">${suMergeOptions(r, cands, best ? best.id : '')}</select>
+          <div id="su-mn-${r.id}" style="font-size:11px;color:#D64545;margin-top:3px;${best ? '' : 'display:none;'}">⚠ 같은 학생으로 보여요 — 통합하면 새로 가입한 아이디·비밀번호로 바뀌고, 기존 학생의 반·수강·출결·숙제·시청·보고서·학부모 연결은 그대로 옮겨지며 기존 계정은 없어져요</div></div>` : '';
+      setting = `${mergeHtml}<div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <input id="su-n-${r.id}" value="${suEsc(best ? best.name : r.name)}" style="${sel}width:90px;" title="학생 이름">
+          <select id="su-b-${r.id}" style="${sel}" onchange="document.getElementById('su-t-${r.id}').innerHTML=suTeacherOptionsHtml(this.value);suClassRefresh('${r.id}')">${SU_BRANCHES.map((b) => `<option ${b === bBranch ? 'selected' : ''}>${b}</option>`).join('')}</select>
+          <select id="su-g-${r.id}" style="${sel}">${SU_GRADES.map((g) => `<option ${g === bGrade ? 'selected' : ''}>${g}</option>`).join('')}</select>
+          <select id="su-t-${r.id}" style="${sel}max-width:170px;" onchange="suClassRefresh('${r.id}')">${suTeacherOptions(bBranch, bT)}</select>
+          <select id="su-cs-${r.id}" style="${sel}max-width:170px;" onchange="suClassPick('${r.id}')">${suClassOptions(bT, bBranch, bC)}</select>
           <input id="su-c-${r.id}" placeholder="반 이름 입력" style="${sel}width:100px;display:none;">
-          <input id="su-p-${r.id}" value="${suEsc(r.parentPhone || '')}" inputmode="tel" placeholder="학부모 휴대폰" style="${sel}width:125px;" title="학부모 계정 자동 생성 — 아이디: 학생 이름 · 비밀번호: 이 번호">
-        </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>${dup.length ? `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 같은 이름 재원생 있음: ${dup.map((s) => suEsc(s.branch + ' ' + (s.grade || ''))).join(', ')} — 같은 학생이 두 번 가입한 건 아닌지 확인해 주세요 (동명이인이면 그대로 승인해도 돼요 · 학부모 로그인은 비밀번호로 구분)</div>` : ''}`;
+          <input id="su-p-${r.id}" value="${suEsc(r.parentPhone || (best && best.parentPhone ? String(best.parentPhone).replace(/[^0-9]/g, '') : ''))}" inputmode="tel" placeholder="학부모 휴대폰" style="${sel}width:125px;" title="학부모 계정 — 아이디: 학생 이름 · 비밀번호: 이 번호">
+        </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">반·담당 선생님을 고르면 강의(수강)와 등원 요일은 승인할 때 자동으로 들어가요 · 학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>`;
     } else {
       setting = `<select id="su-s-${r.id}" style="${sel}min-width:220px;">${suStudentOptions(r)}</select>
         ${suStudents.some((s) => s.name === r.name) ? '' : `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 「${suEsc(r.name)}」 학생이 명단에 없어요 — 자녀 학생을 먼저 승인 · 등록한 뒤 연결해 주세요</div>`}`;
@@ -136,7 +202,7 @@ function suRender() {
   const done = suRows.filter((r) => r.status !== 'pending').sort((a, b) => suMs(b.doneAt || b.createdAt) - suMs(a.doneAt || a.createdAt)).slice(0, 40);
   const doneHtml = done.length ? `<details style="margin-top:14px;"><summary style="cursor:pointer;font-size:13px;color:var(--muted);">처리한 신청 최근 ${done.length}건</summary>
       <table class="preview-table" style="margin-top:8px;font-size:12px;"><thead><tr><th>처리</th><th>관</th><th>구분</th><th>이름</th><th>휴대폰</th><th>결과</th></tr></thead><tbody>
-      ${done.map((r) => `<tr><td>${suTime(r.doneAt)}</td><td>${suEsc(r.branch)}</td><td>${r.want === 'parent' ? '학부모' : '학생'}</td><td>${suEsc(r.name)}${r.linkedName && r.want === 'parent' ? ' → ' + suEsc(r.linkedName) : ''}</td><td>${suEsc(suPhone(r.phone))}</td><td>${r.status === 'approved' ? '<span style="color:#2E9E5B;font-weight:700;">승인</span>' : '<span style="color:#D64545;">거절</span>'}${r.doneBy ? ' · ' + suEsc(r.doneBy) : ''}</td></tr>`).join('')}
+      ${done.map((r) => `<tr><td>${suTime(r.doneAt)}</td><td>${suEsc(r.branch)}</td><td>${r.want === 'parent' ? '학부모' : '학생'}</td><td>${suEsc(r.name)}${r.linkedName && r.want === 'parent' ? ' → ' + suEsc(r.linkedName) : ''}${r.merged ? ' <span style="color:#5B3FA6;">(기존 ' + suEsc(r.mergedName || '') + ' 통합)</span>' : ''}</td><td>${suEsc(suPhone(r.phone))}</td><td>${r.status === 'approved' ? '<span style="color:#2E9E5B;font-weight:700;">승인</span>' : '<span style="color:#D64545;">거절</span>'}${r.doneBy ? ' · ' + suEsc(r.doneBy) : ''}</td></tr>`).join('')}
       </tbody></table></details>` : '';
   box.innerHTML = chips + (filt.length
     ? `<div style="overflow-x:auto;"><table class="preview-table m-cards" style="font-size:13px;"><thead><tr><th>신청</th><th>관</th><th>구분</th><th>이름 (학교·학년)</th><th>휴대폰</th><th>가입</th><th>승인 설정</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -159,24 +225,51 @@ window.suApprove = async function (uid) {
       const csv = (document.getElementById('su-cs-' + uid) || {}).value || '';
       const classGroup = (window.swcClassName || ((x) => x))((csv === '__custom' ? (document.getElementById('su-c-' + uid).value || '') : csv).trim());
       if (!name) { suMsg('학생 이름을 넣어 주세요.', true); return; }
-      const dup = suStudents.find((s) => s.name === name);
-      if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n같은 학생이 두 번 가입한 게 아니라 동명이인이면 그대로 승인하세요.\n(학부모는 아이디가 같아도 비밀번호(학부모 번호)로 구분돼요)\n\n이 이름으로 승인할까요?`)) return;
       const pphone = String(document.getElementById('su-p-' + uid)?.value || '').replace(/[^0-9]/g, '');
       if (pphone && !/^01[0-9]{8,9}$/.test(pphone)) { suMsg('학부모 휴대폰 번호를 확인해 주세요.', true); return; }
-      if (!confirm(`${branch} ${grade} ${name} 학생으로 승인할까요?${pphone ? `\n\n학부모 계정도 같이 만들어요\n· 아이디: ${name}\n· 비밀번호: ${pphone}` : '\n\n(학부모 번호가 없어서 학부모 계정은 만들지 않아요 — 나중에 학생 관리에서 추가)'}`)) return;
-      await setDoc(doc(db, 'students', uid), {
-        name, phone: String(r.phone || ''), grade, branch, school: r.school || '', assignedTags: [],
-        teacherUid, teacherName, days: [], classGroup, createdAt: now,
-        selfSignup: true, signupVia: r.via || '', loginId: r.loginId || '',
-      });
-      await updateDoc(doc(db, 'signups', uid), { status: 'approved', doneAt: now, doneBy: suWho(), studentId: uid, linkedName: name, branch });
-      // 학부모 계정 자동 생성 (아이디 학생 이름 · 비밀번호 학부모 번호) — admin/js/parents.js
-      let pNote = '';
-      if (pphone && typeof window.linkParentAccount === 'function') {
-        try { await linkParentAccount({ id: uid, name }, pphone); pNote = ` 학부모 계정도 만들었어요 (아이디 ${name} · 비밀번호 ${pphone}).`; }
-        catch (e) { pNote = ` ⚠ 학부모 계정은 만들지 못했어요: ${e.message} — 학생 관리에서 다시 넣어 주세요.`; }
+      const mergeId = (document.getElementById('su-m-' + uid) || {}).value || '';
+      const old = mergeId ? suStudents.find((s) => s.id === mergeId) : null;
+      // 자동 수강신청 — 강의 + 등원 요일
+      const en = suAutoEnroll(branch, grade, teacherUid, teacherName, classGroup, mergeId);
+      const enLine = `\n\n자동 수강: 강의 ${en.tags.length}개${en.days.length ? ` · 등원 ${en.days.join('')}` : ''}${classGroup && !en.peers ? ' (같은 반 학생이 없어 학년·담당 기준만)' : ''}`;
+
+      if (old) {
+        // ── 기존 학생과 통합 ──
+        if (!confirm(`「${old.name}」(${old.branch || ''} ${old.grade || ''} ${old.classGroup || ''}) 기존 학생과 통합해서 승인할까요?\n\n· 로그인은 새로 가입한 계정으로 바뀌어요${r.via === 'id' && r.loginId ? ` (아이디 ${r.loginId})` : ` (${suVia[r.via] || r.via} 간편 로그인)`}\n· 기존 학생의 반·수강·출결·숙제·시청기록·보고서·학부모 연결은 모두 옮겨져요\n· 기존 학생 계정(아이디 ${old.name})은 없어져요${pphone ? `\n· 학부모 계정: 아이디 ${name} · 비밀번호 ${pphone}` : ''}${enLine}`)) return;
+        suMsg('통합하는 중이에요… 기록이 많으면 1~2분 걸릴 수 있어요. 창을 닫지 말아 주세요.');
+        let res;
+        try {
+          res = (await httpsCallable(functionsInstance, 'studentMerge')({ newUid: uid, oldUid: old.id, name, branch, grade, teacherUid, teacherName, classGroup, parentPhone: pphone, assignedTags: en.tags, days: en.days })).data || {};
+        } catch (e) {
+          const m = String(e.message || e.code || '');
+          if (/not-found|NOT_FOUND|internal/i.test(e.code || '') && !/학생/.test(m)) { suMsg('통합 기능이 아직 서버에 없어요. 「_서버함수_추가 › 계정통합 › 계정통합_배포.bat」을 한 번 실행한 뒤 다시 승인해 주세요.', true); return; }
+          throw e;
+        }
+        let pNote = res.parentNote ? ` ${suEsc(res.parentNote)}.` : '';
+        if (res.needParent && pphone && typeof window.linkParentAccount === 'function') {
+          try { await linkParentAccount({ id: uid, name }, pphone); pNote += ` 학부모 계정도 만들었어요 (아이디 ${suEsc(name)} · 비밀번호 ${pphone}).`; }
+          catch (e) { pNote += ` ⚠ 학부모 계정은 만들지 못했어요: ${suEsc(e.message)} — 학생 관리에서 다시 넣어 주세요.`; }
+        }
+        const n = Object.values(res.moved || {}).reduce((a, b) => a + b, 0);
+        suMsg(`✅ ${suEsc(old.name)} 학생을 새 가입 계정으로 통합했어요 (기록 ${n}건 옮김).${pNote}${res.authNote ? ' ⚠ ' + suEsc(res.authNote) : ''}`, pNote.includes('⚠') || !!res.authNote);
+      } else {
+        // ── 새 학생으로 등록 ──
+        const dup = suStudents.find((s) => s.name === name);
+        if (dup && !confirm(`「${name}」 이름의 재원생이 이미 있어요 (${dup.branch || ''} ${dup.grade || ''}).\n\n같은 학생이면 위 「통합」 칸에서 기존 학생을 골라 주세요.\n동명이인이면 그대로 승인하세요. (학부모는 비밀번호로 구분돼요)\n\n새 학생으로 승인할까요?`)) return;
+        if (!confirm(`${branch} ${grade} ${name} 학생으로 승인할까요?${pphone ? `\n\n학부모 계정도 같이 만들어요\n· 아이디: ${name}\n· 비밀번호: ${pphone}` : '\n\n(학부모 번호가 없어서 학부모 계정은 만들지 않아요 — 나중에 학생 관리에서 추가)'}${enLine}`)) return;
+        await setDoc(doc(db, 'students', uid), {
+          name, phone: String(r.phone || ''), grade, branch, school: r.school || '', assignedTags: en.tags,
+          teacherUid, teacherName, days: en.days, classGroup, createdAt: now,
+          selfSignup: true, signupVia: r.via || '', loginId: r.loginId || '',
+        });
+        await updateDoc(doc(db, 'signups', uid), { status: 'approved', doneAt: now, doneBy: suWho(), studentId: uid, linkedName: name, branch });
+        let pNote = '';
+        if (pphone && typeof window.linkParentAccount === 'function') {
+          try { await linkParentAccount({ id: uid, name }, pphone); pNote = ` 학부모 계정도 만들었어요 (아이디 ${name} · 비밀번호 ${pphone}).`; }
+          catch (e) { pNote = ` ⚠ 학부모 계정은 만들지 못했어요: ${e.message} — 학생 관리에서 다시 넣어 주세요.`; }
+        }
+        suMsg(`✅ ${branch} ${name} 학생을 승인했어요. 강의 ${en.tags.length}개${en.days.length ? ' · 등원 ' + en.days.join('') : ''} 자동 수강신청됐어요.${pNote}${en.days.length ? '' : ' 등원 요일은 학생 관리에서 지정해 주세요.'}`, pNote.includes('⚠'));
       }
-      suMsg(`✅ ${branch} ${name} 학생을 승인했어요.${pNote} 영상 접근(강의 배정)·등원 요일은 학생 관리에서 지정해 주세요.`, pNote.includes('⚠'));
     } else {
       const sid = document.getElementById('su-s-' + uid).value;
       if (!sid) { suMsg('연결할 자녀(학생)를 골라 주세요.', true); return; }
