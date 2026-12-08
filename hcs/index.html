@@ -163,6 +163,7 @@ table.qt .mv{cursor:pointer;color:#aab0b8;padding:0 4px}table.qt .mv:hover{color
 .qcard .qtext{flex:1;font-size:16px;line-height:1.8;word-break:keep-all;min-width:0}
 .qcard .fig{max-width:180px;align-self:flex-start}
 .btbl{border-collapse:collapse;margin:6px 0;font-size:.95em}.btbl td{border:1px solid #999;padding:2px 8px;text-align:center}
+.qtail{font-size:.8em;color:#555;line-height:1.55;margin-top:5px}.qtail .sep{color:#999}
 .qbox{border:1.3px solid #222;border-radius:0;padding:6px 10px;margin:6px 0;font-size:.95em;line-height:1.7;overflow:hidden;overflow-wrap:anywhere;word-break:keep-all}
 .qbox.tbox{position:relative;border:1.3px solid #222;border-radius:0;margin:16px 0 8px;padding:14px 12px 8px;overflow:visible}
 .qbox.tbox .qbt{position:absolute;left:0;right:0;top:0;transform:translateY(-55%);text-align:center;line-height:1}
@@ -1263,8 +1264,23 @@ function bodyHTML(b){
   for(const l of lines){ if(l.startsWith('&gt;')||l.startsWith('>')) box.push(l.replace(/^(&gt;|>)\s?/,'')); else if(l.trim().startsWith('|')) tbl.push(l); else { flush(); out+=(out&&!out.endsWith('</div>')&&!out.endsWith('</table>')?'<br>':'')+l; } }
   flush(); return out.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 }
+// 그림이 있는 문제에서 질문 문장(…은? / …구하시오.) 뒤에 붙은 그림 설명·덧붙인 조건은 작은 글씨로 한 덩어리로
+const QEND=/(\?|시오\.|하여라\.|하라\.)\s*$/;
+function splitTail(b,hasFig){
+  b=String(b||''); if(!hasFig) return [b,''];
+  let lines=b.split('\n');
+  // 같은 줄에서 질문 뒤에 '(…' 로 이어지면 줄을 나눔
+  lines=lines.flatMap(l=>{ const m=l.match(/^(.*?(?:\?|시오\.|하여라\.))\s+(\(.+)$/); return m&&!/^\s*(>|\|)/.test(l)?[m[1],m[2]]:[l]; });
+  let k=-1; for(let i=0;i<lines.length;i++){ const l=lines[i]; if(/^\s*(>|\|)/.test(l)) continue; if(QEND.test(l)){ k=i; break; } }
+  if(k<0||k>=lines.length-1) return [b,''];
+  const tail=lines.slice(k+1).filter(l=>l.trim());
+  if(!tail.length||tail.some(l=>/^\s*(>|\||\(\d+\)|\[\d+\])/.test(l))) return [b,''];
+  return [lines.slice(0,k+1).join('\n'),tail.join('\n')];
+}
 function qText(p){
-  let h=`<div>${bodyHTML(p.body).replace(/&lt;(\/?)u>/g,'<$1u>')}`;
+  const [main,tail]=splitTail(p.body,!!p.figure);
+  let h=`<div>${bodyHTML(main).replace(/&lt;(\/?)u>/g,'<$1u>')}`;
+  if(tail){ const t=/^\(/.test(tail)&&/\)$/.test(tail)?tail.slice(1,-1):tail; h+=`<div class="qtail">${t.split('\n').map(l=>bodyHTML(l)).join('<span class="sep"> · </span>')}</div>`; }
   if(p.choices&&p.choices.length) h+=`<div class="choices">${p.choices.map((c,i)=>`<div><span class="c">${circ[i]}</span>${esc(c)}</div>`).join('')}</div>`;
   if(p.choicesFigure) h+=`<img src="${p.choicesFigure}" style="max-width:100%;margin-top:6px;display:block">`;
   return h+'</div>';
@@ -1573,7 +1589,11 @@ function pickProblems(force){
     SEL=sortSel([...a,...b]).map(p=>p.id); return; }
   SEL=sortSel(pickFrom(all,n)).map(p=>p.id);
 }
-function sortSel(out){ const lvIdx=p=>LV.indexOf(p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p)); return out.sort((a,b)=>lvIdx(a)-lvIdx(b)||mfOf(a).localeCompare(mfOf(b),'ko')); }
+// 정렬: 유형 선택 화면(단원 트리)에 나오는 유형 순서 → 같은 유형 안에서는 난이도 순
+function typeOrder(){ const m=new Map(); let i=0; (TN||[]).forEach(n=>n.types.forEach(tid=>{ if(!m.has(tid)) m.set(tid,i++); })); return m; }
+function sortSel(out){ const lvIdx=p=>LV.indexOf(p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p));
+  const TO=typeOrder(), ord=p=>{ const v=TO.get(p.unit+'/'+p.type); return v===undefined?1e9:v; };
+  return out.sort((a,b)=>ord(a)-ord(b)||a.unit.localeCompare(b.unit,'ko',{numeric:true})||mfOf(a).localeCompare(mfOf(b),'ko')||lvIdx(a)-lvIdx(b)); }
 function pickFrom(po,n){ if(!n||!po.length) return [];
   const ratio=RATIO[levelSel()]||[0,100,0,0], even=$('o_even').checked, rnd=$('o_shuffle').checked;
   const byLv={}; LV.forEach(l=>byLv[l]=[]); po.forEach(p=>{ const l=p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p); (byLv[l]||byLv['중']).push(p); });
