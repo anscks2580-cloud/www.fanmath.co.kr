@@ -6,6 +6,7 @@
 <title>송우찬수학학원 HCS</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
+<script src="wk-concepts.js?v=1796700000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -343,6 +344,7 @@ table.qt .mv{cursor:pointer;color:#aab0b8;padding:0 4px}table.qt .mv:hover{color
 .sheet.wk .wkgrp{grid-column:1/-1;margin-bottom:4mm;background:#fff;position:relative}
 .sheet.wk .wkgrp .gb{background:#8b8b8b;color:#fff;font-weight:800;font-size:13px;padding:5px 12px}
 .sheet.wk .wkgrp .gc{border:1px solid #cfcfcf;border-top:0;padding:8px 12px;font-size:12px;line-height:1.75;white-space:pre-wrap}
+.sheet.wk .wkgrp .gc .ck{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--sc,#e11d74);border-radius:3px;padding:0 6px;margin-right:6px;line-height:1.6}
 .sheet.wk .sol+.wkgrp,.sheet.wk .wkgrp.sbar{margin-top:4mm}
 .sheet.wk .wkkey td.o{background:#fff3c4}
 .sheet.wk .wknote{font-size:10.5px;color:#777;margin:-3mm 0 6mm}
@@ -1776,13 +1778,16 @@ function sheetHTMLFrom(w){
 // ══ 위클리 테스트 틀 (관리자 전용, 2026.12) ══
 // 주간 클리어(Weekly Clear) PDF 모양: 가운데 제목·범위 + 실시일자/학년/이름 표, 한 장에 4문항(2단×2), 「| 유형 |」 꼬리표·분홍 번호,
 // 아래 「제목 · n / N · 송우찬 수학학원」, 정답과 해설은 빠른 정답 표(위) + 1단 해설(정답 칸 + 해설, 점선 구분)
+// 유형별 개념 정리(wk-concepts.js) — 매쓰플랫 유형 이름으로 찾음
+const wkC=con=>((window.WK_CONCEPTS||{})[con]||'');
+const wkCK=c=>kHTML('wc:'+c,esc(c).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^참고 /gm,'<span class="ck">참고</span>'));
 function weeklyHTMLFrom(w){
   const o=w.opts||{}, wk=o.wk||null;
   // 문항 목록 + 번호표(유형 묶음이 있으면 1-1, 1-2 …, 없으면 1, 2, 3 …)
   const E=[]; const gs=[];
   if(wk&&Array.isArray(wk.groups)&&wk.groups.length){ let k=0;
     wk.groups.forEach((g,gi)=>{ const ids=w.problemIds.slice(k,k+(g.n||0)); k+=(g.n||0); const ps=ids.map(byId).filter(Boolean);
-      gs.push({name:g.name||'',concept:g.concept||'',start:E.length,len:ps.length});
+      gs.push({name:g.name||'',concept:g.concept||wkC(g.name||''),start:E.length,len:ps.length});
       ps.forEach((p,j)=>E.push({p,lb:`${gi+1}-${j+1}`,g:gi,role:j===0?'원본':(p.parent?'변형':'유사'),orig:j===0})); });
   } else w.problemIds.map(byId).filter(Boolean).forEach((p,i)=>E.push({p,lb:String(i+1),g:-1,role:'',orig:false}));
   const sel=E.map(e=>e.p);
@@ -1791,7 +1796,7 @@ function weeklyHTMLFrom(w){
   const dat=`data-wkt="${t}" data-wks="${rg?rg+' · ':''}${ds}"`;
   const head=`<div class="wkhd"><div class="t1">${t}</div>${rg?`<div class="ws">${rg}</div>`:''}<table class="wtb"><tr><th>실시일자</th><td>${ds}</td><td rowspan="2" class="wg">${g}</td><th>이름</th><td class="wn"></td></tr><tr><td colspan="2">${sel.length}문제 / 송우찬수학학원</td><td colspan="2"></td></tr></table></div>`;
   const ahead=`<div class="wkah"><div class="wat">정답과 해설</div><div class="was">${t}${g?' · '+g:''}${gs.length?' · 노란 칸이 원본 문항':''}</div></div>`;
-  const gHead=(x,brk)=>`<div class="wkgrp${brk?' wkbrk':' sbar'}"><div class="gb">${esc(x.name)}</div>${brk&&x.concept?`<div class="gc">${esc(x.concept)}</div>`:''}</div>`;
+  const gHead=(x,brk)=>`<div class="wkgrp${brk?' wkbrk':' sbar'}"><div class="gb">${esc(x.name)}</div>${brk&&x.concept?`<div class="gc">${wkCK(x.concept)}</div>`:''}</div>`;
   const tans=(p,show)=>o.teacher?`<div class="tans${show?'':' hide'}"><span class="tbx"><b>정답</b>${ansK(p)}</span></div>`:'';
   const tsol=(p,show)=>o.teacher?`<div class="tsol${show?'':' hide'}"><span class="tl">해설</span>${solK(p)}</div>`:'';
   const qOne=(e,show)=>{ const p=e.p; const lab=e.g>=0?gs[e.g].name:mfOf(p); return `<div class="q" data-n="${E.indexOf(e)+1}"><div class="qc"><div class="wty">| ${esc(lab)} |</div><div class="wrow"><div class="no">${e.lb}</div><div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div></div>${tans(p,show)}${tsol(p,show)}</div></div>`; };
@@ -1816,7 +1821,7 @@ function weeklyHTMLFrom(w){
 let WK=null;
 function openWeekly(w,copy){ if(needLogin()) return; if(ME.role!=='admin'){ toast('관리자만 쓸 수 있어요'); return; }
   const go=()=>{ WK={ edit:w&&!copy?w:null, title:w?(copy?w.title+' (복사본)':w.title):'', grade:w?(w.grade||'중1'):'중1', date:(w&&w.opts&&w.opts.wk&&w.opts.wk.date)||todayStr(), subj:w?(w.subject||''):'', range:(w&&w.opts&&w.opts.wk&&w.opts.wk.range)||'', open:new Set(), sets:[] };
-    if(w&&w.opts&&w.opts.wk){ let k=0; w.opts.wk.groups.forEach(g=>{ const ids=w.problemIds.slice(k,k+g.n); k+=g.n; WK.sets.push({name:g.name,types:g.types||[],concept:g.concept||'',ids}); }); }
+    if(w&&w.opts&&w.opts.wk){ let k=0; w.opts.wk.groups.forEach(g=>{ const ids=w.problemIds.slice(k,k+g.n); k+=g.n; WK.sets.push({name:g.name,types:g.types||[],concept:g.concept||wkC(g.name),ids}); }); }
     const units=[...new Set(WK.sets.flatMap(x=>x.ids.map(id=>(byId(id)||{}).unit).concat(x.types.map(unitOfType))).filter(Boolean))];
     $('wkb').classList.add('on'); wkRender(); if(units.length) needUnits(units,()=>{ wkRender(); wkPreview(); }); else wkPreview(); };
   if(REMOTE&&!DB.length){ whenCore(go); return; } go(); }
@@ -1835,7 +1840,7 @@ function wkFill(x,from){ const used=wkUsed(); x.ids.forEach(id=>used.delete(id))
   const keep=new Set(x.ids.filter(Boolean)); const c=wkSims(x).filter(p=>!used.has(p.id)&&!keep.has(p.id));
   for(let k=Math.max(1,from);k<4;k++){ const p=c.shift(); x.ids[k]=p?p.id:null; } x.ids=x.ids.slice(0,4); }
 function wkAdd(nid){ const n=wkNodes().find(z=>z.id===nid); if(!n||!n.types.length) return; const units=[...new Set(n.types.map(unitOfType))];
-  needUnits(units,()=>{ const x={name:n.con,types:n.types.slice(),concept:'',ids:[null,null,null,null]}; const used=wkUsed(); const o=wkOrigs(x).find(p=>!used.has(p.id));
+  needUnits(units,()=>{ const x={name:n.con,types:n.types.slice(),concept:wkC(n.con),ids:[null,null,null,null]}; const used=wkUsed(); const o=wkOrigs(x).find(p=>!used.has(p.id));
     if(!o){ toast('이 유형은 원본 문항이 없어요'); return; } x.ids[0]=o.id; WK.sets.push(x); wkFill(x,1);
     if(!WK.title) WK.title=''; wkRender(); wkPreview(); }); }
 function wkSwap(si,k){ const x=WK.sets[si]; if(!x) return; const used=wkUsed(x.ids[k]); x.ids.forEach((id,j)=>{ if(j!==k&&id) used.add(id); });
