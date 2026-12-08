@@ -14,6 +14,16 @@ const CFG = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "so
 const DOMAIN = '@songmath.kr';
 const PARENT_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
 
+// 예전 비밀번호(휴대폰 번호)인지 — 아니면 이미 바꾼 것으로 봄
+const phoneLike = (pw) => /^01[0-9]{8,9}$/.test(String(pw || '').replace(/-/g, ''));
+const LS = (uid) => 'swc_pw_changed_' + uid;
+// 바꿨다는 표시: 이 기기(localStorage) + 서버(pwChanged). 서버 저장이 막혀도 이 기기에서는 다시 묻지 않음
+async function mark(uid, col) {
+  try { localStorage.setItem(LS(uid), '1'); } catch (e) {}
+  try { await updateDoc(doc(getFirestore(await waitApp()), col, uid), { pwChanged: true, pwChangedAt: serverTimestamp() }); return true; }
+  catch (e) { console.warn('pwChanged 표시 실패', e); return false; }
+}
+
 const mainApp = () => getApps().find((a) => a.name === '[DEFAULT]') || null;
 async function waitApp() { for (let i = 0; i < 100; i++) { const a = mainApp(); if (a) return a; await new Promise((r) => setTimeout(r, 100)); } return initializeApp(CFG); }
 
@@ -27,6 +37,9 @@ async function needs(user) {
     if (!d || !d.exists()) continue;
     const x = d.data() || {};
     if (x.selfSignup || x.pwChanged || x.pwIssued) return null;
+    // 이 기기에서 이미 바꿨으면 묻지 않고, 서버 표시만 다시 저장 시도
+    let local = false; try { local = localStorage.getItem(LS(user.uid)) === '1'; } catch (e) {}
+    if (local) { mark(user.uid, col); return null; }
     return { col };
   }
   return null;
@@ -103,9 +116,16 @@ function showForm(user, col, knownPw) {
       const b = $('pwf-go'); b.disabled = true; b.textContent = '바꾸는 중...'; msg('');
       try {
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, cur));
+        // 지금 비밀번호가 휴대폰 번호가 아니면 이미 바꾼 계정 → 표시만 하고 닫음
+        if (!phoneLike(cur)) {
+          await mark(user.uid, col);
+          msg('이미 바꾼 비밀번호예요. 그대로 쓰시면 돼요.', true);
+          setTimeout(() => { box.remove(); resolve(true); }, 1000);
+          return;
+        }
         if (await clashes(user.email, pw)) { msg(isParent ? '학생이 쓰는 비밀번호와 같아요. 다른 비밀번호로 해 주세요.' : '학부모님이 쓰는 비밀번호와 같아요. 다른 비밀번호로 해 주세요.'); b.disabled = false; b.textContent = '비밀번호 바꾸기'; return; }
         await updatePassword(user, pw);
-        try { await updateDoc(doc(getFirestore(await waitApp()), col, user.uid), { pwChanged: true, pwChangedAt: serverTimestamp() }); } catch (e) { console.warn('pwChanged 표시 실패', e); }
+        await mark(user.uid, col);
         msg('비밀번호를 바꿨어요. 다음부터 새 비밀번호로 로그인해 주세요.', true);
         setTimeout(() => { box.remove(); resolve(true); }, 1200);
       } catch (e) {
@@ -123,6 +143,8 @@ function showForm(user, col, knownPw) {
 window.swcPwForce = async function (user, knownPw) {
   const n = await needs(user).catch(() => null);
   if (!n) return true;
+  // 방금 넣은 비밀번호가 휴대폰 번호가 아니면 이미 바꾼 것 → 표시만 하고 통과
+  if (knownPw && !phoneLike(knownPw)) { await mark(user.uid, n.col); return true; }
   return showForm(user, n.col, knownPw || '');
 };
 

@@ -464,7 +464,7 @@ window.changePassword = async function() {
     await updatePassword(cred.user, newPw);
     // (2026.12.07) 한 번 바꿨으면 로그인 때 다시 바꾸라고 하지 않음
     for (const col of ['students', 'parents']) {
-      try { const r = doc(db, col, cred.user.uid); if ((await getDoc(r)).exists()) await updateDoc(r, { pwChanged: true, pwChangedAt: serverTimestamp() }); } catch (e) {}
+      try { const r = doc(db, col, cred.user.uid); if ((await getDoc(r)).exists()) { try { localStorage.setItem('swc_pw_changed_' + cred.user.uid, '1'); } catch (_) {} await updateDoc(r, { pwChanged: true, pwChangedAt: serverTimestamp() }); } } catch (e) {}
     }
     await auth.signOut();
     okEl.style.display = 'block';
@@ -493,6 +493,6 @@ document.getElementById('s-name').addEventListener('keydown', e => { if(e.key===
 document.getElementById('s-pw').addEventListener('keydown', e => { if(e.key==='Enter') loginStudent(); });
 </script>
 <script>window.SWC_PW_FORCE_MANUAL = true;</script>
-<script type="module" src="/pw-force.js?v=20261207"></script>
+<script type="module" src="/pw-force.js?v=20261208"></script>
 </body>
 </html>
