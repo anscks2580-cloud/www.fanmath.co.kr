@@ -759,10 +759,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .bprow .lab{min-width:44px;font-size:13px;color:var(--sub)}
 
 /* 2026.12.09 — 선생님들 의견 반영
-   ① 문제 그림이 작아 잘 안 보임 → 그림을 크게 (예전 최대 30mm → 42mm 기준, 작은 그림도 키워서 맞춤)
+   ① 문제 그림 크기 → 아래 「시험지 모양 통일」에서 원본 비율대로 맞춤
    ② 빠른정답 색이 진해 답이 잘 안 보임 → 번호는 연한 회색, 답은 진한 검정으로 / 위클리 빠른정답 머리칸·원본칸 색도 연하게 */
-.sheet .q .fg img{width:42mm;max-width:48%;height:auto;max-height:60mm;object-fit:contain;flex:none}
-.sheet .sq .sqt img{width:38mm!important;max-width:60%!important;height:auto}
 .sheet .keylist .ki b,.sheet .keytbl td b{color:#9a9aa6!important;font-weight:600}
 .sheet .keylist .ki span,.sheet .keytbl td{color:#111;font-weight:600}
 .sheet.wk .wkkey th{background:#f4f4f7;color:#777;font-weight:600}
@@ -774,6 +772,31 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .sheet .hd .t1,.sheet.wk .wkhd .t1{word-break:keep-all;overflow-wrap:anywhere}
 .sheet .hd .t1.L1{font-size:25px}.sheet .hd .t1.L2{font-size:22px}.sheet .hd .t1.L3{font-size:19px}.sheet .hd .t1.L4{font-size:17px}
 .sheet.wk .wkhd .t1.L2{font-size:23px}.sheet.wk .wkhd .t1.L3{font-size:20px}.sheet.wk .wkhd .t1.L4{font-size:18px}
+
+/* ═══ 2026.12.09 시험지 모양 통일 (원래 쓰던 시험지 기준)
+   · 여백 줄임: 좌우 18mm → 13mm, 단 사이 12mm → 9mm, 번호 칸 좁게 → 한 줄에 글자가 더 들어가 어색한 줄바꿈이 줄어듦
+   · 그림: 글 옆이 아니라 글 아래 가운데, 원본 책 비율 그대로(그림마다 들쭉날쭉하지 않게) — 크기는 renderSheets → fitFigs
+   · 수식 글자 크기를 본문 글자에 맞춤(수식만 커 보이지 않게), 긴 식은 + − = 자리에서 줄바꿈
+   · 분수가 들어간 줄은 줄 간격을 넉넉히 → 위아래 분수가 겹치지 않게 ═══ */
+.sheet{padding:13mm 13mm 15mm}
+.sheet .solref{right:13mm}
+.sheet .cols{column-gap:9mm}
+.sheet .q{gap:7px}
+.sheet .q .no{width:26px;font-size:18px}
+.sheet .q .txt{line-height:1.75}
+.sheet .katex{font-size:1.08em}
+.sheet .keylist .ki span .katex,.sheet .q .tans .tbx .katex{font-size:1em}
+.sheet .q .fg{display:block}
+.sheet .q .fg>.txt{flex:none}
+.sheet .q .fg img{display:block;margin:9px auto 3px;max-width:100%;height:auto;max-height:64mm;object-fit:contain}
+.sheet.spc .q .fg img{margin-left:0}
+.sheet .sq .sqt img{display:block;margin:6px auto 2px;max-width:100%;height:auto;max-height:45mm;object-fit:contain}
+.sheet .katex .mfrac{padding:0 .04em}
+.sheet .q .txt .katex .mfrac,.sheet .sol .katex .mfrac,.sheet .q .tsol .katex .mfrac{vertical-align:middle}
+.sheet .q .tsol{margin-left:-33px;line-height:1.75}
+.sheet .sol .sbt,.sheet .sol .sqt{line-height:1.85}
+.sheet.wk .wkft{left:13mm;right:13mm}
+.sheet .dl{display:block;margin:2px 0}
 </style>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -1231,16 +1254,20 @@ function longAns(a){ const t=String(a||'').trim(); if(!t||/^풀이\s*참조$/.te
   return pl.length>24; }
 const ansK=p=>longAns(p.answer)?'풀이 참조':aK(p.answer);
 const solSrc=p=>{ const sol=String(p.solution||''); if(!longAns(p.answer)) return sol; return sol.replace(/\s+$/,'')+'\n**답** '+String(p.answer).replace(/\n+/g,' '); };
-const solK=p=>kHTML('s3:'+p.id,eqBreak(solHTML(esc(solSrc(p)))));
+const solK=p=>kHTML('s4:'+p.id,dispBreak(eqBreak(solHTML(esc(solSrc(p))),28,['+','-'])));
 // 해설의 긴 식: 「=」 바로 뒤에서만 줄을 바꿀 수 있게 식을 나눔 (+, − 같은 곳에서는 끊지 않음). 짧은 식은 그대로 한 덩어리
-function eqBreak(h,minLen){
+// 긴 가운데 줄 수식($$…$$): 칸에 맞춰 글자를 아주 작게 줄이는 대신, 같은 크기로 + − = 자리에서 다음 줄로 넘김
+function dispBreak(h){ return h.replace(/\$\$([\s\S]+?)\$\$/g,(m,tex)=>{ if(tex.length<40||/\\begin|&amp;|\\\\/.test(tex)) return m;
+  return '<span class="dl">'+eqBreak('$'+tex.trim()+'$',0,['+','-']).replace(/\$([^$]+)\$/g,(x,t)=>'$\\displaystyle '+t+'$')+'</span>'; }); }
+function eqBreak(h,minLen,ops){
   // 「=」, 부등호(≥ ≤ > < ≠) 바로 뒤에서만 줄을 바꿀 수 있게 식을 나눔 (+, − 나 괄호 안에서는 끊지 않음)
-  const RELS=['=','&gt;','&lt;','\\geq','\\leq','\\ge','\\le','\\neq','\\ne','\\Leftrightarrow','\\Rightarrow','\\iff'];
+  const RELS=['=','&gt;','&lt;','\\geq','\\leq','\\ge','\\le','\\neq','\\ne','\\Leftrightarrow','\\Rightarrow','\\iff'].concat(ops||[]);
   return h.replace(/(^|[^$\\])\$([^$]+?)\$(?!\$)/g,(m,pre,tex)=>{
     if(tex.length<(minLen||28)||/\\begin|&amp;/.test(tex)) return m;
     const parts=[]; let depth=0, lr=0, last=0;
     for(let i=0;i<tex.length;i++){ const ch=tex[i];
       if(ch==='{'){ depth++; continue; } if(ch==='}'){ depth--; continue; }
+      if(ch==='('||ch==='['){ depth++; continue; } if(ch===')'||ch===']'){ depth=Math.max(0,depth-1); continue; }   // 괄호 안에서는 끊지 않음
       if(tex.startsWith('\\left',i)&&!/[a-zA-Z]/.test(tex[i+5]||'')){ lr++; i+=4; continue; }
       if(tex.startsWith('\\right',i)&&!/[a-zA-Z]/.test(tex[i+6]||'')){ lr--; i+=5; continue; }
       if(depth||lr) continue;
@@ -1281,7 +1308,7 @@ function bodyHTML(b){
       const m=box[0].replace(/<\/?b>/g,'').match(/^\s*(?:\*\*)?\s*(?:&lt;|〈|<|\[|\(|【|｜|\|)?\s*(증명|보기|풀이|조건|과정|자료|규칙)\s*(?:&gt;|〉|>|\]|\)|】|｜|\|)?\s*(?:\*\*)?\s*:?\s*$/);
       const ttl=m?m[1]:''; const lines=m?box.slice(1):box;
       out+=`<div class="qbox${ttl?' tbox':''}">${ttl?`<div class="qbt"><span>|&nbsp; ${ttl} &nbsp;|</span></div>`:''}`+lines.map(x=>eqBreak(x,18)).join('<br>')+'</div>'; box=[]; } if(tbl.length){ out+='<table class="btbl">'+tbl.filter(r=>!/^\|?\s*:?-{2,}/.test(r)).map(r=>'<tr>'+r.split('|').filter((c,i,a)=>i>0&&i<a.length-1).map(c=>'<td>'+c.trim()+'</td>').join('')+'</tr>').join('')+'</table>'; tbl=[]; } };
-  for(const l of lines){ if(l.startsWith('&gt;')||l.startsWith('>')) box.push(l.replace(/^(&gt;|>)\s?/,'')); else if(l.trim().startsWith('|')) tbl.push(l); else { flush(); out+=(out&&!out.endsWith('</div>')&&!out.endsWith('</table>')?'<br>':'')+l; } }
+  for(const l of lines){ if(l.startsWith('&gt;')||l.startsWith('>')) box.push(l.replace(/^(&gt;|>)\s?/,'')); else if(l.trim().startsWith('|')) tbl.push(l); else { flush(); out+=(out&&!out.endsWith('</div>')&&!out.endsWith('</table>')?'<br>':'')+dispBreak(eqBreak(l,26,['+','-'])); } }
   flush(); return out.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 }
 // 그림이 있는 문제에서 질문 문장(…은? / …구하시오.) 뒤에 붙은 그림 설명·덧붙인 조건은 작은 글씨로 한 덩어리로
@@ -1928,11 +1955,17 @@ async function renderSheets(el,html){
   el.innerHTML=html; el.querySelectorAll('.wsdoc').forEach(d=>d.classList.add('paging')); km(el);
   try{ await Promise.race([Promise.all([document.fonts?document.fonts.ready:0,...[...el.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{ i.onload=i.onerror=r; }))]),new Promise(r=>setTimeout(r,2500))]); }catch(e){}
   if(tok!==el._pgTok) return false;
-  fitMath(el);
+  fitFigs(el); fitMath(el);
   el.querySelectorAll('.wsdoc').forEach(paginateDoc);
   return true;
 }
 // 긴 수식·보기가 칸(단) 밖으로 나가지 않게: ① 보기는 3칸 → 2칸 → 1칸으로 ② 그래도 넓은 수식은 칸 너비에 맞게 글자를 줄임(최소 60%)
+// 문제 그림: 원본 책에서 오려 낸 크기에 비례해서 키움 → 그림끼리 크기가 들쭉날쭉하지 않음 (문제 28~70mm, 해설 속 문제 20~45mm)
+function fitFigs(root){
+  root.querySelectorAll('.sheet .q .fg>img').forEach(i=>{ const ch=i.parentElement.querySelector('.txt .choices'); if(ch) ch.parentElement.insertBefore(i,ch); });   // 원래 시험지처럼 그림은 보기 위에
+  root.querySelectorAll('.sheet .q .fg img, .sheet .sq .sqt img').forEach(i=>{ const w=i.naturalWidth; if(!w) return;
+    const inSol=!!i.closest('.sqt'); const mm=Math.min(inSol?45:70,Math.max(inSol?20:28,w*(inSol?0.06:0.085)));
+    i.style.width=mm.toFixed(1)+'mm'; i.style.maxWidth='100%'; }); }
 function fitMath(root){
   // 보기: 수식을 한 줄로 폈을 때 칸에 안 들어가면 칸 수를 줄임 (보기 안에서 수식이 여러 줄로 쪼개지지 않게)
   root.querySelectorAll('.sheet .choices').forEach(c=>{ c.classList.add('measure');
@@ -1944,9 +1977,10 @@ function fitMath(root){
     const box=k.closest('.choices>div')||k.closest('.qbox,.tans,.tsol,.txt,.sqt,.sbt,.av,.ki span')||k.parentElement; if(!box) return;
     let avail=box.getBoundingClientRect().width; if(!avail) return;
     if(box.classList.contains('qbox')){ const cs=getComputedStyle(box); avail-=(parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2)*(avail/(box.offsetWidth||avail)); }   // 화면 축소(zoom) 상태에서도 같은 기준이 되도록 둘 다 화면 크기로 잼
-    const need=k.getBoundingClientRect().width;   // 수식은 끊지 않으므로 통째 너비로 잼
+    const disp=k.parentElement&&k.parentElement.classList.contains('katex-display');
+    const need=disp?(k.querySelector('.katex-html')||k).scrollWidth*(k.getBoundingClientRect().width/(k.offsetWidth||1)):k.getBoundingClientRect().width;   // 수식은 끊지 않으므로 통째 너비로 잼 (가운데 줄 수식은 안쪽 실제 너비)
     const ratio=need?avail/need:1;
-    if(need&&ratio<1) k.style.fontSize=Math.max(.6,ratio*0.97).toFixed(3)+'em'; });
+    if(need&&ratio<1) k.style.fontSize=(Math.max(.6,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em'; });
 }
 function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
