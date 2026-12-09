@@ -149,9 +149,9 @@ window.saveDraft = async function(type) {
       ...payload,
       savedAt: new Date().toISOString(),
     });
-    showDraftStatus(type, `✅ 저장됨 (${new Date().toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'})})`);
+    showDraftStatus(type, `저장됨 (${new Date().toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'})})`);
   } catch(e) {
-    showDraftStatus(type, '❌ 저장 실패: ' + e.message, true);
+    showDraftStatus(type, '저장 실패: ' + e.message, true);
   }
 };
 
@@ -174,9 +174,9 @@ window.recordClosing = async function(type, canvas) {
       imageSavedAt: nowIso,
       savedBy: a.name || a.email || '',
     });
-    showDraftStatus(type, `✅ 마감 기록됨 (${new Date().toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'})})`);
+    showDraftStatus(type, `마감 기록됨 (${new Date().toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'})})`);
   } catch(e) {
-    showDraftStatus(type, '❌ 마감 기록 실패: ' + e.message, true);
+    showDraftStatus(type, '마감 기록 실패: ' + e.message, true);
   }
 };
 
@@ -192,9 +192,9 @@ window.loadDraft = async function(type) {
     if (type === 'wl')  setWlData(d);
     if (type === 'att') setAttData(d);
     const savedTime = d.savedAt ? new Date(d.savedAt).toLocaleString('ko-KR', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
-    showDraftStatus(type, `📂 불러옴 ${savedTime ? '('+savedTime+')' : ''}`);
+    showDraftStatus(type, `불러옴 ${savedTime ? '('+savedTime+')' : ''}`);
   } catch(e) {
-    showDraftStatus(type, '❌ 불러오기 실패: ' + e.message, true);
+    showDraftStatus(type, '불러오기 실패: ' + e.message, true);
   }
 };
 
@@ -252,12 +252,12 @@ const closingWatch = {};   // type → { id, unsub }
 function renderClosingConfirm(type, d) {
   const el = closingConfirmEl(type); if (!el) return;
   const fmt = (iso) => { const t = new Date(iso); return `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
-  if (!d) { el.innerHTML = '<b style="color:var(--off-white);">👑 원장 확인</b> <span style="color:var(--muted);">· 아직 이 날짜 마감 이미지를 저장하지 않았습니다 (이미지 다운로드 시 원장 페이지로 자동 제출)</span>'; return; }
-  el.innerHTML = `<b style="color:var(--off-white);">👑 원장 확인</b> <span style="color:var(--muted);">· ${fmt(d.submittedAt)} 제출${d.submittedBy ? ' (' + d.submittedBy + ')' : ''}</span><br>` +
+  if (!d) { el.innerHTML = '<b style="color:var(--off-white);">원장 확인</b> <span style="color:var(--muted);">· 아직 이 날짜 마감 이미지를 저장하지 않았습니다 (이미지 다운로드 시 원장 페이지로 자동 제출)</span>'; return; }
+  el.innerHTML = `<b style="color:var(--off-white);">원장 확인</b> <span style="color:var(--muted);">· ${fmt(d.submittedAt)} 제출${d.submittedBy ? ' (' + d.submittedBy + ')' : ''}</span><br>` +
     CLOSING_DIRECTORS.map((p) => {
       const c = (d.confirms || {})[p.key];
-      return c ? `<span style="display:inline-block;margin-right:14px;color:#2E9E5B;font-weight:700;">✅ ${p.name} 확인완료 <span style="font-weight:400;color:var(--muted);">${fmt(c.at)}</span></span>`
-               : `<span style="display:inline-block;margin-right:14px;color:var(--muted);">⏳ ${p.name} 미확인</span>`;
+      return c ? `<span style="display:inline-block;margin-right:14px;color:#2E9E5B;font-weight:700;">${p.name} 확인완료 <span style="font-weight:400;color:var(--muted);">${fmt(c.at)}</span></span>`
+               : `<span style="display:inline-block;margin-right:14px;color:var(--muted);">${p.name} 미확인</span>`;
     }).join('');
 }
 function watchClosingConfirm(type, force) {

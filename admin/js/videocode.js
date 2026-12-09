@@ -4,7 +4,7 @@
    (admin.html에서 분리 — 원본 10513~10925줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════════════════════════════════
-// 🔢 영상 고유 코드 시스템
+// 영상 고유 코드 시스템
 //   형식:  YY-ABCD-NNN   (예: 26-1111-003)
 //     YY   : 등록 연도 끝 두 자리 (영상 date 기준, 없으면 올해)
 //     A    : 학년·구분  0 중등 / 1 고1 / 2 고2 / 3 고3 / 4 주간 클리어 /
@@ -287,11 +287,11 @@ function renderVcDecode(q) {
   const p = vcPrefixMap()[prefix];
   if (!p) {
     el.style.display = 'block';
-    el.innerHTML = `⚠️ <b>${yy}-${prefix}</b> 은(는) 코드표에 없는 번호예요. 코드를 다시 확인해주세요.`;
+    el.innerHTML = `※ <b>${yy}-${prefix}</b> 은(는) 코드표에 없는 번호예요. 코드를 다시 확인해주세요.`;
     return;
   }
   el.style.display = 'block';
-  el.innerHTML = `💡 <b style="color:var(--purple, #5B3FA6);font-family:'SF Mono',Menlo,Consolas,monospace;">${yy}-${prefix}${seq ? '-' + seq : ''}</b> 는
+  el.innerHTML = `<b style="color:var(--purple, #5B3FA6);font-family:'SF Mono',Menlo,Consolas,monospace;">${yy}-${prefix}${seq ? '-' + seq : ''}</b> 는
     <b>20${yy}년 등록</b> · <b>${vcEsc(vcDescribe(p))}</b>${seq ? ` · <b>${Number(seq)}${p.type === '기출해설' ? '번' : '강'}</b>` : ''}
     <span style="color:var(--muted);">(배우는 시기: ${vcEsc(p.when)})</span>`;
 }
@@ -340,7 +340,7 @@ window.renderVideoCodeTab = function () {
 };
 
 window.copyVideoCode = async function (code) {
-  try { await navigator.clipboard.writeText(code); showToast(`📋 ${code} 복사됨`); }
+  try { await navigator.clipboard.writeText(code); showToast(`${code} 복사됨`); }
   catch (e) { showToast(code); }
 };
 
@@ -349,7 +349,7 @@ window.assignMissingVideoCodes = async function () {
   const targets = videosCache.filter(v => !v.code && vcParseTag(v.tag));
   const unparsable = videosCache.filter(v => !v.code && !vcParseTag(v.tag)).length;
   if (!targets.length) {
-    showToast(unparsable ? `⚠️ 부여할 영상이 없어요. (미분류 ${unparsable}개는 카테고리부터 지정해주세요)` : '✅ 모든 영상에 코드가 있어요.');
+    showToast(unparsable ? `※ 부여할 영상이 없어요. (미분류 ${unparsable}개는 카테고리부터 지정해주세요)` : '모든 영상에 코드가 있어요.');
     return;
   }
   if (!confirm(`코드가 없는 영상 ${targets.length}개에 코드를 부여할까요?\n\n· 강의 목록의 순서 번호가 그대로 강 번호가 됩니다.\n· 한 번 부여된 코드는 순서를 바꿔도 바뀌지 않아요.` +
@@ -382,7 +382,7 @@ window.assignMissingVideoCodes = async function () {
       ok++;
     } catch (e) { console.error('코드 부여 실패', id, e); fail++; }
   }
-  showToast(`✅ ${ok}개 코드 부여 완료${fail ? ` · 실패 ${fail}개` : ''}`);
+  showToast(`${ok}개 코드 부여 완료${fail ? ` · 실패 ${fail}개` : ''}`);
   renderVideoCodeTab();
   renderVideos();
 };
@@ -404,7 +404,7 @@ window.editVideoCode = async function (id) {
   try {
     await updateDoc(doc(db, 'videos', id), { code: code || null, codeAssignedAt: new Date().toISOString() });
     v.code = code || null;
-    showToast(code ? `✅ ${code} 저장` : '코드 삭제됨');
+    showToast(code ? `${code} 저장` : '코드 삭제됨');
     renderVideoCodeTab(); renderVideos();
   } catch (e) { alert('저장 실패: ' + e.message); }
 };
@@ -419,7 +419,7 @@ window.reissueVideoCode = async function (id) {
   try {
     await updateDoc(doc(db, 'videos', id), { code, codeAssignedAt: new Date().toISOString() });
     v.code = code;
-    showToast(`✅ ${code} 발급`);
+    showToast(`${code} 발급`);
     renderVideoCodeTab(); renderVideos();
   } catch (e) { alert('저장 실패: ' + e.message); }
 };

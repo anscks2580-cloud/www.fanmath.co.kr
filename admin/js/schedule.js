@@ -4,7 +4,7 @@
    (admin.html에서 분리 — 원본 10926~11085줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════════════════════════════════
-// 📅 학원 일정 (선생님 페이지 달력·오늘 할 일 팝업에 표시)
+// 학원 일정 (선생님 페이지 달력·오늘 할 일 팝업에 표시)
 //   컬렉션: scheduleEvents
 //   { title, type, start, end, time, memo, target:'all'|'branch'|'teachers', branch, teacherUids[], teacherNames[] }
 // ══════════════════════════════════════════════════════════════════════
@@ -114,10 +114,10 @@ window.saveScheduleEvent = async function () {
   try {
     if (schedEditingId) {
       await updateDoc(doc(db, 'scheduleEvents', schedEditingId), { ...data, updatedAt: new Date().toISOString() });
-      showMsg('sc-msg', '✅ 일정이 수정되었습니다.', 'success');
+      showMsg('sc-msg', '일정이 수정되었습니다.', 'success');
     } else {
       await addDoc(collection(db, 'scheduleEvents'), { ...data, createdAt: new Date().toISOString() });
-      showMsg('sc-msg', '✅ 일정이 등록되었습니다. 선생님 페이지에 바로 반영돼요.', 'success');
+      showMsg('sc-msg', '일정이 등록되었습니다. 선생님 페이지에 바로 반영돼요.', 'success');
     }
     resetScheduleForm();
     await loadScheduleEvents();

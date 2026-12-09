@@ -75,7 +75,7 @@ function piRender() {
         <td style="font-family:monospace;font-size:14px;font-weight:700;letter-spacing:.5px;">${piEsc(r.password)}</td>
         <td>${r.phone ? piEsc(piPhone(r.phone)) : '<span style="color:#D64545;">번호 없음</span>'}</td>
         <td style="color:var(--muted);font-size:12px;">${piDate(r.issuedAt)}</td>
-        <td>${r.sent ? '<span style="color:#2E9E5B;font-weight:700;">✅ 보냄</span>' : '<span style="color:var(--muted);">-</span>'}</td>
+        <td>${r.sent ? '<span style="color:#2E9E5B;font-weight:700;">보냄</span>' : '<span style="color:var(--muted);">-</span>'}</td>
         <td><button class="btn btn-sm btn-secondary" onclick="piReissue('${r.studentId}','${r.role}')">다시 발급</button></td>
       </tr>`;
     }).join('')}</tbody></table>`;
@@ -95,7 +95,7 @@ window.piBulk = async function () {
   piMsg('발급 중입니다... (학생 수에 따라 1~3분 걸려요. 창을 닫지 마세요)');
   try {
     const r = (await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'bulk', branch })).data;
-    piMsg(`✅ 발급 완료 — 학생 ${r.student}명 · 학부모 ${r.parent}명${r.fails && r.fails.length ? `<br><span style="color:#D64545;">실패 ${r.fails.length}건: ${r.fails.slice(0, 20).map((x) => piEsc(x.name + '(' + (x.role === 'parent' ? '학부모' : '학생') + ')')).join(', ')}${r.fails.length > 20 ? ' …' : ''} — 학생 관리 › 학생 진단으로 계정을 확인해 주세요</span>` : ''}`);
+    piMsg(`발급 완료 — 학생 ${r.student}명 · 학부모 ${r.parent}명${r.fails && r.fails.length ? `<br><span style="color:#D64545;">실패 ${r.fails.length}건: ${r.fails.slice(0, 20).map((x) => piEsc(x.name + '(' + (x.role === 'parent' ? '학부모' : '학생') + ')')).join(', ')}${r.fails.length > 20 ? ' …' : ''} — 학생 관리 › 학생 진단으로 계정을 확인해 주세요</span>` : ''}`);
     await piLoad();
   } catch (e) {
     piMsg(['functions/not-found', 'functions/internal', 'functions/unavailable'].includes(e.code) ? '서버 함수가 아직 안 올라가 있습니다. 「비밀번호발급_배포.bat」을 먼저 실행해 주세요.' : '발급 오류: ' + piEsc(e.message), true);
@@ -110,7 +110,7 @@ window.piReissue = async function (studentId, role) {
   try {
     const r = (await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'one', studentId, who: role })).data;
     const bad = (r.result || []).filter((x) => !x.ok);
-    piMsg(bad.length ? `⚠️ ${piEsc(nm)} 발급 실패: ${bad.map((x) => piEsc(x.error)).join(', ')}` : `✅ ${piEsc(nm)} ${role === 'parent' ? '학부모' : '학생'} 비밀번호를 새로 발급했습니다. 명단에서 확인해 보내 주세요.`, !!bad.length);
+    piMsg(bad.length ? `※ ${piEsc(nm)} 발급 실패: ${bad.map((x) => piEsc(x.error)).join(', ')}` : `${piEsc(nm)} ${role === 'parent' ? '학부모' : '학생'} 비밀번호를 새로 발급했습니다. 명단에서 확인해 보내 주세요.`, !!bad.length);
     await piLoad();
   } catch (e) { piMsg('발급 오류: ' + piEsc(e.message), true); }
 };
@@ -132,7 +132,7 @@ window.piFindAndIssue = async function () {
   try {
     const r = (await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'one', studentId: s.id, who })).data;
     const bad = (r.result || []).filter((x) => !x.ok);
-    piMsg(bad.length ? `⚠️ 일부 실패: ${bad.map((x) => (x.role === 'parent' ? '학부모 ' : '학생 ') + piEsc(x.error)).join(', ')}` : `✅ ${piEsc(s.name)} 발급 완료`, !!bad.length);
+    piMsg(bad.length ? `※ 일부 실패: ${bad.map((x) => (x.role === 'parent' ? '학부모 ' : '학생 ') + piEsc(x.error)).join(', ')}` : `${piEsc(s.name)} 발급 완료`, !!bad.length);
     await piLoad();
   } catch (e) { piMsg('발급 오류: ' + piEsc(e.message), true); }
 };
@@ -142,7 +142,7 @@ window.piMarkSent = async function (sent) {
   const ids = [...piSel]; if (!ids.length) { piMsg('체크한 명단이 없습니다.', true); return; }
   try {
     await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'mark', uids: ids, sent });
-    piSel.clear(); piMsg(`✅ ${ids.length}건을 ${sent ? '보냄' : '안 보냄'}으로 표시했습니다.`); await piLoad();
+    piSel.clear(); piMsg(`${ids.length}건을 ${sent ? '보냄' : '안 보냄'}으로 표시했습니다.`); await piLoad();
   } catch (e) { piMsg('표시 오류: ' + piEsc(e.message), true); }
 };
 

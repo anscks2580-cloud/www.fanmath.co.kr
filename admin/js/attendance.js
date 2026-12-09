@@ -27,7 +27,7 @@ function attAutoSave(uid, statusOnly) {
       if (!statusOnly) data.reasons = { [uid]: (attReasons[date] || {})[uid] || '' };   // 사유서 자동 결석 저장 때는 입력해 둔 사유를 건드리지 않음
       await setDoc(doc(db, 'dailyDrafts', `att_${s.branch}_${date}`), data, { merge: true });
       const el = document.getElementById('att-draft-status');
-      if (el) { el.textContent = '✅ 자동 저장됨'; el.style.color = '#2E9E5B'; setTimeout(() => { if (el.textContent === '✅ 자동 저장됨') el.textContent = ''; }, 2000); }
+      if (el) { el.textContent = '자동 저장됨'; el.style.color = '#2E9E5B'; setTimeout(() => { if (el.textContent === '자동 저장됨') el.textContent = ''; }, 2000); }
     } catch (e) { console.warn('출결 자동 저장 실패', e); }
   }, 800);
 }
@@ -176,10 +176,10 @@ window.renderAttReasons = function() {
   const rm = attReasonMap();
   const branches = [...new Set(absent.map(s => s.branch))].sort();
   const bc = (b) => b === '산본관' ? '#C99A0A' : '#5B3FA6';
-  let html = `<div style="font-size:14px;font-weight:800;color:#C62828;margin-bottom:10px;">📝 결석 사유 (${absent.length}명)</div>`;
+  let html = `<div style="font-size:14px;font-weight:800;color:#C62828;margin-bottom:10px;">결석 사유 (${absent.length}명)</div>`;
   branches.forEach(branch => {
     const list = absent.filter(s => s.branch === branch);
-    html += `<div style="font-size:12px;font-weight:800;color:${bc(branch)};margin:8px 0 6px;">🏫 ${attEsc(branch || '')} (${list.length}명)</div>`;
+    html += `<div style="font-size:12px;font-weight:800;color:${bc(branch)};margin:8px 0 6px;">${attEsc(branch || '')} (${list.length}명)</div>`;
     list.forEach(s => {
       const a = absMap[s.id];
       html += `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid rgba(239,68,68,0.3);background:#FFF5F5;border-radius:10px;margin-bottom:6px;">
@@ -189,7 +189,7 @@ window.renderAttReasons = function() {
         </div>
         <div style="flex:1;min-width:200px;">
         ${a
-          ? `<div style="font-size:12.5px;color:#1E1838;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fff;color:#C8541F;border:1px solid #F0B9A0;margin-right:6px;">${a.source === 'phone' ? '📞 전화 접수' : '📱 학부모 사유서'}</span><b>${attEsc(a.reason || '')}</b>${a.detail ? ' — ' + attEsc(a.detail) : ''}${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:6px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">⚠ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인해 주세요<button type="button" onclick="absVerify('${a.id}')" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 완료</button></div>` : (a.source !== 'phone' ? '<span style="font-size:11px;color:#2E9E5B;font-weight:700;margin-left:6px;">✓ 관리부 확인</span>' : '')}</div>`
+          ? `<div style="font-size:12.5px;color:#1E1838;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fff;color:#C8541F;border:1px solid #F0B9A0;margin-right:6px;">${a.source === 'phone' ? '전화 접수' : '학부모 사유서'}</span><b>${attEsc(a.reason || '')}</b>${a.detail ? ' — ' + attEsc(a.detail) : ''}${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:6px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인해 주세요<button type="button" onclick="absVerify('${a.id}')" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 완료</button></div>` : (a.source !== 'phone' ? '<span style="font-size:11px;color:#2E9E5B;font-weight:700;margin-left:6px;">✓ 관리부 확인</span>' : '')}</div>`
           : ''}
           <input id="att-reason-${s.id}" type="text" value="${attEsc(rm[s.id] || '')}" placeholder="결석 사유를 입력하세요 (예: 감기, 가족 행사, 학교 행사)"
               oninput="setAttReason('${s.id}', this.value)" maxlength="200"
@@ -306,7 +306,7 @@ window.renderAttendance = function() {
     html += `<div style="margin-bottom:20px;">
       <div style="font-size:13px;font-weight:700;color:#6B4FBB;letter-spacing:1px;
         padding:6px 10px;background:rgba(167,139,250,0.1);border-radius:6px;margin-bottom:10px;">
-        🏫 ${branch} (${bStudents.length}명)
+        ${branch} (${bStudents.length}명)
       </div>`;
 
     sortedClasses.forEach(cls => {
@@ -327,7 +327,7 @@ window.renderAttendance = function() {
             transition:background 0.15s,border-color 0.15s;user-select:none;">
           <span style="font-size:13px;font-weight:700;color:${c.text};">${s.name}</span>
           <span style="font-size:10px;color:${c.sub};margin-top:2px;">${s.grade || ''}</span>
-          ${attAbsMap[s.id] ? `<span title="${(attAbsMap[s.id].reason || '').replace(/"/g, '')} · ${attAbsMap[s.id].source === 'phone' ? '전화 접수' : '학부모 앱 제출'}" style="font-size:9.5px;font-weight:800;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff;color:#C8541F;border:1px solid #F0B9A0;">📝 ${attAbsMap[s.id].source === 'phone' ? '전화' : '사유서'}</span>` : ''}
+          ${attAbsMap[s.id] ? `<span title="${(attAbsMap[s.id].reason || '').replace(/"/g, '')} · ${attAbsMap[s.id].source === 'phone' ? '전화 접수' : '학부모 앱 제출'}" style="font-size:9.5px;font-weight:800;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fff;color:#C8541F;border:1px solid #F0B9A0;">${attAbsMap[s.id].source === 'phone' ? '전화' : '사유서'}</span>` : ''}
         </div>`;
       });
 
@@ -384,7 +384,7 @@ function updateAttSummary() {
       <div style="display:flex;flex-direction:column;gap:3px;">
         ${absentList.map(s => { const r = attReasonOf(s, absMap); return `<div style="font-size:12.5px;color:#1E1838;">• <b>${attEsc(s.name)}</b> <span style="color:var(--muted);">${attEsc(s.grade || '')}</span> — ${r ? attEsc(r) : '<span style="color:#D64545;">사유 미입력</span>'}</div>`; }).join('')}
       </div>
-      ${noReason ? `<div style="font-size:11.5px;color:#D64545;margin-top:6px;">⚠ 사유를 입력하지 않은 결석 학생 ${noReason}명</div>` : ''}` : ''}`;
+      ${noReason ? `<div style="font-size:11.5px;color:#D64545;margin-top:6px;">※ 사유를 입력하지 않은 결석 학생 ${noReason}명</div>` : ''}` : ''}`;
 }
 
 // 출결 이미지 다운로드
@@ -452,7 +452,7 @@ window.downloadAttendanceImage = function() {
     ctx.fillRect(PAD, y, CW - PAD*2, 26);
     ctx.fillStyle = '#5B21B6';
     ctx.font = 'bold 13px "Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-    ctx.fillText(`🏫 ${branch} (${bStudents.length}명)`, PAD + 10, y + 18);
+    ctx.fillText(`${branch} (${bStudents.length}명)`, PAD + 10, y + 18);
     y += 34;
 
     const byClass = {};

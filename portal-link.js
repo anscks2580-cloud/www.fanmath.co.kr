@@ -68,7 +68,7 @@ function addLinks(href, label, shortLabel) {
     const m = document.createElement('a');
     m.href = href;
     m.className = 'portal-link-m';
-    m.textContent = href === 'mypage.html' ? '📝 마이페이지 (숙제 확인)' : '▸ ' + label + '로 돌아가기';
+    m.textContent = href === 'mypage.html' ? '마이페이지 (숙제 확인)' : '▸ ' + label + '로 돌아가기';
     menu.insertBefore(m, menu.firstChild);
   }
 }
@@ -138,7 +138,7 @@ async function showHomeworkPopup(db, uid) {
   const ov = document.createElement('div');
   ov.className = 'hwp-ov';
   ov.innerHTML = `<div class="hwp-box" role="dialog" aria-modal="true">
-    <h3>📝 ${day === today ? '오늘 숙제' : '최근 숙제'}</h3>
+    <h3>${day === today ? '오늘 숙제' : '최근 숙제'}</h3>
     <div class="sub">${label} 등록</div>
     ${list.map((r) => `<div class="hwp-item"><div class="t"><span>${hEsc(r.teacherName || '')}${r.teacherName ? ' 선생님' : ''}</span><small>${hEsc(r.classGroup || '')}</small></div><div class="c">${hEsc(r.content)}</div></div>`).join('')}
     <a class="hwp-go" href="mypage.html?date=${day}">마이페이지에서 날짜별로 보기</a>

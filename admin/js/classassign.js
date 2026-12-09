@@ -90,10 +90,10 @@ function parseClassAssignExcel(file) {
       </tr>
       ${classAssignData.map(r => {
         const status = r.matched.length === 1
-          ? '<span style="color:#2E9E5B;">✅ 매칭</span>'
+          ? '<span style="color:#2E9E5B;">매칭</span>'
           : r.matched.length > 1
-          ? `<span style="color:#5B3FA6;">⚠️ 동명이인 ${r.matched.length}명</span>`
-          : '<span style="color:#D64545;">❌ 미매칭</span>';
+          ? `<span style="color:#5B3FA6;">※ 동명이인 ${r.matched.length}명</span>`
+          : '<span style="color:#D64545;">미매칭</span>';
         const cls = r.classGroup
           ? `<span style="color:var(--purple, #5B3FA6);font-weight:600;">${r.classGroup}</span>`
           : '<span style="color:var(--muted);">-</span>';
@@ -128,7 +128,7 @@ window.uploadClassAssign = async () => {
   }
 
   btn.disabled = false; btn.textContent = '반 정보 일괄 저장';
-  showMsg('classAssignMsg', `✅ ${ok}명 반 정보 저장 완료${fail ? ` / 실패 ${fail}명` : ''}`, ok > 0 ? 'success' : 'error');
+  showMsg('classAssignMsg', `${ok}명 반 정보 저장 완료${fail ? ` / 실패 ${fail}명` : ''}`, ok > 0 ? 'success' : 'error');
   await loadStudents();
 };
 

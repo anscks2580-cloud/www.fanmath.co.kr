@@ -137,7 +137,7 @@ async function findExamFolderByName(folderName, topFolders, parentName, onProgre
     const parents = topFolders.filter(f => (f.name || '').trim() === parentName);
     if (!parents.length) return null;
     for (const parent of parents) {
-      if (onProgress) onProgress(`⏳ "${parentName}" 폴더 안을 확인 중...`);
+      if (onProgress) onProgress(`"${parentName}" 폴더 안을 확인 중...`);
       const subs = await fetchExamSubfolders(parent.uri);
       const m = subs.find(f => (f.name || '').trim() === folderName);
       if (m) return m;
@@ -147,7 +147,7 @@ async function findExamFolderByName(folderName, topFolders, parentName, onProgre
 
   let matched = topFolders.find(f => (f.name || '').trim() === folderName);
   if (matched) return matched;
-  if (onProgress) onProgress('⏳ 하위 폴더까지 확인 중... (폴더가 많으면 오래 걸릴 수 있어요)');
+  if (onProgress) onProgress('하위 폴더까지 확인 중... (폴더가 많으면 오래 걸릴 수 있어요)');
   const subfolderLists = await Promise.all(
     topFolders.map(f => fetchExamSubfolders(f.uri).catch(() => []))
   );
@@ -170,7 +170,7 @@ window.syncExamFolder = async () => {
   const checkedBoxes = [...document.querySelectorAll('.examfolder-check:checked')].map(cb => cb.value);
   const targetFolders = checkedBoxes.length > 0 ? checkedBoxes : Object.keys(EXAM_ACADEMY_SUBJECT);
 
-  statusEl.textContent = '⏳ Vimeo 폴더 목록 불러오는 중...';
+  statusEl.textContent = 'Vimeo 폴더 목록 불러오는 중...';
   try {
     const parentName = document.getElementById('exam-parent-folder').value.trim();
     const allFolders = await fetchVimeoFolders();
@@ -180,7 +180,7 @@ window.syncExamFolder = async () => {
     let foundAnyFolder = false;
     const report = [];
     for (const folderName of targetFolders) {
-      statusEl.textContent = `⏳ "${folderName}" 폴더 확인 중...`;
+      statusEl.textContent = `"${folderName}" 폴더 확인 중...`;
       const matched = await findExamFolderByName(folderName, allFolders, parentName, (msg) => {
         statusEl.textContent = msg;
       });
@@ -201,12 +201,12 @@ window.syncExamFolder = async () => {
     }
 
     if (!foundAnyFolder) {
-      statusEl.textContent = `⚠️ "${parentName || '(상위 폴더 없음)'}" 안에서 학원 폴더를 찾을 수 없습니다. 비메오의 폴더 이름(띄어쓰기 포함)을 확인해주세요.`;
+      statusEl.textContent = `※ "${parentName || '(상위 폴더 없음)'}" 안에서 학원 폴더를 찾을 수 없습니다. 비메오의 폴더 이름(띄어쓰기 포함)을 확인해주세요.`;
       return;
     }
 
     if (!examSyncCandidates.length) {
-      statusEl.textContent = `✅ 새로 추가할 영상이 없습니다. — ${report.join(' · ')}`;
+      statusEl.textContent = `새로 추가할 영상이 없습니다. — ${report.join(' · ')}`;
       return;
     }
 
@@ -294,7 +294,7 @@ window.examSyncSaveAll = async () => {
     } catch(e) { /* 개별 실패는 건너뛰고 계속 */ }
   }
   document.getElementById('examSyncPreview').style.display = 'none';
-  document.getElementById('examSyncStatus').textContent = `✅ ${saved}개 영상을 자료실에 추가했습니다.${excluded ? ` · 선택 해제 ${excluded}개 제외` : ''}`;
+  document.getElementById('examSyncStatus').textContent = `${saved}개 영상을 자료실에 추가했습니다.${excluded ? ` · 선택 해제 ${excluded}개 제외` : ''}`;
   examSyncCandidates = [];
   await loadExamMaterials();
 };
@@ -373,11 +373,11 @@ window.uploadExamPdf = async () => {
       });
       saved++;
     } catch(e) {
-      progressEl.textContent = `⚠️ "${file.name}" 업로드 실패: ${e.message}`;
+      progressEl.textContent = `※ "${file.name}" 업로드 실패: ${e.message}`;
     }
   }
 
-  showMsg('examPdfMsg', `✅ ${saved}/${files.length}개 자료가 파일과 함께 등록되었습니다. (다운로드는 기본 미허용 — 아래 목록에서 자료별로 "다운로드 허용" 체크)`, 'success');
+  showMsg('examPdfMsg', `${saved}/${files.length}개 자료가 파일과 함께 등록되었습니다. (다운로드는 기본 미허용 — 아래 목록에서 자료별로 "다운로드 허용" 체크)`, 'success');
   progressEl.textContent = '';
   document.getElementById('exampdf-title').value = '';
   fileInput.value = '';
@@ -458,7 +458,7 @@ async function loadExamMaterials() {
       return `
         <div style="margin-bottom:22px;">
           <div style="font-size:14px;font-weight:700;color:var(--gold);margin-bottom:10px;">
-            ${subject === '수학' ? '📐' : '🔤'} ${subject} (${subjectItems.length}개)
+            ${subject === '수학' ? '' : ''} ${subject} (${subjectItems.length}개)
           </div>
           ${order.map(academy => `
             <details data-key="${subject}::${academy}" ${openKeys.has(`${subject}::${academy}`) ? 'open' : ''} style="margin-bottom:10px;background:rgba(30,24,56,0.03);border-radius:8px;padding:2px 14px;">
@@ -483,10 +483,10 @@ async function loadExamMaterials() {
                         <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);">
                           <input type="checkbox" ${v.downloadEnabled !== false ? 'checked' : ''} onchange="toggleExamMaterialDownload('${v.id}', this.checked)"> 다운로드 허용
                         </label>
-                        <a href="${v.pdfUrl}" target="_blank" style="color:var(--gold);">📄 미리보기</a>
+                        <a href="${v.pdfUrl}" target="_blank" style="color:var(--gold);">미리보기</a>
                       ` : `
                         <span style="color:var(--muted);">제목만 등록됨</span>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px;" onclick="document.getElementById('file-em-${v.id}').click()">📎 파일 첨부</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px;" onclick="document.getElementById('file-em-${v.id}').click()">파일 첨부</button>
                         <input type="file" id="file-em-${v.id}" accept="application/pdf" style="display:none;" onchange="uploadExamMaterialFile('${v.id}', this.files[0])">
                       `)}
                     </span>
@@ -640,7 +640,7 @@ window.saveExamMaterialRow = async (id) => {
   const orderNum = orderVal === '' ? null : Number(orderVal);
   const title = titleInput ? titleInput.value.trim() : '';
 
-  if (!title) { showToast('❌ 제목을 입력해주세요.'); return; }
+  if (!title) { showToast('제목을 입력해주세요.'); return; }
 
   try {
     const cached = examMaterialsCache.find(v => v.id === id);
@@ -655,10 +655,10 @@ window.saveExamMaterialRow = async (id) => {
       await updateDoc(doc(db, 'examMaterials', id), { order: orderNum });
       if (cached) cached.order = orderNum;
     }
-    showToast('✅ 저장 완료');
+    showToast('저장 완료');
     await loadExamMaterials();
   } catch(e) {
-    showToast('❌ 저장 실패: ' + e.message);
+    showToast('저장 실패: ' + e.message);
   }
 };
 
@@ -709,10 +709,10 @@ window.bulkSaveExamMaterialOrder = async () => {
         await renumberExamGroup(academy, edits);
       }
     }
-    showToast(saved ? `✅ ${saved}건 저장 완료` : '변경된 내용이 없습니다.');
+    showToast(saved ? `${saved}건 저장 완료` : '변경된 내용이 없습니다.');
     await loadExamMaterials();
   } catch(e) {
-    showToast('❌ 일괄 저장 실패: ' + e.message);
+    showToast('일괄 저장 실패: ' + e.message);
   }
 };
 
@@ -764,7 +764,7 @@ window.bulkDeleteSelectedExamMaterials = async function() {
     }
     if (statusEl) statusEl.textContent = `삭제 중... (${deleted + failed}/${checked.length})`;
   }
-  if (statusEl) statusEl.textContent = `✅ ${deleted}개 삭제 완료${failed ? ` · 실패 ${failed}개` : ''}`;
+  if (statusEl) statusEl.textContent = `${deleted}개 삭제 완료${failed ? ` · 실패 ${failed}개` : ''}`;
   await loadExamMaterials();
 };
 

@@ -62,14 +62,14 @@ window.renderAbsences = function () {
         ${a.readByAdmin ? '' : '<span style="background:#C8541F;color:#fff;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;">NEW</span>'}
         <b style="color:${bc(a.branch)};font-size:12px;">${absEsc(a.branch || '')}</b>
         <b>${absEsc(a.studentName)}</b><span style="font-size:12px;color:var(--muted);">${absEsc(a.grade || '')} · ${absEsc(a.classGroup || '-')} · ${absEsc(a.teacherName || '')} 선생님</span>
-        <span style="margin-left:auto;font-size:11.5px;color:var(--muted);">${a.source === 'phone' ? '📞 전화 접수' : '📱 학부모 앱'}${dt ? ` · ${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : ''}</span>
+        <span style="margin-left:auto;font-size:11.5px;color:var(--muted);">${a.source === 'phone' ? '전화 접수' : '학부모 앱'}${dt ? ` · ${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : ''}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;">${ds.map((d) => `<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:${d === today ? '#C8541F' : '#FBE9E0'};color:${d === today ? '#fff' : '#C8541F'};">${absMD(d)}${d === today ? ' 오늘' : ''}</span>`).join('')}</div>
       <div style="font-size:13px;margin-top:6px;"><b>${absEsc(a.reason || '')}</b>${a.detail ? ` — <span style="white-space:pre-wrap;">${absEsc(a.detail)}</span>` : ''}</div>
-      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">⚠ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 완료」 또는 확인 댓글을 남겨 주세요</div>` : ''}
+      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 완료」 또는 확인 댓글을 남겨 주세요</div>` : ''}
       ${absRepliesHtml(a)}
       <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12px;">
-        ${a.source !== 'phone' ? `<a href="#" onclick="absReplyOpen('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">💬 확인 댓글</a>` : ''}
+        ${a.source !== 'phone' ? `<a href="#" onclick="absReplyOpen('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">확인 댓글</a>` : ''}
         ${(a.source !== 'phone' && !a.verified) ? `<a href="#" onclick="absVerify('${a.id}');return false;" style="color:#2E9E5B;font-weight:700;">✓ 확인 완료</a>` : (a.source !== 'phone' ? '<span style="color:#2E9E5B;">✓ 관리부 확인</span>' : '')}
         ${a.readByAdmin ? '<span style="color:#2E9E5B;">✓ 읽음</span>' : `<a href="#" onclick="absMarkRead('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">읽음</a>`}
         <a href="#" onclick="absDelete('${a.id}');return false;" style="color:var(--muted);">삭제</a>
@@ -177,7 +177,7 @@ function absRepliesHtml(a) {
   const list = Array.isArray(a.replies) ? a.replies : [];
   const fmt = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
   let html = list.map((r, i) => `<div style="margin-top:6px;padding:7px 10px;background:#F3EFFB;border-radius:8px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start;">
-      <span style="flex:1;white-space:pre-wrap;"><b style="color:#5B3FA6;">🏫 ${absEsc(r.by || '관리부')}</b> ${absEsc(r.text)}</span>
+      <span style="flex:1;white-space:pre-wrap;"><b style="color:#5B3FA6;">${absEsc(r.by || '관리부')}</b> ${absEsc(r.text)}</span>
       <span style="font-size:11px;color:var(--muted);white-space:nowrap;">${fmt(r.at)}</span>
       <a href="#" onclick="absReplyDelete('${a.id}', ${i});return false;" title="댓글 삭제" style="font-size:11px;color:var(--muted);text-decoration:none;">✕</a>
     </div>`).join('');

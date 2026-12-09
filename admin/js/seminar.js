@@ -99,7 +99,7 @@ window.saveSeminarConfig = async function() {
     await setDoc(doc(db, 'seminarConfig', 'current'), payload, { merge: true });
     smConfig = { ...smConfig, ...payload };
     smFillConfigForm();
-    showMsg('smConfigMsg', '✅ 저장되었습니다. 신청 페이지(seminar.html)에 바로 반영됩니다.', 'success');
+    showMsg('smConfigMsg', '저장되었습니다. 신청 페이지(seminar.html)에 바로 반영됩니다.', 'success');
     showToast('설명회 설정이 저장되었습니다');
     smRenderList();
   } catch (e) {

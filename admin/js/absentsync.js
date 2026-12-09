@@ -109,7 +109,7 @@ window.absentWarnHtml = function (items, refreshFn) {
   const seen = new Set();
   const rows = w.filter((it) => { const k = it.abs.id; if (seen.has(k)) return false; seen.add(k); return true; });
   return `<div style="margin-top:8px;padding:10px 12px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:10px;font-size:12.5px;line-height:1.6;color:#1E1838;">
-    <div style="font-weight:800;color:#B26A00;margin-bottom:4px;">⚠ 학부모가 앱으로 입력한 결석 ${rows.length}건 — 관리부에서 사실인지 꼭 확인해 주세요</div>
+    <div style="font-weight:800;color:#B26A00;margin-bottom:4px;">※ 학부모가 앱으로 입력한 결석 ${rows.length}건 — 관리부에서 사실인지 꼭 확인해 주세요</div>
     ${rows.map((it) => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;">
       <span>${it.date ? `<b>${absSyncEsc(it.date)}</b> · ` : ''}<b>${absSyncEsc(it.name)}</b> <span style="color:var(--muted);">${absSyncEsc(it.cls || it.grade)} · ${absSyncEsc(it.teacher)}</span> — ${absSyncEsc(it.reason)}</span>
       <button type="button" onclick="absVerify('${it.abs.id}', ${refreshFn})" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 완료</button>
@@ -165,7 +165,7 @@ window.absVerify = async function (id, after) {
     await updateDoc(doc(db, 'absences', id), { verified: true, verifiedBy: a.name || a.email || '', verifiedAt: new Date().toISOString(), readByAdmin: true });
     const x = (typeof absAll !== 'undefined') ? absAll.find((r) => r.id === id) : null;
     if (x) { x.verified = true; x.readByAdmin = true; }
-    if (x) { const n = await absApplyToAttendance(x, true); if (typeof showToast === 'function' && n) showToast(`✅ ${x.studentName} ${n}일 결석으로 출결에 반영했습니다`); }
+    if (x) { const n = await absApplyToAttendance(x, true); if (typeof showToast === 'function' && n) showToast(`${x.studentName} ${n}일 결석으로 출결에 반영했습니다`); }
     if (typeof renderAbsences === 'function') { try { renderAbsences(); } catch (e) {} }
     if (typeof renderAttReasons === 'function') { try { renderAttReasons(); } catch (e) {} }
     if (typeof after === 'function') after();

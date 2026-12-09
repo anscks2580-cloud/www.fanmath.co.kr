@@ -32,7 +32,7 @@ window.resetHomePopupForm = function() {
   document.getElementById('hp-image').value = '';
   document.getElementById('hp-preview').style.display = 'none';
   document.getElementById('hp-enabled').checked = true;
-  document.getElementById('hp-form-title').textContent = '🪟 홈페이지 팝업 등록';
+  document.getElementById('hp-form-title').textContent = '홈페이지 팝업 등록';
   document.getElementById('hp-image-label').textContent = '팝업 이미지';
   document.getElementById('hp-save-btn').textContent = '팝업 등록';
   document.getElementById('hp-cancel-btn').style.display = 'none';
@@ -72,13 +72,13 @@ function renderHomePopupList() {
             <span class="hp-badge ${st.cls}">${st.label}</span>
           </div>
           <div class="hp-meta">
-            📅 ${period}<br>
-            🔗 ${x.linkUrl ? hpEsc(x.linkUrl) : '링크 없음'}
+            ${period}<br>
+            ${x.linkUrl ? hpEsc(x.linkUrl) : '링크 없음'}
           </div>
           <div class="hp-actions">
             <button class="btn btn-secondary btn-sm" onclick="moveHomePopup(${i},-1)" ${i === 0 ? 'disabled' : ''}>↑</button>
             <button class="btn btn-secondary btn-sm" onclick="moveHomePopup(${i},1)" ${i === hpData.length - 1 ? 'disabled' : ''}>↓</button>
-            <button class="btn btn-secondary btn-sm" onclick="editHomePopup('${x.id}')">✏️ 수정 / 사진 교체</button>
+            <button class="btn btn-secondary btn-sm" onclick="editHomePopup('${x.id}')">수정 / 사진 교체</button>
             <button class="btn btn-danger btn-sm" onclick="deleteHomePopup('${x.id}')">삭제</button>
           </div>
         </div>
@@ -146,7 +146,7 @@ window.editHomePopup = function(id) {
   document.getElementById('hp-image').value = '';
   const pv = document.getElementById('hp-preview');
   pv.src = x.imageUrl; pv.style.display = 'block';
-  document.getElementById('hp-form-title').textContent = '✏️ 팝업 수정';
+  document.getElementById('hp-form-title').textContent = '팝업 수정';
   document.getElementById('hp-image-label').textContent = '팝업 이미지 (교체할 때만 선택)';
   document.getElementById('hp-save-btn').textContent = '수정 저장';
   document.getElementById('hp-cancel-btn').style.display = '';

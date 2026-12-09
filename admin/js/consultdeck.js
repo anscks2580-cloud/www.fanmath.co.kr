@@ -61,7 +61,7 @@ function cdkShareRender(deckId, share, deckAt) {
   inp.value = on ? cdkShareUrl(deckId, share.id) : '';
   document.querySelectorAll(`[data-cdk-on="${deckId}"]`).forEach((b) => { b.disabled = !on; });
   const mk = document.getElementById(`cdk-${deckId}-share-make`);
-  if (mk) mk.textContent = on ? '🔄 최신 내용 반영' : '🔗 공유 링크 만들기';
+  if (mk) mk.textContent = on ? '최신 내용 반영' : '공유 링크 만들기';
   if (!on) { st.className = 'cdk-share-st'; st.textContent = '공유하지 않는 중 · 링크를 만들면 카카오톡으로 보낼 수 있습니다'; return; }
   const shareMs = share.data.updatedAt?.toMillis?.() || 0, deckMs = deckAt?.toMillis?.() || 0;
   const stale = deckMs && shareMs && deckMs > shareMs + 1000;

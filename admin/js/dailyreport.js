@@ -411,7 +411,7 @@ window.previewDailyReport = function() {
 
 window.downloadDailyReport = function() {
   const warnN = drAbsentItems.filter((it) => it.warn).length;
-  if (warnN && !confirm(`⚠ 학부모가 앱으로 입력한 결석 ${warnN}건을 아직 관리부에서 확인하지 않았습니다.\n사실인지 확인한 뒤 저장하는 것을 권장합니다.\n\n그래도 이미지를 저장할까요?`)) return;
+  if (warnN && !confirm(`※ 학부모가 앱으로 입력한 결석 ${warnN}건을 아직 관리부에서 확인하지 않았습니다.\n사실인지 확인한 뒤 저장하는 것을 권장합니다.\n\n그래도 이미지를 저장할까요?`)) return;
   const data = getDRValues();
   const canvas = document.getElementById('drCanvas');
   drawDailyReport(canvas, data);
@@ -432,7 +432,7 @@ window.downloadDailyReport = function() {
 //      송문찬T
 //      김근우 - 병결
 //  - 칸이 비어 있거나 자동으로 채운 내용 그대로면 관·날짜 바꿀 때 자동 갱신
-//  - 손으로 고친 뒤에는 「🔄 출결에서 불러오기」 버튼으로만 덮어씀
+//  - 손으로 고친 뒤에는 「출결에서 불러오기」 버튼으로만 덮어씀
 //  - 학부모가 앱으로 입력한 결석(관리부 미확인)은 칸 아래 경고 + 이미지 저장 때 한 번 더 확인
 // ══════════════════════════════════════════
 let drAbsentAuto = '';        // 마지막으로 자동 입력한 내용 (null = 손으로 고침)
@@ -449,7 +449,7 @@ function drAbsentWarnBox() {
     lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'drAbsentBtn';
-    b.textContent = '🔄 출결에서 불러오기';
+    b.textContent = '출결에서 불러오기';
     b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
     b.onclick = () => drFillAbsent(true);
     lbl.appendChild(b);
@@ -489,7 +489,7 @@ window.drFillAbsent = async function (force) {
 // 금일 숙제 표 (2026.11.12)
 //  - 「숙제 입력」(관리부·선생님 페이지)에 그 날짜로 저장된 이 관 숙제(homeworkLogs)를
 //    숙제 입력 탭의 마감 이미지와 똑같은 표로 그려서 일일업무보고 이미지 아래에 붙임
-//  - 관·날짜 바꿀 때, 📂 불러오기 할 때, 「🔄 숙제 입력에서 불러오기」 누를 때 다시 받음
+//  - 관·날짜 바꿀 때, 불러오기 할 때, 「숙제 입력에서 불러오기」 누를 때 다시 받음
 // ══════════════════════════════════════════
 let drHwRows = [], drHwKey = '', drHwSeq = 0;
 function drHwImage() {
@@ -510,7 +510,7 @@ window.drFillHomework = async function () {
     if ((typeof studentsCache === 'undefined' || !studentsCache.length) && typeof loadStudents === 'function') await loadStudents();
     const snap = await getDocs(query(collection(db, 'homeworkLogs'), where('date', '==', date)));
     snap.forEach((d) => rows.push({ id: d.id, ...d.data() }));
-  } catch (e) { if (my === drHwSeq && note) note.textContent = '❌ 숙제 불러오기 실패: ' + e.message; return; }
+  } catch (e) { if (my === drHwSeq && note) note.textContent = '숙제 불러오기 실패: ' + e.message; return; }
   if (my !== drHwSeq) return;
   drHwRows = rows.filter((r) => (typeof hlLogBranch === 'function' ? hlLogBranch(r) : r.branch) === branch);
   drHwKey = branch + '|' + date;
@@ -521,7 +521,7 @@ window.drFillHomework = async function () {
   }
   if (note) note.textContent = drHwRows.length
     ? `「숙제 입력」 ${branch} 숙제 ${drHwRows.length}건 — 이 표가 보고서 이미지 아래에 그대로 붙어요`
-    : `「숙제 입력」에 ${branch} ${date} 숙제가 아직 없어요 (입력하면 「🔄 숙제 입력에서 불러오기」를 눌러 주세요)`;
+    : `「숙제 입력」에 ${branch} ${date} 숙제가 아직 없어요 (입력하면 「숙제 입력에서 불러오기」를 눌러 주세요)`;
   if (document.getElementById('drPreviewWrap')?.style.display === 'block' && typeof previewDailyReport === 'function') previewDailyReport();
 };
 
@@ -531,7 +531,7 @@ window.drFillHomework = async function () {
 //  - 그 날짜에 이 관으로 들어온 방문 상담 신청서(QR · 태블릿 — consultForms)를 이름 순서대로 채움
 //    예) 박한빛(평촌중 2) 학생·학부모 상담
 //  - 홈페이지에서 온라인으로만 신청한 건(방문 전)은 넣지 않음 · 목록에서 숨긴 신청도 뺌
-//  - 손으로 고친 뒤에는 「🔄 상담 신청에서 불러오기」 버튼으로만 덮어씀 (출결 현황과 같은 방식)
+//  - 손으로 고친 뒤에는 「상담 신청에서 불러오기」 버튼으로만 덮어씀 (출결 현황과 같은 방식)
 // ══════════════════════════════════════════
 let drConsultAuto = '';
 let drConsultSeq = 0;
@@ -543,7 +543,7 @@ function drConsultBox() {
     lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'drConsultBtn';
-    b.textContent = '🔄 상담 신청에서 불러오기';
+    b.textContent = '상담 신청에서 불러오기';
     b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
     b.onclick = () => drFillConsult(true);
     lbl.appendChild(b);
@@ -599,7 +599,7 @@ window.drFillConsult = async function (force) {
 //  - 퇴원: 그 날짜로 퇴원 처리한 학생 (퇴원일 leaveDate)
 //    예) 신규 - 박한빛(고1 3-A · 송문찬T)
 //        퇴원 - 이영희(중2 7-B · 신민훈T)
-//  - 손으로 고친 뒤에는 「🔄 학생 명단에서 불러오기」 버튼으로만 덮어씀
+//  - 손으로 고친 뒤에는 「학생 명단에서 불러오기」 버튼으로만 덮어씀
 // ══════════════════════════════════════════
 let drNoteAuto = '';
 function drKstDate(v) {
@@ -615,7 +615,7 @@ function drNoteBox() {
     lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'drNoteBtn';
-    b.textContent = '🔄 학생 명단에서 불러오기';
+    b.textContent = '학생 명단에서 불러오기';
     b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
     b.onclick = () => drFillNote(true);
     lbl.appendChild(b);

@@ -4,7 +4,7 @@
    (admin.html에서 분리 — 원본 5552~5891줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════
-// 🏥 클리닉실 (선생님 시간표 기반 자동 계산)
+// 클리닉실 (선생님 시간표 기반 자동 계산)
 // ══════════════════════════════════════════
 const TT_TEACHERS = ['송우찬 원장T','송문찬 원장T','조현주 부원장T','김영진T','신민훈T','장미현T','공민정T','박예지T'];
 const TT_GRADE_OPTIONS = ['초등','중1','중2','중3','고1','고2','고3','N수'];
@@ -308,11 +308,11 @@ window.runClinicDiagnosis = () => {
   const hhmm = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
   const out = [];
 
-  out.push(`<div>📅 오늘: ${todayStr} (${weekdayNames[weekday]}요일) · 현재시각: ${hhmm}</div>`);
-  out.push(`<div style="margin-top:6px;">📋 등록된 시간표 총 ${timetablesCache.length}개, 학생 총 ${studentsCache.length}명</div><hr style="border-color:var(--border-soft);margin:10px 0;">`);
+  out.push(`<div>오늘: ${todayStr} (${weekdayNames[weekday]}요일) · 현재시각: ${hhmm}</div>`);
+  out.push(`<div style="margin-top:6px;">등록된 시간표 총 ${timetablesCache.length}개, 학생 총 ${studentsCache.length}명</div><hr style="border-color:var(--border-soft);margin:10px 0;">`);
 
   if (!timetablesCache.length) {
-    out.push(`<div style="color:#D64545;">⚠️ 등록된 시간표가 하나도 없습니다. 엑셀 업로드나 저장이 실제로 반영됐는지 확인해주세요 (새로고침 후 '등록된 시간표' 목록에 나타나야 합니다).</div>`);
+    out.push(`<div style="color:#D64545;">※ 등록된 시간표가 하나도 없습니다. 엑셀 업로드나 저장이 실제로 반영됐는지 확인해주세요 (새로고침 후 '등록된 시간표' 목록에 나타나야 합니다).</div>`);
     document.getElementById('ttDiag').innerHTML = out.join('');
     return;
   }
@@ -325,7 +325,7 @@ window.runClinicDiagnosis = () => {
 
     out.push(`<div style="padding:10px 0;border-bottom:1px solid var(--border-soft);">
       <b style="color:var(--purple, #5B3FA6);">${t.teacherName}</b> · ${t.dayGroup} · ${t.scheduleType==='vacation'?`방학특강(${t.validFrom}~${t.validTo})`:'정규'}
-      &nbsp; ${activeToday ? '✅오늘요일해당' : '❌오늘요일아님'} &nbsp; ${inRange ? '✅기간내' : '❌기간아님'}<br>
+      &nbsp; ${activeToday ? '오늘요일해당' : '오늘요일아님'} &nbsp; ${inRange ? '기간내' : '기간아님'}<br>
       <span style="color:var(--muted);">→ '담당선생님'이 정확히 "${t.teacherName}"으로 등록된 학생: <b style="color:${matchedStudents.length?'#2E9E5B':'#D64545'};">${matchedStudents.length}명</b></span><br>
       <span style="color:var(--muted);">→ 그 중 등원요일이 ${t.dayGroup} 패턴(요일 배열이 정확히 일치)인 학생: <b style="color:${rightDayGroupStudents.length?'#2E9E5B':'#D64545'};">${rightDayGroupStudents.length}명</b>
       ${matchedStudents.length && !rightDayGroupStudents.length ? ` <span style="color:#D97B1A;">← 등원요일 값이 안 맞는 것 같아요. (예: ${JSON.stringify(matchedStudents[0].days)})</span>` : ''}</span>
@@ -336,7 +336,7 @@ window.runClinicDiagnosis = () => {
   const studentTeacherNames = [...new Set(studentsCache.map(s => s.teacherName).filter(Boolean))];
   const unmatched = allTeacherNames.filter(n => !studentTeacherNames.some(sn => ttNormTeacher(sn) === ttNormTeacher(n)));
   if (unmatched.length) {
-    out.push(`<div style="margin-top:10px;color:#D97B1A;">⚠️ 시간표에는 있지만 학생 '담당선생님'에는 정확히 일치하는 이름이 없는 선생님: ${unmatched.join(', ')}<br>
+    out.push(`<div style="margin-top:10px;color:#D97B1A;">※ 시간표에는 있지만 학생 '담당선생님'에는 정확히 일치하는 이름이 없는 선생님: ${unmatched.join(', ')}<br>
     (학생 등록정보의 실제 담당선생님 값 목록: ${studentTeacherNames.join(', ') || '없음'})</div>`);
   }
 

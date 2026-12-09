@@ -28,7 +28,7 @@ window.changeMyPassword = async function() {
     const cred = EmailAuthProvider.credential(user.email, currentPw);
     await reauthenticateWithCredential(user, cred);
     await updatePassword(user, newPw);
-    showMsg('myPwMsg', '✅ 비밀번호가 변경되었습니다.', 'success');
+    showMsg('myPwMsg', '비밀번호가 변경되었습니다.', 'success');
     document.getElementById('mypw-current').value = '';
     document.getElementById('mypw-new').value = '';
   } catch(e) {
@@ -93,7 +93,7 @@ window.createAdmin = async () => {
       role: (document.getElementById('adm-role')?.value || 'master'), // 'master' 원장(전체) · 'office' 관리부
       createdAt: new Date().toISOString()
     });
-    showMsg('adminCreateMsg', `✅ ${name} 관리자 계정이 등록되었습니다.`, 'success');
+    showMsg('adminCreateMsg', `${name} 관리자 계정이 등록되었습니다.`, 'success');
     document.getElementById('adm-name').value  = '';
     document.getElementById('adm-email').value = '';
     document.getElementById('adm-pw').value    = '';
@@ -146,7 +146,7 @@ window.saveEditAdmin = async function() {
     const menuGroups = Array.from(document.querySelectorAll('#edit-adm-groups input:checked')).map(i => i.value);
     await updateDoc(doc(db, 'admins', editingAdminId), { name, branch, role, menuGroups });
     if (editingAdminId === auth.currentUser?.uid) showMsg('editAdminMsg', '내 계정의 메뉴 설정은 새로고침 후 적용됩니다.', 'success');
-    showMsg('editAdminMsg', '✅ 저장 완료!', 'success');
+    showMsg('editAdminMsg', '저장 완료!', 'success');
     await loadAdmins();
     setTimeout(() => closeEditAdminModal(), 900);
   } catch(e) {
@@ -162,7 +162,7 @@ window.sendAdminPasswordReset = async function() {
   }
   try {
     await sendPasswordResetEmail(auth, a.email);
-    showMsg('editAdminMsg', `📧 ${a.email}(으)로 재설정 메일을 보냈습니다.`, 'success');
+    showMsg('editAdminMsg', `${a.email}(으)로 재설정 메일을 보냈습니다.`, 'success');
   } catch(e) {
     showMsg('editAdminMsg', '오류: ' + e.message, 'error');
   }
@@ -180,7 +180,7 @@ window.setAdminPasswordDirect = async function() {
   try {
     const resetFn = httpsCallable(functionsInstance, 'adminResetPassword');
     await resetFn({ uid: editingAdminId, newPassword: newPw });
-    showMsg('editAdminMsg', '✅ 비밀번호가 변경되었습니다.', 'success');
+    showMsg('editAdminMsg', '비밀번호가 변경되었습니다.', 'success');
     document.getElementById('edit-adm-newpw').value = '';
   } catch(e) {
     showMsg('editAdminMsg', '오류: ' + e.message + ' (adminResetPassword 클라우드 함수가 배포되어 있는지 확인해주세요)', 'error');

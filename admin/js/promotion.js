@@ -97,9 +97,9 @@ window.runPromotion = async function() {
     }
   }
 
-  btn.disabled = false; btn.textContent = '🎓 진급 실행';
+  btn.disabled = false; btn.textContent = '진급 실행';
   showMsg('promo-msg',
-    `✅ ${ok}명 진급 완료${fail ? ` / 실패 ${fail}명` : ''}`,
+    `${ok}명 진급 완료${fail ? ` / 실패 ${fail}명` : ''}`,
     ok > 0 ? 'success' : 'error'
   );
 

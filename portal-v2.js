@@ -40,7 +40,7 @@
     var p = document.createElement('div');
     p.className = 'v2-setp'; p.id = 'v2Setp';
     p.innerHTML =
-      '<h4>⚙️ 화면 설정<button type="button" data-x>×</button></h4>' +
+      '<h4>화면 설정<button type="button" data-x>×</button></h4>' +
       '<span class="lb">글자 크기</span>' +
       '<div class="steps">' + SIZES.map(function (s) { return '<button type="button" class="opt" data-fz="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' +
       '<div class="rw"><input type="range" min="80" max="140" step="1" data-range><span class="val" data-val></span></div>' +
@@ -76,7 +76,7 @@
     var right = document.querySelector('nav.ad-top .ad-top-right');
     if (right) {
       var g = document.createElement('button');
-      g.type = 'button'; g.className = 'v2-setbtn'; g.title = '화면 설정 (글꼴 · 글자 크기)'; g.textContent = '⚙️';
+      g.type = 'button'; g.className = 'v2-setbtn'; g.title = '화면 설정 (글꼴 · 글자 크기)'; g.textContent = '';
       g.addEventListener('click', function (e) { e.stopPropagation(); p.classList.toggle('on'); });
       right.insertBefore(g, right.firstChild);
     }

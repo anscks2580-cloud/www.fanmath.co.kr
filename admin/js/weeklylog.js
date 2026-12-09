@@ -150,7 +150,7 @@ window.downloadWeeklyLog = function() {
 //   · 비고(신규/퇴원)      → 신입생·퇴원생·휴원생·신규등원예정 (줄에 있는 단어로 구분)
 //   · 현금영수증 발행 현황 → 현금입금내역
 //   · 교재 입/출고         → 교재입출고
-//  칸이 모두 비어 있을 때만 자동, 「📥 일일 업무보고에서 불러오기」는 덮어씀
+//  칸이 모두 비어 있을 때만 자동, 「일일 업무보고에서 불러오기」는 덮어씀
 // ══════════════════════════════════════════
 let wlSyncSeq = 0;
 function wlDatesInRange(from, to) {
@@ -172,12 +172,12 @@ window.wlFillFromDaily = async function (force) {
   if (!branch || !dates.length) return;
   const my = ++wlSyncSeq;
   const empty = wlIsEmpty();
-  if (!force && !empty) { if (st) st.textContent = '이미 작성 중이라 자동으로 덮어쓰지 않았습니다 · 「📥 일일 업무보고에서 불러오기」를 누르면 다시 채웁니다'; return; }
+  if (!force && !empty) { if (st) st.textContent = '이미 작성 중이라 자동으로 덮어쓰지 않았습니다 · 「일일 업무보고에서 불러오기」를 누르면 다시 채웁니다'; return; }
   if (force && !empty && !confirm('지금 적혀 있는 주간 업무일지 내용을 일일 업무보고 기준으로 바꿀까요?')) return;
   if (st) st.textContent = '일일 업무보고 불러오는 중...';
   let drafts = [];
   try { drafts = await Promise.all(dates.map((ds) => getDoc(doc(db, 'dailyDrafts', `dr_${branch}_${ds}`)).then((s) => [ds, s.exists() ? s.data() : null]))); }
-  catch (e) { if (st) st.textContent = '❌ 불러오기 실패: ' + e.message; return; }
+  catch (e) { if (st) st.textContent = '불러오기 실패: ' + e.message; return; }
   if (my !== wlSyncSeq) return;
 
   const out = { new: [], leave: [], pause: [], upcoming: [], cash: [], consult: [], textbook: [] };
@@ -197,6 +197,6 @@ window.wlFillFromDaily = async function (force) {
   WL_KEYS.forEach((k) => wlSetText(k, out[k].join('\n')));
   const found = drafts.filter(([, d]) => d).length;
   if (st) st.textContent = found
-    ? `✅ ${wlMD(dates[0])}~${wlMD(dates[dates.length - 1])} 일일 업무보고 ${found}일치를 쓴 그대로 채웠습니다 · 내용 확인 후 수정해 주세요`
+    ? `${wlMD(dates[0])}~${wlMD(dates[dates.length - 1])} 일일 업무보고 ${found}일치를 쓴 그대로 채웠습니다 · 내용 확인 후 수정해 주세요`
     : `기간 안에 저장된 일일 업무보고가 없습니다`;
 };

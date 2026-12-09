@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   학생 진단 (학생 관리 탭 「🔍 학생 진단」 카드)
+   학생 진단 (학생 관리 탭 「학생 진단」 카드)
    - 서버 함수 studentDiag 로 홈페이지 명단과 파이어베이스 로그인 계정을 대조 (읽기만 함)
    - 서버 함수가 아직 안 올라가 있으면 홈페이지 명단(재원·퇴원)에서만 찾아서 보여줌
    ═══════════════════════════════════════════════════════════ */
@@ -113,7 +113,7 @@ window.diagRunAll = async function () {
   add(r.mismatched || [], '로그인 아이디가 이름과 다른 학생', { html: dgStudentsByBranch(r.mismatched || []) + dgNote('[수정] → 로그인 계정 즉시 맞추기를 누르면 이름 기준으로 맞춰집니다.') });
   add(r.badDocs || [], '이름이 비어 있는 학생 문서', { unit: '건', html: dgNote('학생 목록 표시를 깨뜨릴 수 있습니다. Claude에게 정리를 요청하세요.') });
   add(r.orphanParents || [], '학생이 명단에 없는 학부모 문서', { unit: '건', html: ul((r.orphanParents || []).map((p) => `<li>${dgEsc(p.studentName || '(이름 없음)')} 학부모 (${dgEsc(p.phone)})</li>`)) });
-  if (!problems) html += dgNote('✅ 명단과 로그인 계정이 모두 맞습니다.', '#2E9E5B');
+  if (!problems) html += dgNote('명단과 로그인 계정이 모두 맞습니다.', '#2E9E5B');
   dgBox(html);
 };
 

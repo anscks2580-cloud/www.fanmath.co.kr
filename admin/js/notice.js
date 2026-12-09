@@ -93,7 +93,7 @@ window.renderNoticeStudentList = function() {
 
   el.innerHTML = list.map(s => `
     <div class="student-item" style="cursor:pointer;margin-bottom:6px;${noticeSelectedStudentIds.has(s.id) ? 'border-color:var(--gold);background:rgba(245,197,24,0.08);' : ''}" onclick="toggleNoticeStudent('${s.id}')">
-      <div class="student-name">${noticeSelectedStudentIds.has(s.id) ? '✅ ' : ''}${s.name}</div>
+      <div class="student-name">${noticeSelectedStudentIds.has(s.id) ? '' : ''}${s.name}</div>
       <span class="student-meta">${s.grade || ''} · ${s.branch || ''}</span>
       <span class="student-meta" style="font-size:11px;">${s.classGroup || '반 미배정'}</span>
     </div>`).join('');
@@ -121,9 +121,9 @@ window.showNoticePreview = function() {
   // 대상 요약 문구
   let targetSummary = '';
   if (noticeAllSelected) {
-    targetSummary = '👨‍👩‍👧 전체 학부모에게 발송됩니다.';
+    targetSummary = '전체 학부모에게 발송됩니다.';
   } else if (noticeBranches.size) {
-    targetSummary = `🏫 ${[...noticeBranches].join(' · ')} 전체 학부모에게 발송됩니다.`;
+    targetSummary = `${[...noticeBranches].join(' · ')} 전체 학부모에게 발송됩니다.`;
   } else {
     const parts = [];
     if (noticeSelectedClassGroups.size) parts.push(`반: ${[...noticeSelectedClassGroups].join(', ')}`);
@@ -205,7 +205,7 @@ window.submitNotice = async function() {
     console.error('공지 등록 오류:', e);
     showMsg('notice-msg','등록 중 오류가 발생했습니다: ' + e.message,'error');
   } finally {
-    btn.disabled = false; btn.textContent = '📢 이대로 등록';
+    btn.disabled = false; btn.textContent = '이대로 등록';
   }
 };
 

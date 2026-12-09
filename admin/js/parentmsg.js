@@ -21,11 +21,11 @@ let pmSecretSet = false;
 let pmInited = false;
 
 const PM_TYPES = {
-  hw:      { label: '숙제',        icon: '📒' },
-  att:     { label: '출결',        icon: '✅' },
-  weekly:  { label: '주간성취도',  icon: '📊' },
-  monthly: { label: '월말보고서',  icon: '📝' },
-  clinic:  { label: '토요클리닉',  icon: '🏫' },
+  hw:      { label: '숙제',        icon: '' },
+  att:     { label: '출결',        icon: '' },
+  weekly:  { label: '주간성취도',  icon: '' },
+  monthly: { label: '월말보고서',  icon: '' },
+  clinic:  { label: '토요클리닉',  icon: '' },
 };
 // 서버(messaging.js)의 템플릿과 같은 글 — 미리보기·카카오 등록 안내용
 const PM_TPL = {
@@ -74,9 +74,9 @@ function pmRoute(s) {
 }
 function pmBadge(r) {
   const st = 'display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;';
-  if (r.ch === 'app') return `<span style="${st}background:rgba(46,158,91,0.12);color:#2E9E5B;">📱 앱 알림</span>`;
-  if (r.ch === 'kakao') return `<span style="${st}background:#FEE500;color:#3A1D1D;">💬 카톡</span>`;
-  if (r.ch === 'sms') return `<span style="${st}background:rgba(91,63,166,0.12);color:#5B3FA6;">✉️ 문자</span>`;
+  if (r.ch === 'app') return `<span style="${st}background:rgba(46,158,91,0.12);color:#2E9E5B;">앱 알림</span>`;
+  if (r.ch === 'kakao') return `<span style="${st}background:#FEE500;color:#3A1D1D;">카톡</span>`;
+  if (r.ch === 'sms') return `<span style="${st}background:rgba(91,63,166,0.12);color:#5B3FA6;">문자</span>`;
   return `<span style="${st}background:rgba(30,24,56,0.06);color:var(--muted);">— ${pmEsc(r.why || '없음')}</span>`;
 }
 
@@ -140,13 +140,13 @@ async function pmRenderStatus() {
   el.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
       <span style="font-weight:800;">${ready ? '<span style="color:#2E9E5B;">● 카톡·문자 연동됨</span>' : '<span style="color:#C8541F;">● 카톡·문자 연동 전</span>'}</span>
-      <span style="font-weight:800;">${pmCfg.enabled ? '<span style="color:#2E9E5B;">▶ 발송 중</span>' : '<span style="color:#D64545;">⏸ 발송 시작 전 (실제로 보내지지 않아요)</span>'}</span>
+      <span style="font-weight:800;">${pmCfg.enabled ? '<span style="color:#2E9E5B;">▶ 발송 중</span>' : '<span style="color:#D64545;">발송 시작 전 (실제로 보내지지 않아요)</span>'}</span>
       <span style="font-size:12.5px;color:var(--muted);">카톡 템플릿 ${tplOk}/${tplAll} 등록${tplOk < tplAll && ready ? ' (등록 전 종류는 문자로 나가요)' : ''}</span>
       <span style="font-size:12.5px;color:var(--muted);">· 등원·하원 자동 알림 ${pmCfg.autoAttendance ? '<b style="color:#2E9E5B;">켜짐</b>' : '꺼짐'}</span>
       ${pmIsMaster() && last != null ? `<span style="font-size:12.5px;${low > 0 && last < low ? 'color:#D64545;font-weight:800;' : 'color:var(--muted);'}">· 충전 잔액 ${Math.round(last).toLocaleString()}원${low > 0 && last < low ? ' — 충전이 필요해요' : ''}</span>` : ''}
     </div>
     <div style="margin-top:8px;font-size:13px;"><b id="pmBrTag">${pmEsc(pmBranch)}</b> 재원생 ${list.length}명 받는 방법 —
-      📱 앱 알림 <b>${cnt.app}</b> · 💬 카톡 <b>${cnt.kakao}</b> · ✉️ 문자 지정 <b>${cnt.sms}</b> · 보낼 수 없음 <b>${cnt.skip}</b></div>
+      앱 알림 <b>${cnt.app}</b> · 카톡 <b>${cnt.kakao}</b> · 문자 지정 <b>${cnt.sms}</b> · 보낼 수 없음 <b>${cnt.skip}</b></div>
     <div id="pmCost" style="margin-top:6px;font-size:12.5px;color:var(--muted);">이번 달 발송 건수 불러오는 중…</div>`;
   pmSyncUI();
   try {
@@ -338,7 +338,7 @@ window.pmSaveRoute = async function (sid) {
   try {
     await updateDoc(doc(db, 'students', sid), { msgMode: mode, msgPhone: mode === 'sms' ? phone : '' });
     s.msgMode = mode; s.msgPhone = mode === 'sms' ? phone : '';
-    showMsg('pmRouteMsg', `✅ ${s.name} — ${mode === 'auto' ? '자동(앱 → 카톡)' : mode === 'sms' ? '문자만 ' + pmPhoneFmt(phone || s.parentPhone) : '보내지 않음'}으로 저장했습니다.`, 'success');
+    showMsg('pmRouteMsg', `${s.name} — ${mode === 'auto' ? '자동(앱 → 카톡)' : mode === 'sms' ? '문자만 ' + pmPhoneFmt(phone || s.parentPhone) : '보내지 않음'}으로 저장했습니다.`, 'success');
     pmRenderRouteList(); pmRenderStatus();
     if (pmRows.length) { pmRows.forEach((r) => { if (r.s.id === sid) r.route = pmRoute(s); }); pmRenderList(); }
   } catch (e) { showMsg('pmRouteMsg', '저장 실패: ' + e.message, 'error'); }
@@ -366,7 +366,7 @@ function pmRenderSettings() {
       <div><label style="${lab}"><span style="color:#C99A0A;font-weight:700;">산본관</span> 발신번호 (비우면 기본 번호)</label><input id="pmFrom-산본관" style="${inp}" value="${pmEsc(fb['산본관'] || '')}" inputmode="numeric"></div>
     </div>
     <div style="margin-top:14px;padding:12px 14px;border-radius:10px;border:2px solid ${pmCfg.enabled ? '#2E9E5B' : '#D64545'};background:${pmCfg.enabled ? 'rgba(46,158,91,0.06)' : 'rgba(214,69,69,0.05)'};display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <b style="font-size:13.5px;flex:1;min-width:220px;">${pmCfg.enabled ? '▶ 카톡·문자 발송 중' : '⏸ 카톡·문자 발송 시작 전'} <span style="font-weight:500;font-size:12px;color:var(--muted);">— 켜기 전에는 템플릿이 승인돼도 학부모님께 아무것도 나가지 않아요 (시험 발송만 가능)</span></b>
+      <b style="font-size:13.5px;flex:1;min-width:220px;">${pmCfg.enabled ? '▶ 카톡·문자 발송 중' : '카톡·문자 발송 시작 전'} <span style="font-weight:500;font-size:12px;color:var(--muted);">— 켜기 전에는 템플릿이 승인돼도 학부모님께 아무것도 나가지 않아요 (시험 발송만 가능)</span></b>
       <button class="btn btn-sm" style="background:${pmCfg.enabled ? '#D64545' : '#2E9E5B'};color:#fff;" onclick="pmToggleEnabled()">${pmCfg.enabled ? '발송 멈추기' : '발송 시작하기'}</button>
     </div>
     <div id="pmKakaoBox" style="margin-top:16px;border:1px solid rgba(254,229,0,0.9);background:rgba(254,229,0,0.08);border-radius:10px;padding:12px 14px;"></div>
@@ -426,12 +426,12 @@ function pmKakaoRender() {
   const el = document.getElementById('pmKakaoBox'); if (!el) return;
   const sel = 'padding:6px 10px;border:1px solid rgba(30,24,56,0.15);border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--off-white);max-width:100%;';
   const btn = 'padding:5px 10px;border:1px solid rgba(30,24,56,0.15);border-radius:6px;background:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;';
-  if (!pmSecretSet) { el.innerHTML = '<b style="font-size:13px;">💬 카톡 채널 · 알림톡 템플릿</b><div style="font-size:12.5px;color:var(--muted);margin-top:4px;">아래에 솔라피 키 · 비밀키를 저장하면 여기서 바로 템플릿을 등록하고 심사 요청할 수 있어요.</div>'; return; }
+  if (!pmSecretSet) { el.innerHTML = '<b style="font-size:13px;">카톡 채널 · 알림톡 템플릿</b><div style="font-size:12.5px;color:var(--muted);margin-top:4px;">아래에 솔라피 키 · 비밀키를 저장하면 여기서 바로 템플릿을 등록하고 심사 요청할 수 있어요.</div>'; return; }
   const chs = pmKk.channels || [], cats = pmKk.categories || [];
   const cell = 'padding:6px 6px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:12.5px;vertical-align:middle;';
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <b style="font-size:13px;flex:1;min-width:200px;">💬 카톡 채널 · 알림톡 템플릿 <span style="font-weight:500;color:var(--muted);font-size:12px;">— 여기서 등록하면 바로 카카오 심사로 넘어가고, 승인되면 아이디가 자동으로 저장돼요</span></b>
+      <b style="font-size:13px;flex:1;min-width:200px;">카톡 채널 · 알림톡 템플릿 <span style="font-weight:500;color:var(--muted);font-size:12px;">— 여기서 등록하면 바로 카카오 심사로 넘어가고, 승인되면 아이디가 자동으로 저장돼요</span></b>
       <button type="button" style="${btn}" onclick="pmKakaoLoad(true)">${pmKk.loading ? '불러오는 중…' : '↻ 상태 새로고침'}</button>
     </div>
     ${pmKk.err ? `<div style="color:#D64545;font-size:12.5px;margin-top:6px;">${pmEsc(pmKk.err)}${/not-found|NOT_FOUND/i.test(pmKk.err) ? ' — 서버 기능이 아직 안 올라갔어요. 카톡템플릿_배포.bat 을 먼저 실행해 주세요.' : ''}</div>` : ''}
@@ -475,13 +475,13 @@ window.pmKakaoCreate = async function (k) {
   if (!confirm(`「${PM_TPL_NAME[k]}」 템플릿을 등록하고 카카오 심사를 요청할까요?\n\n${PM_TPL[k]}`)) return;
   try {
     const r = (await httpsCallable(functionsInstance, 'msgKakao')({ action: 'create', type: k, categoryCode: pmKk.cat })).data;
-    showMsg('pmCfgMsg', r.inspected ? `✅ 「${PM_TPL_NAME[k]}」 등록하고 심사를 요청했어요.` : `등록은 됐는데 심사 요청이 안 됐어요: ${r.why || ''} — 「심사 요청」을 다시 눌러 주세요.`, r.inspected ? 'success' : 'error');
+    showMsg('pmCfgMsg', r.inspected ? `「${PM_TPL_NAME[k]}」 등록하고 심사를 요청했어요.` : `등록은 됐는데 심사 요청이 안 됐어요: ${r.why || ''} — 「심사 요청」을 다시 눌러 주세요.`, r.inspected ? 'success' : 'error');
   } catch (e) { showMsg('pmCfgMsg', '등록 실패: ' + e.message, 'error'); }
   pmKakaoLoad();
 };
 window.pmKakaoInspect = async function (k) {
   const s = pmKk.status[k]; if (!s) return;
-  try { await httpsCallable(functionsInstance, 'msgKakao')({ action: 'inspect', templateId: s.templateId }); showMsg('pmCfgMsg', `✅ 「${PM_TPL_NAME[k]}」 심사를 요청했어요.`, 'success'); }
+  try { await httpsCallable(functionsInstance, 'msgKakao')({ action: 'inspect', templateId: s.templateId }); showMsg('pmCfgMsg', `「${PM_TPL_NAME[k]}」 심사를 요청했어요.`, 'success'); }
   catch (e) { showMsg('pmCfgMsg', '심사 요청 실패: ' + e.message, 'error'); }
   pmKakaoLoad();
 };
@@ -491,7 +491,7 @@ window.pmToggleEnabled = async function () {
   try {
     await setDoc(doc(db, 'msgConfig', 'main'), { enabled: on, enabledAt: new Date().toISOString(), enabledBy: window.currentAdmin?.name || '' }, { merge: true });
     pmCfg.enabled = on; pmRenderSettings(); pmRenderStatus();
-    showMsg('pmCfgMsg', on ? '▶ 발송을 시작했어요.' : '⏸ 발송을 멈췄어요.', 'success');
+    showMsg('pmCfgMsg', on ? '▶ 발송을 시작했어요.' : '발송을 멈췄어요.', 'success');
   } catch (e) { showMsg('pmCfgMsg', '저장 실패: ' + e.message, 'error'); }
 };
 window.pmCopyTpl = async function (k) { try { await navigator.clipboard.writeText(PM_TPL[k]); showMsg('pmCfgMsg', `「${PM_TPL_NAME[k]}」 본문을 복사했어요. 솔라피 템플릿 등록 화면에 붙여 넣으세요.`, 'success'); } catch (e) { alert(PM_TPL[k]); } };
@@ -510,7 +510,7 @@ window.pmSaveCfg = async function () {
     // 비운 칸이 남지 않도록 관별 번호·단가는 통째로 바꿈
     await updateDoc(doc(db, 'msgConfig', 'main'), { fromByBranch, prices });
     await pmLoadBase(); pmRenderSettings(); pmRenderStatus(); pmLoadSettle();
-    showMsg('pmCfgMsg', '✅ 저장했습니다.', 'success');
+    showMsg('pmCfgMsg', '저장했습니다.', 'success');
   } catch (e) { showMsg('pmCfgMsg', '저장 실패: ' + e.message, 'error'); }
 };
 window.pmTest = async function () {
@@ -518,7 +518,7 @@ window.pmTest = async function () {
   if (phone.length < 10) { alert('시험 받을 번호를 적어 주세요.'); return; }
   try {
     const r = await httpsCallable(functionsInstance, 'msgTest')({ phone, branch: document.getElementById('pmTestBr').value, type: document.getElementById('pmTestType').value, channel: document.getElementById('pmTestCh').value });
-    showMsg('pmCfgMsg', `✅ 시험 발송 완료 (${r.data.sent === 'kakao' ? '카톡' : '문자'}) — 휴대폰을 확인하세요.`, 'success');
+    showMsg('pmCfgMsg', `시험 발송 완료 (${r.data.sent === 'kakao' ? '카톡' : '문자'}) — 휴대폰을 확인하세요.`, 'success');
   } catch (e) { showMsg('pmCfgMsg', '시험 발송 실패: ' + e.message, 'error'); }
 };
 window.pmCheckBalance = async function () {
@@ -538,7 +538,7 @@ window.pmSaveAuto = async function () {
   try {
     await setDoc(doc(db, 'msgConfig', 'main'), { autoAttendance: on, autoBranches: brs }, { merge: true });
     pmCfg.autoAttendance = on; pmCfg.autoBranches = brs;
-    showMsg('pmAutoMsg', on ? `✅ 켰습니다 — ${brs.join(' · ')} 학생이 등원·하원하면 앱이 없는 학부모님께 카톡(안 되면 문자)이 자동으로 가요.` : '자동 알림을 껐습니다. (앱 알림은 그대로 가요)', 'success');
+    showMsg('pmAutoMsg', on ? `켰습니다 — ${brs.join(' · ')} 학생이 등원·하원하면 앱이 없는 학부모님께 카톡(안 되면 문자)이 자동으로 가요.` : '자동 알림을 껐습니다. (앱 알림은 그대로 가요)', 'success');
     pmRenderStatus();
   } catch (e) { showMsg('pmAutoMsg', '저장 실패: ' + e.message, 'error'); }
 };
@@ -550,7 +550,7 @@ async function pmLoadLogs() {
     const qs = await getDocs(query(collection(db, 'msgLogs'), where('month', '==', pmToday().slice(0, 7))));
     const rows = []; qs.forEach((d) => { const x = d.data(); if (x.branch === pmBranch && x.sentAt) rows.push(x); });
     rows.sort((a, b) => (b.sentAt?.seconds || 0) - (a.sentAt?.seconds || 0));
-    const chName = { kakao: '💬 카톡', sms: '✉️ 단문', lms: '✉️ 장문', app: '📱 앱' };
+    const chName = { kakao: '카톡', sms: '단문', lms: '장문', app: '앱' };
     el.innerHTML = rows.length ? rows.slice(0, 80).map((x) => `<div style="display:flex;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid rgba(30,24,56,0.06);">
       <span style="color:var(--muted);width:92px;flex-shrink:0;">${x.sentAt.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
       <b style="width:64px;flex-shrink:0;">${pmEsc(x.studentName || '')}</b>

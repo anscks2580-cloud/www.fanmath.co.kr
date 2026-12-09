@@ -304,7 +304,7 @@ window.renderWatchStatus = function renderWatchStatus() {
       <tbody>
         ${students.map((st, i) => {
           const barColor = st.state === 'completed' ? '#2E9E5B' : (st.avg > 0 ? 'var(--gold)' : 'rgba(30,24,56,0.15)');
-          const statusLabel = st.state === 'completed' ? '✅ 완료' : (st.state === 'inprogress' ? '⏳ 시청중' : '⚠️ 미시청');
+          const statusLabel = st.state === 'completed' ? '완료' : (st.state === 'inprogress' ? '시청중' : '※ 미시청');
           const statusColor = st.state === 'completed' ? '#2E9E5B' : (st.state === 'inprogress' ? 'var(--gold)' : '#D64545');
           const videos = [...st.videos].sort((a, b) => a.videoTitle.localeCompare(b.videoTitle, 'ko', { numeric: true }));
           return `
@@ -374,10 +374,10 @@ window.openStudentCard = window.openStudentWatch = async function (uid) {
     </div>`;
   const head = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
       <div style="flex:1;min-width:160px;"><div style="font-size:19px;font-weight:800;">${wsEsc(s.name)}</div></div>
-      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('swModal').style.display='none';openEditModal('${s.id}')">✏️ 정보 수정</button>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('swModal').style.display='none';openEditModal('${s.id}')">정보 수정</button>
       <button class="btn btn-danger btn-sm" onclick="document.getElementById('swModal').style.display='none';withdrawStudent('${s.id}',${wsEsc(JSON.stringify(s.name || ''))})">퇴원</button>
       <button class="btn btn-secondary btn-sm" onclick="document.getElementById('swModal').style.display='none'">닫기</button>
-    </div>${info}<div style="font-size:14px;font-weight:800;margin:4px 0 10px;">📺 시청현황</div>`;
+    </div>${info}<div style="font-size:14px;font-weight:800;margin:4px 0 10px;">시청현황</div>`;
   const box = (inner) => `<div class="card" style="width:100%;max-width:760px;margin:0;background:var(--bg-card, #fff);">${head}${inner}</div>`;
   m.innerHTML = box('<div style="color:var(--muted);font-size:13px;padding:10px 0;">불러오는 중...</div>');
 

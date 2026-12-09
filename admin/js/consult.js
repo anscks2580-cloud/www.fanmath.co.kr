@@ -146,8 +146,8 @@ function renderConsultList() {
           <span class="cf-branch ${br === '산본관' ? 'sb' : 'pc'}">${br}</span>
           <span class="consult-level">${e(d.level || '-')}</span>
           <span class="consult-name">${e(d.studentName || '이름없음')}</span>
-          ${d.source === 'tablet' ? '<span class="consult-src">🖊 태블릿</span>'
-            : d.source === 'qr' ? '<span class="consult-src">📱 QR</span>'
+          ${d.source === 'tablet' ? '<span class="consult-src">태블릿</span>'
+            : d.source === 'qr' ? '<span class="consult-src">QR</span>'
             : '<span class="consult-src web">홈페이지</span>'}
           <span class="consult-sub">${e(d.schoolGrade || '')} · ${dateStr}</span>
         </div>
@@ -166,7 +166,7 @@ function renderConsultList() {
           <button class="btn btn-secondary btn-sm" onclick="openConsultRecord('${r.id}','parent')">학부모 결과</button>
           <button class="btn btn-secondary btn-sm" onclick="openConsultRecord('${r.id}','student')">학생 결과</button>
           <button class="btn btn-secondary btn-sm" onclick="startConsultSurvey('${r.id}','student')">학생 설문 시작</button>
-          <button class="btn btn-secondary btn-sm" onclick="saveConsultImage('${r.id}')">📷 결과 이미지 (카톡 전달용)</button>
+          <button class="btn btn-secondary btn-sm" onclick="saveConsultImage('${r.id}')">결과 이미지 (카톡 전달용)</button>
           ${d.hidden === true ? `<button class="btn btn-secondary btn-sm" style="margin-left:auto;" onclick="toggleConsultHidden('${r.id}', false)">↩ 다시 보이기</button>` : ''}
         </div>
       </div>`;
@@ -592,7 +592,7 @@ function consultRecordHtml(cid, d, prof, profErr, CF) {
       <div class="cr-acts">
         <button class="btn btn-primary btn-sm" onclick="startConsultSurvey('${cid}','student')">학생 설문 시작</button>
         ${pDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="startConsultSurvey('${cid}','parent')">학부모 설문 진행</button>`}
-        <button class="btn btn-primary btn-sm" onclick="saveConsultImage('${cid}')">📷 결과 이미지 (카톡 전달용)</button>
+        <button class="btn btn-primary btn-sm" onclick="saveConsultImage('${cid}')">결과 이미지 (카톡 전달용)</button>
         <button class="btn btn-secondary btn-sm" onclick="window.open('consult-deck.html?deck=${/고/.test(d.level || '') ? 'high' : 'middle'}','_blank')">${/고/.test(d.level || '') ? '고등' : '중등'} 상담자료 열기</button>
       </div>
     </div>

@@ -13,7 +13,7 @@
     const anchor = document.getElementById('hmScheduleCard'); if (!anchor) return null;
     c = document.createElement('section');
     c.className = 'card hm-card'; c.id = 'hmDelReqCard'; c.hidden = true; c.dataset.group = 'student';
-    c.innerHTML = '<h3><span>🗑 계정 삭제 요청 <small id="hmDelReqN" style="color:#D64545;font-weight:800;"></small></span></h3><div id="hmDelReq"></div>';
+    c.innerHTML = '<h3><span>계정 삭제 요청 <small id="hmDelReqN" style="color:#D64545;font-weight:800;"></small></span></h3><div id="hmDelReq"></div>';
     anchor.parentNode.insertBefore(c, anchor);
     return c;
   }

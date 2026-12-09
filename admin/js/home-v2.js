@@ -108,12 +108,12 @@
     const legend = '<div class="v2d-legend">' + BR.map((b) => `<span><i style="background:${COLOR[b]}"></i>${b} ${stu[b]}명</span>`).join('') + '</div>';
 
     box.innerHTML = `
-      <h3><span>📊 한눈에 보기 ${bf !== '전체' ? `<small style="margin-left:6px;font-size:12px;font-weight:800;color:${bf === '산본관' ? '#A87A00' : '#5B3FA6'}">${bf}</small>` : ''}</span><button class="go" type="button" onclick="v2DashRefresh()">새로고침 ↻</button></h3>
+      <h3><span>한눈에 보기 ${bf !== '전체' ? `<small style="margin-left:6px;font-size:12px;font-weight:800;color:${bf === '산본관' ? '#A87A00' : '#5B3FA6'}">${bf}</small>` : ''}</span><button class="go" type="button" onclick="v2DashRefresh()">새로고침 ↻</button></h3>
       <div class="v2d-kpis">
-        ${tile('👥', stuN, '재원생', split(stu), 'students')}
-        ${tile('📥', cWeek, '최근 7일 상담 신청', split(cntBy(data.consults.filter((c) => c.at && c.at >= weekAgo))), 'consult')}
-        ${tile('⏳', cOpen, '상담 진행 전', split(cntBy(data.consults.filter((c) => !c.done && !c.hidden))), 'consult', cOpen > 0)}
-        ${tile('📝', absUp.length, '예정 결석 (사유서)', absNew ? `새로 ${absNew}건 확인 필요` : '모두 확인함', 'attendance', absNew > 0)}
+        ${tile('', stuN, '재원생', split(stu), 'students')}
+        ${tile('', cWeek, '최근 7일 상담 신청', split(cntBy(data.consults.filter((c) => c.at && c.at >= weekAgo))), 'consult')}
+        ${tile('', cOpen, '상담 진행 전', split(cntBy(data.consults.filter((c) => !c.done && !c.hidden))), 'consult', cOpen > 0)}
+        ${tile('', absUp.length, '예정 결석 (사유서)', absNew ? `새로 ${absNew}건 확인 필요` : '모두 확인함', 'attendance', absNew > 0)}
       </div>
       <div class="v2d-row">
         <div class="v2d-panel"><div class="hd">학년별 재원생</div>${bars(gradeRows, (r) => r.g, gMax)}</div>

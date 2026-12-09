@@ -176,8 +176,8 @@
         </div>
         ${recent.length ? '<div class="hm-list">' + recent.map((r) => `<div class="hm-row"><span class="dot" style="background:${r.done ? '#2E9E5B' : '#F5C518'}"></span><span class="t"><b><small style="display:inline;font-weight:800;color:${r.br === '산본관' ? '#A87A00' : '#5B3FA6'};">[${r.br}]</small> ${esc(r.name)}${r.grade ? ' <small style="display:inline">' + esc(r.grade) + '</small>' : ''}</b><small>${r.done ? '상담 완료' : '상담 전'}</small></span><span class="r">${r.created ? esc(md(r.created)) : ''}</span><button type="button" class="hm-hide" title="홈 화면 상담 목록에서 숨기기 (삭제 아님)" onclick="hmHideConsult('${r.id}')">✕</button></div>`).join('') + '</div>' : '<div class="hm-empty">접수된 상담이 없습니다.</div>'}
         <div class="hm-foot">
-          ${doneVisible.length ? `<button type="button" class="btn btn-secondary btn-sm" onclick="hmHideDoneConsults()">✅ 상담 완료 ${doneVisible.length}건 모두 숨기기</button>` : ''}
-          ${hiddenN ? `<span>숨긴 상담 ${hiddenN}건 — 상담 신청 탭 › "🙈 숨긴 신청"에서 다시 꺼낼 수 있습니다</span>` : '<span>✕ 를 누르면 그 상담은 홈·상담 신청 목록에서 숨겨집니다 (삭제 아님)</span>'}
+          ${doneVisible.length ? `<button type="button" class="btn btn-secondary btn-sm" onclick="hmHideDoneConsults()">상담 완료 ${doneVisible.length}건 모두 숨기기</button>` : ''}
+          ${hiddenN ? `<span>숨긴 상담 ${hiddenN}건 — 상담 신청 탭 › "숨긴 신청"에서 다시 꺼낼 수 있습니다</span>` : '<span>✕ 를 누르면 그 상담은 홈·상담 신청 목록에서 숨겨집니다 (삭제 아님)</span>'}
         </div>`;
       el._doneIds = doneVisible;
     } catch (e) {

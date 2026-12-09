@@ -22,9 +22,9 @@
   const GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수', '기타'];
   const BR_KEY = 'ocBranchFilter';
   const VIS = [
-    { v: 'teachers', l: '선생님까지', d: '관리자 + 선생님 페이지 달력에도 표시', ic: '👥' },
-    { v: 'admins', l: '관리자만', d: '관리자 페이지에서만 표시', ic: '🏢' },
-    { v: 'private', l: '나만', d: '입력한 본인 계정에서만 표시', ic: '🔒' },
+    { v: 'teachers', l: '선생님까지', d: '관리자 + 선생님 페이지 달력에도 표시', ic: '' },
+    { v: 'admins', l: '관리자만', d: '관리자 페이지에서만 표시', ic: '' },
+    { v: 'private', l: '나만', d: '입력한 본인 계정에서만 표시', ic: '' },
   ];
   const visOf = (x) => (x && x._private) ? 'private' : (x && x.visibility === 'teachers' ? 'teachers' : 'admins');
   const visInfo = (v) => VIS.find((o) => o.v === v) || VIS[1];
@@ -117,7 +117,7 @@
       html += `<div class="oc-day${isToday ? ' today' : ''}${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}${key < today ? ' past' : ''}" data-date="${key}">
         <div class="oc-dh"><span class="dw">${DOW[i]}</span><span class="dn">${d.getMonth() + 1}/${d.getDate()}</span>${isToday ? '<span class="oc-today-tag">오늘</span>' : ''}${cnt ? `<span class="oc-cnt">${cnt}</span>` : ''}<button type="button" class="oc-add" title="이 날짜에 일정 추가" onclick="event.stopPropagation();ocOpen(null,'${key}')">＋</button></div>
         <div class="oc-items">
-          ${daySch.map((x) => `<div class="oc-sch ${schedCls(x)}" title="학원 일정">📌 ${esc(x.title || '')} <small>${esc(schedTag(x))}</small></div>`).join('')}
+          ${daySch.map((x) => `<div class="oc-sch ${schedCls(x)}" title="학원 일정">${esc(x.title || '')} <small>${esc(schedTag(x))}</small></div>`).join('')}
           ${dayEvents.map(itemHtml).join('')}
           ${!cnt && !daySch.length ? '<div class="oc-none">일정 없음</div>' : ''}
         </div>
@@ -198,7 +198,7 @@
     const list = dayEventsOf(dayOpen), sch = daySchOf(dayOpen);
     m.querySelector('.oc-dtitle').innerHTML = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일${dayOpen === today ? ' <span class="oc-today-tag">오늘</span>' : ''}<small>${esc(branchFilter)} · ${list.length}건</small>`;
     m.querySelector('.oc-dbody').innerHTML =
-      (sch.length ? `<div class="oc-dsch">${sch.map((x) => `<div class="oc-sch ${schedCls(x)}">📌 ${esc(x.title || '')} <small>${esc(schedTag(x))} · 학원 일정${x.time ? ' · ' + esc(x.time) : ''}</small></div>`).join('')}</div>` : '') +
+      (sch.length ? `<div class="oc-dsch">${sch.map((x) => `<div class="oc-sch ${schedCls(x)}">${esc(x.title || '')} <small>${esc(schedTag(x))} · 학원 일정${x.time ? ' · ' + esc(x.time) : ''}</small></div>`).join('')}</div>` : '') +
       (list.length ? list.map((x) => `
         <div class="oc-dcard ${brClass(x.branch)}${x.done ? ' done' : ''}" id="ocd-${esc(x.id)}">
           <div class="oc-dtop">

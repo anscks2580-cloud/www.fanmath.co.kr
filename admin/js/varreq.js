@@ -56,23 +56,23 @@ function vqRender() {
         <div style="min-width:0;">
           <div style="font-weight:800;"><span style="color:${r.branch === '산본관' ? '#B8860B' : '#5B3FA6'};">[${vqEsc(r.branch)}]</span> ${vqEsc(r.teacherName)} 선생님 · ${vqEsc(VQ_SUBJ[r.subject] || r.subject)} · ${r.mode === '조건' ? '조건 변경' : '숫자만 변경'} · 원본당 ${vqEsc(r.count)}개</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px;">${vqEsc(r.reqId)} · ${vqEsc(String(r.createdAtStr || '').slice(0, 16).replace('T', ' '))}</div>
-          ${r.memo ? `<div style="font-size:13px;margin-top:5px;">📝 ${vqEsc(r.memo)}</div>` : ''}
-          <div style="font-size:13px;margin-top:5px;">${(r.files || []).map((f) => `<a href="#" onclick="vqOpen('${vqEsc(f.path)}');return false;" style="margin-right:12px;">📄 ${vqEsc(f.name)}</a>`).join('')}</div>
+          ${r.memo ? `<div style="font-size:13px;margin-top:5px;">${vqEsc(r.memo)}</div>` : ''}
+          <div style="font-size:13px;margin-top:5px;">${(r.files || []).map((f) => `<a href="#" onclick="vqOpen('${vqEsc(f.path)}');return false;" style="margin-right:12px;">${vqEsc(f.name)}</a>`).join('')}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-sm" onclick="vqZip('${r.id}')">📦 작업 묶음 내려받기</button>
+          <button class="btn btn-secondary btn-sm" onclick="vqZip('${r.id}')">작업 묶음 내려받기</button>
           ${st !== '반려' ? `<button class="btn btn-danger btn-sm" onclick="vqStatusSet('${r.id}','반려')">반려</button>` : ''}
         </div>
       </div>
       <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(46,158,91,0.06);border:1px dashed rgba(46,158,91,0.4);">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">
-          <b style="font-size:13px;color:#2E9E5B;">✅ 완성 시험지 ${done.length ? done.length + '개' : '— 아직 없음'}</b>
+          <b style="font-size:13px;color:#2E9E5B;">완성 시험지 ${done.length ? done.length + '개' : '— 아직 없음'}</b>
           <span>
             <input type="file" id="vq-file-${r.id}" multiple hidden onchange="vqDoneUpload('${r.id}',this.files);this.value=''">
-            <button class="btn btn-secondary btn-sm" id="vq-upbtn-${r.id}" onclick="document.getElementById('vq-file-${r.id}').click()">📎 완성 시험지 올리기</button>
+            <button class="btn btn-secondary btn-sm" id="vq-upbtn-${r.id}" onclick="document.getElementById('vq-file-${r.id}').click()">완성 시험지 올리기</button>
           </span>
         </div>
-        ${done.length ? `<div style="font-size:13px;margin-top:6px;">${done.map((f, i) => `<span style="display:inline-flex;align-items:center;gap:4px;margin:0 12px 4px 0;"><a href="#" onclick="vqOpen('${vqEsc(f.path)}');return false;">📄 ${vqEsc(f.name)}</a><a href="#" title="이 파일 지우기" style="color:#D64545;text-decoration:none;" onclick="vqDoneRemove('${r.id}',${i});return false;">✕</a></span>`).join('')}</div>` : ''}
+        ${done.length ? `<div style="font-size:13px;margin-top:6px;">${done.map((f, i) => `<span style="display:inline-flex;align-items:center;gap:4px;margin:0 12px 4px 0;"><a href="#" onclick="vqOpen('${vqEsc(f.path)}');return false;">${vqEsc(f.name)}</a><a href="#" title="이 파일 지우기" style="color:#D64545;text-decoration:none;" onclick="vqDoneRemove('${r.id}',${i});return false;">✕</a></span>`).join('')}</div>` : ''}
         ${st === VQ_DONE ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">제작 완료 ${vqEsc(String(r.doneAtStr || r.updatedAtStr || '').slice(0, 16).replace('T', ' '))} · 선생님 전체에게 알림 보냄 · 선생님 페이지에서 전체 선생님이 내려받을 수 있습니다</div>` : `<div style="font-size:12px;color:var(--muted);margin-top:4px;">파일을 올린 뒤 아래 「${VQ_DONE}」를 누르면 선생님 전체에게 알림이 갑니다. (파일당 ${VQ_MAX_MB}MB까지)</div>`}
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:10px;">${st === '반려' ? '<b style="color:#D64545;margin-right:8px;">반려됨</b>' : ''}${stepBtns}</div>
@@ -124,7 +124,7 @@ window.vqDoneRemove = async function (id, idx) {
   catch (e) { alert('저장 오류: ' + e.message); }
 };
 
-// ── 🔔 선생님 전체 알림: 기출문제 알림과 같은 곳(settings/pastExamNotice)에 기록 → teacher.html 팝업 ──
+// ── 선생님 전체 알림: 기출문제 알림과 같은 곳(settings/pastExamNotice)에 기록 → teacher.html 팝업 ──
 async function vqNotify(r) {
   try {
     const now = Date.now();
@@ -150,7 +150,7 @@ window.vqStatusSet = async function (id, status) {
   const patch = { status, reviewNote: note, updatedAtStr: new Date().toISOString(), reviewedBy: (window.currentAdmin || {}).name || (window.currentAdmin || {}).email || '' };
   let notify = false;
   if (status === VQ_DONE) {
-    if (!(r.doneFiles || []).length) { alert('완성 시험지 파일을 먼저 올려 주세요.\n(「📎 완성 시험지 올리기」)'); return; }
+    if (!(r.doneFiles || []).length) { alert('완성 시험지 파일을 먼저 올려 주세요.\n(「완성 시험지 올리기」)'); return; }
     if (vqSt(r) === VQ_DONE && r.status === VQ_DONE) {
       if (!confirm('이미 제작 완료된 요청입니다.\n선생님 전체에게 알림을 한 번 더 보낼까요?')) return;
     } else if (!confirm(`「${VQ_DONE}」로 바꾸면 선생님 전체에게 알림이 가고,\n완성 시험지 ${r.doneFiles.length}개를 전체 선생님이 내려받을 수 있게 됩니다.\n\n진행할까요?`)) return;

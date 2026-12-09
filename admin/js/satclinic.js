@@ -173,19 +173,19 @@ function scRender() {
     const dayRows = satClinicView.filter((r) => r.date === date);
     const slots = [...new Map(dayRows.map((r) => [r.slot.key, r.slot])).values()].sort((a, b) => a.min - b.min);
     html += `<div class="card" style="margin-bottom:16px;">
-      <h3 style="margin-bottom:14px;">🏥 ${scEsc(scBranch)} · ${scEsc(scDateLabel(date))} <span style="font-size:12px;color:var(--muted);font-weight:400;">${dayRows.length}명</span></h3>`;
+      <h3 style="margin-bottom:14px;">${scEsc(scBranch)} · ${scEsc(scDateLabel(date))} <span style="font-size:12px;color:var(--muted);font-weight:400;">${dayRows.length}명</span></h3>`;
     slots.forEach((s) => {
       const sRows = dayRows.filter((r) => r.slot.key === s.key);
       const teachers = [...new Set(sRows.map((r) => r.teacherName || ''))];
       html += `<div style="margin:0 0 18px;">
         <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:rgba(245,197,24,0.16);border:1px solid rgba(245,197,24,0.4);margin-bottom:10px;">
-          <b style="font-size:15px;color:var(--purple, #5B3FA6);">🕘 ${scEsc(s.key === '시간 미기재' ? s.key : s.key + ' 시작')}</b>
+          <b style="font-size:15px;color:var(--purple, #5B3FA6);">${scEsc(s.key === '시간 미기재' ? s.key : s.key + ' 시작')}</b>
           <span style="font-size:12px;color:var(--muted);">${sRows.length}명 · 선생님 ${teachers.length}명</span>
         </div>`;
       teachers.forEach((tn) => {
         const tRows = sRows.filter((r) => (r.teacherName || '') === tn);
         html += `<div style="margin:0 0 12px 8px;">
-          <div style="font-weight:700;font-size:13.5px;color:var(--off-white);margin-bottom:6px;">👩‍🏫 ${scEsc(tn)}T <span style="font-weight:400;color:var(--muted);font-size:12px;">${tRows.length}명</span></div>
+          <div style="font-weight:700;font-size:13.5px;color:var(--off-white);margin-bottom:6px;">${scEsc(tn)}T <span style="font-weight:400;color:var(--muted);font-size:12px;">${tRows.length}명</span></div>
           <div style="overflow-x:auto;">
             <table class="preview-table" style="width:100%;min-width:640px;">
               <thead><tr><th style="width:90px;">학생명</th><th style="width:60px;">학년</th><th style="width:120px;">시간</th><th style="width:160px;">지참교재</th><th>클리닉 내용</th></tr></thead>
@@ -207,11 +207,11 @@ function scRender() {
   if (none.length) {
     const byDate = {};
     none.forEach((r) => { (byDate[r.date] = byDate[r.date] || []).push((r.teacherName || '') + 'T'); });
-    html += `<div class="card" style="margin-bottom:16px;"><h4 style="font-size:13.5px;margin-bottom:8px;">🚫 클리닉 없음 제출 (${scEsc(scBranch)})</h4>
+    html += `<div class="card" style="margin-bottom:16px;"><h4 style="font-size:13.5px;margin-bottom:8px;">클리닉 없음 제출 (${scEsc(scBranch)})</h4>
       ${Object.keys(byDate).sort().map((d) => `<div style="font-size:13px;color:var(--muted);margin-bottom:4px;">${scEsc(scDateLabel(d))} — ${byDate[d].map(scEsc).join(', ')}</div>`).join('')}</div>`;
   }
   resEl.innerHTML = html;
-  showMsg('clinicAdminMsg', `✅ ${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 클리닉 ${satClinicView.length}명${multiDate ? ` · 토요일 ${dates.length}회` : ''}${none.length ? ` · 없음 제출 ${none.length}건` : ''}`, 'success');
+  showMsg('clinicAdminMsg', `${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 클리닉 ${satClinicView.length}명${multiDate ? ` · 토요일 ${dates.length}회` : ''}${none.length ? ` · 없음 제출 ${none.length}건` : ''}`, 'success');
   document.getElementById('clinicExcelBtn').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('clinicSmsBtn').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('clinicImgBtns').style.display = satClinicView.length ? 'inline-flex' : 'none';
@@ -332,7 +332,7 @@ window.scCopyImage = async function () {
   try {
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    showMsg('clinicAdminMsg', '✅ 이미지를 복사했습니다. 카톡에 붙여넣기(Ctrl+V) 하세요.', 'success');
+    showMsg('clinicAdminMsg', '이미지를 복사했습니다. 카톡에 붙여넣기(Ctrl+V) 하세요.', 'success');
   } catch (e) { showMsg('clinicAdminMsg', '복사가 안 되는 브라우저입니다. "이미지 저장"을 써주세요.', 'error'); }
 };
 
@@ -403,5 +403,5 @@ window.downloadClinicSmsList = function () {
   });
   const uniq = [...new Set(noPhone)];
   if (!files) { showMsg('clinicAdminMsg', '전화번호가 등록된 학생이 없어 명단을 만들 수 없습니다.', 'error'); return; }
-  showMsg('clinicAdminMsg', `✅ ${scBranch} 문자 발송용 명단을 받았습니다${files > 1 ? ` (토요일별 ${files}개 파일)` : ''}.${uniq.length ? ` ⚠️ 전화번호가 없어 빠진 학생: ${uniq.join(', ')}` : ''}`, uniq.length ? 'error' : 'success');
+  showMsg('clinicAdminMsg', `${scBranch} 문자 발송용 명단을 받았습니다${files > 1 ? ` (토요일별 ${files}개 파일)` : ''}.${uniq.length ? ` ※ 전화번호가 없어 빠진 학생: ${uniq.join(', ')}` : ''}`, uniq.length ? 'error' : 'success');
 };

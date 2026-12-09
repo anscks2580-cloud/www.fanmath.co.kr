@@ -173,7 +173,7 @@ function suRender() {
       const bBranch = best ? (best.branch || r.branch) : r.branch, bGrade = best ? (best.grade || r.grade) : r.grade;
       const bT = best ? (best.teacherUid || '') : '', bC = best ? String(best.classGroup || '').trim() : '';
       const mergeHtml = cands.length ? `<div style="margin-bottom:5px;"><select id="su-m-${r.id}" style="${sel}min-width:260px;border-color:#D64545;" onchange="suMergePick('${r.id}')">${suMergeOptions(r, cands, best ? best.id : '')}</select>
-          <div id="su-mn-${r.id}" style="font-size:11px;color:#D64545;margin-top:3px;${best ? '' : 'display:none;'}">⚠ 같은 학생으로 보여요 — 통합하면 새로 가입한 아이디·비밀번호로 바뀌고, 기존 학생의 반·수강·출결·숙제·시청·보고서·학부모 연결은 그대로 옮겨지며 기존 계정은 없어져요</div></div>` : '';
+          <div id="su-mn-${r.id}" style="font-size:11px;color:#D64545;margin-top:3px;${best ? '' : 'display:none;'}">※ 같은 학생으로 보여요 — 통합하면 새로 가입한 아이디·비밀번호로 바뀌고, 기존 학생의 반·수강·출결·숙제·시청·보고서·학부모 연결은 그대로 옮겨지며 기존 계정은 없어져요</div></div>` : '';
       setting = `${mergeHtml}<div style="display:flex;gap:5px;flex-wrap:wrap;">
           <input id="su-n-${r.id}" value="${suEsc(best ? best.name : r.name)}" style="${sel}width:90px;" title="학생 이름">
           <select id="su-b-${r.id}" style="${sel}" onchange="document.getElementById('su-t-${r.id}').innerHTML=suTeacherOptionsHtml(this.value);suClassRefresh('${r.id}')">${SU_BRANCHES.map((b) => `<option ${b === bBranch ? 'selected' : ''}>${b}</option>`).join('')}</select>
@@ -185,7 +185,7 @@ function suRender() {
         </div><div style="font-size:11px;color:var(--muted);margin-top:4px;">반·담당 선생님을 고르면 강의(수강)와 등원 요일은 승인할 때 자동으로 들어가요 · 학부모 번호를 넣으면 학부모 계정도 같이 만들어져요 (아이디 학생 이름 · 비밀번호 학부모 번호)</div>`;
     } else {
       setting = `<select id="su-s-${r.id}" style="${sel}min-width:220px;">${suStudentOptions(r)}</select>
-        ${suStudents.some((s) => s.name === r.name) ? '' : `<div style="font-size:11px;color:#D64545;margin-top:4px;">⚠ 「${suEsc(r.name)}」 학생이 명단에 없어요 — 자녀 학생을 먼저 승인 · 등록한 뒤 연결해 주세요</div>`}`;
+        ${suStudents.some((s) => s.name === r.name) ? '' : `<div style="font-size:11px;color:#D64545;margin-top:4px;">※ 「${suEsc(r.name)}」 학생이 명단에 없어요 — 자녀 학생을 먼저 승인 · 등록한 뒤 연결해 주세요</div>`}`;
     }
     return `<tr>
       <td style="white-space:nowrap;font-size:12px;color:var(--muted);">${suTime(r.createdAt)}</td>
@@ -248,10 +248,10 @@ window.suApprove = async function (uid) {
         let pNote = res.parentNote ? ` ${suEsc(res.parentNote)}.` : '';
         if (res.needParent && pphone && typeof window.linkParentAccount === 'function') {
           try { await linkParentAccount({ id: uid, name }, pphone); pNote += ` 학부모 계정도 만들었어요 (아이디 ${suEsc(name)} · 비밀번호 ${pphone}).`; }
-          catch (e) { pNote += ` ⚠ 학부모 계정은 만들지 못했어요: ${suEsc(e.message)} — 학생 관리에서 다시 넣어 주세요.`; }
+          catch (e) { pNote += ` ※ 학부모 계정은 만들지 못했어요: ${suEsc(e.message)} — 학생 관리에서 다시 넣어 주세요.`; }
         }
         const n = Object.values(res.moved || {}).reduce((a, b) => a + b, 0);
-        suMsg(`✅ ${suEsc(old.name)} 학생을 새 가입 계정으로 통합했어요 (기록 ${n}건 옮김).${pNote}${res.authNote ? ' ⚠ ' + suEsc(res.authNote) : ''}`, pNote.includes('⚠') || !!res.authNote);
+        suMsg(`${suEsc(old.name)} 학생을 새 가입 계정으로 통합했어요 (기록 ${n}건 옮김).${pNote}${res.authNote ? ' ※ ' + suEsc(res.authNote) : ''}`, pNote.includes('※') || !!res.authNote);
       } else {
         // ── 새 학생으로 등록 ──
         const dup = suStudents.find((s) => s.name === name);
@@ -266,9 +266,9 @@ window.suApprove = async function (uid) {
         let pNote = '';
         if (pphone && typeof window.linkParentAccount === 'function') {
           try { await linkParentAccount({ id: uid, name }, pphone); pNote = ` 학부모 계정도 만들었어요 (아이디 ${name} · 비밀번호 ${pphone}).`; }
-          catch (e) { pNote = ` ⚠ 학부모 계정은 만들지 못했어요: ${e.message} — 학생 관리에서 다시 넣어 주세요.`; }
+          catch (e) { pNote = ` ※ 학부모 계정은 만들지 못했어요: ${e.message} — 학생 관리에서 다시 넣어 주세요.`; }
         }
-        suMsg(`✅ ${branch} ${name} 학생을 승인했어요. 강의 ${en.tags.length}개${en.days.length ? ' · 등원 ' + en.days.join('') : ''} 자동 수강신청됐어요.${pNote}${en.days.length ? '' : ' 등원 요일은 학생 관리에서 지정해 주세요.'}`, pNote.includes('⚠'));
+        suMsg(`${branch} ${name} 학생을 승인했어요. 강의 ${en.tags.length}개${en.days.length ? ' · 등원 ' + en.days.join('') : ''} 자동 수강신청됐어요.${pNote}${en.days.length ? '' : ' 등원 요일은 학생 관리에서 지정해 주세요.'}`, pNote.includes('※'));
       }
     } else {
       const sid = document.getElementById('su-s-' + uid).value;
@@ -290,7 +290,7 @@ window.suApprove = async function (uid) {
         await updateDoc(doc(db, 'students', sid), { parentUids: list });
       }
       await updateDoc(doc(db, 'signups', uid), { status: 'approved', doneAt: now, doneBy: suWho(), studentId: sid, linkedName: s.name });
-      suMsg(`✅ ${s.branch} ${s.name} 학생의 학부모로 승인했어요.`);
+      suMsg(`${s.branch} ${s.name} 학생의 학부모로 승인했어요.`);
     }
     if (typeof loadStudents === 'function') loadStudents().catch(() => {});
     await suLoad();

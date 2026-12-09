@@ -8,15 +8,15 @@
    ═══════════════════════════════════════════════════════════ */
 (function () {
   const ADMIN_GROUPS = [
-    { id: 'home', label: '오늘', icon: '🏠', items: [
+    { id: 'home', label: '오늘', icon: '', items: [
       { id: 'home', label: '오늘', desc: '할 일 · 제출 현황 · 상담 접수를 한눈에', keywords: ['홈', '대시보드', '오늘', '할일', '현황'] },
     ] },
-    { id: 'student', label: '학생', icon: '👥', items: [
+    { id: 'student', label: '학생', icon: '', items: [
       { id: 'students',    bundle: '학생 관리', tab: '학생 목록', label: '학생 관리',      desc: '학생 등록 · 정보 수정 · 계정', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '계정', '학생계정', '명단', '삭제'] },
       { id: 'signups',     bundle: '학생 관리', tab: '가입 승인', label: '가입 승인',      desc: '홈페이지에서 직접 가입한 학생 · 학부모 승인 (평촌관 · 산본관)', keywords: ['가입', '회원가입', '가입승인', '승인', '신규', '신입생', '카카오', '네이버', '구글', '간편가입'] },
       { id: 'appstatus',   bundle: '학생 관리', tab: '앱 설치 현황', label: '앱 설치 현황',   desc: '선생님 · 관리부 · 조교 · 학생 · 학부모 정식 앱 설치 · 알림 켜짐 확인 (평촌관 · 산본관)', keywords: ['앱', '앱설치', '앱 설치', '설치', '알림', '푸시', '알람', '앱스토어', '플레이스토어', '설치현황', '미설치'] },
     ] },
-    { id: 'reports', label: '수업 보고', icon: '📊', items: [
+    { id: 'reports', label: '수업 보고', icon: '', items: [
       { id: 'weekly',     bundle: '보고서', tab: '주간성취도', label: '주간성취도', desc: '선생님이 제출한 중등부 주간성취도', keywords: ['성취도', '주간', '주간성취도', '테스트', '점수', '성적'] },
       { id: 'progress',   bundle: '수업 기록', tab: '반별진도', label: '반별진도',   desc: '반별 수업 진도', keywords: ['진도', '반별진도', '진도표', '수업진도'] },
       { id: 'monthly',    bundle: '보고서', tab: '월말보고서', label: '월말보고서', desc: '선생님별 월말보고서 PDF', keywords: ['월말', '월말보고서', '보고서', '리포트', '학부모보고서', '월간'] },
@@ -24,23 +24,23 @@
       { id: 'satclinic',  bundle: '수업 기록', tab: '토요클리닉', label: '토요클리닉', desc: '토요 추가클리닉 보고', keywords: ['토요', '토요클리닉', '클리닉', '주말', '보충'] },
       { id: 'examscore',  bundle: '수업 기록', tab: '시험 점수', label: '시험 점수',   desc: '선생님이 입력한 기말고사 점수 · 평촌관/산본관 · 선생님별 · 미입력 확인', keywords: ['시험', '시험점수', '시험 점수', '점수', '성적', '기말고사', '기말', '내신', '미입력'] },
     ] },
-    { id: 'video', label: '영상', icon: '🎬', items: [
+    { id: 'video', label: '영상', icon: '', items: [
       { id: 'videos',      bundle: '영상', tab: '강의 목록', label: '강의 목록',      desc: '영상 등록 · 태그 · 비메오 동기화 · 업로드', keywords: ['강의', '강의목록', '영상', '동영상', '폴더', '비메오', 'vimeo', '인강', '업로드'] },
       { id: 'weeklyclear', bundle: '영상', tab: '주간 클리어', label: '주간 클리어',    desc: '중1·중2·중3 주간 영상 + PDF 올리기 (선생님 페이지에서 PDF 내려받기)', keywords: ['주간', '주간클리어', '주간 클리어', 'weekly', 'weekly clear', '위클리', '중등', 'pdf', '자료', '업로드'] },
       { id: 'apexvideo',   bundle: '영상', tab: '에이펙스 영상', label: '에이펙스 영상',  desc: '에이펙스관 전용 영상', keywords: ['영상', '에이펙스', 'apex', '동영상'] },
       { id: 'exammaterials', bundle: '영상', tab: '기말고사 자료', label: '기말고사 자료', desc: '평촌 학원 연합 /exam 자료실 (비메오 영상 · PDF)', keywords: ['기말고사', '기말', '시험대비', '연합', 'exam', '자료실', '중간고사', '학원연합', '인어스', '에이펙스', '레몬'] },
     ] },
-    { id: 'library', label: '자료실', icon: '📚', items: [
+    { id: 'library', label: '자료실', icon: '', items: [
       { id: 'pastexams',   bundle: '교재 · 기출', tab: '기출문제', label: '기출문제', desc: '시험명 › 학년 › 지역 PDF (선생님 열람)', keywords: ['기출', '기출문제', '시험지', '내신', '중간고사', '기말고사', '학교시험', 'pdf', '군포', '안양', '의왕', '과천', '선생님 자료'] },
       { id: 'textbooks',   bundle: '교재 · 기출', tab: '시중교재', label: '시중교재', desc: '학교급 › 학년 › 교재 PDF (선생님·조교 열람)', keywords: ['시중교재', '교재', '문제집', '교재pdf', '쎈', '개념원리', '블랙라벨', 'pdf', '선생님 자료'] },
       { id: 'varreq',      bundle: '교재 · 기출', tab: '변형문제 요청', label: '변형문제 요청', desc: '선생님 변형문제 요청 검수 · 진행 상태 (지정 원장 계정만)', emails: ['dncksfly@naver.com'], keywords: ['변형', '변형문제', '변형 요청', '변형문제 요청', 'HCS', '문제 요청', '숫자 변경', '조건 변경'] },
       { id: 'tamaterials', bundle: '교재 · 기출', tab: '조교 자료', label: '조교 자료', desc: '숙제 업로드 · 조교 작업물 (답지는 시중교재)', keywords: ['조교', '조교자료', '자료', 'ta', '첨부', '숙제', '답지'] },
     ] },
-    { id: 'consult', label: '상담', icon: '📥', items: [
+    { id: 'consult', label: '상담', icon: '', items: [
       { id: 'consult',     label: '상담 신청',     desc: '홈페이지 · QR 상담 접수와 기록', keywords: ['상담', '상담신청', '문의', '입학', '신규상담', '접수', '상담지', '태블릿', '방문상담', 'qr', 'QR', '큐알', '상담 기록', '설문', '학부모 설문', '학생 설문', '학습 성향', '라운지', '상담 링크'] },
       { id: 'consultdeck', label: '상담자료 관리', desc: '학부모 상담 프레젠테이션(중등·고등) · 설명회 자료 · 학교별 분석자료', keywords: ['상담자료', '상담 자료', '프레젠테이션', '학부모 상담', '중등 상담', '고등 상담', '설명회', '설명회 자료', '학교별 분석', '학교 분석', '분석자료', '기타 상담자료'] },
     ] },
-    { id: 'office', label: '관리부', icon: '🗂', items: [
+    { id: 'office', label: '관리부', icon: '', items: [
       { id: 'attendance',  label: '학생 출결',    desc: '미등원·지각 알림 · 출석 코드 · 출결 입력', keywords: ['미등원', '지각 알림', '미등원 알림', '출결', '출석', '결석', '지각', '조퇴', '출석부', '출석코드', '얼굴', '얼굴인식', '얼굴 등록', '키오스크', '아이패드', '입구'] },
       { id: 'homeworklog', bundle: '학부모 알림', tab: '숙제 입력', label: '숙제 입력',    desc: '날짜별 반 숙제 기록 → 학부모 페이지', keywords: ['숙제', '과제', '숙제입력', '숙제취합', '숙제조사', '과제조사', '학부모'] },
       { id: 'pushclose',   bundle: '학부모 알림', tab: '알림 마감', label: '알림 마감',    desc: '숙제 입력 · HCS 시험지 출제 알림을 반별로 확인하고 마감 때 학생 · 학부모에게 한 번에 (평촌관 · 산본관)', keywords: ['알림 마감', '알림마감', '마감', '푸시', '알림', '숙제 알림', '시험지 알림', 'HCS', '반별'] },
@@ -50,13 +50,13 @@
       { id: 'covers',      label: '교재 표지 · 안내문', desc: '교재 앞·뒤표지 글자 수정 · 저장 · PDF/PNG 내려받기', keywords: ['표지', '교재표지', '안내문', '앞표지', '뒤표지', '수컬', '커버', 'cover', '교재 디자인', '인쇄'] },
       { id: 'records',     bundle: '업무일지', tab: '기록 조회', label: '기록 조회',    desc: '지난 마감 · 일지 · 출결 기록', keywords: ['기록', '조회', '기록조회', '히스토리', '이력', '지난기록'] },
     ] },
-    { id: 'notice', label: '공지 · 일정', icon: '📢', items: [
+    { id: 'notice', label: '공지 · 일정', icon: '', items: [
       { id: 'notice',    bundle: '공지', tab: '공지사항', label: '공지사항',      desc: '학부모 앱 공지 발송', keywords: ['공지', '공지사항', '안내', '알림', '학부모', '앱'] },
       { id: 'schedule',  bundle: '일정', tab: '학원 일정', label: '학원 일정',     desc: '휴무 · 시험기간 · 선생님 할 일', keywords: ['일정', '달력', '캘린더', '스케줄', '회의', '휴무', '휴강', '설명회', '시험기간', '할일', '할 일', '선생님 일정', '공휴일'] },
       { id: 'meetingdocs', bundle: '일정', tab: '회의 자료', label: '회의 자료',   desc: 'PDF 업로드 → 선생님 포털 미리보기', keywords: ['회의', '회의자료', '회의 자료', '회의록', '전체회의', '교무회의', '선생님 회의', 'pdf', '자료'] },
       { id: 'homepopup', bundle: '공지', tab: '홈페이지 팝업', label: '홈페이지 팝업', desc: '홈페이지 첫 화면 팝업', keywords: ['팝업', '홈페이지', '메인', '배너', 'popup', '공지팝업', '이벤트'] },
     ] },
-    { id: 'settings', label: '설정', icon: '⚙️', items: [
+    { id: 'settings', label: '설정', icon: '', items: [
       { id: 'teachers',  label: '선생님 관리', desc: '선생님 · 조교 계정', keywords: ['선생님', '강사', '조교', '교사', '선생님계정', '강사계정', 'teacher'] },
       { id: 'adminmgmt', label: '관리자 계정', desc: '관리자 계정 · 역할 · 비밀번호', keywords: ['관리자', '관리자계정', '비밀번호', '비번', '암호', '계정', '권한', '설정', '역할', 'admin'] },
     ] },
@@ -145,7 +145,7 @@
       wrap.hidden = !isVisible(g.id);
       const head = document.createElement('button');
       head.type = 'button'; head.className = 'ad-group-btn';
-      head.innerHTML = '<span class="ic">' + g.icon + '</span><span class="lb">' + esc(g.label) + '</span>' +
+      head.innerHTML = (g.icon ? '<span class="ic">' + g.icon + '</span>' : '') + '<span class="lb">' + esc(g.label) + '</span>' +
         (wrap.classList.contains('single') ? badgeHtml(ents[0] ? ents[0].ids.reduce((a, i) => a + (badges[i] || 0), 0) : 0) : '<span class="ct">' + ents.length + '</span><span class="ar">▶</span>');
       head.addEventListener('click', () => {
         if (wrap.classList.contains('single')) { if (ents[0]) openMenu(ents[0].id); return; }
@@ -184,7 +184,7 @@
       const home = groupElById.home;
       if (home && home.nextSibling) groupsEl.insertBefore(box, home.nextSibling); else groupsEl.appendChild(box);
     }
-    box.innerHTML = '<div class="ad-recent-head"><span class="ic">🕘</span><span class="lb">최근 사용</span></div>';
+    box.innerHTML = '<div class="ad-recent-head"><span class="lb">최근 사용</span></div>';
     list.forEach((id) => {
       const m = itemById[id];
       const b = document.createElement('button');

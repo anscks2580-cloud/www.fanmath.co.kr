@@ -117,7 +117,7 @@ window.srGenerate = async function (silent = false) {
       try { await setDoc(doc(db, 'studentReports', id), srSanitize(data)); made++; if (keepComment) kept++; }
       catch (e) { failed.push(`${s.name || id}: ${e.message}`); }
     }
-    srMsg(`${failed.length ? '⚠️' : '✅'} ${month} 보고서 ${made}명 생성 (대상 ${targets.length}명 · 검수 의견 유지 ${kept}명 · 발송 완료라 건너뜀 ${skipped}명)${failed.length ? ` · 저장 실패 ${failed.length}명 — ${failed.slice(0, 3).join(' / ')}` : ''}`, failed.length ? 'error' : 'success');
+    srMsg(`${failed.length ? '※' : ''} ${month} 보고서 ${made}명 생성 (대상 ${targets.length}명 · 검수 의견 유지 ${kept}명 · 발송 완료라 건너뜀 ${skipped}명)${failed.length ? ` · 저장 실패 ${failed.length}명 — ${failed.slice(0, 3).join(' / ')}` : ''}`, failed.length ? 'error' : 'success');
     srLoad();
     return { made, failed, targets: targets.length };
   } catch (e) {
@@ -143,7 +143,7 @@ function srRenderReview(all) {
   });
   const color = { '평촌관': 'var(--purple, #5B3FA6)', '산본관': '#C99A00', '공통': 'var(--muted)', '미지정': 'var(--muted)' };
   const cur = document.getElementById('srTeacher').value;
-  box.innerHTML = `<div style="font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">✅ 선생님별 검수 현황 <span style="letter-spacing:0;">— 선생님 이름을 누르면 그 선생님 학생만 아래에 보여요</span></div>` +
+  box.innerHTML = `<div style="font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">선생님별 검수 현황 <span style="letter-spacing:0;">— 선생님 이름을 누르면 그 선생님 학생만 아래에 보여요</span></div>` +
     ['평촌관', '산본관', '공통', '미지정'].filter((b) => agg[b]).map((b) => {
       const rows = Object.keys(agg[b]).sort((x, y) => x.localeCompare(y, 'ko')).map((n) => {
         const t = agg[b][n]; const done = t.draft === 0;
@@ -212,7 +212,7 @@ window.srPublish = async function () {
     await updateDoc(doc(db, 'studentReports', r.id), { status: 'sent', sentAt: new Date().toISOString() });
     n++;
   }
-  srMsg(`✅ ${n}명 보고서를 학부모에게 공개했습니다.`, 'success');
+  srMsg(`${n}명 보고서를 학부모에게 공개했습니다.`, 'success');
   srLoad();
 };
 window.srUnpublish = async function (id) {
@@ -248,7 +248,7 @@ window.srExport = async function () {
   srMsg(needs.length ? `내보냈습니다. 유형 분류가 필요한 시험지 ${needs.length}장 — 이 파일과 해당 PDF를 Claude에게 주세요.` : '내보냈습니다. 모든 시험지에 유형이 있어 분류 작업은 필요 없습니다.', 'success');
 };
 
-// ── 📦 그 달 시험지 PDF 전부 ZIP (관리자는 Storage 읽기 가능) ──
+// ── 그 달 시험지 PDF 전부 ZIP (관리자는 Storage 읽기 가능) ──
 window.srDownloadPdfZip = async function () {
   const month = document.getElementById('srMonth').value; if (!month) return;
   if (typeof JSZip === 'undefined') { srMsg('ZIP 모듈이 없습니다. 새로고침 후 다시 시도해 주세요.', 'error'); return; }
@@ -281,7 +281,7 @@ window.srDownloadPdfZip = async function () {
     const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = `일일테스트_${month}.zip`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    srMsg(`✅ 시험지 ${n}장을 ZIP으로 받았습니다.${fail.length ? ' 실패 ' + fail.length + '장: ' + fail.join(' / ') : ''} 파일명의 날짜_반_ID 가 JSON의 tests[].id 와 맞습니다.`, fail.length ? 'error' : 'success');
+    srMsg(`시험지 ${n}장을 ZIP으로 받았습니다.${fail.length ? ' 실패 ' + fail.length + '장: ' + fail.join(' / ') : ''} 파일명의 날짜_반_ID 가 JSON의 tests[].id 와 맞습니다.`, fail.length ? 'error' : 'success');
   } catch (e) { srMsg('ZIP 오류: ' + e.message, 'error'); }
 };
 
@@ -318,7 +318,7 @@ window.srImport = async function (file) {
         n2++;
       } catch (e) { miss.push(r.studentName || r.id); }
     }
-    srMsg(`${g.failed.length || !g.made ? '⚠️' : '✅'} 완료 — 시험지 유형 ${nt}장${ntMiss.length ? `(없는 시험지 ${ntMiss.length}장 건너뜀)` : ''} · 보고서 ${g.made}/${g.targets}명 생성${g.failed.length ? ` (저장 실패 ${g.failed.length}명: ${g.failed.slice(0, 3).join(' / ')})` : ''} · 선생님 의견 ${n2}명 반영${keptRv.length ? ` · 검수 완료라 의견 유지 ${keptRv.length}명` : ''}${miss.length ? ` (보고서가 없어 건너뜀: ${miss.join(', ')})` : ''}`, g.failed.length || !g.made ? 'error' : 'success');
+    srMsg(`${g.failed.length || !g.made ? '※' : ''} 완료 — 시험지 유형 ${nt}장${ntMiss.length ? `(없는 시험지 ${ntMiss.length}장 건너뜀)` : ''} · 보고서 ${g.made}/${g.targets}명 생성${g.failed.length ? ` (저장 실패 ${g.failed.length}명: ${g.failed.slice(0, 3).join(' / ')})` : ''} · 선생님 의견 ${n2}명 반영${keptRv.length ? ` · 검수 완료라 의견 유지 ${keptRv.length}명` : ''}${miss.length ? ` (보고서가 없어 건너뜀: ${miss.join(', ')})` : ''}`, g.failed.length || !g.made ? 'error' : 'success');
     srLoad();
   } catch (e) {
     srMsg('가져오기 오류: ' + e.message, 'error');
@@ -339,7 +339,7 @@ window.srDeleteMonth = async function () {
   if (!confirm('정말 삭제합니다. 되돌릴 수 없습니다.')) return;
   let n = 0;
   for (const r of srRows) { try { await deleteDoc(doc(db, 'studentReports', r.id)); n++; } catch (e) {} }
-  srMsg(`✅ ${n}건 삭제했습니다.`, 'success'); srLoad();
+  srMsg(`${n}건 삭제했습니다.`, 'success'); srLoad();
 };
 
 // ── 원본 정리: 시험지 PDF(Storage) + 시험지 기록 + 오답 기록 삭제. 보고서(studentReports)는 남김 ──
@@ -359,7 +359,7 @@ async function srPurgeMonthRaw(month) {
 window.srPurgeMonth = async function () {
   const month = document.getElementById('srMonth').value; if (!month) return;
   if (!confirm(`${month} 시험지 PDF·시험지 기록·오답 기록을 모두 삭제할까요?\n보고서는 남습니다. 삭제 후에는 이 달 보고서를 다시 만들 수 없습니다.`)) return;
-  try { const r = await srPurgeMonthRaw(month); srMsg(`✅ 정리 완료 — PDF ${r.pdf}장 · 시험지 ${r.tests}건 · 오답 ${r.results}건 삭제`, 'success'); }
+  try { const r = await srPurgeMonthRaw(month); srMsg(`정리 완료 — PDF ${r.pdf}장 · 시험지 ${r.tests}건 · 오답 ${r.results}건 삭제`, 'success'); }
   catch (e) { srMsg('정리 오류: ' + e.message, 'error'); }
 };
 
@@ -381,7 +381,7 @@ async function srAutoCleanup() {
       const r = await srPurgeMonthRaw(month);
       console.log(`[학습보고서] ${month} 원본 자동 정리: PDF ${r.pdf} · 시험지 ${r.tests} · 오답 ${r.results}`);
       const el = document.getElementById('srMsg');
-      if (el) showMsg('srMsg', `🧹 ${month} 보고서 공개 ${SR_PURGE_DAYS}일 경과 — 시험지 PDF ${r.pdf}장·기록 ${r.tests + r.results}건을 자동 정리했습니다.`, 'success');
+      if (el) showMsg('srMsg', `${month} 보고서 공개 ${SR_PURGE_DAYS}일 경과 — 시험지 PDF ${r.pdf}장·기록 ${r.tests + r.results}건을 자동 정리했습니다.`, 'success');
     }
   } catch (e) { console.warn('자동 정리 건너뜀:', e.message); }
 }
@@ -391,7 +391,7 @@ onAuthStateChanged(auth, (u) => { if (u && SR_AUTO_PURGE) setTimeout(() => { if 
 
 
 /* ═══════════════════════════════════════════════════════════
-   📄 학부모 발송용 보고서 PDF
+   학부모 발송용 보고서 PDF
    - report.html?id=…&pdf=1 을 숨은 창에서 그린 뒤 그림으로 떠서 A4 PDF로 저장
    - 카드가 페이지 중간에서 잘리지 않게 카드 단위로 페이지를 나눔
    - 여러 명은 ZIP(평촌관/산본관 폴더 구분)
@@ -491,7 +491,7 @@ window.srReportPdfOne = async function (id) {
     await srPdfLibs();
     const branch = await srBranchOfReport(r);
     srSaveBlob(await srRenderReportPdf(r, branch), srPdfFileName(r, branch));
-    srMsg(`✅ ${r.studentName} 보고서 PDF를 받았습니다.`, 'success');
+    srMsg(`${r.studentName} 보고서 PDF를 받았습니다.`, 'success');
   } catch (e) { srMsg('PDF 오류: ' + e.message, 'error'); }
 };
 
@@ -517,6 +517,6 @@ window.srReportPdfZip = async function () {
     if (!cnt.평촌관 && !cnt.산본관) { srMsg('만든 PDF가 없습니다. ' + fail.join(' / '), 'error'); return; }
     srMsg('ZIP으로 묶는 중...', 'success');
     srSaveBlob(await zip.generateAsync({ type: 'blob' }), `학습보고서_${month}_PDF.zip`);
-    srMsg(`✅ 보고서 PDF ${cnt.평촌관 + cnt.산본관}명 (평촌관 ${cnt.평촌관} · 산본관 ${cnt.산본관})을 받았습니다.${fail.length ? ' 실패 ' + fail.length + '명: ' + fail.join(' / ') : ''}`, fail.length ? 'error' : 'success');
+    srMsg(`보고서 PDF ${cnt.평촌관 + cnt.산본관}명 (평촌관 ${cnt.평촌관} · 산본관 ${cnt.산본관})을 받았습니다.${fail.length ? ' 실패 ' + fail.length + '명: ' + fail.join(' / ') : ''}`, fail.length ? 'error' : 'success');
   } catch (e) { srMsg('PDF 오류: ' + e.message, 'error'); }
 };

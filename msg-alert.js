@@ -144,7 +144,7 @@ function render() {
 
   st.box.innerHTML = `<div class="ma-wrap">
     <div class="ma-head">
-      <h3>🚨 미등원 · 지각 알림 <span style="font-size:12px;font-weight:500;color:var(--muted);">${esc(d.today.slice(5).replace('-', '월 '))}일(${esc(d.dow)}) 오늘 수업 학생</span></h3>
+      <h3>미등원 · 지각 알림 <span style="font-size:12px;font-weight:500;color:var(--muted);">${esc(d.today.slice(5).replace('-', '월 '))}일(${esc(d.dow)}) 오늘 수업 학생</span></h3>
       ${brs.length > 1 || d.role === 'admin' ? ['평촌관', '산본관'].filter((b) => d.role === 'admin' || brs.includes(b)).map((b) => `<button type="button" class="ma-tab${st.branch === b ? ' on' : ''}" style="color:${BR_COLOR[b]};${st.branch === b ? 'border-color:' + BR_COLOR[b] + ';' : ''}" onclick="maSetBranch('${b}')">${b}</button>`).join('') : `<b style="color:${BR_COLOR[st.branch] || '#5B3FA6'};">${esc(st.branch)}</b>`}
       <select class="ma-sel" onchange="maSetCls(this.value)"><option value="">반 전체</option>${classes.map((c) => `<option value="${esc(c)}" ${st.cls === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <button type="button" class="ma-btn" onclick="maReload()">↻ 새로고침</button>

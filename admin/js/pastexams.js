@@ -4,12 +4,12 @@
    (admin.html에서 분리 — 원본 11086~11361줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════
-// 📚 기출문제 — Storage 경로 (지역 구분 없음)
+// 기출문제 — Storage 경로 (지역 구분 없음)
 //   고2      : pastExams/시험명/고2/과목/파일.pdf   (과목: 미적분1 · 확률과 통계 · 기하)
 //   그 외 학년: pastExams/시험명/학년/파일.pdf
 // 선생님 포털(teacher.html "기출문제" 탭)에서 열람. 업로드·삭제는 관리자만 (storage.rules)
 // ※ 예전 구조(…/학년/지역/파일.pdf)로 올라간 파일도 그대로 읽힘 — 지역 폴더는 무시
-// 📝 변형문제: pastExamVariants/ 아래에 원본과 똑같은 경로·이름으로 저장 (원본 1개당 변형 1개)
+// 변형문제: pastExamVariants/ 아래에 원본과 똑같은 경로·이름으로 저장 (원본 1개당 변형 1개)
 //    → 선생님 포털에서 원본 줄 [미리보기] 옆 [변형문제] 버튼. 원본을 옮기거나 지우면 변형도 같이 옮겨지고 지워짐
 // ══════════════════════════════════════════
 const PXA_GRADES   = ['중1','중2','중3','고1','고2','고3'];
@@ -178,7 +178,7 @@ function pxaRenderPreview(bad = []) {
           <select style="${PXA_SEL_STYLE}" data-exam="${pxaEsc(exam)}" onchange="pxaQueueSetAll(this)"><option value="">한꺼번에 지정…</option>${PXA_SUBJECTS.map(sb => `<option>${sb}</option>`).join('')}</select>
         </div>
         ${un.map(([x, i]) => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12.5px;">
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">📄 ${pxaEsc(x.name)}</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">${pxaEsc(x.name)}</span>
           <select style="${PXA_SEL_STYLE}" data-i="${i}" onchange="pxaQueueSet(this)">${PXA_SUBJECTS.concat([PXA_UNSORTED]).map(sb => `<option${sb === x.subject ? ' selected' : ''}>${sb}</option>`).join('')}</select>
         </div>`).join('')}
       </div>` : '';
@@ -216,7 +216,7 @@ window.pxaCancelFolder = () => {
   pxaMsg('pxa-folder-msg', '');
 };
 
-// ── 🔔 선생님 알림: 기출문제·변형문제를 올리면 settings/pastExamNotice에 기록
+// ── 선생님 알림: 기출문제·변형문제를 올리면 settings/pastExamNotice에 기록
 //    → teacher.html이 실시간으로 보고 "새 기출문제가 올라왔어요" 팝업을 띄움 (최근 30건 보관)
 async function pxaNotify(kind, paths) {
   try {
@@ -375,7 +375,7 @@ window.pxaLoadList = async () => {
             <select style="${PXA_SEL_STYLE}font-weight:500;" data-exam="${pxaEsc(exam)}" data-key="${pxaEsc(g + '|' + s)}" onchange="pxaMoveGroup(this)"><option value="">이 묶음 전체 분류 변경…</option>${pxaClassOptions(g, s).replace(/ selected/g, '')}</select></div>
           ${list.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })).map(f => `
             <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;">
-              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">📄 ${pxaEsc(f.name)}</span>
+              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">${pxaEsc(f.name)}</span>
               <select style="${PXA_SEL_STYLE}" title="분류 변경" data-exam="${pxaEsc(exam)}" data-path="${pxaEsc(f.path)}" onchange="pxaMoveOne(this)">${pxaClassOptions(f.grade, f.subject)}</select>
               <button class="btn btn-secondary btn-sm" data-path="${pxaEsc(f.path)}" onclick="pxaOpenFile(this.dataset.path)">열기</button>
               ${pxaVars.has(f.path)
@@ -513,7 +513,7 @@ window.pxaDeleteExam = async (exam) => {
 
 
 // ══════════════════════════════════════════
-// 📝 변형문제 — 원본 1개당 1개 (pastExamVariants/ + 원본과 같은 경로)
+// 변형문제 — 원본 1개당 1개 (pastExamVariants/ + 원본과 같은 경로)
 // ══════════════════════════════════════════
 function pxaVarCheckFile(f) {
   if (!/\.pdf$/i.test(f.name)) { alert('PDF 파일만 올릴 수 있습니다: ' + f.name); return false; }
@@ -615,7 +615,7 @@ window.pxvRematch = (fresh) => {
   box.innerHTML = `<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;min-width:560px;margin-bottom:12px;">
     <tr><th style="${td}text-align:left;color:var(--muted);">변형문제 파일</th><th style="${td}text-align:left;color:var(--muted);">짝지을 원본 기출문제</th></tr>
     ${pxvQueue.map((q, i) => `<tr>
-      <td style="${td}color:var(--off-white);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${pxaEsc(q.file.name)}">📝 ${pxaEsc(q.file.name)}</td>
+      <td style="${td}color:var(--off-white);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${pxaEsc(q.file.name)}">${pxaEsc(q.file.name)}</td>
       <td style="${td}"><select style="${PXA_SEL_STYLE}max-width:100%;width:100%;" data-i="${i}" onchange="pxvSet(this)">${opts(q.target)}</select>
         <div style="font-size:11.5px;margin-top:3px;color:${q.target ? 'var(--muted)' : '#D97B1A'};">${q.target ? '자동 매칭: ' : ''}${pxaEsc(q.how)}${q.target && pxaVars.has(q.target) ? ' · 기존 변형문제를 교체합니다' : ''}</div></td>
     </tr>`).join('')}</table></div>

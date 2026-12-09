@@ -331,11 +331,11 @@
 
   // 납입 형태 — 큰 버튼으로 (색으로 바로 구분)
   const METHOD_UI = [
-    { v: '카드', ic: '💳', sub: '학원 카드기', cls: 'card' },
-    { v: '현금', ic: '💵', sub: '현금 · 현금영수증', cls: 'cash' },
-    { v: '계좌이체', ic: '🏦', sub: '무통장 · 이체', cls: 'bank' },
-    { v: '온라인결제', ic: '📱', sub: '결제 링크로 받음', cls: 'online' },
-    { v: '결제선생', ic: '🧾', sub: '결제선생', cls: 'etc' },
+    { v: '카드', ic: '', sub: '학원 카드기', cls: 'card' },
+    { v: '현금', ic: '', sub: '현금 · 현금영수증', cls: 'cash' },
+    { v: '계좌이체', ic: '', sub: '무통장 · 이체', cls: 'bank' },
+    { v: '온라인결제', ic: '', sub: '결제 링크로 받음', cls: 'online' },
+    { v: '결제선생', ic: '', sub: '결제선생', cls: 'etc' },
     { v: '기타', ic: '⋯', sub: '그 밖의 방법', cls: 'etc' },
   ];
   function methodBadge(m) { const x = METHOD_UI.find((y) => y.v === m); return '<span class="bl-mb ' + (x ? x.cls : 'etc') + '">' + (x ? x.ic + ' ' : '') + esc(m || '') + '</span>'; }
@@ -513,7 +513,7 @@
       '<tr><td>금액</td><td>' + won(monAmt) + '</td><td>' + won(monPaid) + '</td><td class="big">' + (monAmt ? (monPaid / monAmt * 100).toFixed(1) : '0.0') + '%</td></tr></table></div>' +
       '<div class="bl-kpi"><h4>학생 인원<button type="button" onclick="adminOpenMenu(\'billstudent\')">학생 수납 ›</button></h4><table><tr><th></th><th>재원</th><th>휴원</th><th>이번달 신규</th><th>이번달 퇴원</th></tr>' +
       '<tr><td>인원</td><td class="big">' + cnt('재원') + '</td><td>' + cnt('휴원') + '</td><td>' + joined + '</td><td>' + left + '</td></tr></table>' +
-      (noPayDay ? '<div class="bl-note" style="margin-top:8px;color:var(--bl-amber);">⚠ 납입일이 없는 재원생 ' + noPayDay + '명 — 자동 발생이 안 돼요</div>' : '') + '</div>' +
+      (noPayDay ? '<div class="bl-note" style="margin-top:8px;color:var(--bl-amber);">※ 납입일이 없는 재원생 ' + noPayDay + '명 — 자동 발생이 안 돼요</div>' : '') + '</div>' +
       '<div class="bl-kpi"><h4>현금영수증</h4><table><tr><th></th><th>이번 달 미발행</th></tr><tr><td>건수</td><td class="' + (cashWait ? 'red ' : '') + 'big">' + cashWait + '</td></tr></table></div>' +
       '<div class="bl-kpi"><h4>수강료 자동 발생<button type="button" onclick="BL.runAuto()">지금 실행</button></h4><div class="bl-note">' +
       (auto && auto.error ? '<span style="color:var(--bl-red)">실패: ' + esc(auto.error) + '</span>' : auto ? '이번 접속에서 ' + (S.autoMade || 0) + '건 새로 발생' : '아직 실행 전') +
@@ -545,8 +545,8 @@
     let h = '';
     if (o.receiptUrl) h += ' <a class="bl-mini" href="' + esc(o.receiptUrl) + '" target="_blank" rel="noopener">영수증</a>';
     if (o.test) h += ' <small class="bl-tag gray">테스트</small>';
-    if (p.onlineCanceled && !p.canceled) h += '<br><b style="color:var(--bl-red)">⚠ 토스에서 ' + esc(p.onlineCanceled.status) + ' (' + won(p.onlineCanceled.amount) + '원) — 확인 후 납입 취소</b>';
-    if (p.overpaid) h += '<br><b style="color:var(--bl-red)">⚠ 초과 납입 ' + won(p.overpaid) + '원</b>';
+    if (p.onlineCanceled && !p.canceled) h += '<br><b style="color:var(--bl-red)">※ 토스에서 ' + esc(p.onlineCanceled.status) + ' (' + won(p.onlineCanceled.amount) + '원) — 확인 후 납입 취소</b>';
+    if (p.overpaid) h += '<br><b style="color:var(--bl-red)">※ 초과 납입 ' + won(p.overpaid) + '원</b>';
     return h;
   }
   // 납입 기록의 납입기한 (연결된 청구에서 · 여러 건이면 가장 빠른 것)
@@ -691,7 +691,7 @@
           '<td class="r">' + won(c.amount) + '</td><td class="r">' + won(c.paid) + '</td><td class="r"><b>' + won(c.status === '취소' ? 0 : remain(c)) + '</b></td><td>' + stBadge(c, t) + '</td>' +
           '<td class="wrap">' + esc([c.unpaidReason, c.note].filter(Boolean).join(' · ')) + '</td>' +
           '<td>' + (c.status === '취소' ? '' : '<button class="bl-mini" onclick="BL.editCharge(\'' + c.id + '\')">변경</button> <button class="bl-mini" onclick="BL.reasonCharge(\'' + c.id + '\')">사유</button> ' + ((c.paid || 0) > 0 ? '' : '<button class="bl-mini red" onclick="BL.cancelChargeUI(\'' + c.id + '\')">취소</button>')) + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<div class="bl-empty">' + (u.chargeView === 'open' ? '남은 청구가 없어요 👍' : '청구 기록이 없어요') + '</div>');
+        '</tbody></table></div>' : '<div class="bl-empty">' + (u.chargeView === 'open' ? '남은 청구가 없어요 ' : '청구 기록이 없어요') + '</div>');
     else if (tab === 'pays') body = payTable(pays, false);
     else if (tab === 'enroll') body =
       '<div class="bl-head" style="margin-bottom:8px;"><span class="bl-note">수강료 − 할인 = 매달 청구액. 자동이 켜져 있으면 납입일 기준으로 매달 청구가 생겨요.</span>' +
@@ -716,9 +716,9 @@
       '<div class="bl-kpis"><div class="k red"><span>남은 금액</span><b>' + won(openSum) + '원</b><small>' + openC.length + '건' + (overN ? ' · 기한 지남 ' + overN + '건' : '') + '</small></div>' +
       '<div class="k"><span>총 납입</span><b>' + won(totPaid) + '원</b><small>' + pays.filter((p) => !p.canceled && p.kind !== '환불').length + '번</small></div></div>' +
       '<div class="bl-acts">' +
-      '<button class="bl-act pay" onclick="BL.paySelected()"><i>💰</i><b>납입 처리</b><small>카드 · 현금 · 계좌이체</small></button>' +
-      '<button class="bl-act" onclick="BL.payLink()"><i>💳</i><b>결제 링크 보내기</b><small>학부모 휴대폰 결제</small></button>' +
-      '<button class="bl-act" onclick="BL.addChargeCur()"><i>➕</i><b>청구 추가</b><small>단기 · 특강 · 과외 · 교재</small></button>' +
+      '<button class="bl-act pay" onclick="BL.paySelected()"><b>납입 처리</b><small>카드 · 현금 · 계좌이체</small></button>' +
+      '<button class="bl-act" onclick="BL.payLink()"><b>결제 링크 보내기</b><small>학부모 휴대폰 결제</small></button>' +
+      '<button class="bl-act" onclick="BL.addChargeCur()"><b>청구 추가</b><small>단기 · 특강 · 과외 · 교재</small></button>' +
       '<button class="bl-act" onclick="BL.refund()"><i>↩️</i><b>환불 기록</b><small>환불 · 이월</small></button>' +
       '</div></div>' +
       // 아래: 탭 — 누른 것 하나만 보임
@@ -1245,7 +1245,7 @@
           '<td class="r"><b>' + won(p.amount) + '</b></td><td>' + esc(p.method) + '</td><td class="wrap">' + esc((p.allocations || []).map((a) => a.title).join(', ')) + '</td><td>' + esc(s.parentPhone || '') + '</td>' +
           '<td>' + cashCell(p) + '</td><td>' + esc(c.approvalNo || '') + '</td>' +
           '<td>' + (c.need && !c.issued ? '<button class="bl-mini" onclick="BL.cashToggleNeed(\'' + p.id + '\',false)">대상 아님</button>' : '') + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<div class="bl-empty">' + (u.view === 'wait' ? '미발행 현금영수증이 없어요 👍' : '없어요') + '</div>') + '</div>';
+        '</tbody></table></div>' : '<div class="bl-empty">' + (u.view === 'wait' ? '미발행 현금영수증이 없어요 ' : '없어요') + '</div>') + '</div>';
     $('blRf').onchange = (e) => { u.from = e.target.value; renderReceipt(); };
     $('blRt').onchange = (e) => { u.to = e.target.value; renderReceipt(); };
     $('blRb').onchange = (e) => { u.branch = e.target.value; renderReceipt(); };

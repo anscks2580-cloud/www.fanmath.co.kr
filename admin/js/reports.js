@@ -109,7 +109,7 @@ window.downloadWeeklyExcel = async () => {
     const { wb, count } = buildWeeklyWorkbook(docs);
     const tName = teacherUid ? safeFileName(teachersCache.find(t=>t.id===teacherUid)?.name||'') + '_' : '';
     XLSX.writeFile(wb, `주간성취도_${fromVal}_${toVal}_${tName}${new Date().toLocaleDateString('ko-KR').replace(/\. /g,'-').replace('.','')}.xlsx`);
-    showMsg('excelWeeklyMsg', `✅ ${count}명 데이터 다운로드 완료!`, 'success');
+    showMsg('excelWeeklyMsg', `${count}명 데이터 다운로드 완료!`, 'success');
   } catch(e) {
     showMsg('excelWeeklyMsg', '오류: ' + e.message, 'error');
   }
@@ -127,7 +127,7 @@ window.downloadWeeklyTeacherExcel = async (teacherUid, teacherName) => {
     if (!docs.length) { showMsg('excelWeeklyMsg', `${teacherName} 선생님의 제출 내역이 없습니다.`, 'error'); return; }
     const { wb, count } = buildWeeklyWorkbook(docs);
     XLSX.writeFile(wb, `주간성취도_${safeFileName(teacherName)}_${fromVal}_${toVal}.xlsx`);
-    showMsg('excelWeeklyMsg', `✅ ${teacherName} 선생님 ${count}명 데이터 다운로드 완료!`, 'success');
+    showMsg('excelWeeklyMsg', `${teacherName} 선생님 ${count}명 데이터 다운로드 완료!`, 'success');
   } catch(e) {
     showMsg('excelWeeklyMsg', '오류: ' + e.message, 'error');
   }
@@ -173,11 +173,11 @@ window.downloadWeeklyByTeacherZip = async () => {
     a.download = `주간성취도_선생님별_${fromVal}_${toVal}.zip`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    showMsg('excelWeeklyMsg', `✅ 선생님 ${Object.keys(byTeacher).length}명 파일로 나눠 다운로드 완료!`, 'success');
+    showMsg('excelWeeklyMsg', `선생님 ${Object.keys(byTeacher).length}명 파일로 나눠 다운로드 완료!`, 'success');
   } catch(e) {
     showMsg('excelWeeklyMsg', '오류: ' + e.message, 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📦 선생님별 파일로 받기 (ZIP)'; }
+    if (btn) { btn.disabled = false; btn.textContent = '선생님별 파일로 받기 (ZIP)'; }
   }
 };
 
@@ -251,7 +251,7 @@ window.downloadProgressExcel = async () => {
     const tName = teacherUid ? (teachersCache.find(t => t.id === teacherUid)?.name || '') + '_' : '';
     XLSX.writeFile(wb, `반별진도_${fromVal}_${toVal}_${tName}${new Date().toLocaleDateString('ko-KR').replace(/\. /g,'-').replace('.','')}.xlsx`);
 
-    showMsg('progressExcelMsg', `✅ ${rows.length}건 데이터 다운로드 완료!`, 'success');
+    showMsg('progressExcelMsg', `${rows.length}건 데이터 다운로드 완료!`, 'success');
   } catch(e) {
     showMsg('progressExcelMsg', '오류: ' + e.message, 'error');
   }
@@ -281,7 +281,7 @@ window.downloadAllZip = async () => {
   a.click();
   URL.revokeObjectURL(a.href);
 
-  btn.disabled = false; btn.textContent = '📦 전체 ZIP 다운로드';
+  btn.disabled = false; btn.textContent = '전체 ZIP 다운로드';
 };
 
 // ══════════════════════════════════════
@@ -373,7 +373,7 @@ window.loadWeeklyPreview = async () => {
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
             <div style="font-weight:700;color:var(--purple, #5B3FA6);font-size:14px;">
-              👤 ${tname} 선생님 <span style="color:var(--muted);font-weight:400;font-size:12px;">(${list.length}건)</span>
+              ${tname} 선생님 <span style="color:var(--muted);font-weight:400;font-size:12px;">(${list.length}건)</span>
             </div>
             <button data-uid="${attr(g.uid)}" data-name="${attr(tname)}" onclick="downloadWeeklyTeacherExcel(this.dataset.uid, this.dataset.name)"
               style="font-size:12px;color:var(--purple, #5B3FA6);background:none;padding:6px 14px;border:1px solid var(--border-soft);border-radius:6px;white-space:nowrap;cursor:pointer;font-family:inherit;">
@@ -392,7 +392,7 @@ window.loadWeeklyPreview = async () => {
                   <div style="font-size:12px;color:var(--muted);">
                     과제 ${rl.homework||'-'} &nbsp;·&nbsp; 수업태도 ${rl.attitude||'-'} &nbsp;·&nbsp; 클리닉 ${rl.clinic||'-'}
                   </div>
-                  ${data.memo ? `<div style="font-size:12px;">📌 ${data.memo}</div>` : ''}
+                  ${data.memo ? `<div style="font-size:12px;">${data.memo}</div>` : ''}
                 </div>`;
             }).join('')}
           </div>
@@ -541,8 +541,8 @@ function renderMonthlyResult() {
       return `
         <div class="monthly-report-row">
           <div class="monthly-report-info">
-            <div class="month-label">📅 ${d.month || '-'}</div>
-            <div class="file-label">📄 ${d.fileName||''} ${size ? `· ${size}` : ''} ${d.memo ? `· ${d.memo}` : ''}</div>
+            <div class="month-label">${d.month || '-'}</div>
+            <div class="file-label">${d.fileName||''} ${size ? `· ${size}` : ''} ${d.memo ? `· ${d.memo}` : ''}</div>
           </div>
           <button onclick="downloadPDF('${safeURL}','${safeTeacherName}','${safeMonth}','${safeFileName}')"
             style="flex-shrink:0;font-size:12px;color:var(--purple, #5B3FA6);background:none;padding:6px 14px;border:1px solid rgba(245,197,24,0.4);border-radius:6px;white-space:nowrap;cursor:pointer;font-family:inherit;">
@@ -557,12 +557,12 @@ function renderMonthlyResult() {
       <div class="card monthly-teacher-section">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
           <div>
-            <span style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);">👤 ${teacherName} T</span>
+            <span style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);">${teacherName} T</span>
             <span style="font-size:12px;color:var(--muted);margin-left:10px;">${count}개 보고서</span>
           </div>
           <button onclick="downloadTeacherZip('${teacherUidKey}','${safeTeacherName}', this)"
             style="font-size:12px;color:var(--purple, #5B3FA6);background:none;padding:6px 14px;border:1px solid var(--border-soft);border-radius:6px;cursor:pointer;font-family:inherit;white-space:nowrap;">
-            📦 ${teacherName} T 것만 받기 (ZIP)
+            ${teacherName} T 것만 받기 (ZIP)
           </button>
         </div>
         <div class="monthly-teacher-body">${rows}</div>
@@ -650,7 +650,7 @@ window.downloadMonthlyZip = async () => {
   document.body.removeChild(a);
   URL.revokeObjectURL(a.href);
 
-  btn.disabled = false; btn.textContent = '📦 전체 받기 (선생님별 폴더 ZIP)';
+  btn.disabled = false; btn.textContent = '전체 받기 (선생님별 폴더 ZIP)';
   if (failCount) alert(`${failCount}개 파일 다운로드 실패. 나머지는 정상적으로 저장되었습니다.`);
 };
 

@@ -4,7 +4,7 @@
    (admin.html에서 분리 — 원본 5892~6121줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════
-// 📎 조교 자료: 숙제 업로드 · 조교 작업물 링크 (답지는 시중교재로 통일)
+// 조교 자료: 숙제 업로드 · 조교 작업물 링크 (답지는 시중교재로 통일)
 // ══════════════════════════════════════════
 let taMaterialsInited = false;
 window.initTaMaterialsTab = async () => {
@@ -188,7 +188,7 @@ window.loadReports = async () => {
             <div style="font-size:12px;color:var(--muted);">
               과제 ${rl.homework||'-'} &nbsp;·&nbsp; 수업태도 ${rl.attitude||'-'} &nbsp;·&nbsp; 클리닉 ${rl.clinic||'-'}
             </div>
-            ${data.memo ? `<div style="font-size:12px;">📌 ${data.memo}</div>` : ''}
+            ${data.memo ? `<div style="font-size:12px;">${data.memo}</div>` : ''}
           </div>`;
       });
     } else {
@@ -205,7 +205,7 @@ window.loadReports = async () => {
           <div class="student-item" style="flex-wrap:wrap;gap:10px;">
             <div style="flex:1;min-width:180px;">
               <div style="font-weight:600;margin-bottom:4px;">${data.teacherName||''} T · ${data.month} 보고서</div>
-              <div style="font-size:12px;color:var(--muted);">📄 ${data.fileName||''} ${size}</div>
+              <div style="font-size:12px;color:var(--muted);">${data.fileName||''} ${size}</div>
               ${data.memo ? `<div style="font-size:12px;color:var(--muted);">${data.memo}</div>` : ''}
             </div>
             <button onclick="downloadPDF('${safeURL}','${safeName}','${safeMonth}','${safeFileName}')"

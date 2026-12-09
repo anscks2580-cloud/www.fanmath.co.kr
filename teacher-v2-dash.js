@@ -69,12 +69,12 @@
       }).join('') + '</div>';
 
       box.innerHTML = `
-        <h3 style="display:flex;align-items:center;gap:8px">📊 내 반 한눈에</h3>
+        <h3 style="display:flex;align-items:center;gap:8px">내 반 한눈에</h3>
         <div class="v2d-kpis">
-          <div class="v2d-tile"><div class="ic">👥</div><div class="n" data-count="${st.length}">${st.length}</div><div class="lb">담당 학생</div><div class="sub">${esc(split)}</div></div>
-          <div class="v2d-tile"><div class="ic">🏫</div><div class="n" data-count="${mid.length}">${mid.length}<small> / ${st.length - mid.length}</small></div><div class="lb">중등 / 고등</div><div class="sub">주간성취도 대상 ${mid.length}명</div></div>
-          ${mid.length ? `<div class="v2d-tile${wkDone < mid.length ? ' warn' : ''}" data-tnav="weekly"><div class="ic">📊</div><div class="n">${wkDone}<small> / ${mid.length}</small></div><div class="lb">지난주 주간성취도</div><div class="sub">${wkDone >= mid.length ? '전원 제출' : `${mid.length - wkDone}명 남음 · 금요일까지`}</div></div>` : ''}
-          <div class="v2d-tile${pgDone === false ? ' warn' : ''}" data-tnav="progress"><div class="ic">📍</div><div class="n" style="font-size:22px">${pgDone == null ? '-' : pgDone ? '제출' : '미제출'}</div><div class="lb">지난주 반별 진도</div><div class="sub">금요일까지</div></div>
+          <div class="v2d-tile"><div class="n" data-count="${st.length}">${st.length}</div><div class="lb">담당 학생</div><div class="sub">${esc(split)}</div></div>
+          <div class="v2d-tile"><div class="n" data-count="${mid.length}">${mid.length}<small> / ${st.length - mid.length}</small></div><div class="lb">중등 / 고등</div><div class="sub">주간성취도 대상 ${mid.length}명</div></div>
+          ${mid.length ? `<div class="v2d-tile${wkDone < mid.length ? ' warn' : ''}" data-tnav="weekly"><div class="n">${wkDone}<small> / ${mid.length}</small></div><div class="lb">지난주 주간성취도</div><div class="sub">${wkDone >= mid.length ? '전원 제출' : `${mid.length - wkDone}명 남음 · 금요일까지`}</div></div>` : ''}
+          <div class="v2d-tile${pgDone === false ? ' warn' : ''}" data-tnav="progress"><div class="n" style="font-size:22px">${pgDone == null ? '-' : pgDone ? '제출' : '미제출'}</div><div class="lb">지난주 반별 진도</div><div class="sub">금요일까지</div></div>
         </div>
         <div class="v2d-row">
           <div class="v2d-panel"><div class="hd">학년별 담당 학생</div>${bars}

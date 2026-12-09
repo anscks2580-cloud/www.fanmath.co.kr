@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   📲 앱 설치 · 알림 현황 (관리자 페이지 · 원장 페이지 공용) — 2026.12.05
+   앱 설치 · 알림 현황 (관리자 페이지 · 원장 페이지 공용) — 2026.12.05
    - 선생님 · 관리부(원장 포함) · 조교 · 학생 · 학부모 모두 한 화면에서
      정식 앱(앱스토어·플레이스토어)을 깔았는지, 알림을 켰는지 확인
    - 기록 위치
@@ -150,13 +150,13 @@
   function matchQ(p) { const q = B.q.trim(); return !q || String(p.name).includes(q) || String(p.sub).includes(q); }
 
   function insChip(i) {
-    if (i.kind === 'native') return `<span class="asb-chip ok">📲 앱 설치${i.plat ? ' · ' + esc(i.plat) : ''}</span>`;
+    if (i.kind === 'native') return `<span class="asb-chip ok">앱 설치${i.plat ? ' · ' + esc(i.plat) : ''}</span>`;
     if (i.kind === 'pwa') return `<span class="asb-chip warn">홈 화면 바로가기${i.plat ? ' · ' + esc(i.plat) : ''}</span>`;
     return '<span class="asb-chip bad">앱 미설치</span>';
   }
   function pushChip(p) {
-    if (p.push === 'on') return '<span class="asb-chip ok">🔔 알림 켜짐</span>';
-    if (p.push === 'off') return '<span class="asb-chip warn">🔕 알림 꺼짐</span>';
+    if (p.push === 'on') return '<span class="asb-chip ok">알림 켜짐</span>';
+    if (p.push === 'off') return '<span class="asb-chip warn">알림 꺼짐</span>';
     return '<span class="asb-chip mute">알림 안 켬</span>';
   }
   const brTag = (b) => `<span class="asb-br ${b === '산본관' ? 'sb' : b === '공통' ? 'cm' : ''}">${esc(b)}</span>`;
@@ -201,13 +201,13 @@
 
     const np = B.data.noParent.filter((s) => !B.branch || normBranch(s.branch) === B.branch);
     const npLine = (B.group === 'all' || B.group === 'parent') && np.length
-      ? `<div class="asb-note">👨‍👩‍👧 학부모 계정이 아직 없는 학생 ${np.length}명: ${np.slice(0, 40).map((s) => esc(s.name)).join(', ')}${np.length > 40 ? ' 외' : ''}</div>` : '';
+      ? `<div class="asb-note">학부모 계정이 아직 없는 학생 ${np.length}명: ${np.slice(0, 40).map((s) => esc(s.name)).join(', ')}${np.length > 40 ? ' 외' : ''}</div>` : '';
 
     box.innerHTML = `<div class="asb">
       <div class="asb-bar">
         ${pill('branch', '', '전체 관')}${pill('branch', '평촌관', '평촌관')}${pill('branch', '산본관', '산본관')}
         <span class="sp"></span>
-        <button type="button" class="asb-btn" onclick="SWCAppBoard.copy()">📋 보이는 명단 복사</button>
+        <button type="button" class="asb-btn" onclick="SWCAppBoard.copy()">보이는 명단 복사</button>
         <button type="button" class="asb-btn" onclick="SWCAppBoard.reload()">↻ 새로고침</button>
       </div>
       <div class="asb-sum">${cards}</div>

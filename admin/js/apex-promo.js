@@ -28,7 +28,7 @@ window.setApexAccessBulk = async function(flag) {
       }
     });
     await Promise.all(batch);
-    showMsg('apexAccessMsg', `✅ 기출해설 영상 ${count}개 ${label} 완료`, 'success');
+    showMsg('apexAccessMsg', `기출해설 영상 ${count}개 ${label} 완료`, 'success');
   } catch(e) {
     showMsg('apexAccessMsg', '오류: ' + e.message, 'error');
   }
@@ -51,7 +51,7 @@ window.addApexVideo = async function() {
       title, vimeoId, category: cat, description: desc,
       createdAt: new Date().toISOString(), order: Date.now()
     });
-    showMsg('apexVideoAddMsg', `✅ "${title}" 등록 완료`, 'success');
+    showMsg('apexVideoAddMsg', `"${title}" 등록 완료`, 'success');
     document.getElementById('apexv-title').value = '';
     document.getElementById('apexv-vimeo').value = '';
     document.getElementById('apexv-cat').value   = '';
@@ -113,18 +113,18 @@ window.syncPromoFolder = async () => {
   previewEl.style.display = 'none';
   promoSyncCandidates = [];
 
-  if (!folderName) { statusEl.textContent = '⚠️ 폴더명을 입력해주세요.'; return; }
+  if (!folderName) { statusEl.textContent = '※ 폴더명을 입력해주세요.'; return; }
 
-  statusEl.textContent = '⏳ Vimeo 폴더 목록 불러오는 중...';
+  statusEl.textContent = 'Vimeo 폴더 목록 불러오는 중...';
   try {
     const allFolders = await fetchVimeoFolders();
     const matched = allFolders.find(f => f.name === folderName);
     if (!matched) {
-      statusEl.textContent = `⚠️ "${folderName}" 폴더를 Vimeo에서 찾을 수 없습니다. 폴더명을 다시 확인해주세요.`;
+      statusEl.textContent = `※ "${folderName}" 폴더를 Vimeo에서 찾을 수 없습니다. 폴더명을 다시 확인해주세요.`;
       return;
     }
 
-    statusEl.textContent = `⏳ "${folderName}" 폴더 영상 확인 중...`;
+    statusEl.textContent = `"${folderName}" 폴더 영상 확인 중...`;
     const videos = await fetchFolderVideos(matched.uri);
     if (!promoVideosCache.length) await loadPromoVideos();
     const existingIds = new Set(promoVideosCache.map(v => v.vimeoId));
@@ -136,7 +136,7 @@ window.syncPromoFolder = async () => {
     }
 
     if (!promoSyncCandidates.length) {
-      statusEl.textContent = `✅ 새로 추가할 영상이 없습니다. ("${folderName}" 폴더 확인 완료)`;
+      statusEl.textContent = `새로 추가할 영상이 없습니다. ("${folderName}" 폴더 확인 완료)`;
       return;
     }
 
@@ -178,7 +178,7 @@ window.promoSyncSaveAll = async () => {
     } catch(e) { /* 개별 실패는 건너뛰고 계속 */ }
   }
   document.getElementById('promoSyncPreview').style.display = 'none';
-  document.getElementById('promoSyncStatus').textContent = `✅ ${saved}개 영상을 재생목록에 추가했습니다.`;
+  document.getElementById('promoSyncStatus').textContent = `${saved}개 영상을 재생목록에 추가했습니다.`;
   promoSyncCandidates = [];
   await loadPromoVideos();
 };

@@ -4,7 +4,7 @@
    (admin.html에서 분리 — 원본 11362~11619줄. 모든 파일은 같은 전역 범위를 공유합니다)
    ═══════════════════════════════════════════════════════════ */
 // ══════════════════════════════════════════
-// 📘 시중교재 — Storage 경로: textbooks/학교급/(학년/)교재/(하위폴더/)파일.pdf
+// 시중교재 — Storage 경로: textbooks/학교급/(학년/)교재/(하위폴더/)파일.pdf
 //   예) textbooks/중등/중1/쎈/파일.pdf · textbooks/고등/쎈/22개정/파일.pdf
 // 선택한 폴더 구조를 그대로 보존해서 올림. 선생님 포털(teacher.html "시중교재" 탭)에서
 // 학교급 → 학년 → 교재 순으로 보여줌. 업로드·삭제는 관리자만 (storage.rules)
@@ -81,7 +81,7 @@ function tbaRenderPreview(bad = []) {
     return `<details style="margin-bottom:6px;"><summary style="cursor:pointer;font-size:13.5px;color:var(--off-white);">
         <b>${pxaEsc(g)}</b> <span style="color:var(--muted);">· 교재 ${books.length}종 · 파일 ${items.length}개 · ${tbaFmtSize(items.reduce((s, x) => s + x.size, 0))}</span></summary>
       <div style="margin:6px 0 4px 14px;font-size:12.5px;color:var(--muted);line-height:1.8;">${books.map(b =>
-        `📘 ${pxaEsc(b)} <span style="opacity:.7;">(${items.filter(x => x.book === b).length})</span>`).join('<br>')}</div></details>`;
+        `${pxaEsc(b)} <span style="opacity:.7;">(${items.filter(x => x.book === b).length})</span>`).join('<br>')}</div></details>`;
   }).join('');
   box.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--off-white);margin-bottom:10px;">
       총 <span style="color:var(--purple, #5B3FA6);">${tbaQueue.length}개</span> · ${tbaFmtSize(total)}</div>
@@ -227,12 +227,12 @@ window.tbaLoadList = async () => {
         const fs = groups[g][k], f0 = fs[0];
         return `<details style="border:1px solid var(--border-soft);border-radius:10px;padding:10px 14px;margin-bottom:8px;background:rgba(30,24,56,0.02);">
           <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;list-style:none;">
-            <span style="color:var(--off-white);font-size:13.5px;font-weight:600;">📘 ${pxaEsc(f0.book)} <span style="color:var(--muted);font-weight:500;font-size:12px;">${fs.length}개 파일</span></span>
+            <span style="color:var(--off-white);font-size:13.5px;font-weight:600;">${pxaEsc(f0.book)} <span style="color:var(--muted);font-weight:500;font-size:12px;">${fs.length}개 파일</span></span>
             <button class="btn btn-danger btn-sm" data-key="${pxaEsc(k)}" onclick="event.preventDefault();tbaDeleteBook(this.dataset.key)">교재 삭제</button>
           </summary>
           <div style="margin-top:8px;">${fs.map(f => `
             <div style="display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:13px;">
-              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">📄 ${f.sub ? pxaEsc(f.sub) + ' / ' : ''}${pxaEsc(f.name)}</span>
+              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--off-white);">${f.sub ? pxaEsc(f.sub) + ' / ' : ''}${pxaEsc(f.name)}</span>
               <button class="btn btn-secondary btn-sm" data-path="${pxaEsc(f.path)}" onclick="pxaOpenFile(this.dataset.path)">미리보기</button>
               <button class="btn btn-danger btn-sm" data-path="${pxaEsc(f.path)}" onclick="tbaDeleteFile(this.dataset.path)">삭제</button>
             </div>`).join('')}</div>

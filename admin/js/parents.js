@@ -153,7 +153,7 @@ window.paLinkOne = async function (uid) {
   const phone = document.getElementById(`pa-phone-${uid}`).value;
   try {
     const r = await linkParentAccount(s, phone);
-    showMsg('paMsg', r === 'created' ? `✅ ${s.name} 학부모 계정 생성 (아이디: ${s.name} / 비밀번호: 학부모 번호)` : r === 'updated' ? `✅ ${s.name} 학부모 번호·비밀번호 변경` : `${s.name}: 변경 없음`, 'success');
+    showMsg('paMsg', r === 'created' ? `${s.name} 학부모 계정 생성 (아이디: ${s.name} / 비밀번호: 학부모 번호)` : r === 'updated' ? `${s.name} 학부모 번호·비밀번호 변경` : `${s.name}: 변경 없음`, 'success');
     await loadStudents(); renderParentsTab();
   } catch (e) { showMsg('paMsg', `${s.name}: ${e.message}`, 'error'); }
 };

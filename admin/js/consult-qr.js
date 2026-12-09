@@ -95,10 +95,10 @@ window.openConsultQr = async function() {
           const item = document.createElement('div');
           item.className = 'cq-live-item';
           item.dataset.cq = ch.doc.id;
-          item.innerHTML = `<span>✅ <b>${escapeConsultHtml(d.studentName || '')}</b> · ${escapeConsultHtml(d.schoolGrade || '')} · ${escapeConsultHtml(d.level || '')}부 <span style="color:var(--muted);font-size:11.5px;">${t}</span> <span class="cq-flow" style="color:var(--purple, #5B3FA6);font-size:11.5px;">${escapeConsultHtml(flowTxt(d))}</span></span>
+          item.innerHTML = `<span><b>${escapeConsultHtml(d.studentName || '')}</b> · ${escapeConsultHtml(d.schoolGrade || '')} · ${escapeConsultHtml(d.level || '')}부 <span style="color:var(--muted);font-size:11.5px;">${t}</span> <span class="cq-flow" style="color:var(--purple, #5B3FA6);font-size:11.5px;">${escapeConsultHtml(flowTxt(d))}</span></span>
             <span style="display:flex;gap:6px;"><button class="btn btn-secondary btn-sm" onclick="closeConsultQr();openConsultRecord('${ch.doc.id}')">상담 기록</button></span>`;
           live.prepend(item);
-          if (!initial) showToast(`📱 ${d.studentName || ''} 상담지가 접수되었습니다`);
+          if (!initial) showToast(`${d.studentName || ''} 상담지가 접수되었습니다`);
         });
       },
       (err) => { console.error('QR 실시간 접수 감지 실패', err); }
@@ -227,9 +227,9 @@ window.printConsultSheet = function(docId) {
           <div class="ps-logo">송우찬 수학학원<small>선생님의 열정은 학생들을 춤추게 한다</small></div>
         </div>
         <div class="ps-meta">
-          <div class="ps-meta-row"><span class="ps-meta-icon">🍀</span><b>상담 날짜</b> ${dateStr}</div>
-          <div class="ps-meta-row"><span class="ps-meta-icon">🌈</span><b>상담 장소</b> ${consultCheckbox(d.branch === '평촌관')}평촌관 ${consultCheckbox(d.branch === '산본관')}산본관</div>
-          <div class="ps-meta-row"><span class="ps-meta-icon">☀️</span><b>과정 구분</b> &nbsp;${escapeConsultHtml(level)}부</div>
+          <div class="ps-meta-row"><b>상담 날짜</b> ${dateStr}</div>
+          <div class="ps-meta-row"><b>상담 장소</b> ${consultCheckbox(d.branch === '평촌관')}평촌관 ${consultCheckbox(d.branch === '산본관')}산본관</div>
+          <div class="ps-meta-row"><b>과정 구분</b> &nbsp;${escapeConsultHtml(level)}부</div>
         </div>
       </div>
       <div class="ps-row">

@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   📄 기말고사 원본 업로드 알림 (지정된 원장 계정에게만)
+   기말고사 원본 업로드 알림 (지정된 원장 계정에게만)
    - 선생님이 선생님 페이지 「기말고사 원본」에 시험지를 올리면 (subMaterials, kind: 'examOriginal')
      아래 EO_NOTIFY_EMAILS 계정으로 로그인한 관리자 화면에만 실시간 팝업
    - 이미 확인한 알림은 이 컴퓨터에서 다시 안 뜸. 오른쪽 아래 버튼으로 전체 목록을 언제든 다시 볼 수 있음
@@ -35,10 +35,10 @@
     if (document.getElementById('eoAdmModal')) return;
     const wrap = document.createElement('div');
     wrap.innerHTML = `
-      <button id="eoAdmFab" type="button" style="display:none;position:fixed;right:18px;bottom:18px;z-index:9000;padding:10px 16px;border-radius:999px;border:1px solid rgba(91,63,166,0.4);background:#fff;color:#5B3FA6;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 24px rgba(30,24,56,0.18);">📄 기말고사 원본 <span id="eoAdmFabN">0</span></button>
+      <button id="eoAdmFab" type="button" style="display:none;position:fixed;right:18px;bottom:18px;z-index:9000;padding:10px 16px;border-radius:999px;border:1px solid rgba(91,63,166,0.4);background:#fff;color:#5B3FA6;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 24px rgba(30,24,56,0.18);">기말고사 원본 <span id="eoAdmFabN">0</span></button>
       <div id="eoAdmModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10000;align-items:center;justify-content:center;padding:16px;">
         <div style="width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:#fff;border:1px solid rgba(124,58,237,0.35);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(30,24,56,0.2);">
-          <div style="font-size:30px;line-height:1;margin-bottom:8px;">📄</div>
+          
           <div id="eoAdmTitle" style="font-size:19px;font-weight:700;margin-bottom:4px;color:#1E1838;"></div>
           <div id="eoAdmSub" style="font-size:13px;color:#888;margin-bottom:14px;"></div>
           <div id="eoAdmBody"></div>

@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   📅 주간 클리어 (Weekly Clear) — 관리자 전용 업로드
+   주간 클리어 (Weekly Clear) — 관리자 전용 업로드
    - 영상: 비메오 「주간 클리어(Weekly Clear)」 › 중1·중2·중3 폴더로 바로 업로드
            (서버 함수 adminVideo — 강의 목록 등록 + 영상 코드 자동 배정, 카테고리 주간클리어_중N)
    - PDF : 영상마다 여러 개 붙일 수 있음
@@ -10,7 +10,7 @@
            학생은 홈페이지 주간 클리어에서 영상만 (PDF는 선생님·관리자만)
    - 삭제: 목록의 「삭제」 버튼 → 서버 함수 weeklyClearDelete
            (비메오 영상 + 강의 목록(파이어베이스) + 붙은 PDF + 학생 시청 기록을 한 번에 지움. 되돌릴 수 없음)
-   - 🔖 인덱스: 영상마다 문제 번호별 시작 위치 videos/{영상ID}.chapters = [{ t:초, label:'1번' }]
+   - 인덱스: 영상마다 문제 번호별 시작 위치 videos/{영상ID}.chapters = [{ t:초, label:'1번' }]
            (학생 홈페이지·선생님 페이지 영상 아래에 번호 버튼으로 표시 — video-chapters.js)
    (vimeo-upload.js 의 auApi · auTus 를 같이 씀)
    ═══════════════════════════════════════════════════════════ */
@@ -78,13 +78,13 @@ function wcaRenderList() {
           ${v.code ? `<span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12px;color:var(--purple, #5B3FA6);font-weight:600;">${wcaEsc(v.code)}</span>` : '<span style="font-size:11px;color:var(--muted);">코드 미배정</span>'}
           <span style="font-size:11px;color:var(--muted);">${wcaEsc(v.date || '')}</span>
           ${wcaChStateHtml(v)}
-          <button class="btn btn-secondary btn-sm" style="margin:0;${Array.isArray(v.chapters) && v.chapters.length ? 'border-color:var(--purple, #5B3FA6);color:var(--purple, #5B3FA6);font-weight:600;' : ''}" onclick="wcaOpenChapters('${v.id}')" title="문제 번호별 해설 위치(구간 인덱스)">🔖 인덱스${Array.isArray(v.chapters) && v.chapters.length ? ' ' + v.chapters.length : ''}</button>
+          <button class="btn btn-secondary btn-sm" style="margin:0;${Array.isArray(v.chapters) && v.chapters.length ? 'border-color:var(--purple, #5B3FA6);color:var(--purple, #5B3FA6);font-weight:600;' : ''}" onclick="wcaOpenChapters('${v.id}')" title="문제 번호별 해설 위치(구간 인덱스)">인덱스${Array.isArray(v.chapters) && v.chapters.length ? ' ' + v.chapters.length : ''}</button>
           <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0;">+ PDF 추가<input type="file" accept=".pdf,application/pdf" multiple style="display:none;" onchange="wcaAddPdf('${v.id}',this)"></label>
           <button class="btn btn-danger btn-sm" style="margin:0;" onclick="wcaDelVideo('${v.id}')" title="비메오 영상 · 강의 목록 · PDF를 모두 삭제">삭제</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
           ${pdfs.length ? pdfs.map((p, pi) => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(245,197,24,0.12);border:1px solid rgba(245,197,24,0.4);">
-              📄 <a href="#" onclick="wcaOpenPdf('${v.id}',${pi});return false;" style="color:var(--off-white);text-decoration:none;">${wcaEsc(p.name)}</a>
+              <a href="#" onclick="wcaOpenPdf('${v.id}',${pi});return false;" style="color:var(--off-white);text-decoration:none;">${wcaEsc(p.name)}</a>
               <span style="color:var(--muted);">${wcaSize(p.size)}</span>
               <a href="#" title="삭제" onclick="wcaDelPdf('${v.id}',${pi});return false;" style="color:#D64545;text-decoration:none;">✕</a></span>`).join('')
             : '<span style="font-size:12px;color:var(--muted);">PDF 없음</span>'}
@@ -155,7 +155,7 @@ window.wcaUpload = async () => {
     vimeoId = null;
     const n = pfs.length ? await wcaUploadPdfs(v, grade, pfs) : 0;
     wca.videos.push(v);
-    wcaMsg(`✅ ${grade} 「${wcaEsc(title)}」 올렸어요${v.code ? ' · 코드 ' + wcaEsc(v.code) : ''}${n ? ' · PDF ' + n + '개' : ''} (비메오 변환에 몇 분 걸릴 수 있어요)`);
+    wcaMsg(`${grade} 「${wcaEsc(title)}」 올렸어요${v.code ? ' · 코드 ' + wcaEsc(v.code) : ''}${n ? ' · PDF ' + n + '개' : ''} (비메오 변환에 몇 분 걸릴 수 있어요)`);
     document.getElementById('wca-title').value = '';
     document.getElementById('wca-video').value = '';
     document.getElementById('wca-pdf').value = '';
@@ -180,7 +180,7 @@ window.wcaAddPdf = async (id, input) => {
   if (!v || !files.length || wca.busy) return;
   const grade = String(v.tag || '').replace('주간클리어_', '');
   wca.busy = true;
-  try { const n = await wcaUploadPdfs(v, grade, files); wcaMsg(`✅ 「${wcaEsc(v.title)}」에 PDF ${n}개 추가했어요`); wcaRenderList(); }
+  try { const n = await wcaUploadPdfs(v, grade, files); wcaMsg(`「${wcaEsc(v.title)}」에 PDF ${n}개 추가했어요`); wcaRenderList(); }
   catch (e) { wcaMsg('PDF 올리기 실패: ' + wcaEsc(e.message), 'error'); }
   finally { wca.busy = false; }
 };
@@ -222,7 +222,7 @@ window.wcaDelVideo = async (id) => {
     try { if (typeof videosCache !== 'undefined') { const k = videosCache.findIndex((x) => x.id === id); if (k >= 0) videosCache.splice(k, 1); } } catch (e) {}
     wcaRenderList();
     const vm = r.vimeo === 'deleted' ? '비메오 영상 삭제' : r.vimeo === 'gone' ? '비메오에는 이미 없던 영상' : '비메오 영상 없음';
-    wcaMsg(`🗑 ${wcaEsc(grade)} 「${wcaEsc(v.title || '-')}」 삭제했어요 · ${vm} · 강의 목록 삭제${n ? ' · PDF ' + n + '개 삭제' : ''}`
+    wcaMsg(`${wcaEsc(grade)} 「${wcaEsc(v.title || '-')}」 삭제했어요 · ${vm} · 강의 목록 삭제${n ? ' · PDF ' + n + '개 삭제' : ''}`
       + (left ? ` <span style="color:#D64545;">(PDF ${left}개는 지우지 못했어요 — 알려주세요)</span>` : ''), left ? 'error' : 'success');
   } catch (e) {
     const notDeployed = ['functions/not-found', 'functions/internal', 'functions/unavailable'].includes(e.code);
@@ -233,7 +233,7 @@ window.wcaDelVideo = async (id) => {
 
 
 /* ═══════════════════════════════════════════════════════════
-   🔖 구간 인덱스 편집 (문제 번호별 해설 위치)
+   구간 인덱스 편집 (문제 번호별 해설 위치)
    - 영상을 틀어 놓고 해설이 시작될 때 「지금 위치에 찍기」를 누르면 한 줄씩 들어감
    - 직접 입력도 가능:  한 줄에 하나  "3:25 2번"
    ═══════════════════════════════════════════════════════════ */
@@ -263,7 +263,7 @@ window.wcaOpenChapters = (id) => {
   ov.innerHTML = `
   <div style="background:#fff;color:#1E1838;border-radius:14px;width:100%;max-width:1080px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;">
     <div style="display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid rgba(30,24,56,0.08);">
-      <b style="flex:1;font-size:15px;">🔖 구간 인덱스 · ${wcaEsc(v.title || '')}</b>
+      <b style="flex:1;font-size:15px;">구간 인덱스 · ${wcaEsc(v.title || '')}</b>
       ${v.code ? `<span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12px;color:#5B3FA6;font-weight:600;">${wcaEsc(v.code)}</span>` : ''}
       <button class="btn btn-secondary btn-sm" onclick="wcaCloseChapters()">닫기</button>
     </div>
@@ -283,14 +283,14 @@ window.wcaOpenChapters = (id) => {
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <input type="text" id="wca-ch-num" value="${wcaChNextNum(text)}" title="숫자만 쓰면 '3번', 2-1 처럼 쓰면 그대로" style="width:72px;padding:8px;border-radius:8px;border:1px solid rgba(30,24,56,0.15);font-size:15px;text-align:center;">
-          <button class="btn btn-primary" id="wca-ch-mark" onclick="wcaChMark()" style="flex:1;">📍 지금 위치에 찍기</button>
+          <button class="btn btn-primary" id="wca-ch-mark" onclick="wcaChMark()" style="flex:1;">지금 위치에 찍기</button>
         </div>
         <div style="display:flex;gap:6px;">
           <button class="btn btn-secondary btn-sm" onclick="wcaChNudge(-2)" title="영상 2초 뒤로">⏪ 2초</button>
           <button class="btn btn-secondary btn-sm" onclick="wcaChNudge(2)" title="영상 2초 앞으로">2초 ⏩</button>
           <button class="btn btn-secondary btn-sm" onclick="wcaChUndo()" style="margin-left:auto;">마지막 줄 지우기</button>
         </div>
-        <button class="btn btn-secondary btn-sm" id="wca-ch-auto" onclick="wcaChAuto('${v.id}')" title="비메오 자동 자막에서 선생님이 말한 '1번, 2번' 위치를 찾아요">🤖 자막에서 번호 자동으로 찾기</button>
+        <button class="btn btn-secondary btn-sm" id="wca-ch-auto" onclick="wcaChAuto('${v.id}')" title="비메오 자동 자막에서 선생님이 말한 '1번, 2번' 위치를 찾아요">자막에서 번호 자동으로 찾기</button>
         <div id="wca-ch-autonote" style="font-size:12px;color:#8A84A3;line-height:1.6;">${v.chaptersSource === 'auto' ? '지금 인덱스는 자막에서 자동으로 만든 거예요. 틀린 곳만 고쳐서 저장하세요.' : ''}</div>
         <textarea id="wca-ch-text" rows="14" spellcheck="false" placeholder="0:00 1번&#10;3:25 2번&#10;7:10 3번" style="width:100%;flex:1;min-height:220px;padding:10px 12px;border-radius:8px;border:1px solid rgba(30,24,56,0.15);font-family:'SF Mono',Menlo,Consolas,monospace;font-size:13px;line-height:1.7;resize:vertical;box-sizing:border-box;">${wcaEsc(text)}</textarea>
         <div id="wca-ch-count" style="font-size:12px;color:#8A84A3;"></div>
@@ -376,7 +376,7 @@ window.wcaChSave = async (id) => {
     try { const c = (typeof videosCache !== 'undefined') && videosCache.find((x) => x.id === id); if (c) c.chapters = chapters; } catch (e) {}
     wcaCloseChapters();
     wcaRenderList();
-    wcaMsg(chapters.length ? `✅ 「${wcaEsc(v.title)}」 구간 인덱스 ${chapters.length}개 저장했어요` : `「${wcaEsc(v.title)}」 구간 인덱스를 지웠어요`);
+    wcaMsg(chapters.length ? `「${wcaEsc(v.title)}」 구간 인덱스 ${chapters.length}개 저장했어요` : `「${wcaEsc(v.title)}」 구간 인덱스를 지웠어요`);
   } catch (e) {
     alert('저장 실패: ' + e.message);
     btn.disabled = false; btn.textContent = '저장';
@@ -392,14 +392,14 @@ window.wcaCloseChapters = () => {
 // 목록 한 줄에 자동 인덱스 상태
 function wcaChStateHtml(v) {
   const has = Array.isArray(v.chapters) && v.chapters.length;
-  if (has) return v.chaptersSource === 'auto' ? '<span style="font-size:11px;color:#2E9E5B;" title="자막에서 자동으로 만든 인덱스 — 확인 후 필요하면 고치세요">🤖 자동 인덱스</span>' : '';
+  if (has) return v.chaptersSource === 'auto' ? '<span style="font-size:11px;color:#2E9E5B;" title="자막에서 자동으로 만든 인덱스 — 확인 후 필요하면 고치세요">자동 인덱스</span>' : '';
   if (v.chaptersSource === 'manual') return '';
   const st = v.chaptersAutoStatus, tries = v.chaptersAutoTries || 0;
-  if (tries >= 48) return `<span style="font-size:11px;color:#D64545;" title="하루 동안 자동으로 찾지 못했어요 — 「🔖 인덱스」에서 직접 찍어 주세요">자동 인덱스 실패 (${st === 'noNumbers' ? '번호 못 찾음' : '자막 없음'})</span>`;
-  return '<span style="font-size:11px;color:var(--muted);" title="30분마다 비메오 자막을 확인해서 자동으로 붙여요">⏳ 자동 인덱스 대기</span>';
+  if (tries >= 48) return `<span style="font-size:11px;color:#D64545;" title="하루 동안 자동으로 찾지 못했어요 — 「인덱스」에서 직접 찍어 주세요">자동 인덱스 실패 (${st === 'noNumbers' ? '번호 못 찾음' : '자막 없음'})</span>`;
+  return '<span style="font-size:11px;color:var(--muted);" title="30분마다 비메오 자막을 확인해서 자동으로 붙여요">자동 인덱스 대기</span>';
 }
 
-// 🤖 자막에서 번호 자동으로 찾기 → 입력칸에 채움 (저장은 직접)
+// 자막에서 번호 자동으로 찾기 → 입력칸에 채움 (저장은 직접)
 window.wcaChAuto = async (id) => {
   const v = wca.videos.find((x) => x.id === id); if (!v) return;
   const ta = document.getElementById('wca-ch-text');
@@ -420,5 +420,5 @@ window.wcaChAuto = async (id) => {
     }
   } catch (e) {
     note.innerHTML = `<span style="color:#D64545;">자동 찾기 실패: ${wcaEsc(typeof auErr === 'function' ? auErr(e) : e.message)}</span><br>(서버 배포 전이면 영상인덱스_배포.bat 을 먼저 실행해 주세요)`;
-  } finally { btn.disabled = false; btn.textContent = '🤖 자막에서 번호 자동으로 찾기'; }
+  } finally { btn.disabled = false; btn.textContent = '자막에서 번호 자동으로 찾기'; }
 };

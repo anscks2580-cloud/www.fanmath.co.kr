@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   🗒 회의 자료 — 관리자가 PDF 업로드 · 선생님 포털은 미리보기만
+   회의 자료 — 관리자가 PDF 업로드 · 선생님 포털은 미리보기만
    - Firestore: meetingDocs/{id} { title, date(YYYY-MM-DD), memo, path, fileName, size, createdAt, createdBy }
    - Storage  : meetingDocs/{id}.pdf
    - 선생님 열람: teacher.html "회의 자료" 탭 (화면 안 미리보기, 다운로드 버튼 없음)
@@ -115,7 +115,7 @@ window.mtaLoadList = async () => {
     <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
       <div style="flex:1;min-width:200px;">
         <div style="font-size:12px;color:var(--purple, #5B3FA6);font-weight:600;margin-bottom:2px;">${mtaEsc(mtaDateLabel(m.date))}</div>
-        <div style="font-size:14.5px;font-weight:700;color:var(--off-white);">📄 ${mtaEsc(m.title)}</div>
+        <div style="font-size:14.5px;font-weight:700;color:var(--off-white);">${mtaEsc(m.title)}</div>
         ${m.memo ? `<div style="font-size:12.5px;color:var(--muted);margin-top:4px;white-space:pre-wrap;line-height:1.6;">${mtaEsc(m.memo)}</div>` : ''}
         <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">${mtaEsc(m.fileName || '')}${m.size ? ' · ' + mtaSize(m.size) : ''}</div>
       </div>

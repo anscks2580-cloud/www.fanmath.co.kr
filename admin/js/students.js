@@ -30,7 +30,7 @@ async function loadRosterReview() {
     const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     el.style.display = 'block';
     el.innerHTML = `<div class="card" style="border:1px solid rgba(214,69,69,0.35);background:rgba(214,69,69,0.04);">
-      <h3 style="color:#D64545;">⚠ 학생 명단 확인 필요 ${list.length}명</h3>
+      <h3 style="color:#D64545;">※ 학생 명단 확인 필요 ${list.length}명</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">홈페이지와 수납 명단이 다른데 자동으로 맞추지 않은 학생이에요. 실제로 퇴원했으면 아래 학생 목록에서 퇴원 처리, 다니는 학생이면 수납에서 재원으로 바꿔 주세요. (1시간마다 다시 확인 · 마지막 확인 ${esc(String(r.at || '').slice(0, 16).replace('T', ' '))})</div>
       <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.8;">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   } catch (e) { el.style.display = 'none'; }
@@ -149,9 +149,9 @@ async function finishCreateStudent(uid, f, extraNote) {
   let parentNote = '';
   if (f.parentPhone && typeof window.linkParentAccount === 'function') {
     try { await linkParentAccount({ id: uid, name: f.name }, f.parentPhone); parentNote = ' · 학부모 계정 생성'; }
-    catch (e) { parentNote = ' · ⚠️ 학부모 계정 실패: ' + e.message; }
+    catch (e) { parentNote = ' · ※ 학부모 계정 실패: ' + e.message; }
   }
-  createNote(`${f.name} 학생 등록 완료! (${f.branch} · 영상 접근 ${assignedTags.length}개 카테고리)${extraNote || ''}${parentNote}`, parentNote.includes('⚠️') ? 'error' : 'success');
+  createNote(`${f.name} 학생 등록 완료! (${f.branch} · 영상 접근 ${assignedTags.length}개 카테고리)${extraNote || ''}${parentNote}`, parentNote.includes('※') ? 'error' : 'success');
   document.getElementById('n-name').value = '';
   document.getElementById('n-phone').value = '';
   if (document.getElementById('n-parentphone')) document.getElementById('n-parentphone').value = '';
@@ -256,7 +256,7 @@ window.openEditModal = function(uid) {
   document.getElementById('edit-branch').value = s.branch || '평촌관';
   document.getElementById('edit-classgroup').value = s.classGroup || '';
   document.getElementById('edit-parentphone').value = s.parentPhone || '';
-  document.getElementById('edit-parentStatus').textContent = s.parentUid ? `✅ 학부모 계정 연결됨 (아이디 ${s.name} · 비밀번호 ${s.parentPwIssued ? '발급된 비밀번호' : (s.parentPhone || '')})` : '학부모 계정 없음 — 번호를 넣고 저장하면 만들어집니다';
+  document.getElementById('edit-parentStatus').textContent = s.parentUid ? `학부모 계정 연결됨 (아이디 ${s.name} · 비밀번호 ${s.parentPwIssued ? '발급된 비밀번호' : (s.parentPhone || '')})` : '학부모 계정 없음 — 번호를 넣고 저장하면 만들어집니다';
 
   // 선생님 드롭다운 채우기
   const tSel = document.getElementById('edit-teacher');
@@ -313,7 +313,7 @@ window.checkStudentAuth = async function(uid) {
     const s = studentsCache.find(st => st.id === uid) || {};
     if (!d.exists) {
       box.style.color = '#D64545';
-      box.innerHTML = '⚠️ 로그인 계정(Auth)이 없습니다. 아래 <b>로그인 계정 즉시 맞추기</b>를 누르면 새로 만들어집니다.';
+      box.innerHTML = '※ 로그인 계정(Auth)이 없습니다. 아래 <b>로그인 계정 즉시 맞추기</b>를 누르면 새로 만들어집니다.';
       return;
     }
     const authName = decodeLocalPart(d.email);
@@ -321,11 +321,11 @@ window.checkStudentAuth = async function(uid) {
     const disabledTxt = d.disabled ? ' · <b style="color:#D64545;">계정 비활성화됨</b>' : '';
     if (authName === s.name && d.email === s.name + STUDENT_EMAIL_DOMAIN) {
       box.style.color = '#2E9E5B';
-      box.innerHTML = `✅ 로그인 아이디 정상 (<b>${authName}</b>) · 최근 로그인: ${lastLogin}${disabledTxt}<br>
+      box.innerHTML = `로그인 아이디 정상 (<b>${authName}</b>) · 최근 로그인: ${lastLogin}${disabledTxt}<br>
         <span style="color:var(--muted);">※ 비밀번호는 보안상 조회가 안 됩니다. 로그인이 안 되면 비밀번호를 다시 설정해주세요.</span>`;
     } else {
       box.style.color = '#D97B1A';
-      box.innerHTML = `⚠️ 실제 로그인 아이디가 학생 이름과 다릅니다.<br>
+      box.innerHTML = `※ 실제 로그인 아이디가 학생 이름과 다릅니다.<br>
         · 등록된 이름: <b>${s.name || '-'}</b><br>
         · 실제 로그인 아이디: <b>${authName || '-'}</b> <span style="color:var(--muted);">(${d.email || '-'})</span><br>
         → <b>로그인 계정 즉시 맞추기</b>를 누르면 이름 기준으로 수정됩니다.${disabledTxt}`;
@@ -363,8 +363,8 @@ window.syncStudentAuth = async function() {
     await updateDoc(doc(db, 'students', uid), { name, phone });
     document.getElementById('edit-newpw').value = '';
     showMsg('editStudentMsg', res.data?.created
-      ? '✅ 로그인 계정을 새로 만들었습니다.'
-      : '✅ 로그인 계정이 수정되었습니다.', 'success');
+      ? '로그인 계정을 새로 만들었습니다.'
+      : '로그인 계정이 수정되었습니다.', 'success');
     await loadStudents();
     checkStudentAuth(uid);
   } catch (e) {
@@ -420,16 +420,16 @@ window.saveEditStudent = async function() {
     let parentNote = '';
     if (nameChanged && s.parentUid && typeof window.renameParentAccount === 'function') {
       try { const r = await renameParentAccount({ ...s, id: uid }, s.name, name); if (r === 'renamed') parentNote += ' · 학부모 아이디 변경됨'; else if (r === 'recreated') parentNote += ' · 학부모 계정 새 이름으로 재생성(비밀번호는 학부모 번호)'; }
-      catch (e) { parentNote += ' · ⚠️ ' + e.message; }
+      catch (e) { parentNote += ' · ※ ' + e.message; }
     }
     const parentPhone = (document.getElementById('edit-parentphone')?.value || '').replace(/[^0-9]/g, '');
     if (parentPhone && typeof window.linkParentAccount === 'function') {
       try {
         const r = await linkParentAccount({ ...s, id: uid, name }, parentPhone);
         if (r === 'created') parentNote = ' · 학부모 계정 생성됨'; else if (r === 'updated') parentNote = ' · 학부모 번호 변경됨';
-      } catch (e) { parentNote = ' · ⚠️ 학부모 계정: ' + e.message; }
+      } catch (e) { parentNote = ' · ※ 학부모 계정: ' + e.message; }
     }
-    showMsg('editStudentMsg', ((nameChanged || password) ? '✅ 저장 완료! (로그인 정보 포함)' : '✅ 저장 완료!') + parentNote, parentNote.includes('⚠️') ? 'error' : 'success');
+    showMsg('editStudentMsg', ((nameChanged || password) ? '저장 완료! (로그인 정보 포함)' : '저장 완료!') + parentNote, parentNote.includes('※') ? 'error' : 'success');
     await loadStudents();
     setTimeout(() => closeEditModal(), 900);
   } catch(e) {
@@ -460,9 +460,9 @@ window.withdrawStudent = async (uid, name, opt) => {
     try {
       const b = await window.billLeave.leaveByHomepageStudent(uid, leaveDate);
       billMsg = (b.real.students || b.test.students) ? `\n수납: 퇴원으로 변경${b.real.students ? '' : ' (테스트 수납 기록)'}` : '\n수납: 연결된 수납 학생이 없어요';
-    } catch (e) { billMsg = '\n⚠️ 수납 연동 실패: ' + e.message; }
+    } catch (e) { billMsg = '\n※ 수납 연동 실패: ' + e.message; }
   }
-  if (!o.silent) alert(`✅ ${name} 학생 퇴원 처리 완료 (기록 보존)${billMsg}`);
+  if (!o.silent) alert(`${name} 학생 퇴원 처리 완료 (기록 보존)${billMsg}`);
   await loadStudents();
   return true;
 };
@@ -476,9 +476,9 @@ window.restoreStudent = async (uid, name, opt) => {
   let billMsg = '';
   if (window.billLeave) {
     try { const b = await window.billLeave.restoreByHomepageStudent(uid); billMsg = (b.real || b.test) ? '\n수납: 재원으로 변경' : ''; }
-    catch (e) { billMsg = '\n⚠️ 수납 연동 실패: ' + e.message; }
+    catch (e) { billMsg = '\n※ 수납 연동 실패: ' + e.message; }
   }
-  alert(`✅ ${name} 학생 복귀 완료${billMsg}`);
+  alert(`${name} 학생 복귀 완료${billMsg}`);
   await loadStudents();
   return true;
 };
@@ -527,8 +527,8 @@ window.deleteStudent = async (uid, name) => {
         const b = await window.billLeave.leaveByHomepageStudent(uid, null, { unlink: true });
         billMsg = (b.real.students || b.test.students) ? '\n\n수납: 퇴원 상태로 두고 홈페이지 연결만 끊었어요 (수납 기록 보존)' : '';
       }
-    } catch (e) { billMsg = '\n\n⚠️ 수납 퇴원 연동 실패: ' + e.message + '\n수납 페이지에서 직접 퇴원으로 바꿔 주세요.'; }
-    alert(`✅ ${name} 학생 퇴원 처리 완료\n\n` +
+    } catch (e) { billMsg = '\n\n※ 수납 퇴원 연동 실패: ' + e.message + '\n수납 페이지에서 직접 퇴원으로 바꿔 주세요.'; }
+    alert(`${name} 학생 퇴원 처리 완료\n\n` +
       `학부모 계정 ${n('parents')}개 · 주간성취도 ${n('weeklyReports')}건 · 토요클리닉 ${n('satClinicReports')}건\n` +
       `일일테스트 ${n('dailyTestResults')}건 · 학습보고서 ${n('studentReports')}건 · 댓글 ${n('reportComments')}건\n` +
       `시청기록 ${n('videoProgress')}건 · 등원 체크 ${n('attendance')}건 삭제` + billMsg);
@@ -540,7 +540,7 @@ window.deleteStudent = async (uid, name) => {
 };
 
 window.deleteAllStudents = async () => {
-  if (!confirm(`⚠️ 등록된 학생 ${studentsCache.length}명을 모두 삭제합니다.
+  if (!confirm(`※ 등록된 학생 ${studentsCache.length}명을 모두 삭제합니다.
 
 Firestore 데이터만 삭제되며, Firebase Auth 계정은 Firebase Console → Authentication에서 별도로 삭제해야 합니다.
 
@@ -559,8 +559,8 @@ Firestore 데이터만 삭제되며, Firebase Auth 계정은 Firebase Console �
     btn.textContent = `삭제 중... (${count}/${studentsCache.length})`;
   }
 
-  btn.disabled = false; btn.textContent = '🗑 전체 학생 삭제';
-  showMsg('createMsg', `✅ ${count}명 삭제 완료! Auth 계정은 Firebase Console에서 삭제하세요.`, 'success');
+  btn.disabled = false; btn.textContent = '전체 학생 삭제';
+  showMsg('createMsg', `${count}명 삭제 완료! Auth 계정은 Firebase Console에서 삭제하세요.`, 'success');
   await loadStudents();
 };
 
@@ -633,7 +633,7 @@ function parseExcel(file) {
         <td>${r.phone}</td>
         <td><span class="preview-badge">${r.grade}</span></td>
         <td>${r.branch}</td>
-        <td style="color:${r.teacherUid?'var(--gold)':'#D64545'};">${r.teacherName||'-'} ${r.teacherUid?'✅':'⚠️미매칭'}</td>
+        <td style="color:${r.teacherUid?'var(--gold)':'#D64545'};">${r.teacherName||'-'} ${r.teacherUid?'':'※미매칭'}</td>
         <td>${r.days.join('·')||'-'}</td>
         <td>${r.parentPhone||'-'}</td>
         <td style="color:var(--purple, #5B3FA6);">${recommendTags(r.grade, r.branch, r.teacherName).length}개</td>

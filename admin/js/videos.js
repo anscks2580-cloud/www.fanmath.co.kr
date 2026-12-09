@@ -84,7 +84,7 @@ const VIDEO_GROUPS = [
   { label:"Song's Tip — 공통수학2", tags:['송팁_공통수학2'] },
   ...TEACHERS_ADMIN['평촌관'].map(t => ({ label:`보충강의실 — 평촌관 ${t}`, tags:[`보충_평촌_${t}`] })),
   ...TEACHERS_ADMIN['산본관'].map(t => ({ label:`보충강의실 — 산본관 ${t}`, tags:[`보충_산본_${t}`] })),
-  { label:'⚠️ 태그 없음 (미분류)', tags:['', null, undefined] },
+  { label:'※ 태그 없음 (미분류)', tags:['', null, undefined] },
 ];
 const VIDEO_CAT_TAGS = {
   '중등':    ['중1','중2','중3'],
@@ -209,8 +209,8 @@ function renderVideos() {
           border-radius:6px;z-index:100;margin-top:2px;"></div>
       </div>
       <button class="btn btn-secondary btn-sm" onclick="bulkChangeTag()">일괄 카테고리 변경</button>
-      <button class="btn btn-secondary btn-sm" onclick="bulkSaveOrder()" style="background:rgba(245,197,24,0.15);border-color:var(--gold);color:var(--purple, #5B3FA6);">📋 순서·제목 일괄 저장</button>
-      <button class="btn btn-secondary btn-sm" onclick="autoOrderByTitle()" title="선택한 강의만 교육과정 단원 순서 → 제목 번호 순으로 순서를 자동 배정합니다" style="background:rgba(124,184,221,0.15);border-color:#2F7FD6;color:#2F7FD6;">📚 단원순 자동배정</button>
+      <button class="btn btn-secondary btn-sm" onclick="bulkSaveOrder()" style="background:rgba(245,197,24,0.15);border-color:var(--gold);color:var(--purple, #5B3FA6);">순서·제목 일괄 저장</button>
+      <button class="btn btn-secondary btn-sm" onclick="autoOrderByTitle()" title="선택한 강의만 교육과정 단원 순서 → 제목 번호 순으로 순서를 자동 배정합니다" style="background:rgba(124,184,221,0.15);border-color:#2F7FD6;color:#2F7FD6;">단원순 자동배정</button>
       <button class="btn btn-danger btn-sm" onclick="bulkDelete()">일괄 삭제</button>
     </div>`;
 
@@ -327,7 +327,7 @@ window.saveGroupName = async () => {
     groupNamesCache[tag] = name;
     renderGroupNameList();
     document.getElementById('groupNameInput').value = '';
-    showMsg('groupNameMsg', `✅ "${name}" 저장 완료`, 'success');
+    showMsg('groupNameMsg', `"${name}" 저장 완료`, 'success');
   } catch(e) {
     showMsg('groupNameMsg', '오류: ' + e.message, 'error');
   }
@@ -476,7 +476,7 @@ window.bulkChangeTag = async () => {
   try {
     await Promise.all(ids.map(id => updateDoc(doc(db, 'videos', id), { tag })));
     if (input) { input.value = ''; input.dataset.selectedValue = ''; input.style.borderColor = ''; }
-    showMsg('videoMsg', `✅ ${ids.length}개 카테고리 변경 완료`, 'success');
+    showMsg('videoMsg', `${ids.length}개 카테고리 변경 완료`, 'success');
     await loadVideos();
   } catch(e) {
     showMsg('videoMsg', '오류: ' + e.message, 'error');
@@ -605,7 +605,7 @@ function curriculumUnitOf(subject, title) {
 
 window.autoOrderByTitle = async () => {
   const ids = new Set(getCheckedIds());
-  if (!ids.size) { showToast('❌ 먼저 순서를 맞출 강의를 선택해주세요.'); return; }
+  if (!ids.size) { showToast('먼저 순서를 맞출 강의를 선택해주세요.'); return; }
 
   // 저장 안 한 제목 수정값이 있으면 그 값으로 판별
   const titleOf = v => (document.getElementById('title-' + v.id)?.value ?? v.title ?? '').trim();
@@ -648,7 +648,7 @@ window.autoOrderByTitle = async () => {
     unmatchedTotal += unmatched.length;
     previewParts.push(`[${label}] ${list.length}개\n  · ${counts.join(' → ') || '단원 일치 없음'}` +
       (unmatched.length
-        ? `\n  ⚠️ 단원 미확인 ${unmatched.length}개 (맨 뒤 배치): ${unmatched.slice(0, 3).map(titleOf).join(' / ')}${unmatched.length > 3 ? ' …' : ''}`
+        ? `\n  ※ 단원 미확인 ${unmatched.length}개 (맨 뒤 배치): ${unmatched.slice(0, 3).map(titleOf).join(' / ')}${unmatched.length > 3 ? ' …' : ''}`
         : ''));
   }
 
@@ -693,9 +693,9 @@ window.autoOrderByTitle = async () => {
       if (el) el.style.display = 'block';
       if (arrow) arrow.style.transform = 'rotate(180deg)';
     });
-    showToast(`✅ 단원순 자동배정 완료 (${writes.length}개 순서 변경)`);
+    showToast(`단원순 자동배정 완료 (${writes.length}개 순서 변경)`);
   } catch (e) {
-    showToast('❌ 자동배정 실패: ' + e.message);
+    showToast('자동배정 실패: ' + e.message);
     await loadVideos();
   }
 };
@@ -706,7 +706,7 @@ window.bulkDelete = async () => {
   if (!confirm(`선택한 ${ids.length}개 강의를 삭제할까요?\n이 작업은 되돌릴 수 없습니다.`)) return;
   try {
     await Promise.all(ids.map(id => deleteDoc(doc(db, 'videos', id))));
-    showMsg('videoMsg', `✅ ${ids.length}개 삭제 완료`, 'success');
+    showMsg('videoMsg', `${ids.length}개 삭제 완료`, 'success');
     await loadVideos();
   } catch(e) {
     showMsg('videoMsg', '오류: ' + e.message, 'error');
@@ -775,7 +775,7 @@ window.saveRow = async (id) => {
   const orderNum = orderVal === '' ? null : Number(orderVal);
   const title = titleInput ? titleInput.value.trim() : '';
 
-  if (!title) { showToast('❌ 제목을 입력해주세요.'); return; }
+  if (!title) { showToast('제목을 입력해주세요.'); return; }
 
   try {
     const cached = videosCache.find(v => v.id === id);
@@ -790,7 +790,7 @@ window.saveRow = async (id) => {
       await updateDoc(doc(db, 'videos', id), { order: orderNum });
       if (cached) cached.order = orderNum;
     }
-    showToast('✅ 저장 완료');
+    showToast('저장 완료');
 
     const checkbox = document.querySelector(`.video-check[data-id="${id}"]`);
     if (checkbox) {
@@ -808,7 +808,7 @@ window.saveRow = async (id) => {
       }
     }
   } catch(e) {
-    showToast('❌ 저장 실패: ' + e.message);
+    showToast('저장 실패: ' + e.message);
   }
 };
 
@@ -826,7 +826,7 @@ window.saveOrder = async (id) => {
       await updateDoc(doc(db, 'videos', id), { order: orderNum });
       if (cached) cached.order = orderNum;
     }
-    showToast(`✅ 순서 저장 완료 (${orderNum != null ? orderNum + '번' : '미지정'})`);
+    showToast(`순서 저장 완료 (${orderNum != null ? orderNum + '번' : '미지정'})`);
 
     // 해당 아이템이 속한 그룹 컨테이너 찾아서 내부 순서만 재정렬
     const checkbox = document.querySelector(`.video-check[data-id="${id}"]`);
@@ -849,7 +849,7 @@ window.saveOrder = async (id) => {
       }
     }
   } catch(e) {
-    showToast('❌ 저장 실패: ' + e.message);
+    showToast('저장 실패: ' + e.message);
   }
 };
 
@@ -915,9 +915,9 @@ window.bulkSaveOrder = async () => {
       });
       rows.forEach(row => groupEl.appendChild(row));
     });
-    showToast(`✅ ${saved}개 일괄 저장 완료`);
+    showToast(`${saved}개 일괄 저장 완료`);
   } catch(e) {
-    showToast('❌ 일부 저장 실패: ' + e.message);
+    showToast('일부 저장 실패: ' + e.message);
   }
 };
 
@@ -927,7 +927,7 @@ window.changeVideoTag = async (id) => {
   const newTag = sel.value;
   try {
     await updateDoc(doc(db, 'videos', id), { tag: newTag });
-    showMsg('videoMsg', `✅ 태그가 "${newTag}"로 변경되었습니다.`, 'success');
+    showMsg('videoMsg', `태그가 "${newTag}"로 변경되었습니다.`, 'success');
     await loadVideos();
   } catch(e) {
     showMsg('videoMsg', '오류: ' + e.message, 'error');
@@ -1259,7 +1259,7 @@ window.syncVimeo = async () => {
   const checkedBoxes = [...document.querySelectorAll('.folder-check:checked')].map(cb => cb.value);
   const targetFolders = checkedBoxes.length > 0 ? checkedBoxes : null;
 
-  statusEl.textContent = '⏳ Vimeo 폴더 목록 불러오는 중...';
+  statusEl.textContent = 'Vimeo 폴더 목록 불러오는 중...';
 
   try {
     const allFolders = await fetchVimeoFolders();
@@ -1271,7 +1271,7 @@ window.syncVimeo = async () => {
     });
 
     if (!matchedFolders.length) {
-      statusEl.textContent = '⚠️ 입력한 폴더명과 일치하는 Vimeo 폴더가 없습니다.';
+      statusEl.textContent = '※ 입력한 폴더명과 일치하는 Vimeo 폴더가 없습니다.';
       return;
     }
 
@@ -1281,7 +1281,7 @@ window.syncVimeo = async () => {
     // 지정 폴더 영상
     for (const folder of matchedFolders) {
       const folderTag = vimeoFolderTag(folder);
-      statusEl.textContent = `⏳ "${folderTag}" 확인 중...`;
+      statusEl.textContent = `"${folderTag}" 확인 중...`;
       const videos = await fetchFolderVideos(folder.uri);
       for (const v of videos) {
         const vimeoId = v.uri.replace('/videos/', '');
@@ -1294,7 +1294,7 @@ window.syncVimeo = async () => {
 
     // 폴더 미지정 영상 (루트) — 전체 모드일 때만
     if (!targetFolders) {
-      statusEl.textContent = '⏳ 폴더 미지정 영상 확인 중...';
+      statusEl.textContent = '폴더 미지정 영상 확인 중...';
       const allVideos = await fetchAllAccountVideos();
       for (const v of allVideos) {
         const vimeoId = v.uri.replace('/videos/', '');
@@ -1305,7 +1305,7 @@ window.syncVimeo = async () => {
     }
 
     if (!syncCandidates.length) {
-      statusEl.textContent = `✅ 새로 추가할 영상이 없습니다. (${matchedFolders.length}개 폴더 확인 완료)`;
+      statusEl.textContent = `새로 추가할 영상이 없습니다. (${matchedFolders.length}개 폴더 확인 완료)`;
       return;
     }
 
@@ -1376,17 +1376,17 @@ window.scanVimeoOrphans = async () => {
   document.getElementById('orphanMsg').textContent = '';
 
   try {
-    statusEl.textContent = '⏳ 홈페이지 등록 영상 확인 중...';
+    statusEl.textContent = '홈페이지 등록 영상 확인 중...';
     const refs = await collectHomepageVideoRefs();
 
-    statusEl.textContent = '⏳ Vimeo 계정 영상 불러오는 중...';
+    statusEl.textContent = 'Vimeo 계정 영상 불러오는 중...';
     const account = await fetchAccountVideoIdSet();
 
     // 계정 목록에 없는 것만 하나씩 다시 확인 (팀 라이브러리 영상 등은 여기서 '있음'으로 걸러짐)
     const suspect = [...new Set(refs.filter(r => !account.has(r.vimeoId)).map(r => r.vimeoId))];
     const result = {};
     for (let i = 0; i < suspect.length; i += 5) {
-      statusEl.textContent = `⏳ 영상 상태 확인 중... (${Math.min(i + 5, suspect.length)}/${suspect.length})`;
+      statusEl.textContent = `영상 상태 확인 중... (${Math.min(i + 5, suspect.length)}/${suspect.length})`;
       const chunk = suspect.slice(i, i + 5);
       const rs = await Promise.all(chunk.map(checkVimeoVideo));
       chunk.forEach((id, k) => result[id] = rs[k]);
@@ -1396,7 +1396,7 @@ window.scanVimeoOrphans = async () => {
 
     const extra = unknown ? ` · 확인 불가 ${unknown}개(건너뜀)` : '';
     if (!orphanCandidates.length) {
-      statusEl.textContent = `✅ Vimeo에서 삭제된 영상이 홈페이지에 남아 있지 않습니다. (홈페이지 등록 ${refs.length}개 확인${extra})`;
+      statusEl.textContent = `Vimeo에서 삭제된 영상이 홈페이지에 남아 있지 않습니다. (홈페이지 등록 ${refs.length}개 확인${extra})`;
       return;
     }
     statusEl.textContent = `홈페이지 등록 ${refs.length}개 중 Vimeo에서 삭제된 영상 ${orphanCandidates.length}개${extra}`;
@@ -1461,7 +1461,7 @@ window.deleteVimeoOrphans = async () => {
 
   // 문서 단위 삭제 (강의·홍보·에이펙스)
   for (const v of picked.filter(v => ['videos', 'promoVideos', 'apexVideos'].includes(v.src))) {
-    statusEl.textContent = `⏳ 정리 중... ${v.title}`;
+    statusEl.textContent = `정리 중... ${v.title}`;
     try { await deleteDoc(doc(db, v.src, v.docId)); ok++; done.add(v); }
     catch(e) { fail.push(`${v.title} (${e.message})`); }
   }
@@ -1491,7 +1491,7 @@ window.deleteVimeoOrphans = async () => {
   try { await loadVideos(); } catch(e) {}
   try { if (typeof loadPromoVideos === 'function') await loadPromoVideos(); } catch(e) {}
   if (fail.length) showMsg('orphanMsg', `${ok}개 정리 완료 · ${fail.length}개 실패\n` + fail.join('\n'), 'error');
-  else showMsg('orphanMsg', `✅ ${ok}개를 홈페이지 목록에서 삭제했습니다.`, 'success');
+  else showMsg('orphanMsg', `${ok}개를 홈페이지 목록에서 삭제했습니다.`, 'success');
 };
 
 function renderSyncPreview(folderCount) {
@@ -1530,7 +1530,7 @@ function renderSyncPreview(folderCount) {
     const items = groups[key];
     const isUnfiled = key === '__unfiled__';
     const headerLabel = isUnfiled
-      ? `⚠️ 폴더 미지정 (직접 선택 필요)`
+      ? `※ 폴더 미지정 (직접 선택 필요)`
       : key;
 
     return `
@@ -1621,7 +1621,7 @@ window.syncSaveAll = async () => {
 
   document.getElementById('syncPreview').style.display = 'none';
   document.getElementById('syncStatus').textContent = '';
-  showMsg('syncMsg', `✅ ${saved}개 저장 완료${skipped ? ` · 카테고리 미선택 ${skipped}개 건너뜀` : ''}${excluded ? ` · 선택 해제 ${excluded}개 제외` : ''}`, 'success');
+  showMsg('syncMsg', `${saved}개 저장 완료${skipped ? ` · 카테고리 미선택 ${skipped}개 건너뜀` : ''}${excluded ? ` · 선택 해제 ${excluded}개 제외` : ''}`, 'success');
   await loadVideos();
 };
 
@@ -1798,9 +1798,9 @@ function showMsg(id, msg, type) {
     if (!writes.length) return;
     try {
       await Promise.all(writes);
-      showToast('✅ 순서 저장 완료');
+      showToast('순서 저장 완료');
     } catch (e) {
-      showToast('❌ 순서 저장 실패: ' + e.message);
+      showToast('순서 저장 실패: ' + e.message);
       await loadVideos();
     }
   }

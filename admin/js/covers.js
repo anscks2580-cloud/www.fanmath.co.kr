@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   📕 교재 표지 · 안내문 편집
+   교재 표지 · 안내문 편집
    - 배경(글자를 지운 표지 이미지)은 그대로 두고, 그 위의 글자만 수정·추가·삭제
    - 배경 이미지: assets/covers/ (교재 종류를 늘릴 때 COVER_TEMPLATES에 한 덩어리 추가)
    - 저장: Firestore coverDesigns/{id}
@@ -264,9 +264,9 @@
   // ── 선택 · 레이어 목록 ──
   function select(i) { st.sel = i; renderLayers(); renderProps(); draw(); }
   function itemLabel(it) {
-    if (it.type === 'image') return '🖼 ' + ((COVER_TEMPLATES[st.design.template].images[it.key] || {}).label || '이미지');
+    if (it.type === 'image') return '' + ((COVER_TEMPLATES[st.design.template].images[it.key] || {}).label || '이미지');
     const t = String(it.text || '').replace(/[\[\]]/g, '').replace(/\n/g, ' / ').trim();
-    return '✏️ ' + (t.length > 22 ? t.slice(0, 22) + '…' : (t || '(빈 글자)'));
+    return '' + (t.length > 22 ? t.slice(0, 22) + '…' : (t || '(빈 글자)'));
   }
   function renderLayers() {
     const box = $('cv-layers'); if (!box || !st.design) return;

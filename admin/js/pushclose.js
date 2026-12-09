@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   🔔 알림 마감 (관리부) — 2026.12.05
+   알림 마감 (관리부) — 2026.12.05
    - 선생님이 입력한 숙제(homeworkLogs)와 HCS에서 출제한 시험지(sheetTasks)는 바로 알림이 가지 않음
    - 관리부가 날짜 · 관(평촌관 / 산본관)을 고르고 반별로 확인한 뒤 「마감」을 누르면
      서버 함수 closeHomeworkPush 가 학생별로 묶어서 학생 앱 + 학부모 앱에 한 번에 알림
@@ -86,7 +86,7 @@ function pcRender() {
       : `<span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:rgba(46,158,91,0.12);color:#2E9E5B;">마감 완료${grp.sentAt ? ' ' + pcHm(grp.sentAt) : ''}${grp.sentBy ? ' · ' + pcEsc(grp.sentBy) : ''}</span>`;
     const rows = [...grp.stu.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((r) => {
       const hw = r.hw.map((h) => h.absent ? '<span style="color:#D64545;">결석</span>' : pcEsc(String(h.content || '').replace(/\s+/g, ' ').slice(0, 90)) + (h.pushSentAt ? ' <span style="color:#2E9E5B;">✓</span>' : '')).join('<br>');
-      const sh = r.sheets.map((t) => `📄 ${pcEsc(t.title || '시험지')} ${t.count || 0}문제${t.pushSentAt ? ' <span style="color:#2E9E5B;">✓</span>' : ''}`).join('<br>');
+      const sh = r.sheets.map((t) => `${pcEsc(t.title || '시험지')} ${t.count || 0}문제${t.pushSentAt ? ' <span style="color:#2E9E5B;">✓</span>' : ''}`).join('<br>');
       return `<tr><td style="white-space:nowrap;font-weight:700;padding:6px 8px;vertical-align:top;">${pcEsc(r.name || '(이름 없음)')}</td><td style="padding:6px 8px;font-size:13px;line-height:1.5;">${hw || '<span style="color:var(--muted);">숙제 입력 없음</span>'}${sh ? '<div style="margin-top:3px;color:#2F7FD6;">' + sh + '</div>' : ''}</td></tr>`;
     }).join('');
     const miss = grp.missing.length ? `<div style="font-size:12.5px;color:#C8541F;padding:6px 10px;">입력 없는 학생 ${grp.missing.length}명: ${pcEsc(grp.missing.join(', '))}</div>` : '';

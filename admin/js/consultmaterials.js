@@ -12,7 +12,7 @@ let cmCat = 'seminar', cmBranch = 'all', cmRows = [], cmPicked = [], cmBusy = fa
 const cmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cmSize = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
 const cmDate = (r) => { const t = r.createdAt && r.createdAt.toDate ? r.createdAt.toDate() : (r.createdAtStr ? new Date(r.createdAtStr) : null); return t ? `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}` : ''; };
-const cmIcon = (n) => /\.pdf$/i.test(n) ? '📕' : /\.pptx?$/i.test(n) ? '📙' : /\.(png|jpe?g|webp|gif)$/i.test(n) ? '🖼' : /\.hwpx?$/i.test(n) ? '📘' : /\.xlsx?$/i.test(n) ? '📗' : '📄';
+const cmIcon = (n) => /\.pdf$/i.test(n) ? '' : /\.pptx?$/i.test(n) ? '' : /\.(png|jpe?g|webp|gif)$/i.test(n) ? '' : /\.hwpx?$/i.test(n) ? '' : /\.xlsx?$/i.test(n) ? '' : '';
 const cmMsg = (t, err) => { const el = document.getElementById('cm-msg'); if (!el) return; el.textContent = t; el.style.color = err ? '#D64545' : 'var(--muted)'; };
 
 window.initConsultMaterials = async function () {
@@ -83,7 +83,7 @@ window.cmUpload = async function () {
   }
   cmPicked = []; cmRenderPicked();
   document.getElementById('cm-title').value = ''; document.getElementById('cm-memo').value = '';
-  cmMsg(`✅ ${ok}개 올렸습니다.${fails.length ? ' 못 올린 파일: ' + fails.join(', ') : ''}`, !!fails.length);
+  cmMsg(`${ok}개 올렸습니다.${fails.length ? ' 못 올린 파일: ' + fails.join(', ') : ''}`, !!fails.length);
   cmBusy = false; btn.disabled = false; btn.textContent = '올리기';
   await cmLoad();
 };
@@ -110,7 +110,7 @@ function cmRender() {
   const groups = {};
   list.forEach((r) => { const k = cmCat === 'school' ? (r.school || '학교 미지정') : ''; (groups[k] = groups[k] || []).push(r); });
   const keys = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ko'));
-  el.innerHTML = keys.map((k) => `${k ? `<div style="font-weight:800;font-size:14px;margin:14px 0 6px;">🏫 ${cmEsc(k)} <span style="color:var(--muted);font-weight:400;font-size:12px;">${groups[k].length}개</span></div>` : ''}` +
+  el.innerHTML = keys.map((k) => `${k ? `<div style="font-weight:800;font-size:14px;margin:14px 0 6px;">${cmEsc(k)} <span style="color:var(--muted);font-weight:400;font-size:12px;">${groups[k].length}개</span></div>` : ''}` +
     groups[k].map((r) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-soft);border-radius:10px;margin-bottom:6px;">
       <span style="font-size:20px;">${cmIcon(r.fileName)}</span>
       <div style="flex:1;min-width:0;">
