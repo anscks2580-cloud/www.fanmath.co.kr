@@ -140,6 +140,7 @@ async function pmRenderStatus() {
   el.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
       <span style="font-weight:800;">${ready ? '<span style="color:#2E9E5B;">● 카톡·문자 연동됨</span>' : '<span style="color:#C8541F;">● 카톡·문자 연동 전</span>'}</span>
+      <span style="font-weight:800;">${pmCfg.enabled ? '<span style="color:#2E9E5B;">▶ 발송 중</span>' : '<span style="color:#D64545;">⏸ 발송 시작 전 (실제로 보내지지 않아요)</span>'}</span>
       <span style="font-size:12.5px;color:var(--muted);">카톡 템플릿 ${tplOk}/${tplAll} 등록${tplOk < tplAll && ready ? ' (등록 전 종류는 문자로 나가요)' : ''}</span>
       <span style="font-size:12.5px;color:var(--muted);">· 등원·하원 자동 알림 ${pmCfg.autoAttendance ? '<b style="color:#2E9E5B;">켜짐</b>' : '꺼짐'}</span>
       ${pmIsMaster() && last != null ? `<span style="font-size:12.5px;${low > 0 && last < low ? 'color:#D64545;font-weight:800;' : 'color:var(--muted);'}">· 충전 잔액 ${Math.round(last).toLocaleString()}원${low > 0 && last < low ? ' — 충전이 필요해요' : ''}</span>` : ''}
@@ -281,6 +282,7 @@ function pmCountSel() {
 window.pmSend = async function () {
   const sel = [...document.querySelectorAll('.pm-chk:checked')].map((c) => pmRows[+c.dataset.i]);
   if (!sel.length) { alert('보낼 학생을 체크해 주세요.'); return; }
+  if (!pmCfg.enabled) { alert('아직 카톡·문자 발송을 시작하지 않았어요. 원장님이 「연동 설정 → 발송 시작하기」를 눌러야 보낼 수 있어요.'); return; }
   if (!pmSecretSet && sel.some((r) => r.route.ch !== 'app')) { alert('카톡·문자 연동 설정이 아직 안 돼 있어요. 원장님께 연동 설정을 부탁드려 주세요.'); return; }
   const again = sel.filter((r) => r.logged).length;
   if (!confirm(`${pmBranch} ${PM_TYPES[pmType].label} — ${sel.length}명에게 보낼까요?${again ? `\n(이 중 ${again}명은 이미 한 번 보냈어요)` : ''}`)) return;
@@ -362,6 +364,10 @@ function pmRenderSettings() {
       <div><label style="${lab}">카카오 채널 연동 아이디 (PF로 시작)</label><input id="pmPf" style="${inp}" value="${pmEsc(pmCfg.pfId || '')}" placeholder="KA01PF..."></div>
       <div><label style="${lab}"><span style="color:#5B3FA6;font-weight:700;">평촌관</span> 발신번호 (비우면 기본 번호)</label><input id="pmFrom-평촌관" style="${inp}" value="${pmEsc(fb['평촌관'] || '')}" inputmode="numeric"></div>
       <div><label style="${lab}"><span style="color:#C99A0A;font-weight:700;">산본관</span> 발신번호 (비우면 기본 번호)</label><input id="pmFrom-산본관" style="${inp}" value="${pmEsc(fb['산본관'] || '')}" inputmode="numeric"></div>
+    </div>
+    <div style="margin-top:14px;padding:12px 14px;border-radius:10px;border:2px solid ${pmCfg.enabled ? '#2E9E5B' : '#D64545'};background:${pmCfg.enabled ? 'rgba(46,158,91,0.06)' : 'rgba(214,69,69,0.05)'};display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <b style="font-size:13.5px;flex:1;min-width:220px;">${pmCfg.enabled ? '▶ 카톡·문자 발송 중' : '⏸ 카톡·문자 발송 시작 전'} <span style="font-weight:500;font-size:12px;color:var(--muted);">— 켜기 전에는 템플릿이 승인돼도 학부모님께 아무것도 나가지 않아요 (시험 발송만 가능)</span></b>
+      <button class="btn btn-sm" style="background:${pmCfg.enabled ? '#D64545' : '#2E9E5B'};color:#fff;" onclick="pmToggleEnabled()">${pmCfg.enabled ? '발송 멈추기' : '발송 시작하기'}</button>
     </div>
     <div id="pmKakaoBox" style="margin-top:16px;border:1px solid rgba(254,229,0,0.9);background:rgba(254,229,0,0.08);border-radius:10px;padding:12px 14px;"></div>
     <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">관별 발신번호도 솔라피에 발신번호로 등록돼 있어야 해요. 미등원·지각 알림 문구의 「학원 연락처」에는 그 관 발신번호가 들어가요.</div>
@@ -478,6 +484,15 @@ window.pmKakaoInspect = async function (k) {
   try { await httpsCallable(functionsInstance, 'msgKakao')({ action: 'inspect', templateId: s.templateId }); showMsg('pmCfgMsg', `✅ 「${PM_TPL_NAME[k]}」 심사를 요청했어요.`, 'success'); }
   catch (e) { showMsg('pmCfgMsg', '심사 요청 실패: ' + e.message, 'error'); }
   pmKakaoLoad();
+};
+window.pmToggleEnabled = async function () {
+  const on = !pmCfg.enabled;
+  if (!confirm(on ? '카톡·문자 발송을 시작할까요?\n이제부터 보내기 버튼과 자동 알림(켜 둔 경우)이 실제로 학부모님께 나가요.' : '카톡·문자 발송을 멈출까요?\n다시 켤 때까지 아무것도 나가지 않아요.')) return;
+  try {
+    await setDoc(doc(db, 'msgConfig', 'main'), { enabled: on, enabledAt: new Date().toISOString(), enabledBy: window.currentAdmin?.name || '' }, { merge: true });
+    pmCfg.enabled = on; pmRenderSettings(); pmRenderStatus();
+    showMsg('pmCfgMsg', on ? '▶ 발송을 시작했어요.' : '⏸ 발송을 멈췄어요.', 'success');
+  } catch (e) { showMsg('pmCfgMsg', '저장 실패: ' + e.message, 'error'); }
 };
 window.pmCopyTpl = async function (k) { try { await navigator.clipboard.writeText(PM_TPL[k]); showMsg('pmCfgMsg', `「${PM_TPL_NAME[k]}」 본문을 복사했어요. 솔라피 템플릿 등록 화면에 붙여 넣으세요.`, 'success'); } catch (e) { alert(PM_TPL[k]); } };
 window.pmSaveCfg = async function () {
