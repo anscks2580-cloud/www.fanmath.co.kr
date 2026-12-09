@@ -888,7 +888,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
       <h2>내 학습지</h2>
       <span class="chip on" data-g="">전체</span><span class="chip" data-g="초">초</span><span class="chip" data-g="중">중</span><span class="chip" data-g="고">고</span>
       <select id="wsTch" style="display:none;width:auto;min-width:170px" title="선생님별로 보기 (관리자)" onchange="wsTeacher=this.value;renderWS()"></select><input id="wsq" placeholder="학습지명, 태그, 출제자" style="width:220px" oninput="renderWS()">
-      <button id="wkBtn" style="display:none" onclick="openWeekly()">📅 위클리 테스트 만들기</button>
+      <button id="wkBtn" style="display:none" onclick="openWeekly()">위클리 테스트 만들기</button>
       <button class="pri" onclick="openWiz()">⊕ 학습지 만들기</button>
     </div>
     <table class="ws">
@@ -1013,7 +1013,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
         <div class="opt">
           <h4>문제 수 <small>최대 150문제</small></h4>
           <div class="btnrow" id="cntBtns"><button data-n="10">10</button><button data-n="20" class="on">20</button><button data-n="30">30</button><button data-n="50">50</button><span class="num"><input id="cnt" value="20"> 문제</span></div>
-          <h4>난이도 <small>하나만 고르면 비율대로 섞여요</small><span class="cfg" onclick="openRatio()">⚙ 난이도 설정</span></h4>
+          <h4>난이도 <small>하나만 고르면 비율대로 섞여요</small><span class="cfg" onclick="openRatio()">난이도 설정</span></h4>
           <div class="btnrow" id="lvBtns"><button data-l="하">하</button><button data-l="중" class="on">중</button><button data-l="상">상</button><button data-l="최상">최상</button></div>
           <div class="ratiobar" id="ratioBar"></div>
           <h4>문제 타입</h4>
@@ -1037,7 +1037,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
       <div class="dark">
         <div class="dh">선택한 문제 목록 <small>카드를 누르면 왼쪽에 변형·유사 문제가 떠요</small></div>
         <div class="dl" id="qlist"></div>
-        <div class="df"><button onclick="backToStep1()">이전</button><button onclick="pickProblems(true);renderStep2();toast('다시 뽑았어요')">🔄 다시 뽑기</button><span class="cnt" id="cnt2"></span><button class="pri" onclick="goStep(3)">다음 단계 →</button></div>
+        <div class="df"><button onclick="backToStep1()">이전</button><button onclick="pickProblems(true);renderStep2();toast('다시 뽑았어요')">다시 뽑기</button><span class="cnt" id="cnt2"></span><button class="pri" onclick="goStep(3)">다음 단계 →</button></div>
       </div>
     </div>
 
@@ -1187,7 +1187,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 <div class="modal" id="m_assign"><div class="box w">
   <div class="mh">HCS 학습지 출제하기 <span class="note" id="a_title"></span><button class="sm ghost" onclick="closeAssign()">✕</button></div>
   <div class="mb">
-    <div class="amode"><span class="amq">어떻게 낼까요?</span><button type="button" data-m="hw" onclick="setAssignMode('hw')">📚 숙제<small>학생 앱 숙제 목록·알림 · 앱으로 답 제출</small></button><button type="button" data-m="class" onclick="setAssignMode('class')">✏️ 수업 테스트<small>오늘 학원에서 풀고 끝 · 숙제로 안 뜸</small></button></div>
+    <div class="amode"><span class="amq">어떻게 낼까요?</span><button type="button" data-m="hw" onclick="setAssignMode('hw')">숙제<small>학생 앱 숙제 목록·알림 · 앱으로 답 제출</small></button><button type="button" data-m="class" onclick="setAssignMode('class')">수업 테스트<small>오늘 학원에서 풀고 끝 · 숙제로 안 뜸</small></button></div>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div><label>시험 날짜</label><input type="date" id="a_date" style="width:170px"></div>
       <div id="a_dueBox"><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="a_due" style="width:170px"></div>
       <div><label>관</label><div><span class="chip sm on" data-b="">전체</span><span class="chip sm" data-b="평촌관">평촌관</span><span class="chip sm" data-b="산본관">산본관</span></div></div>
@@ -1588,7 +1588,7 @@ async function wsDelMany(ix){ const ws=ix.map(i=>WS[i]); if(!confirm(`고른 학
 function wsOf(i){ return WS[i]; }
 // ⋮ 메뉴: 수정 / 복제 후 수정 / 삭제
 function wsMenu(e,i){ e.stopPropagation(); const m=$('wsmenu'); const r=e.currentTarget.getBoundingClientRect();
-  m.innerHTML=`<div onclick="editWS(${i},false)">✏️ 수정</div><div onclick="editWS(${i},true)">📄 복제 후 수정</div><div class="bad" onclick="delWS(${i})">🗑 삭제</div>`;
+  m.innerHTML=`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div><div class="bad" onclick="delWS(${i})">삭제</div>`;
   m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=Math.max(8,r.right-180)+'px'; m.classList.add('on'); }
 document.addEventListener('click',()=>{ const m=document.getElementById('wsmenu'); if(m) m.classList.remove('on'); });
 let EDIT=null; // {i, copy, w}
@@ -2214,7 +2214,7 @@ function renderAssignList(){
   ASGD=new Set(wsAssigned(assignW).map(x=>x.id));
   const q=($('a_q').value||'').trim(); const list=STUDENTS.filter(s=>(!assignBranch||s.branch===assignBranch)&&(!q||(s.name||'').includes(q)));
   const gk=gradeKey(assignW&&assignW.grade), rec=gk?list.filter(s=>gradeKey(s.grade)===gk):[];
-  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>assignSel.has(s.id))?'checked':''} onchange="assignGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">⭐ 추천 학생 · ${esc(assignW.grade)} <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(clsOf(s))}</small>${ASGD.has(s.id)?'<small class="asgdone">출제됨</small>':''}</label>`).join('')}</div></div>`:'';
+  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>assignSel.has(s.id))?'checked':''} onchange="assignGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">추천 학생 · ${esc(assignW.grade)} <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(clsOf(s))}</small>${ASGD.has(s.id)?'<small class="asgdone">출제됨</small>':''}</label>`).join('')}</div></div>`:'';
   $('a_list').innerHTML=recH+groups(list).map(([k,arr])=>{ const all=arr.every(s=>assignSel.has(s.id)); return `<div class="grp open"><div class="gh"><input type="checkbox" ${all?'checked':''} onchange="assignGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(s.grade||'')}</small>${ASGD.has(s.id)?'<small class="asgdone">출제됨</small>':''}</label>`).join('')}</div></div>`; }).join('')||'<div class="empty-note">학생이 없어요.</div>';
   $('a_sel').textContent=assignSel.size?`${assignSel.size}명 선택: ${[...assignSel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${assignSel.size>8?' …':''}`:'선택된 학생 없음';
 }
@@ -2289,7 +2289,7 @@ function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrin
 function renderAsg(){
   if(!ME){ $('asgrows').innerHTML=''; $('asgnote').textContent='로그인하면 출제한 학습지가 보여요.'; return; }
   const who=$('asgWho');
-  if(!LSEL){ $('asgrows').innerHTML=''; if(who) who.textContent=''; $('asgnote').innerHTML='<div class="asgpick">👈 왼쪽에서 <b>반</b> 또는 <b>학생</b>을 선택해 주세요.<br><small>반을 누르면 그 반이 받은 학습지, 학생을 누르면 그 학생이 받은 학습지가 날짜별로 보여요.</small></div>'; return; }
+  if(!LSEL){ $('asgrows').innerHTML=''; if(who) who.textContent=''; $('asgnote').innerHTML='<div class="asgpick">왼쪽에서 <b>반</b> 또는 <b>학생</b>을 선택해 주세요.<br><small>반을 누르면 그 반이 받은 학습지, 학생을 누르면 그 학생이 받은 학습지가 날짜별로 보여요.</small></div>'; return; }
   const days=+$('asgPeriod').value; const from=days?new Date(Date.now()-days*86400000).toISOString().slice(0,10):'';
   // 고른 반·학생
   let ids, label;
@@ -2330,7 +2330,7 @@ function asgRow(t,rs,names,scope){
 }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>r.testId===id); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
-  if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n⚠️ 이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
+  if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
   try{ await FB.deleteTest(id); try{ await FB.deleteTasks(id); }catch(e){ console.warn(e); } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // --- 채점
 let G=null; // {test, rows:[{res, wrong:Set, absent}]}
@@ -2345,7 +2345,7 @@ function fmtStuAns(a,k){ a=String(a||''); if(!a) return '답 없음'; return k==
 // 주관식: 학생이 적은 답이 정답 표기와 달라 자동 판정을 못 한 것 → 선생님이 정답/오답을 눌러 확정
 function renderReview(){ const el=$('grv'); if(!el) return; const ans=G.test.answers||[]; const items=[];
   G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc((G.test.labels||[])[n-1]||n+'번')}</span> 학생 답 <b class="sa">${esc(r.sa[n-1]||'')}</b> · 정답 <b class="ca">${esc(plain(ans[n-1]||''))}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
-  el.style.display=items.length?'block':'none'; el.innerHTML=items.length?`<div class="rvh">✍️ 주관식 확인 필요 ${items.length}건 — 학생이 앱에 적은 답이 정답 표기와 달라 자동으로 판정하지 못했어요. 정답/오답을 누른 뒤 저장하면 오답 시험지가 만들어져요.</div>`+items.join(''):''; }
+  el.style.display=items.length?'block':'none'; el.innerHTML=items.length?`<div class="rvh">주관식 확인 필요 ${items.length}건 — 학생이 앱에 적은 답이 정답 표기와 달라 자동으로 판정하지 못했어요. 정답/오답을 누른 뒤 저장하면 오답 시험지가 만들어져요.</div>`+items.join(''):''; }
 function rvSet(ri,n,ok){ const r=G.rows[ri]; r.review.delete(n); ok?r.wrong.delete(n):r.wrong.add(n); r.graded=true; renderGrade(); }
 function renderGrade(){
   const t=G.test, N=t.questionCount, ans=t.answers||[]; const kinds=window.SC?SC.kindsOf(t):[]; renderReview();
@@ -2657,7 +2657,7 @@ function bkAsgOne(id,v){ v?BA.sel.add(id):BA.sel.delete(id); bkAsgList(); }
 function bkAsgList(){ const q=($('ba_q').value||'').trim(); const list=STUDENTS.filter(s=>(!BA.branch||s.branch===BA.branch)&&(!q||(s.name||'').includes(q)));
   const rec=list.filter(s=>bkAssigned(s.id).has(BK.book));   // 이 교재가 출제된 학생을 맨 위에
   const lab=(s,sm)=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${BA.sel.has(s.id)?'checked':''} onchange="bkAsgOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(sm)}</small></label>`;
-  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">⭐ 이 교재가 출제된 학생 <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>lab(s,clsOf(s)+(s.branch?' · '+s.branch:''))).join('')}</div></div>`:'';
+  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">이 교재가 출제된 학생 <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>lab(s,clsOf(s)+(s.branch?' · '+s.branch:''))).join('')}</div></div>`:'';
   $('ba_list').innerHTML=recH+groups(list).map(([k,arr])=>`<div class="grp open"><div class="gh"><input type="checkbox" ${arr.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>lab(s,(s.grade||'')+(s.branch?' · '+s.branch:''))).join('')}</div></div>`).join('')||'<div class="empty-note">학생이 없어요.</div>';
   $('ba_sel').textContent=BA.sel.size?`${BA.sel.size}명 선택: ${[...BA.sel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${BA.sel.size>8?' …':''}`:'선택된 학생 없음'; }
 async function bkSaveAssign(){
