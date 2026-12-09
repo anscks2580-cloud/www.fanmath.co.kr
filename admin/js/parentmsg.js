@@ -25,24 +25,24 @@ const PM_TYPES = {
   att:     { label: '출결',        icon: '✅' },
   weekly:  { label: '주간성취도',  icon: '📊' },
   monthly: { label: '월말보고서',  icon: '📝' },
+  clinic:  { label: '토요클리닉',  icon: '🏫' },
 };
 // 서버(messaging.js)의 템플릿과 같은 글 — 미리보기·카카오 등록 안내용
 const PM_TPL = {
-  hw:        '[송우찬수학학원 #{관}] 숙제 안내\n\n#{학생} 학생의 #{날짜} 숙제입니다.\n\n#{숙제}\n\n지난 숙제와 출결은 학부모 페이지에서 확인하실 수 있습니다.',
-  att:       '[송우찬수학학원 #{관}] 출결 안내\n\n#{학생} 학생의 #{날짜} 출결입니다.\n\n#{출결}\n\n자세한 출결 기록은 학부모 페이지에서 확인하실 수 있습니다.',
-  weekly:    '[송우찬수학학원 #{관}] 주간 성취도\n\n#{학생} 학생의 #{주차} 주간 성취도입니다.\n\n#{평가}\n\n#{선생님} 선생님 말씀\n#{코멘트}\n\n학부모 페이지에서 선생님께 댓글을 남기실 수 있습니다.',
-  monthly:   '[송우찬수학학원 #{관}] 월간 학습보고서\n\n#{학생} 학생의 #{월} 학습보고서가 나왔습니다.\n\n#{요약}\n\n전체 보고서는 학부모 페이지에서 확인하실 수 있습니다.',
-  inout:     '[송우찬수학학원 #{관}] #{구분} 알림\n\n#{학생} 학생이 #{시간}에 #{구분}했습니다.',
-  absent:    '[송우찬수학학원 #{관}] 미등원 알림\n\n#{학생} 학생이 #{날짜} #{수업} 수업에 아직 등원하지 않았습니다.\n\n사정이 있으시면 학원으로 연락 부탁드립니다.\n학원 연락처: #{연락처}',
-  absentStu: '[송우찬수학학원 #{관}] 미등원 알림\n\n#{학생} 학생, #{날짜} #{수업} 수업에 아직 등원하지 않았어요.\n\n지금 어디인지 학원으로 연락 주세요.\n학원 연락처: #{연락처}',
-  late:      '[송우찬수학학원 #{관}] 지각 알림\n\n#{학생} 학생이 #{날짜} #{수업} 수업에 늦게 등원했습니다.\n등원 시간: #{시간}\n\n학원 연락처: #{연락처}',
+  hw:      '[송우찬수학학원 #{관}] 숙제 안내\n\n#{학생} 학생의 #{날짜} 숙제입니다.\n\n#{숙제}\n\n지난 숙제와 출결은 학부모 페이지에서 확인하실 수 있습니다.',
+  att:     '[송우찬수학학원 #{관}] 출결 안내\n\n#{학생} 학생의 #{날짜} 출결입니다.\n\n#{출결}\n\n자세한 출결 기록은 학부모 페이지에서 확인하실 수 있습니다.',
+  clinic:  '[송우찬수학학원 토요클리닉 안내]\n#{학생} 학생의 #{날짜} 추가 클리닉 일정 안내드립니다.\n\n시간 : #{시간}\n\n지참 교재 : #{교재}\n\n클리닉 내용 : #{내용}\n\n토요 추가 클리닉은 학생별 학습 상황에 따라 종료 시간이 결정됩니다. 기타 문의 사항 있으신 경우 학원으로 연락 주시면 상세히 안내해 드리겠습니다. 재원생들의 수학 실력 향상을 위해 최선을 다해 지도하겠습니다. 감사합니다.',
+  weekly:  '[송우찬수학학원]\n#{학생} 학생의 #{주차} 성취도 안내드립니다.\n\n과제충실도 : #{과제}\n\n수업태도 : #{태도}\n\n클리닉 충실도 : #{클리닉}\n\n담임선생님 말씀 : #{코멘트}\n\n최선을 다해 지도하겠습니다.',
+  monthly: '안녕하세요, 송우찬 수학학원입니다.\n\n#{학생} 학생의 한 달 동안 열심히 공부한 결과를 담은 월말 보고서를 보내드립니다.\n(아래 주소에서 학부모 페이지에 로그인해 확인해 주세요!)\nhttps://www.fanmath.co.kr/parent.html\n\n간혹 휴대폰 기종에 따라 보고서가 열리지 않는 경우가 있습니다. 그럴 땐 말씀해 주시면 이미지 파일로 재전송해 드리겠습니다.\n\n보고서를 보시고 아이의 학습 상태에 대해 상담이 필요하시면 언제든 연락 주세요.\n\n이번 달도 믿고 맡겨주셔서 감사합니다.\n더 노력하는 송우찬 수학학원이 되겠습니다.',
+  in:      '《송우찬수학학원》\n#{학생} 학생 등원 안내\n#{시간} 학원에 도착했습니다.\n\n☎ #{연락처}',
+  out:     '《송우찬수학학원》\n#{학생} 학생 하원 안내\n#{시간} 학원에서 출발했습니다.\n\n☎ #{연락처}',
 };
-const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', weekly: '주간 성취도', monthly: '월간 학습보고서', inout: '등원·하원 알림', absent: '미등원 알림 (학부모)', absentStu: '미등원 알림 (학생)', late: '지각 알림 (학부모)' };
+const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', clinic: '토요클리닉 안내', weekly: '주간성취도 안내', monthly: '월말보고서 안내', in: '등원 안내', out: '하원 안내' };
 const PM_DEFAULT_PRICE = { kakao: 13, sms: 18, lms: 45, app: 0 };  // 건당 원가(부가세 별도) 기본값 — 연동 설정에서 바꿈
 const pmPrice = (ch) => { const p = pmCfg.prices || {}; const v = Number(p[ch]); return p[ch] !== '' && p[ch] != null && Number.isFinite(v) ? v : (PM_DEFAULT_PRICE[ch] || 0); };
 // 기록 한 줄의 원가 (보낸 시점에 저장된 cost 가 있으면 그것, 예전 기록은 수단 × 지금 단가)
 const pmCostOf = (x) => (x.ok === false ? 0 : (typeof x.cost === 'number' ? x.cost : (x.count || 1) * pmPrice(x.channel)));
-const PM_KIND_NAME = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자' };
+const PM_KIND_NAME = { hw: '숙제', att: '출결', clinic: '토요클리닉', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자' };
 const PM_CH_NAME = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자', app: '앱 알림' };
 
 const pmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,7 +118,9 @@ window.pmSetType = function (t) { pmType = t; pmRows = []; pmSyncUI(); pmRenderL
 function pmSyncUI() {
   document.querySelectorAll('[data-pmbr]').forEach((el) => el.classList.toggle('active', el.dataset.pmbr === pmBranch));
   document.querySelectorAll('[data-pmtype]').forEach((el) => el.classList.toggle('active', el.dataset.pmtype === pmType));
-  document.getElementById('pmDateWrap').style.display = (pmType === 'hw' || pmType === 'att') ? '' : 'none';
+  document.getElementById('pmDateWrap').style.display = (pmType === 'hw' || pmType === 'att' || pmType === 'clinic') ? '' : 'none';
+  const stu = document.getElementById('pmIncStuWrap'); if (stu) stu.style.display = pmType === 'clinic' ? '' : 'none';
+  if (pmType === 'clinic') { const di = document.getElementById('pmDate'); if (di && di.value && new Date(di.value + 'T00:00:00').getDay() !== 6) { const d = new Date(); d.setHours(0, 0, 0, 0); const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); mon.setDate(mon.getDate() + 5); di.value = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`; } }
   document.getElementById('pmWeekWrap').style.display = pmType === 'weekly' ? '' : 'none';
   document.getElementById('pmMonthWrap').style.display = pmType === 'monthly' ? '' : 'none';
   const tag = document.getElementById('pmBrTag');
@@ -191,12 +193,21 @@ window.pmLoad = async function () {
       });
     } else if (pmType === 'weekly') {
       const wk = document.getElementById('pmWeek').value;
-      const label = document.getElementById('pmWeek').selectedOptions[0]?.textContent.split('·').pop().trim() || wk;
+      const off = Math.max(0, document.getElementById('pmWeek').selectedIndex);
+      const mon = pmMonday(off); const label = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`;
       const qs = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', wk)));
       qs.forEach((d) => {
         const w = d.data(); const s = inBr(w.studentId); if (!s) return;
         const rl = w.ratingsLabel || {};
-        rows.set(s.id, { s, key: wk, vars: { 주차: label, 평가: `과제 ${rl.homework || '-'} · 수업태도 ${rl.attitude || '-'} · 클리닉 ${rl.clinic || '-'}`, 선생님: w.teacherName || '', 코멘트: (w.memo || '-').slice(0, 500) } });
+        rows.set(s.id, { s, key: wk, vars: { 주차: label, 과제: rl.homework || '-', 태도: rl.attitude || '-', 클리닉: rl.clinic || '-', 선생님: w.teacherName || '', 코멘트: (w.memo || '-').slice(0, 500) } });
+      });
+    } else if (pmType === 'clinic') {
+      const date = document.getElementById('pmDate').value; if (!date) throw new Error('토요일 날짜를 골라주세요.');
+      const d = new Date(date + 'T00:00:00');
+      const qs = await getDocs(query(collection(db, 'satClinicReports'), where('date', '==', date)));
+      qs.forEach((x) => {
+        const r = x.data(); if (r.isNone || !r.studentId) return; const s = inBr(r.studentId); if (!s) return;
+        rows.set(s.id, { s, key: date, vars: { 날짜: `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`, 시간: String(r.time || '').trim(), 교재: String(r.book || '').trim(), 내용: String(r.content || '').trim() } });
       });
     } else if (pmType === 'monthly') {
       const m = document.getElementById('pmMonth').value; if (!m) throw new Error('월을 골라주세요.');
@@ -243,7 +254,7 @@ function pmRenderList() {
     ${pmRows.map((r, i) => {
       const can = r.route.ch !== 'skip' && (r.route.ch !== 'app' || incApp);
       const def = can && !r.logged;
-      const body = r.preview.split('\n').slice(2).join('\n').trim();
+      const body = r.preview.trim();
       return `<tr>
         <td style="${cell}"><input type="checkbox" class="pm-chk" data-i="${i}" ${def ? 'checked' : ''} ${can ? '' : 'disabled'}></td>
         <td style="${cell}color:var(--muted);white-space:nowrap;">${pmEsc(r.s.classGroup || '-')}</td>
@@ -276,11 +287,13 @@ window.pmSend = async function () {
   const btn = document.getElementById('pmSendBtn'); btn.disabled = true; btn.textContent = '보내는 중…';
   try {
     const fn = httpsCallable(functionsInstance, 'msgSend', { timeout: 300000 });
-    const res = await fn({ items: sel.map((r) => ({ studentId: r.s.id, type: pmType, key: r.key, vars: r.vars })), includeApp: !!document.getElementById('pmIncApp')?.checked });
+    const items = sel.map((r) => ({ studentId: r.s.id, type: pmType, key: r.key, vars: r.vars }));
+    if (pmType === 'clinic' && document.getElementById('pmIncStu')?.checked) sel.forEach((r) => items.push({ studentId: r.s.id, type: pmType, key: r.key, vars: r.vars, who: 'student' }));
+    const res = await fn({ items, includeApp: !!document.getElementById('pmIncApp')?.checked });
     const out = res.data.results || [];
-    const ok = out.filter((x) => x.ok && x.why !== '앱 알림으로 이미 받음'), bad = out.filter((x) => !x.ok);
+    const ok = out.filter((x) => x.ok && x.why !== '앱 알림으로 이미 받음'), bad = out.filter((x) => !x.ok && !(x.who === 'student' && /번호 없음/.test(x.why || '')));
     const nm = (sid) => studentsCache.find((s) => s.id === sid)?.name || sid;
-    showMsg('pmMsg', `보냄 ${ok.length}명${bad.length ? ` · 실패 ${bad.length}명 — ${bad.map((x) => nm(x.studentId) + '(' + (x.why || '오류') + ')').join(', ')}` : ''}`, bad.length ? 'error' : 'success');
+    showMsg('pmMsg', `보냄 ${ok.length}건${bad.length ? ` · 실패 ${bad.length}건 — ${bad.map((x) => nm(x.studentId) + (x.who === 'student' ? ' 학생' : '') + '(' + (x.why || '오류') + ')').join(', ')}` : ''}`, bad.length ? 'error' : 'success');
     await pmLoad(); pmRenderStatus(); pmLoadLogs();
   } catch (e) {
     showMsg('pmMsg', '발송 오류: ' + (e.message || e) + (String(e.code || '').includes('not-found') ? ' — 서버 함수가 아직 안 올라갔어요. 카톡문자_배포.bat 을 먼저 실행해 주세요.' : ''), 'error');
