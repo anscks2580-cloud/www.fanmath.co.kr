@@ -812,6 +812,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .printview .pvzoom #pvzv{min-width:56px;text-align:center;font-size:13.5px;font-weight:700;cursor:pointer;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:7px 4px}
 .printview .pb.zoomed .sheet{zoom:var(--pvz)!important}
 @media print{ .printview .pb.zoomed .sheet{zoom:1!important} }
+
+/* 2026.12.10 학습지 목록: 출제 현황 + 추가 출제 */
+table.ws td .asgd{display:flex;align-items:center;gap:8px;justify-content:center}
+table.ws td .asgd .asgt{font-size:13.5px;color:var(--acc);font-weight:700;white-space:nowrap;cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+table.ws td .asgd .asgt:hover{text-decoration:underline}
+table.ws td button.as2{height:40px;padding:0 12px;font-size:13.5px;white-space:nowrap}
+.asgdone{color:#fff!important;background:#9a8fd0;border-radius:4px;padding:0 5px;margin-left:4px;font-size:11px}
 </style>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -837,7 +844,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
       <button class="pri" onclick="openWiz()">⊕ 학습지 만들기</button>
     </div>
     <table class="ws">
-      <tr><th style="width:56px;text-align:center"><input type="checkbox" id="wsAll" onchange="wsAllPick(this.checked)"></th><th style="width:110px">학년</th><th style="width:150px">태그</th><th>학습지명</th><th style="width:150px">생성일</th><th style="width:120px">출제자</th><th style="width:80px;text-align:center">미리보기</th><th style="width:150px;text-align:center">출제</th><th style="width:70px;text-align:center">더보기</th></tr>
+      <tr><th style="width:56px;text-align:center"><input type="checkbox" id="wsAll" onchange="wsAllPick(this.checked)"></th><th style="width:110px">학년</th><th style="width:150px">태그</th><th>학습지명</th><th style="width:150px">생성일</th><th style="width:120px">출제자</th><th style="width:80px;text-align:center">미리보기</th><th style="width:290px;text-align:center">출제</th><th style="width:70px;text-align:center">더보기</th></tr>
       <tbody id="wsrows"></tbody>
     </table>
     <div class="note" id="wsnote" style="padding:12px 20px"></div>
@@ -1421,11 +1428,20 @@ function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=!!(ME&&ME.
   sel.value=wsTeacher; }
 document.querySelectorAll('#v_ws .listhead .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_ws .listhead .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');wsGrade=c.dataset.g;renderWS();});
 function wsSummary(w){ const lv=w.levelDist?LV.filter(l=>w.levelDist[l]).map(l=>l+w.levelDist[l]).join('·'):w.level||''; return `${w.count}문제 | ${lv} | ${esc(w.range||'')}`; }
+// 이 학습지를 이미 받은 학생들 (내가 출제한 것 기준 · 오답 시험지/다시 출제는 빼고)
+function wsAssigned(w){ if(!w||!w.id) return []; const m=new Map(); RESULTS.forEach(r=>{ if(r.worksheetId===w.id&&!r.retakeOf&&!m.has(r.studentId)) m.set(r.studentId,{id:r.studentId,name:r.studentName||'',cls:r.classGroup||''}); }); return [...m.values()]; }
+// 「고1-3A 출제됨」(반 전체가 받았으면 반 이름) / 「송문찬 외 1명 출제됨」
+function wsAsgText(list){ if(!list.length) return null;
+  const byCls=new Map(); list.forEach(x=>{ const k=x.cls||'(반 미배정)'; (byCls.get(k)||byCls.set(k,[]).get(k)).push(x); });
+  const parts=[]; byCls.forEach((arr,c)=>{ const whole=STUDENTS.filter(s=>clsOf(s)===c); const full=c!=='(반 미배정)'&&whole.length>1&&whole.every(s=>arr.some(a=>a.id===s.id)); if(full) parts.push({t:c,n:arr.length}); else arr.forEach(a=>parts.push({t:a.name,n:1})); });
+  const first=parts[0], rest=list.length-first.n;
+  return { short:`${first.t}${rest>0?` 외 ${rest}명`:''} 출제됨`, full:parts.map(p=>p.t).join(', ')+` (총 ${list.length}명)` }; }
+function wsAsgShow(i){ const l=wsAssigned(WS[i]); const by={}; l.forEach(x=>{ (by[x.cls||'(반 미배정)']=by[x.cls||'(반 미배정)']||[]).push(x.name); }); alert(`「${WS[i].title}」 출제한 학생 ${l.length}명\n\n`+Object.entries(by).map(([c,a])=>`${c} — ${a.join(', ')}`).join('\n')); }
 function renderWS(){
   const q=($('wsq').value||'').trim();
   wsTchFill();
   const list=WS.filter(w=>(!wsGrade||String(w.grade||'').startsWith(wsGrade))&&(!wsTeacher||!w.id||w.teacherUid===wsTeacher)&&(!q||(w.title+' '+(w.tags||[]).join(' ')+' '+(w.teacherName||'')).includes(q)));
-  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="mini">${esc((w.tags||[]).join(', '))}</td><td class="t"><b>${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center"><button class="as" onclick="openAssign(${i})">출제하기</button></td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
+  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="mini">${esc((w.tags||[]).join(', '))}</td><td class="t"><b>${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center">${(()=>{ const a=wsAsgText(wsAssigned(w)); return a?`<div class="asgd"><span class="asgt" title="${esc(a.full)}" onclick="event.stopPropagation();wsAsgShow(${i})">${esc(a.short)}</span><button class="as2" onclick="openAssign(${i})">추가 출제</button></div>`:`<button class="as" onclick="openAssign(${i})">출제하기</button>`; })()}</td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
   $('wsnote').textContent=ME?(list.length?'':(wsTeacher||wsGrade||q?'조건에 맞는 학습지가 없어요.':'아직 만든 학습지가 없어요. 「⊕ 학습지 만들기」를 눌러 보세요.')):(WS.some(w=>w.id)?'지난번에 받아 둔 목록이에요. 로그인하면 새로 받아요.':'로그인하지 않으면 학습지가 저장되지 않고, 이 화면에서만 잠깐 보여요.');
   WS_VIS=list; wsBar();
 }
@@ -1532,7 +1548,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
   needUnits([...new Set(ps.map(p=>p.unit))],()=>{
     EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curLvl=lvlOf(curSubject); curBook=''; srcTab='unit';
     checked=new Set(ps.map(p=>p.unit+'/'+p.type)); SEL=ps.map(p=>p.id); curQ=null;
-    const o=w.opts||{}; $('f_title').value=copy?w.title+' (복사본)':w.title; $('f_author').value=ME?ME.name:(o.author||'');
+    const o=w.opts||{}; $('f_title').value=w.title; $('f_author').value=ME?ME.name:(o.author||'');
     if(w.grade) $('f_grade').value=w.grade;
     document.querySelectorAll('#tagRow .chip').forEach(c=>c.classList.toggle('on',(w.tags||[]).includes(c.textContent)));
     color=o.color||'#5b3fd1'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':'');
@@ -1906,7 +1922,7 @@ function weeklyHTMLFrom(w){
 // 비슷한 문제 순서: 원본의 변형문제(나중에 만들어 넣으면 자동으로 먼저 들어감) → 같은 유형의 다른 원본(원본과 같은 난이도 먼저)
 let WK=null;
 function openWeekly(w,copy){ if(needLogin()) return; if(ME.role!=='admin'){ toast('관리자만 쓸 수 있어요'); return; }
-  const go=()=>{ WK={ edit:w&&!copy?w:null, title:w?(copy?w.title+' (복사본)':w.title):'', grade:w?(w.grade||'중1'):'중1', date:(w&&w.opts&&w.opts.wk&&w.opts.wk.date)||todayStr(), subj:w?(w.subject||''):'', range:(w&&w.opts&&w.opts.wk&&w.opts.wk.range)||'', open:new Set(), sets:[] };
+  const go=()=>{ WK={ edit:w&&!copy?w:null, title:w?w.title:'', grade:w?(w.grade||'중1'):'중1', date:(w&&w.opts&&w.opts.wk&&w.opts.wk.date)||todayStr(), subj:w?(w.subject||''):'', range:(w&&w.opts&&w.opts.wk&&w.opts.wk.range)||'', open:new Set(), sets:[] };
     if(w&&w.opts&&w.opts.wk){ let k=0; w.opts.wk.groups.forEach(g=>{ const ids=w.problemIds.slice(k,k+g.n); k+=g.n; WK.sets.push({name:g.name,types:g.types||[],concept:g.concept||wkC(g.name),ids}); }); }
     const units=[...new Set(WK.sets.flatMap(x=>x.ids.map(id=>(byId(id)||{}).unit).concat(x.types.map(unitOfType))).filter(Boolean))];
     $('wkb').classList.add('on'); wkRender(); if(units.length) needUnits(units,()=>{ wkRender(); wkPreview(); }); else wkPreview(); };
@@ -2133,11 +2149,13 @@ document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.
 function openAssign(i){ if(needLogin()) return; assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
 // 학년 맞추기: '중1', '중학교 1학년', '1학년(중)' 등 → 「중1」
 function gradeKey(g){ g=String(g||''); const lv=/초/.test(g)?'초':/중/.test(g)?'중':/고|N수/.test(g)?'고':''; const n=(g.match(/\d/)||[''])[0]; return lv&&n?lv+n:''; }
+let ASGD=new Set();   // 지금 출제 창의 학습지를 이미 받은 학생
 function renderAssignList(){
+  ASGD=new Set(wsAssigned(assignW).map(x=>x.id));
   const q=($('a_q').value||'').trim(); const list=STUDENTS.filter(s=>(!assignBranch||s.branch===assignBranch)&&(!q||(s.name||'').includes(q)));
   const gk=gradeKey(assignW&&assignW.grade), rec=gk?list.filter(s=>gradeKey(s.grade)===gk):[];
-  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>assignSel.has(s.id))?'checked':''} onchange="assignGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">⭐ 추천 학생 · ${esc(assignW.grade)} <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(clsOf(s))}</small></label>`).join('')}</div></div>`:'';
-  $('a_list').innerHTML=recH+groups(list).map(([k,arr])=>{ const all=arr.every(s=>assignSel.has(s.id)); return `<div class="grp open"><div class="gh"><input type="checkbox" ${all?'checked':''} onchange="assignGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(s.grade||'')}</small></label>`).join('')}</div></div>`; }).join('')||'<div class="empty-note">학생이 없어요.</div>';
+  const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>assignSel.has(s.id))?'checked':''} onchange="assignGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">⭐ 추천 학생 · ${esc(assignW.grade)} <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(clsOf(s))}</small>${ASGD.has(s.id)?'<small class="asgdone">출제됨</small>':''}</label>`).join('')}</div></div>`:'';
+  $('a_list').innerHTML=recH+groups(list).map(([k,arr])=>{ const all=arr.every(s=>assignSel.has(s.id)); return `<div class="grp open"><div class="gh"><input type="checkbox" ${all?'checked':''} onchange="assignGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>`<label class="st" style="cursor:pointer;min-width:150px;white-space:nowrap;border:0"><input type="checkbox" ${assignSel.has(s.id)?'checked':''} onchange="assignOne('${s.id}',this.checked)">${esc(s.name)} <small>${esc(s.grade||'')}</small>${ASGD.has(s.id)?'<small class="asgdone">출제됨</small>':''}</label>`).join('')}</div></div>`; }).join('')||'<div class="empty-note">학생이 없어요.</div>';
   $('a_sel').textContent=assignSel.size?`${assignSel.size}명 선택: ${[...assignSel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${assignSel.size>8?' …':''}`:'선택된 학생 없음';
 }
 function assignGrp(v,ids){ ids.split(',').forEach(id=>v?assignSel.add(id):assignSel.delete(id)); renderAssignList(); }
@@ -2172,7 +2190,7 @@ async function loadAssignments(){ if(!ME) return;
   try{ const n=await FB.syncSheets(ME); if(n) toast(`학생이 제출한 답안 ${n}건을 자동 채점했어요`); }catch(e){ console.warn(e); }
   try{ [TESTS,RESULTS]=await Promise.all([FB.tests(ME),FB.results(ME)]); USED=new Set(TESTS.flatMap(t=>t.problemIds||[])); }catch(e){ console.warn(e); $('asgnote').textContent='출제 목록 오류: '+e.message; }
   try{ TASKS=await FB.tasks(ME); }catch(e){ TASKS=[]; }
-  renderAsg(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
+  renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
 // 오답 시험지에 넣을 문제: 틀린 문제마다 변형(없으면 같은 주제유형의 다른 문제) 1개 + 유사 1개
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
   const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id));
