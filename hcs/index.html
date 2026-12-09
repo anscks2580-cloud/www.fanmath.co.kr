@@ -788,7 +788,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
     <div class="listhead">
       <h2>내 학습지</h2>
       <span class="chip on" data-g="">전체</span><span class="chip" data-g="초">초</span><span class="chip" data-g="중">중</span><span class="chip" data-g="고">고</span>
-      <input id="wsq" placeholder="학습지명, 태그, 출제자" style="width:220px" oninput="renderWS()">
+      <select id="wsTch" style="display:none;width:auto;min-width:170px" title="선생님별로 보기 (관리자)" onchange="wsTeacher=this.value;renderWS()"></select><input id="wsq" placeholder="학습지명, 태그, 출제자" style="width:220px" oninput="renderWS()">
       <button id="wkBtn" style="display:none" onclick="openWeekly()">📅 위클리 테스트 만들기</button>
       <button class="pri" onclick="openWiz()">⊕ 학습지 만들기</button>
     </div>
@@ -1143,7 +1143,8 @@ window.FB = {
     snap.forEach((d) => { const s = { id: d.id, ...d.data() }; if (s.status !== '퇴원') out.push(s); });
     return out;
   },
-  async worksheets(me) { const snap = await getDocs(query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async worksheets(me) { const snap = await getDocs(me.role === 'admin' ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자는 선생님들이 만든 학습지까지 전부 */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async teacherList() { const snap = await getDocs(collection(db, 'teachers')); const m = {}; snap.forEach((d) => { const x = d.data(); m[d.id] = { name: x.name || '', branch: x.branch || '', ta: x.role === 'ta' }; }); return m; },
   async saveWorksheet(data) { const r = await addDoc(collection(db, 'worksheets'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   async deleteWorksheet(id) { await deleteDoc(doc(db, 'worksheets', id)); },
   async updateWorksheet(id, data) { await updateDoc(doc(db, 'worksheets', id), { ...data, updatedAt: serverTimestamp() }); },
@@ -1336,7 +1337,7 @@ window.onLogin=async function(me){
 // 문항 DB 관리 메뉴: 관리자만 보임. 선생님이면 숨기고, 그 화면이 열려 있었으면 수업 준비로 돌림
 function dbMenuShow(on){ const m=$('dbMenu'); if(!m) return; m.style.display=on?'':'none'; if(!on&&$('v_db').classList.contains('on')) document.querySelector('.nav .menu span[data-v="ws"]').click(); }
 if(!REMOTE) dbMenuShow(true);   // 문제DB 폴더에서 바로 여는 작업용 화면은 그대로 보임
-window.onLogout=function(){ dbMenuShow(!REMOTE); ME=null; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
+window.onLogout=function(){ dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
 function openLogin(){ $('m_login').classList.add('on'); $('l_err').textContent=''; setTimeout(()=>$('l_email').focus(),50); }
 async function doLogin(){ $('l_err').textContent=''; const id=$('l_email').value.trim(); const email=id.includes('@')?id:id+'@songmath.kr'; // 홈페이지 login.html과 같은 규칙: 이름 → 이름@songmath.kr
   try{ await FB.login(email,$('l_pw').value); }catch(e){ $('l_err').textContent='로그인 실패: 아이디(이름)·비밀번호를 확인해 주세요.'; } }
@@ -1345,15 +1346,25 @@ const needLogin=()=>{ if(!ME){ toast('먼저 로그인해 주세요'); openLogin
 // =================== 학습지 목록 ===================
 function wsCacheGet(uid){ try{ const c=JSON.parse(localStorage.getItem('hcs:ws:'+uid)||'null'); return Array.isArray(c)?c:null; }catch(e){ return null; } }
 function wsCachePut(){ if(!ME) return; try{ localStorage.setItem('hcs:ws:'+ME.uid,JSON.stringify(WS.filter(w=>w.id).map(w=>{ const o={...w}; delete o.createdAt; return o; }))); }catch(e){} }
-async function loadWorksheets(){ if(!ME) return; try{ const list=await FB.worksheets(ME); list.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0)||(b.createdAtStr||'').localeCompare(a.createdAtStr||'')); const keep=new Set([...WSSEL].map(w=>w.id)); WS=list.concat(WS.filter(w=>!w.id)); WSSEL=new Set(WS.filter(w=>w.id&&keep.has(w.id))); renderWS(); wsCachePut(); }catch(e){ console.warn(e); $('wsnote').textContent='학습지 목록을 불러오지 못했어요: '+e.message; } }
-let wsGrade='';
+async function loadWorksheets(){ if(!ME) return; if(ME.role==='admin'&&!TCH) { try{ TCH=await FB.teacherList(); }catch(e){ TCH={}; console.warn('[선생님 목록]',e.message); } } try{ const list=await FB.worksheets(ME); list.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0)||(b.createdAtStr||'').localeCompare(a.createdAtStr||'')); const keep=new Set([...WSSEL].map(w=>w.id)); WS=list.concat(WS.filter(w=>!w.id)); WSSEL=new Set(WS.filter(w=>w.id&&keep.has(w.id))); renderWS(); wsCachePut(); }catch(e){ console.warn(e); $('wsnote').textContent='학습지 목록을 불러오지 못했어요: '+e.message; } }
+let wsGrade='', wsTeacher='', TCH=null;   // wsTeacher: 관리자 화면 선생님별 보기(teacherUid, '' = 전체)
+// 관리자 전용: 학습지 목록 선생님 고르기 — 평촌관·산본관·공통으로 나눠 보여 줌
+function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=!!(ME&&ME.role==='admin'); sel.style.display=on?'':'none'; const h2=document.querySelector('#v_ws .listhead h2'); if(h2) h2.textContent=on?'전체 학습지':'내 학습지'; if(!on){ wsTeacher=''; return; }
+  const cnt=new Map(); WS.filter(w=>w.id&&(!wsGrade||String(w.grade||'').startsWith(wsGrade))).forEach(w=>{ const k=w.teacherUid||''; const c=cnt.get(k)||{n:0,name:w.teacherName||''}; c.n++; if(!c.name&&w.teacherName) c.name=w.teacherName; cnt.set(k,c); });
+  const T=TCH||{}; const grp={'평촌관':[],'산본관':[],'공통':[],'관리자·기타':[]};
+  cnt.forEach((c,uid)=>{ const t=T[uid]; const br=t?(t.branch==='평촌관'||t.branch==='산본관'?t.branch:'공통'):'관리자·기타'; grp[br].push({uid,name:(t&&t.name)||c.name||'(이름 없음)',n:c.n}); });
+  if(wsTeacher&&!cnt.has(wsTeacher)) wsTeacher='';
+  const tot=[...cnt.values()].reduce((a,c)=>a+c.n,0);
+  sel.innerHTML=`<option value="">선생님 전체 (${tot})</option>`+Object.entries(grp).filter(([,a])=>a.length).map(([g,a])=>`<optgroup label="${g}">${a.sort((x,y)=>x.name.localeCompare(y.name,'ko')).map(x=>`<option value="${esc(x.uid)}"${x.uid===wsTeacher?' selected':''}>${esc(x.name)}${ME&&x.uid===ME.uid?' (나)':''} · ${x.n}</option>`).join('')}</optgroup>`).join('');
+  sel.value=wsTeacher; }
 document.querySelectorAll('#v_ws .listhead .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_ws .listhead .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');wsGrade=c.dataset.g;renderWS();});
 function wsSummary(w){ const lv=w.levelDist?LV.filter(l=>w.levelDist[l]).map(l=>l+w.levelDist[l]).join('·'):w.level||''; return `${w.count}문제 | ${lv} | ${esc(w.range||'')}`; }
 function renderWS(){
   const q=($('wsq').value||'').trim();
-  const list=WS.filter(w=>(!wsGrade||String(w.grade||'').startsWith(wsGrade))&&(!q||(w.title+' '+(w.tags||[]).join(' ')+' '+(w.teacherName||'')).includes(q)));
+  wsTchFill();
+  const list=WS.filter(w=>(!wsGrade||String(w.grade||'').startsWith(wsGrade))&&(!wsTeacher||!w.id||w.teacherUid===wsTeacher)&&(!q||(w.title+' '+(w.tags||[]).join(' ')+' '+(w.teacherName||'')).includes(q)));
   $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="mini">${esc((w.tags||[]).join(', '))}</td><td class="t"><b>${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center"><button class="as" onclick="openAssign(${i})">출제하기</button></td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
-  $('wsnote').textContent=ME?(list.length?'':'아직 만든 학습지가 없어요. 「⊕ 학습지 만들기」를 눌러 보세요.'):(WS.some(w=>w.id)?'지난번에 받아 둔 목록이에요. 로그인하면 새로 받아요.':'로그인하지 않으면 학습지가 저장되지 않고, 이 화면에서만 잠깐 보여요.');
+  $('wsnote').textContent=ME?(list.length?'':(wsTeacher||wsGrade||q?'조건에 맞는 학습지가 없어요.':'아직 만든 학습지가 없어요. 「⊕ 학습지 만들기」를 눌러 보세요.')):(WS.some(w=>w.id)?'지난번에 받아 둔 목록이에요. 로그인하면 새로 받아요.':'로그인하지 않으면 학습지가 저장되지 않고, 이 화면에서만 잠깐 보여요.');
   WS_VIS=list; wsBar();
 }
 // 학습지 선택 → 아래에서 올라오는 작업 막대 (수정 / 복제 후 수정 / 다운로드 / 선택 삭제)
