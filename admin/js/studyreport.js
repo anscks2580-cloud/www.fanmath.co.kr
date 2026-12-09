@@ -83,7 +83,7 @@ window.srGenerate = async function (silent = false) {
   srMsg('집계 중...', 'success');
   try {
     const { tests, results, students } = await srFetchMonth(month);
-    if (!tests.length) { srMsg(`${month}에 등록된 일일테스트가 없습니다.`, 'error'); return; }
+    if (!tests.length) { srMsg(`${month}에 HCS로 출제·채점한 기록(또는 일일테스트)이 없습니다.`, 'error'); return; }
     const byStudent = {};
     results.forEach((r) => (byStudent[r.studentId] = byStudent[r.studentId] || []).push(r));
     const byClass = {};

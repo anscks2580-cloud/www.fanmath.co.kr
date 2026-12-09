@@ -65,7 +65,10 @@ function weekIndex(dateStr) {
 // tests: [{id,date,title,range,grade,classGroup,questionCount,items}], results: 그 학생의 [{testId,wrong,absent,total}]
 export function buildStudentReport({ student, month, tests, results, classResults }) {
   const testById = Object.fromEntries(tests.map((t) => [t.id, t]));
-  const mine = results.filter((r) => !r.absent && testById[r.testId]);
+  // HCS 출제분(source 'worksheet')은 선생님이 채점(오답 입력)을 끝낸 것만 — 채점 전 기록(wrong 빈칸)이 '다 맞음'으로 잡히지 않게.
+  // 오답 시험지·다시 출제(retakeOf)는 같은 문제를 또 푼 것이라 정답률에서 뺌 (2026.12.10)
+  const usable = (r) => !r.absent && testById[r.testId] && !(r.source === 'worksheet' && !r.graded) && !r.retakeOf;
+  const mine = results.filter(usable);
   const acc = { total: 0, correct: 0, diffSum: 0 };
   const weeks = {}, units = {}, types = {}, diffs = {};
   const bump = (bag, key, ok, extra) => { const b = bag[key] || (bag[key] = { total: 0, correct: 0, ...extra }); b.total++; if (ok) b.correct++; };
@@ -112,7 +115,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
   let classAvg = null;
   if (classResults && classResults.length) {
     const per = {};
-    classResults.filter((r) => !r.absent && testById[r.testId]).forEach((r) => {
+    classResults.filter(usable).forEach((r) => {
       const N = testById[r.testId].questionCount || r.total || 0;
       const p = per[r.studentId] || (per[r.studentId] = { t: 0, c: 0 });
       p.t += N; p.c += N - (r.wrong || []).length;
