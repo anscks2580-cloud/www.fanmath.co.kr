@@ -831,6 +831,18 @@ tr.dgh td small{color:#888;font-weight:500;margin-left:4px}
 tr.dgh .arr{display:inline-block;width:16px;color:var(--acc)}
 .scope{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-bottom:4px}
 .scope.all{background:#e8e4fa;color:#4a35b0}.scope.part{background:#fff3d6;color:#9a6b00}
+
+/* 2026.12.10 출제 종류: 숙제 / 수업 테스트 */
+#m_assign .amode{display:flex;gap:10px;align-items:stretch;margin-bottom:14px;flex-wrap:wrap}
+#m_assign .amode .amq{align-self:center;font-weight:700;margin-right:4px}
+#m_assign .amode button{flex:1;min-width:200px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 14px;border:2px solid var(--line);border-radius:10px;background:#fff;font-size:15.5px;font-weight:700;text-align:left;height:auto}
+#m_assign .amode button small{font-size:12px;font-weight:500;color:#888}
+#m_assign .amode button[data-m=hw].on{border-color:#2f6fd6;background:#eef4ff;color:#1d4fa8}
+#m_assign .amode button[data-m=class].on{border-color:#1f9d63;background:#ecf9f2;color:#137a4b}
+#m_assign .amode.shake{animation:amShake .35s}
+@keyframes amShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.mtag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.mtag.hw{background:#e6efff;color:#1d4fa8}.mtag.cl{background:#e3f6ec;color:#137a4b}
 </style>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -1151,8 +1163,9 @@ tr.dgh .arr{display:inline-block;width:16px;color:var(--acc)}
 <div class="modal" id="m_assign"><div class="box w">
   <div class="mh">HCS 학습지 출제하기 <span class="note" id="a_title"></span><button class="sm ghost" onclick="closeAssign()">✕</button></div>
   <div class="mb">
+    <div class="amode"><span class="amq">어떻게 낼까요?</span><button type="button" data-m="hw" onclick="setAssignMode('hw')">📚 숙제<small>학생 앱 숙제 목록·알림 · 앱으로 답 제출</small></button><button type="button" data-m="class" onclick="setAssignMode('class')">✏️ 수업 테스트<small>오늘 학원에서 풀고 끝 · 숙제로 안 뜸</small></button></div>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div><label>시험 날짜</label><input type="date" id="a_date" style="width:170px"></div>
-      <div><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="a_due" style="width:170px"></div>
+      <div id="a_dueBox"><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="a_due" style="width:170px"></div>
       <div><label>관</label><div><span class="chip sm on" data-b="">전체</span><span class="chip sm" data-b="평촌관">평촌관</span><span class="chip sm" data-b="산본관">산본관</span></div></div>
       <div style="flex:1"><label>학생 검색</label><input id="a_q" placeholder="이름" oninput="renderAssignList()"></div></div>
     <div id="a_list" style="margin-top:12px;max-height:50vh;overflow:auto"></div>
@@ -1441,13 +1454,14 @@ function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=!!(ME&&ME.
 document.querySelectorAll('#v_ws .listhead .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_ws .listhead .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');wsGrade=c.dataset.g;renderWS();});
 function wsSummary(w){ const lv=w.levelDist?LV.filter(l=>w.levelDist[l]).map(l=>l+w.levelDist[l]).join('·'):w.level||''; return `${w.count}문제 | ${lv} | ${esc(w.range||'')}`; }
 // 이 학습지를 이미 받은 학생들 (내가 출제한 것 기준 · 오답 시험지/다시 출제는 빼고)
-function wsAssigned(w){ if(!w||!w.id) return []; const m=new Map(); RESULTS.forEach(r=>{ if(r.worksheetId===w.id&&!r.retakeOf&&!m.has(r.studentId)) m.set(r.studentId,{id:r.studentId,name:r.studentName||'',cls:r.classGroup||''}); }); return [...m.values()]; }
+function wsAssigned(w){ if(!w||!w.id) return []; const m=new Map(); RESULTS.forEach(r=>{ if(r.worksheetId===w.id&&!r.retakeOf){ const o=m.get(r.studentId)||{id:r.studentId,name:r.studentName||'',cls:r.classGroup||'',modes:new Set()}; o.modes.add(r.mode==='class'?'class':'hw'); m.set(r.studentId,o); } }); return [...m.values()]; }
 // 「고1-3A 출제됨」(반 전체가 받았으면 반 이름) / 「송문찬 외 1명 출제됨」
 function wsAsgText(list){ if(!list.length) return null;
   const byCls=new Map(); list.forEach(x=>{ const k=x.cls||'(반 미배정)'; (byCls.get(k)||byCls.set(k,[]).get(k)).push(x); });
   const parts=[]; byCls.forEach((arr,c)=>{ const whole=STUDENTS.filter(s=>clsOf(s)===c); const full=c!=='(반 미배정)'&&whole.length>1&&whole.every(s=>arr.some(a=>a.id===s.id)); if(full) parts.push({t:c,n:arr.length}); else arr.forEach(a=>parts.push({t:a.name,n:1})); });
   const first=parts[0], rest=list.length-first.n;
-  return { short:`${first.t}${rest>0?` 외 ${rest}명`:''} 출제됨`, full:parts.map(p=>p.t).join(', ')+` (총 ${list.length}명)` }; }
+  const ms=new Set(list.flatMap(x=>[...(x.modes||[])])); const mt=ms.size>1?'숙제·수업 테스트':ms.has('class')?'수업 테스트':'숙제';
+  return { short:`${first.t}${rest>0?` 외 ${rest}명`:''} ${mt} 출제됨`, full:parts.map(p=>p.t).join(', ')+` (총 ${list.length}명 · ${mt})` }; }
 function wsAsgShow(i){ const l=wsAssigned(WS[i]); const by={}; l.forEach(x=>{ (by[x.cls||'(반 미배정)']=by[x.cls||'(반 미배정)']||[]).push(x.name); }); alert(`「${WS[i].title}」 출제한 학생 ${l.length}명\n\n`+Object.entries(by).map(([c,a])=>`${c} — ${a.join(', ')}`).join('\n')); }
 function renderWS(){
   const q=($('wsq').value||'').trim();
@@ -2165,7 +2179,10 @@ function toggleAllGrp(){ const all=groups(STUDENTS).map(x=>x[0]); if(openGrp.siz
 // --- 출제하기
 let assignW=null, assignSel=new Set(), assignBranch='';
 document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#m_assign .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');assignBranch=c.dataset.b;renderAssignList();});
-function openAssign(i){ if(needLogin()) return; assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
+// 출제 종류: 'hw' 숙제 / 'class' 수업 테스트(당일 학원에서 풀고 끝 — 학생 앱·숙제 목록에 안 뜸). 둘 다 학부모에게 결과는 안 보임, 월말보고서에는 둘 다 들어감
+let assignMode=null;
+function setAssignMode(m){ assignMode=m; document.querySelectorAll('#m_assign .amode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); const d=$('a_dueBox'); if(d) d.style.display=m==='class'?'none':''; const g=document.querySelector('#m_assign .mf button.pri'); if(g) g.textContent=m==='class'?'수업 테스트로 출제':m==='hw'?'숙제로 출제':'출제하기'; }
+function openAssign(i){ if(needLogin()) return; setAssignMode(null); assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
 // 학년 맞추기: '중1', '중학교 1학년', '1학년(중)' 등 → 「중1」
 function gradeKey(g){ g=String(g||''); const lv=/초/.test(g)?'초':/중/.test(g)?'중':/고|N수/.test(g)?'고':''; const n=(g.match(/\d/)||[''])[0]; return lv&&n?lv+n:''; }
 let ASGD=new Set();   // 지금 출제 창의 학습지를 이미 받은 학생
@@ -2180,24 +2197,27 @@ function renderAssignList(){
 function assignGrp(v,ids){ ids.split(',').forEach(id=>v?assignSel.add(id):assignSel.delete(id)); renderAssignList(); }
 function assignOne(id,v){ v?assignSel.add(id):assignSel.delete(id); renderAssignList(); }
 async function saveAssign(){
-  if(!assignSel.size){ toast('학생을 골라 주세요'); return; } const date=$('a_date').value||todayStr(); const w=assignW; const stus=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean);
+  if(!assignMode){ toast('숙제인지 수업 테스트인지 먼저 골라 주세요'); const a=document.querySelector('#m_assign .amode'); if(a){ a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } return; }
+  if(!assignSel.size){ toast('학생을 골라 주세요'); return; }
+  const mode=assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean);
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
   const sessionId=`${ME.uid}_${Date.now()}`;
   // 학원 시스템 연동: 문항 종류(객관식 o / 주관식 s), 숙제 기한(비우면 학생별 다음 수업일 — 선생님 페이지 숙제 입력에서 다시 정할 수 있음)
   const kinds=w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
-  const dueIn=$('a_due').value; const dueOf=s=>dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
-  const test={ kinds, retakeOf:w.sourceResultId||'', teacherUid:ME.uid, teacherName:ME.name, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, range:w.range||'', questionCount:w.count,
+  const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
+  const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:ME.uid, teacherName:ME.name, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, range:w.range||'', questionCount:w.count,
     items:w.items.map(it=>({n:it.n,type:it.type,unit:it.unitName,diff:it.diff,kind:it.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:w.problemIds, answers:w.items.map(it=>it.answer),
     fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A' };
   try{
     const testId=await FB.createTest(test);
-    await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, source:'worksheet', worksheetId:w.id, teacherUid:ME.uid, teacherName:ME.name, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
+    await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id, teacherUid:ME.uid, teacherName:ME.name, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
     // 학생 앱·학부모·선생님 페이지·관리부·원장 페이지가 함께 보는 학생별 시험지 문서(정답 없음)
-    try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:ME.uid, teacherName:ME.name, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
+    // 수업 테스트는 학생 앱·숙제 목록에 올리지 않음(학원에서 종이로 풀고 선생님이 채점)
+    if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:ME.uid, teacherName:ME.name, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
     // 오답 시험지를 출제한 것이면 원래 결과에 「오답 시험지 출제함」 표시 → 선생님 페이지·관리부·원장 페이지에 반영
     if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString() }); }catch(e){ console.warn(e); } }
-    $('m_assign').classList.remove('on'); toast(`${stus.length}명에게 출제했어요`); await loadAssignments();
+    $('m_assign').classList.remove('on'); toast(`${stus.length}명에게 ${mode==='class'?'수업 테스트로':'숙제로'} 출제했어요`); await loadAssignments();
     if(pendingContinue){ continueWiz(); return; }
     document.querySelector('.nav .menu span[data-v="lesson"]').click();
   }catch(e){ console.warn(e); toast('출제 실패: '+e.message); }
@@ -2272,7 +2292,7 @@ function asgRow(t,rs,names,scope){ { const g=rs.filter(r=>r.graded||r.absent).le
     const avg=rs.filter(r=>r.graded&&!r.absent).map(r=>r.percentage); const avgT=avg.length?` 평균 ${Math.round(avg.reduce((a,b)=>a+b,0)/avg.length)}점`:'';
     const sub=rs.filter(r=>r.submitted).length, rv=rs.filter(r=>(r.needReview||[]).length).length, wsM=rs.filter(r=>r.wrongSheetId).length, wsS=rs.filter(r=>r.wrongSheetTestId).length;
     const link=`<div class="note" style="margin-top:3px;white-space:nowrap">앱 제출 ${sub}/${rs.length}${rv?` · <b style="color:#b45309">주관식 확인 ${rv}</b>`:''}</div>${wsM||wsS?`<div class="note" style="white-space:nowrap">오답지 생성 ${wsM} · 출제 ${wsS}</div>`:''}`;
-    return `<tr><td class="mini">${shortDate(t.date)}</td><td class="t"><b onclick="showTestPrint('${t.id}')" style="cursor:pointer" title="눌러서 시험지 미리보기">${esc(t.title)}</b>${t.kind==='book'?'<span class="tag mf">교재 숙제</span>':''}<div>${t.questionCount}문제 | ${esc(t.range||'')}</div><div style="margin-top:6px;display:flex;gap:4px"><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}')">미리보기</button><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}',true)">다운로드</button></div></td><td class="mini">${esc(t.classGroup||'')}<br>${(t.branch||'').split(', ').map(brTag).join('')}</td><td class="mini">${scope||''}<div>${esc(names)}</div></td><td><div style="white-space:nowrap">${st}<span class="note">${avgT}</span></div>${link}</td><td style="white-space:nowrap"><button class="sm pri" style="padding:6px 9px" onclick="openGrade('${t.id}')">채점 / 오답 입력</button> <button class="sm" style="padding:6px 9px;color:var(--bad);border-color:#f3c2bd" onclick="delTest('${t.id}')">출제 취소</button></td></tr>`; } }
+    return `<tr><td class="mini">${shortDate(t.date)}</td><td class="t"><b onclick="showTestPrint('${t.id}')" style="cursor:pointer" title="눌러서 시험지 미리보기">${esc(t.title)}</b>${t.kind==='book'?'<span class="tag mf">교재 숙제</span>':t.mode==='class'?'<span class="mtag cl">수업 테스트</span>':'<span class="mtag hw">숙제</span>'}<div>${t.questionCount}문제 | ${esc(t.range||'')}</div><div style="margin-top:6px;display:flex;gap:4px"><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}')">미리보기</button><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}',true)">다운로드</button></div></td><td class="mini">${esc(t.classGroup||'')}<br>${(t.branch||'').split(', ').map(brTag).join('')}</td><td class="mini">${scope||''}<div>${esc(names)}</div></td><td><div style="white-space:nowrap">${st}<span class="note">${avgT}</span></div>${link}</td><td style="white-space:nowrap"><button class="sm pri" style="padding:6px 9px" onclick="openGrade('${t.id}')">채점 / 오답 입력</button> <button class="sm" style="padding:6px 9px;color:var(--bad);border-color:#f3c2bd" onclick="delTest('${t.id}')">출제 취소</button></td></tr>`; } }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>r.testId===id); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n⚠️ 이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
