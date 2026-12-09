@@ -819,6 +819,18 @@ table.ws td .asgd .asgt{font-size:13.5px;color:var(--acc);font-weight:700;white-
 table.ws td .asgd .asgt:hover{text-decoration:underline}
 table.ws td button.as2{height:40px;padding:0 12px;font-size:13.5px;white-space:nowrap}
 .asgdone{color:#fff!important;background:#9a8fd0;border-radius:4px;padding:0 5px;margin-left:4px;font-size:11px}
+
+/* 2026.12.10 수업: 반·학생 선택 + 날짜별 접기 */
+.asgwho{font-size:15px;color:var(--acc);margin-left:6px;font-weight:700}
+.asgpick{text-align:center;padding:60px 10px;font-size:16px;color:#555;line-height:1.9}.asgpick small{color:#999;font-size:13px}
+#stuList .gh.lsel{background:#ece8fb;color:var(--acc);font-weight:700}
+#stuList .st.lsel{background:#f3f0fc;color:var(--acc);font-weight:700}
+#stuList .st:hover{background:#f7f5fd}
+tr.dgh td{background:#f6f5fa;font-weight:700;font-size:14.5px;padding:10px 16px!important;cursor:pointer;color:#333}
+tr.dgh td small{color:#888;font-weight:500;margin-left:4px}
+tr.dgh .arr{display:inline-block;width:16px;color:var(--acc)}
+.scope{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;margin-bottom:4px}
+.scope.all{background:#e8e4fa;color:#4a35b0}.scope.part{background:#fff3d6;color:#9a6b00}
 </style>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -859,7 +871,7 @@ table.ws td button.as2{height:40px;padding:0 12px;font-size:13.5px;white-space:n
       <div class="body" id="stuList"><div class="empty-note">로그인하면 담당 학생이 보여요.</div></div>
     </div>
     <div class="card asg">
-      <div class="listhead"><h2>출제한 학습지</h2>
+      <div class="listhead"><h2>출제한 학습지<span id="asgWho" class="asgwho"></span></h2>
         <select id="asgPeriod" style="width:auto" onchange="renderAsg()"><option value="7">최근 1주</option><option value="30" selected>최근 1개월</option><option value="90">최근 3개월</option><option value="0">전체</option></select>
         <button class="sm" onclick="loadAssignments()">새로고침</button></div>
       <div class="body">
@@ -2139,8 +2151,15 @@ function renderStudents(){
   if(!ME){ $('stuList').innerHTML='<div class="empty-note">로그인하면 담당 학생이 보여요.</div>'; return; }
   const list=STUDENTS.filter(s=>!stuBranch||s.branch===stuBranch);
   if(!list.length){ $('stuList').innerHTML='<div class="empty-note">담당 학생이 없어요.</div>'; return; }
-  $('stuList').innerHTML=groups(list).map(([k,arr])=>`<div class="grp ${openGrp.has(k)?'open':''}"><div class="gh" onclick="togGrp('${esc(k)}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb">${arr.map(s=>`<div class="st">${esc(s.name)}<small>${esc(s.grade||'')} ${brTag(s.branch)}</small></div>`).join('')}</div></div>`).join('');
+  $('stuList').innerHTML=groups(list).map(([k,arr])=>`<div class="grp ${openGrp.has(k)?'open':''}"><div class="gh${LSEL&&LSEL.type==='cls'&&LSEL.key===k?' lsel':''}" onclick="asgPickCls('${esc(k)}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb">${arr.map(s=>`<div class="st${LSEL&&LSEL.type==='stu'&&LSEL.id===s.id?' lsel':''}" onclick="asgPickStu('${s.id}')" style="cursor:pointer">${esc(s.name)}<small>${esc(s.grade||'')} ${brTag(s.branch)}</small></div>`).join('')}</div></div>`).join('');
 }
+// ── 수업 화면: 왼쪽에서 반 또는 학생을 골라야 그 반·학생이 받은 학습지가 보임 (2026.12.10) ──
+let LSEL=null;             // {type:'cls',key} | {type:'stu',id}
+let ASG_OPEN=new Set();    // 펼친 날짜 (처음엔 가장 최근 날짜만)
+function asgPickCls(k){ if(LSEL&&LSEL.type==='cls'&&LSEL.key===k){ openGrp.has(k)?openGrp.delete(k):openGrp.add(k); } else { LSEL={type:'cls',key:k}; openGrp.add(k); ASG_OPEN=null; } renderStudents(); renderAsg(); }
+function asgPickStu(id){ LSEL={type:'stu',id}; ASG_OPEN=null; renderStudents(); renderAsg(); }
+function asgTogDate(d){ ASG_OPEN.has(d)?ASG_OPEN.delete(d):ASG_OPEN.add(d); renderAsg(); }
+function asgClsIds(k){ const g=groups(STUDENTS.filter(s=>!stuBranch||s.branch===stuBranch)).find(([kk])=>kk===k); return g?g[1].map(s=>s.id):[]; }
 function togGrp(k){ openGrp.has(k)?openGrp.delete(k):openGrp.add(k); renderStudents(); }
 function toggleAllGrp(){ const all=groups(STUDENTS).map(x=>x[0]); if(openGrp.size===all.length) openGrp.clear(); else all.forEach(k=>openGrp.add(k)); renderStudents(); }
 // --- 출제하기
@@ -2225,16 +2244,35 @@ function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrin
     $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),sheetHTMLFrom(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
 function renderAsg(){
   if(!ME){ $('asgrows').innerHTML=''; $('asgnote').textContent='로그인하면 출제한 학습지가 보여요.'; return; }
+  const who=$('asgWho');
+  if(!LSEL){ $('asgrows').innerHTML=''; if(who) who.textContent=''; $('asgnote').innerHTML='<div class="asgpick">👈 왼쪽에서 <b>반</b> 또는 <b>학생</b>을 선택해 주세요.<br><small>반을 누르면 그 반이 받은 학습지, 학생을 누르면 그 학생이 받은 학습지가 날짜별로 보여요.</small></div>'; return; }
   const days=+$('asgPeriod').value; const from=days?new Date(Date.now()-days*86400000).toISOString().slice(0,10):'';
-  const list=TESTS.filter(t=>!from||t.date>=from).sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
-  $('asgrows').innerHTML=list.map(t=>{ const rs=RESULTS.filter(r=>r.testId===t.id); const g=rs.filter(r=>r.graded||r.absent).length; const names=rs.map(r=>r.studentName).slice(0,3).join(', ')+(rs.length>3?` 외 ${rs.length-3}명`:'');
+  // 고른 반·학생
+  let ids, label;
+  if(LSEL.type==='cls'){ ids=new Set(asgClsIds(LSEL.key)); label=LSEL.key.replace(/^.* · /,'')+` (${ids.size}명)`; }
+  else { const st=STUDENTS.find(x=>x.id===LSEL.id); ids=new Set([LSEL.id]); label=st?`${st.name} · ${clsOf(st)}`:''; }
+  if(who) who.textContent=label?' — '+label:'';
+  const list=TESTS.filter(t=>(!from||t.date>=from)&&RESULTS.some(r=>r.testId===t.id&&ids.has(r.studentId))).sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
+  // 반 전체에 낸 것 / 몇 명에게만 낸 것 구분: 그 학생의 반 학생 전원이 같은 시험을 받았는지로 판단
+  const fullOf=(t,clsIds)=>clsIds.length>1&&clsIds.every(id=>RESULTS.some(r=>r.testId===t.id&&r.studentId===id));
+  const dates=[...new Set(list.map(t=>t.date))];
+  if(!ASG_OPEN) ASG_OPEN=new Set(dates.slice(0,1));   // 처음엔 가장 최근 날짜만 펼침
+  const rowOf=(t)=>{ const rsAll=RESULTS.filter(r=>r.testId===t.id); const rs=rsAll.filter(r=>ids.has(r.studentId));
+    let scope;
+    if(LSEL.type==='cls'){ scope=rs.length===ids.size&&ids.size>1?'<span class="scope all">반 전체</span>':`<span class="scope part">개별 ${rs.length}/${ids.size}명</span>`; }
+    else { const st=STUDENTS.find(x=>x.id===LSEL.id); const c=st?STUDENTS.filter(x=>clsOf(x)===clsOf(st)).map(x=>x.id):[]; scope=fullOf(t,c)?'<span class="scope all">반 전체 출제</span>':'<span class="scope part">개별 출제</span>'; }
+    const names=rs.map(r=>r.studentName).slice(0,3).join(', ')+(rs.length>3?` 외 ${rs.length-3}명`:'');
+    return asgRow(t,rs,names,scope); };
+  $('asgrows').innerHTML=dates.map(d=>{ const ts=list.filter(t=>t.date===d); const op=ASG_OPEN.has(d);
+    return `<tr class="dgh" onclick="asgTogDate('${d}')"><td colspan="6"><span class="arr">${op?'▾':'▸'}</span> ${shortDate(d)} <small>${ts.length}개</small></td></tr>`+(op?ts.map(rowOf).join(''):''); }).join('');
+  $('asgnote').textContent=list.length?'':(LSEL.type==='cls'?'이 기간에 이 반이 받은 학습지가 없어요.':'이 기간에 이 학생이 받은 학습지가 없어요.');
+}
+function asgRow(t,rs,names,scope){ { const g=rs.filter(r=>r.graded||r.absent).length; const names=rs.map(r=>r.studentName).slice(0,3).join(', ')+(rs.length>3?` 외 ${rs.length-3}명`:'');
     const st=!rs.length?'<span class="pill r">학생 없음</span>':g===rs.length?`<span class="pill g">채점 완료</span>`:g?`<span class="pill y">${g}/${rs.length} 채점</span>`:'<span class="pill y">미채점</span>';
     const avg=rs.filter(r=>r.graded&&!r.absent).map(r=>r.percentage); const avgT=avg.length?` 평균 ${Math.round(avg.reduce((a,b)=>a+b,0)/avg.length)}점`:'';
     const sub=rs.filter(r=>r.submitted).length, rv=rs.filter(r=>(r.needReview||[]).length).length, wsM=rs.filter(r=>r.wrongSheetId).length, wsS=rs.filter(r=>r.wrongSheetTestId).length;
     const link=`<div class="note" style="margin-top:3px;white-space:nowrap">앱 제출 ${sub}/${rs.length}${rv?` · <b style="color:#b45309">주관식 확인 ${rv}</b>`:''}</div>${wsM||wsS?`<div class="note" style="white-space:nowrap">오답지 생성 ${wsM} · 출제 ${wsS}</div>`:''}`;
-    return `<tr><td class="mini">${shortDate(t.date)}</td><td class="t"><b onclick="showTestPrint('${t.id}')" style="cursor:pointer" title="눌러서 시험지 미리보기">${esc(t.title)}</b>${t.kind==='book'?'<span class="tag mf">교재 숙제</span>':''}<div>${t.questionCount}문제 | ${esc(t.range||'')}</div><div style="margin-top:6px;display:flex;gap:4px"><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}')">미리보기</button><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}',true)">다운로드</button></div></td><td class="mini">${esc(t.classGroup||'')}<br>${(t.branch||'').split(', ').map(brTag).join('')}</td><td class="mini">${esc(names)}</td><td><div style="white-space:nowrap">${st}<span class="note">${avgT}</span></div>${link}</td><td style="white-space:nowrap"><button class="sm pri" style="padding:6px 9px" onclick="openGrade('${t.id}')">채점 / 오답 입력</button> <button class="sm" style="padding:6px 9px;color:var(--bad);border-color:#f3c2bd" onclick="delTest('${t.id}')">출제 취소</button></td></tr>`; }).join('');
-  $('asgnote').textContent=list.length?'':'이 기간에 출제한 학습지가 없어요. 「수업 준비」에서 학습지를 만들고 「출제하기」를 눌러 주세요.';
-}
+    return `<tr><td class="mini">${shortDate(t.date)}</td><td class="t"><b onclick="showTestPrint('${t.id}')" style="cursor:pointer" title="눌러서 시험지 미리보기">${esc(t.title)}</b>${t.kind==='book'?'<span class="tag mf">교재 숙제</span>':''}<div>${t.questionCount}문제 | ${esc(t.range||'')}</div><div style="margin-top:6px;display:flex;gap:4px"><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}')">미리보기</button><button class="sm" style="padding:4px 9px;white-space:nowrap" onclick="showTestPrint('${t.id}',true)">다운로드</button></div></td><td class="mini">${esc(t.classGroup||'')}<br>${(t.branch||'').split(', ').map(brTag).join('')}</td><td class="mini">${scope||''}<div>${esc(names)}</div></td><td><div style="white-space:nowrap">${st}<span class="note">${avgT}</span></div>${link}</td><td style="white-space:nowrap"><button class="sm pri" style="padding:6px 9px" onclick="openGrade('${t.id}')">채점 / 오답 입력</button> <button class="sm" style="padding:6px 9px;color:var(--bad);border-color:#f3c2bd" onclick="delTest('${t.id}')">출제 취소</button></td></tr>`; } }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>r.testId===id); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n⚠️ 이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
