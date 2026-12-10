@@ -169,7 +169,9 @@ onAuthStateChanged(auth, async (user) => {
     let studentId;
     if (p.exists()) { studentId = p.data().studentId; viewer = { role: 'parent', name: '' }; savedFcm = p.data().fcmToken ?? null; savedTokens = Array.isArray(p.data().fcmTokens) ? p.data().fcmTokens : [];
       // 예전 방식으로 알림을 꺼 둔 계정(fcmToken 빈 값) → 이 휴대폰도 꺼진 상태로 시작
-      try { if (savedFcm === '' && localStorage.getItem('swcPushMuted_' + user.uid) === null) localStorage.setItem('swcPushMuted_' + user.uid, '1'); } catch (e) {} }
+      try { if (savedFcm === '' && localStorage.getItem('swcPushMuted_' + user.uid) === null) localStorage.setItem('swcPushMuted_' + user.uid, '1'); } catch (e) {}
+      // (2026.12.11) 전에 이 휴대폰에서 알림을 꺼 둔 계정 → 「직접 꺼 둠」 표시를 남김 (서버가 카톡으로 돌리지 않도록)
+      try { if (savedFcm !== '' && !savedTokens.length && localStorage.getItem('swcPushMuted_' + user.uid) === '1') { savedFcm = ''; updateDoc(doc(db, 'parents', user.uid), { fcmToken: '' }).catch(() => {}); } } catch (e) {} }
     else {
       const s = await getDoc(doc(db, 'students', user.uid));
       if (s.exists()) { studentId = user.uid; viewer = { role: 'student', name: s.data().name || '' }; } // 학생 계정으로도 열람 가능
@@ -667,7 +669,9 @@ window.pTogglePush = async () => {
   if (pushState === 'on') {
     if (!confirm('학원 알림을 끌까요?\n끄면 등원·하원·숙제·보고서 알림이 휴대폰으로 오지 않아요.')) return;
     pushState = 'working'; render();
-    try { await pDropMyToken(); try { localStorage.setItem(pMuteKey(), '1'); } catch (e) {} pushState = 'muted'; }
+    try { await pDropMyToken(); try { localStorage.setItem(pMuteKey(), '1'); } catch (e) {} pushState = 'muted';
+      // (2026.12.11) 알림 받는 휴대폰이 하나도 안 남으면 「직접 꺼 둠」 표시(빈 글자) → 서버가 카톡으로 돌리지 않음
+      if (!savedTokens.length) { try { await updateDoc(doc(db, 'parents', me.uid), { fcmToken: '' }); savedFcm = ''; } catch (e) {} } }
     catch (e) { pushState = 'on'; alert('알림을 끄지 못했어요: ' + (e.message || e)); }
     try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: false, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
     render(); return;

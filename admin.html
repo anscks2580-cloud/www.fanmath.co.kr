@@ -1881,9 +1881,9 @@
     <div class="card">
       <h3>학부모 발송 — 카톡</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
-        학부모 페이지에 올라간 내용을 학부모님 휴대폰으로 보냅니다. 받는 방법은 학생마다 자동으로 정해져요 —
-        <b style="color:#2E9E5B;">학원 앱 알림을 켠 학부모님은 앱 알림</b>(이미 자동으로 가요), 나머지는 <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>,
-        카톡을 못 받는 분은 같은 내용이 <b style="color:#5B3FA6;">문자</b>로 자동 대체됩니다. 카톡이 안 되는 분은 아래 「받는 방법 설정」에서 문자로 지정하세요.
+        알림은 <b style="color:#2E9E5B;">학원 앱</b>이 기본이에요. 숙제 · 주간성취도 · 월말보고서 · 공지 · 선생님 답글은 <b>앱으로만</b> 가요(앱을 깔아야 받아요).
+        <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>은 <b>등원 · 하원</b>(앱이 없거나 앱 알림이 안 간 학부모님께 자동)과, 여기서 직접 보내는 출결 · 토요클리닉 안내에만 써요.
+        카톡은 학생 정보에 등록된 번호로만 가고, 앱 알림을 꺼 둔 분께는 카톡을 보내지 않아요.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="notice-target-btn active" data-pmbr="평촌관" onclick="pmSetBranch('평촌관')" style="color:#5B3FA6;">평촌관</button>
@@ -1899,10 +1899,7 @@
         <div>
           <div id="pmKakaoCtl">
             <div class="pm-chips">
-              <button type="button" class="notice-target-btn active" data-pmtpl="hw" onclick="pmSetTpl('hw')">숙제</button>
-              <button type="button" class="notice-target-btn" data-pmtpl="att" onclick="pmSetTpl('att')">출결</button>
-              <button type="button" class="notice-target-btn" data-pmtpl="weekly" onclick="pmSetTpl('weekly')">주간성취도</button>
-              <button type="button" class="notice-target-btn" data-pmtpl="monthly" onclick="pmSetTpl('monthly')">월말보고서</button>
+              <button type="button" class="notice-target-btn active" data-pmtpl="att" onclick="pmSetTpl('att')">출결</button>
               <button type="button" class="notice-target-btn" data-pmtpl="clinic" onclick="pmSetTpl('clinic')">토요클리닉</button>
               <button type="button" class="notice-target-btn" data-pmtpl="in" onclick="pmSetTpl('in')">등원</button>
               <button type="button" class="notice-target-btn" data-pmtpl="out" onclick="pmSetTpl('out')">하원</button>
@@ -1959,7 +1956,8 @@
     <div class="card">
       <h3>등원 · 하원 자동 알림</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.6;">
-        학생이 출결 코드를 넣거나 관리부가 수동으로 등원·하원을 누르면, 앱 알림을 켠 학부모님은 앱으로(지금처럼), <b>앱이 없는 학부모님은 카톡(안 되면 문자)</b>으로 바로 알림이 갑니다.
+        학생이 출결 코드를 넣거나 관리부가 수동으로 등원·하원을 누르면 학부모 앱으로 바로 알림이 가요(학부모 두 분이 다 깔았으면 두 분 모두).
+        <b>앱이 없거나 앱 알림이 안 간 학부모님</b>께는 등록된 번호로 <b>카톡</b>이 가요 — 이 카톡은 아래를 켜 두어야 나가요. 앱 알림을 꺼 둔 분께는 보내지 않아요.
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13.5px;">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;"><input type="checkbox" id="pmAutoAtt"> 자동 알림 켜기</label>
@@ -1971,10 +1969,10 @@
     </div>
 
     <div class="card">
-      <h3>☎️ 받는 방법 설정 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 카톡이 안 되는 학부모님은 「문자만」 + 번호 지정</span></h3>
+      <h3>☎️ 받는 방법 설정 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 알림을 아예 받지 않을 학생만 「보내지 않음」</span></h3>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <input type="text" id="pmRouteSearch" placeholder="학생 이름 검색" oninput="pmRenderRouteList()" style="padding:8px 12px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);">
-        <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmRouteOdd" onchange="pmRenderRouteList()"> 문자 지정 · 보낼 수 없는 학생만</label>
+        <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmRouteOdd" onchange="pmRenderRouteList()"> 알림이 안 가는 학생만</label>
       </div>
       <div id="pmRouteList"></div>
       <div id="pmRouteMsg" class="msg"></div>
@@ -3119,7 +3117,7 @@
 <script defer src="admin/js/parents.js?v=20261205f"></script>
 <script defer src="admin/js/homeworklog.js?v=1794660000"></script>
 <script defer src="admin/js/sheetstatus.js?v=1794660000"></script>
-<script defer src="admin/js/pushclose.js?v=1796570000"></script>
+<script defer src="admin/js/pushclose.js?v=1796970000"></script>
 <script defer src="admin/js/satclinic.js?v=1795778236"></script>
 <script defer src="admin/js/examscores.js?v=1796434000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261205i"></script>
@@ -3127,7 +3125,7 @@
 <script defer src="admin/js/absences.js?v=1794900000"></script>
 <script defer src="admin/js/absentsync.js?v=20261205h"></script>
 <script defer src="admin/js/checkinout.js?v=1795200000"></script>
-<script defer src="admin/js/parentmsg.js?v=1796950000"></script>
+<script defer src="admin/js/parentmsg.js?v=1796970000"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=1794410790"></script>

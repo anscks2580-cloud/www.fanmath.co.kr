@@ -21,7 +21,7 @@ let pmSecretSet = false;
 let pmInited = false;
 // (Dec 10 2026) 보내기 화면 개편 — 카톡 / 문자 두 화면 + 받는 사람 고르기
 let pmMode = 'kakao';          // 'kakao' | 'sms'
-let pmTpl = 'hw';              // 카톡 템플릿 종류
+let pmTpl = 'att';             // 카톡 템플릿 종류 (숙제 · 주간성취도 · 월말보고서는 앱 알림으로만 — Dec 11 2026)
 const pmRcpt = new Map();      // 받는 사람 — 학생 id → 학생 (넣은 순서)
 let pmAccum = true;            // 결과 누적 (켜져 있으면 반·선생님·검색으로 넣을 때 계속 쌓임)
 let pmWho = { parent: true, student: false };
@@ -90,14 +90,19 @@ function pmParentHasApp(s) {
   if (ids.some((id) => has(pmParents[id]))) return true;
   return Object.values(pmParents).some((x) => x && x.studentId === s.id && has(x));
 }
+// 연결된 학부모 계정 중 알림을 직접 꺼 둔 계정(fcmToken 빈 글자)이 있는지
+function pmParentMuted(s) {
+  const ids = new Set([s.parentUid, ...(Array.isArray(s.parentUids) ? s.parentUids : [])].filter(Boolean));
+  return Object.keys(pmParents).some((id) => { const x = pmParents[id]; return x && (ids.has(id) || x.studentId === s.id) && x.fcmToken === ''; });
+}
+// (Dec 11 2026) 앱 → 카톡 순서. 앱 알림을 꺼 둔 분은 카톡으로 돌리지 않음. 카톡은 등록된 학부모 번호로만
 function pmRoute(s) {
   if (s.status === '퇴원') return { ch: 'skip', why: '퇴원' };
-  const mode = s.msgMode || 'auto';
-  if (mode === 'none') return { ch: 'skip', why: '보내지 않음' };
-  if (mode === 'sms') { const p = pmDigits(s.msgPhone || s.parentPhone); return p ? { ch: 'sms', phone: p } : { ch: 'skip', why: '번호 없음' }; }
+  if ((s.msgMode || 'auto') === 'none') return { ch: 'skip', why: '보내지 않음' };
   if (pmParentHasApp(s)) return { ch: 'app', phone: pmDigits(s.parentPhone) };
+  if (pmParentMuted(s)) return { ch: 'skip', why: '앱 알림 꺼 둠', soft: true };
   const p = pmDigits(s.parentPhone);
-  return p ? { ch: 'kakao', phone: p } : { ch: 'skip', why: '학부모 번호 없음' };
+  return p.length >= 10 ? { ch: 'kakao', phone: p } : { ch: 'skip', why: '학부모 번호 없음' };
 }
 function pmBadge(r) {
   const st = 'display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;';
@@ -178,7 +183,7 @@ async function pmRenderStatus() {
       ${pmIsMaster() && last != null ? `<span style="font-size:12.5px;${low > 0 && last < low ? 'color:#D64545;font-weight:800;' : 'color:var(--muted);'}">· 충전 잔액 ${Math.round(last).toLocaleString()}원${low > 0 && last < low ? ' — 충전이 필요해요' : ''}</span>` : ''}
     </div>
     <div style="margin-top:8px;font-size:13px;"><b id="pmBrTag">${pmEsc(pmBranch)}</b> 재원생 ${list.length}명 받는 방법 —
-      앱 알림 <b>${cnt.app}</b> · 카톡 <b>${cnt.kakao}</b> · 문자 지정 <b>${cnt.sms}</b> · 보낼 수 없음 <b>${cnt.skip}</b></div>
+      앱 알림 <b>${cnt.app}</b> · 카톡 <b>${cnt.kakao}</b> · 보내지 않음 <b>${cnt.skip}</b> <span style="color:var(--muted);font-size:12px;">(앱 알림 꺼 둠 · 「보내지 않음」 · 번호 없음)</span></div>
     <div id="pmCost" style="margin-top:6px;font-size:12.5px;color:var(--muted);">이번 달 발송 건수 불러오는 중…</div>`;
   pmSyncUI();
   try {
@@ -469,7 +474,7 @@ window.pmSearch = function () {
 window.pmSearchKey = function (e) { if (e.key === 'Enter') { e.preventDefault(); pmAddBy('search'); } };
 
 // ── 받는 방법 계산 (화면 · 발송 공통) ──
-function pmAppModeNow() { return pmAppMode[pmTpl] || (['hw', 'att', 'weekly', 'monthly'].includes(pmTpl) ? 'skip' : 'app'); }
+function pmAppModeNow() { return 'app'; }   // 앱 쓰는 분은 항상 앱 알림으로
 function pmPlanOne(s, who) {
   if (pmMode === 'sms') {
     if (s.status === '퇴원') return { ch: 'skip', why: '퇴원' };
@@ -482,16 +487,11 @@ function pmPlanOne(s, who) {
     // 학생 본인도 앱 → 카톡 순서
     const p = pmDigits(s.phone);
     if (typeof s.fcmToken === 'string' && s.fcmToken) return { ch: 'app', phone: p };
+    if (s.fcmToken === '') return { ch: 'skip', why: '앱 알림 꺼 둠', soft: true };
     if (p.length >= 10) return { ch: 'kakao', phone: p };
     return { ch: 'skip', why: '학생 번호 · 앱 없음' };
   }
-  const r = pmRoute(s);
-  if (r.ch === 'app') {
-    const am = pmAppModeNow();
-    if (am === 'skip') return { ch: 'skip', why: '앱으로 이미 받음', soft: true };
-    if (am === 'kakao' && r.phone) return { ch: 'kakao', phone: r.phone, fromApp: true };
-  }
-  return r;
+  return pmRoute(s);
 }
 function pmPlan() {
   const out = [];
@@ -744,13 +744,8 @@ function pmRenderUnder() {
     const am = pmAppModeNow();
     el.innerHTML = `<div class="pm-under">
       ${hasTpl ? '' : `<div class="pm-warn">「${PM_TPL_NAME[pmTpl]}」은 아직 카톡 템플릿 아이디가 없어 문자로 나가요. 연동 설정의 「↻ 상태 새로고침」을 눌러 주세요.</div>`}
-      ${hasApp || pmAppMode[pmTpl] ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;">학원 앱 알림을 켠 학부모님은
-        <select class="pm-in" style="padding:5px 8px;" onchange="pmAppMode[pmTpl]=this.value;pmRenderCompose();pmRenderRcpt();">
-          <option value="skip" ${am === 'skip' ? 'selected' : ''}>보내지 않기 (앱으로 이미 받음)</option>
-          <option value="app" ${am === 'app' ? 'selected' : ''}>앱 알림으로 (무료)</option>
-          <option value="kakao" ${am === 'kakao' ? 'selected' : ''}>카톡으로</option></select></div>` : ''}
       <div class="pm-sum">${pmRcpt.size ? `받는 사람 ${pmRcpt.size}명 → 카톡 <b>${c.kakao}</b> · 문자 <b>${c.sms}</b>${c.app ? ` · 앱 알림 <b>${c.app}</b>` : ''}${c.skip ? ` · 안 보냄 <b>${c.skip}</b> <span style="color:var(--muted);">(${pmEsc(whyTxt)})</span>` : ''}
-        <div style="font-size:11.5px;color:var(--muted);">지금은 연동 키에 문자 권한이 없어 카톡을 못 받는 번호엔 대체 문자가 안 가요 — 아래 「카톡 못 받은 분」에서 확인해 주세요.</div>` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}</div>
+        <div style="font-size:11.5px;color:var(--muted);">앱을 쓰는 분은 앱 알림으로, 앱이 없는 분만 등록된 번호로 카톡이 가요. 앱 알림을 꺼 둔 분께는 보내지 않아요. 카톡을 못 받은 번호는 아래 「카톡 못 받은 분」에 나와요.</div>` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}</div>
       <button type="button" id="pmGoBtn" class="pm-go k" onclick="pmSendKakao()" ${nGo && !pmSending ? '' : 'disabled'}>${pmSending ? '보내는 중…' : nGo ? `${nGo}건 카톡 보내기` : '받는 사람을 넣어 주세요'}</button>
       ${pmCfg.enabled ? '' : '<div class="pm-warn">아직 「발송 시작 전」이라 실제로는 나가지 않아요. 아래 시험 발송으로 먼저 확인해 보세요.</div>'}
       <div class="pm-test"><b style="font-size:12.5px;">시험 발송</b>
@@ -863,36 +858,31 @@ window.pmRenderRouteList = function () {
   const q = (document.getElementById('pmRouteSearch')?.value || '').trim();
   const onlyOdd = document.getElementById('pmRouteOdd')?.checked;
   let list = studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원' && (!q || (s.name || '').includes(q)));
-  if (onlyOdd) list = list.filter((s) => (s.msgMode && s.msgMode !== 'auto') || pmRoute(s).ch === 'skip');
+  if (onlyOdd) list = list.filter((s) => pmRoute(s).ch === 'skip');
   list.sort((a, b) => (a.classGroup || '').localeCompare(b.classGroup || '', 'ko') || (a.name || '').localeCompare(b.name || '', 'ko'));
   const cell = 'padding:7px 6px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:13px;vertical-align:middle;';
   const inp = 'padding:6px 8px;border:1px solid rgba(30,24,56,0.15);border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--off-white);';
   el.innerHTML = list.length ? `<div style="overflow-x:auto;max-height:420px;overflow-y:auto;"><table style="width:100%;border-collapse:collapse;min-width:680px;">
-    <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);position:sticky;top:0;background:#fff;"><th style="padding:6px;">반</th><th style="padding:6px;">이름</th><th style="padding:6px;">학부모 번호</th><th style="padding:6px;">학생 번호</th><th style="padding:6px;">지금 받는 방법</th><th style="padding:6px;">방식</th><th style="padding:6px;">문자 받을 번호</th><th></th></tr></thead><tbody>
+    <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);position:sticky;top:0;background:#fff;"><th style="padding:6px;">반</th><th style="padding:6px;">이름</th><th style="padding:6px;">학부모 번호</th><th style="padding:6px;">학생 번호</th><th style="padding:6px;">지금 받는 방법</th><th style="padding:6px;">방식</th><th></th></tr></thead><tbody>
     ${list.map((s) => `<tr>
       <td style="${cell}color:var(--muted);">${pmEsc(s.classGroup || '-')}</td>
       <td style="${cell}"><b>${pmEsc(s.name)}</b></td>
       <td style="${cell}font-size:12px;">${s.parentPhone ? pmPhoneFmt(s.parentPhone) : '<span style="color:#C8541F;">없음</span>'}</td>
       <td style="${cell}font-size:12px;">${pmDigits(s.phone).length >= 10 ? pmPhoneFmt(s.phone) : '<span style="color:var(--muted);">없음</span>'}</td>
       <td style="${cell}">${pmBadge(pmRoute(s))}</td>
-      <td style="${cell}"><select id="pmMode-${s.id}" style="${inp}" onchange="document.getElementById('pmPh-${s.id}').style.visibility=this.value==='sms'?'visible':'hidden'">
-        <option value="auto" ${(s.msgMode || 'auto') === 'auto' ? 'selected' : ''}>자동 (앱 → 카톡)</option>
-        <option value="sms" ${s.msgMode === 'sms' ? 'selected' : ''}>문자만</option>
+      <td style="${cell}"><select id="pmMode-${s.id}" style="${inp}">
+        <option value="auto" ${(s.msgMode || 'auto') !== 'none' ? 'selected' : ''}>자동 (앱 → 카톡)</option>
         <option value="none" ${s.msgMode === 'none' ? 'selected' : ''}>보내지 않음</option></select></td>
-      <td style="${cell}"><input id="pmPh-${s.id}" style="${inp}width:130px;visibility:${s.msgMode === 'sms' ? 'visible' : 'hidden'};" value="${pmEsc(s.msgPhone || '')}" placeholder="비우면 학부모 번호" inputmode="numeric"></td>
       <td style="${cell}"><button class="btn btn-sm btn-primary" onclick="pmSaveRoute('${s.id}')">저장</button></td>
     </tr>`).join('')}</tbody></table></div>` : '<div style="color:var(--muted);font-size:13px;padding:8px 0;">해당 학생이 없습니다.</div>';
 };
 window.pmSaveRoute = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); if (!s) return;
   const mode = document.getElementById('pmMode-' + sid).value;
-  const phone = pmDigits(document.getElementById('pmPh-' + sid).value);
-  if (mode === 'sms' && !phone && !pmDigits(s.parentPhone)) { alert('문자 받을 번호를 적어 주세요.'); return; }
-  if (phone && phone.length < 10) { alert('번호를 확인해 주세요.'); return; }
   try {
-    await updateDoc(doc(db, 'students', sid), { msgMode: mode, msgPhone: mode === 'sms' ? phone : '' });
-    s.msgMode = mode; s.msgPhone = mode === 'sms' ? phone : '';
-    showMsg('pmRouteMsg', `${s.name} — ${mode === 'auto' ? '자동(앱 → 카톡)' : mode === 'sms' ? '문자만 ' + pmPhoneFmt(phone || s.parentPhone) : '보내지 않음'}으로 저장했습니다.`, 'success');
+    await updateDoc(doc(db, 'students', sid), { msgMode: mode, msgPhone: '' });
+    s.msgMode = mode; s.msgPhone = '';
+    showMsg('pmRouteMsg', `${s.name} — ${mode === 'auto' ? '자동(앱 → 카톡)' : '보내지 않음'}으로 저장했습니다.`, 'success');
     pmRenderRouteList(); pmRenderStatus();
     pmRenderRcpt(); pmRenderCompose();
   } catch (e) { showMsg('pmRouteMsg', '저장 실패: ' + e.message, 'error'); }
@@ -1092,7 +1082,7 @@ window.pmSaveAuto = async function () {
   try {
     await setDoc(doc(db, 'msgConfig', 'main'), { autoAttendance: on, autoBranches: brs }, { merge: true });
     pmCfg.autoAttendance = on; pmCfg.autoBranches = brs;
-    showMsg('pmAutoMsg', on ? `켰습니다 — ${brs.join(' · ')} 학생이 등원·하원하면 앱이 없는 학부모님께 카톡(안 되면 문자)이 자동으로 가요.` : '자동 알림을 껐습니다. (앱 알림은 그대로 가요)', 'success');
+    showMsg('pmAutoMsg', on ? `켰습니다 — ${brs.join(' · ')} 학생이 등원·하원하면 앱이 없는(또는 앱 알림이 안 간) 학부모님께 카톡이 자동으로 가요.` : '자동 알림을 껐습니다. (앱 알림은 그대로 가요)', 'success');
     pmRenderStatus();
   } catch (e) { showMsg('pmAutoMsg', '저장 실패: ' + e.message, 'error'); }
 };
