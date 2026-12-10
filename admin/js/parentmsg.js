@@ -34,6 +34,9 @@ let pmSearchHits = [];
 let pmSmsText = '';
 let pmTestNo = '';
 let pmSending = false;
+let pmFails = [];               // 카톡 못 받은 번호 (msgKakaoFails)
+let pmFailsAt = null;
+let pmFailAuto = false;        // 탭 열 때 한 번 자동 확인
 
 const PM_TYPES = {
   hw:      { label: '숙제',        icon: '' },
@@ -119,6 +122,7 @@ window.initParentMsgTab = async function () {
   pmRenderRouteList();
   pmLoadLogs();
   pmLoadSettle();
+  pmLoadFails(!pmFailAuto); pmFailAuto = true;
 };
 
 async function pmLoadBase() {
@@ -137,7 +141,7 @@ window.pmSetBranch = function (b) {
   if (pmRcpt.size && !confirm(`받는 사람 ${pmRcpt.size}명이 골라져 있어요. ${b}으로 바꾸면 목록이 비워져요. 바꿀까요?`)) return;
   pmBranch = b; pmRcpt.clear(); pmAuto = null; pmPrevSid = ''; pmSearchHits = [];
   const q = document.getElementById('pmPickQ'); if (q) q.value = '';
-  pmSyncUI(); pmRenderStatus(); pmRenderPickers(); pmRenderCompose(); pmRenderRouteList(); pmLoadLogs();
+  pmSyncUI(); pmRenderStatus(); pmRenderPickers(); pmRenderCompose(); pmRenderRouteList(); pmLoadLogs(); pmRenderFails();
 };
 function pmSyncUI() {
   document.querySelectorAll('[data-pmbr]').forEach((el) => el.classList.toggle('active', el.dataset.pmbr === pmBranch));
@@ -473,6 +477,8 @@ function pmRenderRcpt() {
     if (pmWho.parent) chips.push(pmChipFor({ who: 'parent', ...pmPlanOne(s, 'parent') }));
     if (pmWho.student) chips.push(pmChipFor({ who: 'student', ...pmPlanOne(s, 'student') }));
     let extra = '';
+    const fp = pmFailFor(s);
+    if (pmMode === 'kakao' && fp.length) extra += `<span style="font-size:11px;color:#D64545;font-weight:800;" title="최근 카톡을 못 받은 번호예요 — 아래 「카톡 못 받은 분」 목록 참고">⚠ 카톡 못 받음${fp.length > 1 || pmWho.student ? '(' + fp.map((f) => f.who === 'student' ? '학생' : '학부모').join('·') + ')' : ''}</span> `;
     if (au) {
       extra += au.map.has(s.id) ? '<span style="font-size:11px;color:#2E9E5B;font-weight:700;">자료 있음</span>' : '<span style="font-size:11px;color:#C8541F;font-weight:700;">자료 없음</span>';
       if (au.logged[s.id]) extra += ' <span style="font-size:11px;color:var(--muted);">· 이미 보냄</span>';
@@ -700,13 +706,13 @@ function pmRenderUnder() {
           <option value="app" ${am === 'app' ? 'selected' : ''}>앱 알림으로 (무료)</option>
           <option value="kakao" ${am === 'kakao' ? 'selected' : ''}>카톡으로</option></select></div>` : ''}
       <div class="pm-sum">${pmRcpt.size ? `받는 사람 ${pmRcpt.size}명 → 카톡 <b>${c.kakao}</b> · 문자 <b>${c.sms}</b>${c.app ? ` · 앱 알림 <b>${c.app}</b>` : ''}${c.skip ? ` · 안 보냄 <b>${c.skip}</b> <span style="color:var(--muted);">(${pmEsc(whyTxt)})</span>` : ''}
-        <div style="font-size:11.5px;color:var(--muted);">카톡을 못 받는 번호는 같은 내용이 문자로 자동 대체돼요.</div>` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}</div>
+        <div style="font-size:11.5px;color:var(--muted);">지금은 연동 키에 문자 권한이 없어 카톡을 못 받는 번호엔 대체 문자가 안 가요 — 아래 「카톡 못 받은 분」에서 확인해 주세요.</div>` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}</div>
       <button type="button" id="pmGoBtn" class="pm-go k" onclick="pmSendKakao()" ${nGo && !pmSending ? '' : 'disabled'}>${pmSending ? '보내는 중…' : nGo ? `${nGo}건 카톡 보내기` : '받는 사람을 넣어 주세요'}</button>
       ${pmCfg.enabled ? '' : '<div class="pm-warn">아직 「발송 시작 전」이라 실제로는 나가지 않아요. 아래 시험 발송으로 먼저 확인해 보세요.</div>'}
       <div class="pm-test"><b style="font-size:12.5px;">시험 발송</b>
         <input class="pm-in" id="pmTestNo" style="width:140px;padding:6px 9px;" placeholder="받을 번호" inputmode="numeric" value="${testNo}" oninput="pmTestNo=this.value">
         <button type="button" class="pm-b" style="background:#FEE500;border-color:#E5CF00;color:#3A1D1D;" onclick="pmTestSend()">이 내용 그대로 시험 발송</button>
-        <div style="font-size:11.5px;color:var(--muted);width:100%;">지금 화면에 보이는 내용(${pmEsc(pmRcpt.get(pmPrevSid)?.name || '홍길동')})이 그대로 가요. 카톡이 없는 번호로 보내면 대체 문자가 오는지 확인할 수 있어요.</div></div>
+        <div style="font-size:11.5px;color:var(--muted);width:100%;">지금 화면에 보이는 내용(${pmEsc(pmRcpt.get(pmPrevSid)?.name || '홍길동')})이 그대로 가요. </div></div>
     </div>`;
   } else {
     el.innerHTML = `<div class="pm-under">
@@ -1108,3 +1114,66 @@ async function pmLoadSettle() {
   } catch (e) { el.innerHTML = `<div style="color:#D64545;font-size:13px;">정산을 불러오지 못했습니다: ${pmEsc(e.message)}</div>`; }
 }
 window.pmLoadSettle = pmLoadSettle;
+
+
+// ══ 카톡 못 받은 분 (Dec 10 2026) ══
+//   지금 연동 키엔 문자 권한이 없어 카톡이 실패해도 대체 문자가 안 나감 →
+//   솔라피 발송 결과를 다시 조회해 카톡이 실패한 번호를 모아 보여 줌 (서버 msgCheckFails)
+const pmFailOpen = (f) => !f.done && !f.recovered;
+function pmFailFor(s) {
+  const out = [];
+  const par = pmDigits(s.msgMode === 'sms' ? (s.msgPhone || s.parentPhone) : s.parentPhone), stu = pmDigits(s.phone);
+  pmFails.forEach((f) => { if (!pmFailOpen(f)) return; if (pmWho.parent && f.phone === par) out.push({ ...f, who: 'parent' }); if (pmWho.student && f.phone === stu) out.push({ ...f, who: 'student' }); });
+  return out;
+}
+async function pmLoadFails(check) {
+  const el = document.getElementById('pmFails'); if (!el) return;
+  if (check) el.innerHTML = '<div style="color:var(--muted);font-size:13px;">솔라피에서 최근 2주 발송 결과를 확인하는 중…</div>';
+  try {
+    const r = (await httpsCallable(functionsInstance, 'msgCheckFails', { timeout: 120000 })({ action: check ? 'check' : 'list', days: 14 })).data;
+    pmFails = r.rows || []; pmFailsAt = r.checkedAt;
+  } catch (e) {
+    el.innerHTML = `<div style="color:#D64545;font-size:13px;">확인하지 못했어요: ${pmEsc(e.message || e)}${/not-found|NOT_FOUND/i.test(String(e.code || e.message)) ? ' — 서버 기능이 아직 안 올라갔어요. 카톡템플릿_배포.bat 을 실행해 주세요.' : ''}</div>`;
+    return;
+  }
+  pmRenderFails(); pmRenderRcpt();
+}
+window.pmLoadFails = pmLoadFails;
+function pmRenderFails() {
+  const el = document.getElementById('pmFails'); if (!el) return;
+  const showDone = document.getElementById('pmFailsAll')?.checked;
+  // 이 관 학생에게 연결된 번호만 (연결된 학생이 없으면 어느 관에도 안 보임 → 맨 아래 따로)
+  const mine = pmFails.filter((f) => (f.matches || []).some((m) => m.branch === pmBranch));
+  const orphan = pmFails.filter((f) => !(f.matches || []).length);
+  const list = mine.filter((f) => showDone || pmFailOpen(f)).sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt)));
+  const open = mine.filter(pmFailOpen).length;
+  const at = pmFailsAt ? new Date(pmFailsAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const fmtAt = (t) => { const d = new Date(t.length <= 19 && !/Z|\+/.test(t) ? t.replace(' ', 'T') + 'Z' : t); return isNaN(d) ? t : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const cell = 'padding:8px 6px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:13px;vertical-align:top;';
+  el.innerHTML = `
+    <div style="font-size:13px;margin-bottom:8px;">${open ? `<b style="color:#D64545;">${pmEsc(pmBranch)} ${open}명</b>이 최근 카톡을 못 받았어요. 전화나 휴대폰 문자로 직접 연락해 주시고, 연락했으면 「처리함」을 눌러 주세요.` : `<b style="color:#2E9E5B;">${pmEsc(pmBranch)} — 최근 2주 동안 카톡을 못 받은 분이 없어요.</b>`}
+      <span style="color:var(--muted);font-size:12px;">${at ? `(마지막 확인 ${at})` : ''}</span></div>
+    ${list.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:640px;">
+      <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);"><th style="padding:6px;">학생</th><th style="padding:6px;">받는 분 · 번호</th><th style="padding:6px;">못 받은 이유</th><th style="padding:6px;">마지막 실패</th><th style="padding:6px;"></th></tr></thead><tbody>
+      ${list.map((f) => {
+        const ms = (f.matches || []).filter((m) => m.branch === pmBranch);
+        const who = [...new Set(ms.map((m) => m.who === 'student' ? '학생 본인' : '학부모님'))].join(' · ');
+        return `<tr style="${pmFailOpen(f) ? '' : 'opacity:0.55;'}">
+          <td style="${cell}">${ms.map((m) => `<b>${pmEsc(m.name)}</b> <small style="color:var(--muted);">${pmEsc(m.classGroup || '')}</small>`).join('<br>')}</td>
+          <td style="${cell}white-space:nowrap;">${pmEsc(who)}<br><b>${pmPhoneFmt(f.phone)}</b></td>
+          <td style="${cell}font-size:12.5px;">${pmEsc(f.reason || '카톡 발송 실패')}${f.code ? ` <small style="color:var(--muted);">(${pmEsc(f.code)})</small>` : ''}${(f.count || 0) > 1 ? `<br><small style="color:var(--muted);">2주 동안 ${f.count}번 실패</small>` : ''}</td>
+          <td style="${cell}font-size:12.5px;white-space:nowrap;">${pmEsc(fmtAt(String(f.lastAt || '')))}${f.recovered ? '<br><small style="color:#2E9E5B;font-weight:700;">그 뒤 카톡 다시 받음</small>' : ''}</td>
+          <td style="${cell}text-align:right;white-space:nowrap;">${f.done ? `<small style="color:var(--muted);">처리함${f.doneBy ? ' · ' + pmEsc(f.doneBy) : ''}</small> <button type="button" class="pm-b" style="padding:4px 8px;" onclick="pmFailDone('${f.phone}', false)">되돌리기</button>`
+            : f.recovered ? '' : `<button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmFailDone('${f.phone}', true)">처리함</button>`}</td></tr>`;
+      }).join('')}</tbody></table></div>` : ''}
+    ${orphan.filter(pmFailOpen).length ? `<div style="font-size:12px;color:var(--muted);margin-top:8px;">학생 정보에 없는 번호 ${orphan.filter(pmFailOpen).length}개: ${orphan.filter(pmFailOpen).map((f) => pmPhoneFmt(f.phone)).join(', ')} (시험 발송 번호 등)</div>` : ''}
+    <div style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6;">· 카톡을 안 쓰거나, 학원 채널을 차단했거나, 72시간 넘게 카톡을 안 연 번호예요. 지금은 연동 키에 문자 권한이 없어서 이런 분께는 대체 문자도 안 가요.<br>· 앱 알림을 켜 달라고 안내하면 다음부터는 무료 앱 알림으로 받아요. 받는 사람 목록에도 <b style="color:#D64545;">⚠ 카톡 못 받음</b>이 표시돼요.</div>`;
+}
+window.pmRenderFails = pmRenderFails;
+window.pmFailDone = async function (phone, done) {
+  try {
+    const r = (await httpsCallable(functionsInstance, 'msgCheckFails')({ action: 'done', phone, done })).data;
+    pmFails = r.rows || []; pmFailsAt = r.checkedAt || pmFailsAt;
+    pmRenderFails(); pmRenderRcpt();
+  } catch (e) { alert('저장 실패: ' + (e.message || e)); }
+};
