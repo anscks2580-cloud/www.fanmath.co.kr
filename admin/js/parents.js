@@ -192,3 +192,23 @@ window.paDownloadTemplate = function () {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '학부모');
   XLSX.writeFile(wb, '학부모전화_연결양식.xlsx');
 };
+
+
+// ── (2026.12.11) 학부모 비밀번호를 학부모 번호로 재설정 — 학생 정보 수정 창의 버튼 (서버 pwIssue · mode parentPhone) ──
+window.resetParentPwToPhone = async function () {
+  const s = studentsCache.find((x) => x.id === editingStudentId);
+  const out = document.getElementById('edit-parentStatus');
+  if (!s) return;
+  if (!s.parentUid) { alert('연결된 학부모 계정이 없어요. 학부모 번호를 넣고 저장하면 만들어져요.'); return; }
+  const typed = pDigits(document.getElementById('edit-parentphone')?.value);
+  if (typed && typed !== pDigits(s.parentPhone)) { alert('학부모 번호를 고쳤으면 먼저 「저장」을 누른 뒤에 재설정해 주세요.'); return; }
+  if (pDigits(s.parentPhone).length < 10) { alert('학부모 번호가 없어요. 번호를 먼저 저장해 주세요.'); return; }
+  if (!confirm(`${s.branch || ''} ${s.name} 학부모 계정의 비밀번호를 학부모 번호(${s.parentPhone})로 바꿀까요?\n\n· 로그인: 아이디 ${s.name} · 비밀번호 ${pDigits(s.parentPhone)}\n· 지금 로그인돼 있는 학부모 휴대폰은 다시 로그인해야 할 수 있어요\n· 첫 로그인 때 새 비밀번호를 정하게 돼요`)) return;
+  try {
+    await httpsCallable(functionsInstance, 'pwIssue')({ mode: 'parentPhone', studentId: s.id });
+    s.parentPwIssued = false;
+    if (out) { out.textContent = `재설정 완료 — 아이디 ${s.name} · 비밀번호 ${pDigits(s.parentPhone)}`; out.style.color = '#2E9E5B'; }
+  } catch (e) {
+    alert('재설정하지 못했어요: ' + (e.message || e) + (/internal|not-found|mode 는/i.test(String(e.code) + String(e.message)) ? '\n\nsongmath-functions 폴더의 알림정리_배포.bat 을 먼저 실행해 주세요.' : ''));
+  }
+};
