@@ -560,7 +560,6 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('monthly',this)">월말보고서</button>
     <button class="teacher-tab" onclick="switchTab('tests',this)">누적테스트</button>
     <button class="teacher-tab" onclick="switchTab('examscore',this);esInit()">시험 점수 입력</button>
-    <button class="teacher-tab" onclick="switchTab('dailytest',this);dtInit()">일일테스트</button>
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
     <button class="teacher-tab" onclick="switchTab('progress',this)">반별 진도</button>
@@ -569,11 +568,8 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('weeklyclear',this);loadWeeklyClear()">주간 클리어</button>
     <button class="teacher-tab" onclick="switchTab('myroom',this);mrLoad()">보충강의실 영상 업로드</button>
     <button class="teacher-tab" onclick="switchTab('meetingdocs',this);initMeetingDocsTab()">회의 자료</button>
-    <button class="teacher-tab" onclick="switchTab('pastexams',this);initPastExamsTab()">기출문제</button>
-    <button class="teacher-tab" onclick="switchTab('textbooks',this);initTextbooksTab()">시중교재</button>
-    <button class="teacher-tab" onclick="switchTab('submaterials',this);smInit()">부교재 프린트</button>
-    <button class="teacher-tab" onclick="switchTab('varreq',this);vrInit()">변형문제 요청</button>
-    <button class="teacher-tab" onclick="switchTab('examorig',this);eoInit()">기말고사 원본</button>
+    <!-- 2026.12.10 일일테스트 없앰, 기출문제·시중교재·부교재 프린트·변형문제 요청·기말고사 원본은 HCS 「자료실」「변형」으로 옮김 (화면 코드는 그대로 둠) -->
+    <button class="teacher-tab" onclick="switchTab('hcslib',this)">HCS 자료실</button>
     <button class="teacher-tab" onclick="switchTab('watchstatus',this);initTeacherWatchStatus()">학생 시청현황</button>
     <button class="teacher-tab" onclick="switchTab('manual',this)">전임강사 매뉴얼</button>
   </div>
@@ -1623,6 +1619,24 @@ select option:disabled { color:#6B6489; }
         <button class="btn btn-outline btn-sm" onclick="initMeetingDocsTab(true)">새로고침</button>
       </div>
       <div id="mtList"><div class="px-empty">불러오는 중...</div></div>
+    </div>
+  </div>
+
+  <!-- ══ HCS 자료실 안내 (2026.12.10) — 문제 관련 자료는 모두 HCS에서 ══ -->
+  <div class="tab-panel" id="tab-hcslib">
+    <div class="card">
+      <div class="card-title">문제 관련 자료는 HCS에서 봅니다</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.8;margin:-4px 0 14px;">선생님 포털은 업무용, 문제와 자료는 HCS로 모았습니다. 예전에 올린 자료도 그대로 있습니다.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=lib&amp;t=px">기출문제</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=lib&amp;t=tb">시중교재</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=lib&amp;t=own">자체교재 (미리보기)</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=lib&amp;t=sm">부교재 프린트</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=lib&amp;t=eo">기말고사 원본 올리기 · 확인</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=var&amp;t=pv">기출 변형문제</a>
+        <a class="btn btn-outline" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=var&amp;t=vd">완성된 변형 시험지</a>
+        <a class="btn btn-gold" style="text-decoration:none;justify-content:flex-start;" href="hcs/?v=var&amp;t=vr">변형문제 요청하기</a>
+      </div>
     </div>
   </div>
 
@@ -6734,11 +6748,8 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
       { id: 'myroom',      tab: '보충강의실 업로드', label: '보충강의실 업로드', desc: '내 비메오 폴더에 직접 업로드' },
     ] },
     { id: 'library', label: '자료실',    icon: '', items: [
-      { id: 'pastexams', label: '기출문제', desc: '시험명 › 학년 › 지역 PDF' },
-      { id: 'textbooks', label: '시중교재', desc: '학교급 › 학년 › 교재 PDF' },
-      { id: 'submaterials', label: '부교재 프린트', desc: '학교별 부교재 프린트 · 관 › 학년 › 학교 · 올리기 · 다운로드' },
-      { id: 'examorig', label: '기말고사 원본', desc: '2026년 2학기 기말고사 원본 시험지 · 관 › 학년 › 학교 · 올리기 · 확인' },
-      { id: 'varreq', label: '변형문제 요청', desc: '원본 PDF·사진 올려 변형문제 요청 · 진행 상태 · 완성된 변형 시험지 내려받기(전체 선생님 공유)' },
+      // 2026.12.10 기출문제 · 시중교재 · 부교재 프린트 · 기말고사 원본 · 변형문제 요청은 HCS 「자료실」「변형」으로 옮김
+      { id: 'hcslib', tab: 'HCS 자료실', label: 'HCS 자료실', desc: '기출문제 · 교재 · 부교재 · 기말고사 원본 · 변형문제 → HCS' },
       { id: 'meetingdocs', label: '회의 자료', desc: '관리자가 올린 회의 PDF (미리보기)' },
     ] },
     { id: 'manual',  label: '매뉴얼',    icon: '', items: [{ id: 'manual', label: '전임강사 매뉴얼', desc: '검색 · 목차' }] },
@@ -6872,7 +6883,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
   <div style="width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:var(--bg-card,#fff);border:1px solid rgba(124,58,237,0.35);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(30,24,56,0.2);">
     
     <div style="font-size:19px;font-weight:700;margin-bottom:4px;">새 자료가 올라왔어요</div>
-    <div id="pxNoticeSub" style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;">자료실 › 기출문제에서 바로 볼 수 있습니다.</div>
+    <div id="pxNoticeSub" style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;">HCS › 자료실 › 기출문제에서 바로 볼 수 있습니다.</div>
     <div id="pxNoticeBody"></div>
     <div style="display:flex;gap:8px;margin-top:18px;">
       <button class="btn btn-outline btn-sm" style="flex:1;" onclick="pxNoticeClose()">확인</button>
@@ -6904,7 +6915,7 @@ function show(items) {
   // 변형 시험지 제작 완료 알림만 있으면 「변형문제 요청」 화면으로, 아니면 기출문제로 안내
   pxGoVar = items.length > 0 && items.every((it) => it.kind === '변형시험지');
   const sub = document.getElementById('pxNoticeSub'), goBtn = document.getElementById('pxNoticeGoBtn');
-  if (sub) sub.textContent = pxGoVar ? '자료실 › 변형문제 요청 › 완성된 변형 시험지에서 내려받을 수 있습니다.' : (items.some((it) => it.kind === '변형시험지') ? '기출문제는 자료실 › 기출문제, 변형 시험지는 자료실 › 변형문제 요청에서 볼 수 있습니다.' : '자료실 › 기출문제에서 바로 볼 수 있습니다.');
+  if (sub) sub.textContent = pxGoVar ? 'HCS › 변형 › 완성된 변형 시험지에서 내려받을 수 있습니다.' : (items.some((it) => it.kind === '변형시험지') ? '기출문제는 HCS › 자료실, 변형 시험지는 HCS › 변형에서 볼 수 있습니다.' : 'HCS › 자료실 › 기출문제에서 바로 볼 수 있습니다.');
   if (goBtn) goBtn.textContent = pxGoVar ? '변형 시험지 보러 가기' : '기출문제 보러 가기';
   body.innerHTML = items.map((it) => {
     const isOrig = it.kind === '원본작업완료';
@@ -6925,7 +6936,7 @@ function markSeen() { if (curUid && shownMax) { try { localStorage.setItem(key()
 window.pxNoticeClose = () => { document.getElementById('pxNoticeModal').style.display = 'none'; markSeen(); };
 window.pxNoticeGo = () => {
   window.pxNoticeClose();
-  if (typeof window.calGoTab === 'function') { if (pxGoVar) window.calGoTab('varreq', 'vrInit'); else window.calGoTab('pastexams', 'initPastExamsTab'); }
+  location.href = pxGoVar ? 'hcs/?v=var&t=vd' : 'hcs/?v=lib&t=px';   // 2026.12.10 자료는 HCS로 옮김
 };
 onAuthStateChanged(auth, async (user) => {
   if (unsub) { unsub(); unsub = null; }
@@ -6953,7 +6964,7 @@ onAuthStateChanged(auth, async (user) => {
   <div style="width:100%;max-width:460px;max-height:86vh;overflow-y:auto;background:var(--bg-card,#fff);border:1px solid rgba(124,58,237,0.35);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(30,24,56,0.2);">
     
     <div style="font-size:19px;font-weight:700;margin-bottom:4px;">2026년 2학기 기말고사 원본을 올려 주세요</div>
-    <div style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;line-height:1.6;">담당 학생 학교의 시험지 원본(PDF·사진)을 받는 대로 올려 주세요.<br>자료실 › 기말고사 원본에서 올리고 확인할 수 있습니다.</div>
+    <div style="font-size:13px;color:var(--muted,#888);margin-bottom:14px;line-height:1.6;">담당 학생 학교의 시험지 원본(PDF·사진)을 받는 대로 올려 주세요.<br>HCS › 자료실 › 기말고사 원본에서 올리고 확인할 수 있습니다.</div>
     <div id="eoPopBody"></div>
     <div style="display:flex;gap:8px;margin-top:18px;">
       <button class="btn btn-outline btn-sm" style="flex:1;" onclick="eoPopClose()">확인</button>
@@ -7788,7 +7799,7 @@ window.eoDelete = async function (btn) {
 const eoPopKey = () => 'swc_eo_pop_' + EO_EXAM.key + '_' + (me ? me.uid : '');
 const eoToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 window.eoPopClose = () => { $('eoPopModal').style.display = 'none'; try { localStorage.setItem(eoPopKey(), eoToday()); } catch (e) {} };
-window.eoPopGo = () => { window.eoPopClose(); if (typeof window.calGoTab === 'function') window.calGoTab('examorig', 'eoInit'); };
+window.eoPopGo = () => { window.eoPopClose(); location.href = 'hcs/?v=lib&t=eo'; };   // 2026.12.10 HCS 자료실로 옮김
 meReady.then(async () => {
   try { if (localStorage.getItem(eoPopKey()) === eoToday()) return; } catch (e) {}
   let list = [];

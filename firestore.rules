@@ -96,6 +96,11 @@ service cloud.firestore {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
     }
+    // 조교: teachers 문서 중 role == 'ta' (2026.12.10 HCS — 선생님이 깜빡한 숙제를 담당 선생님 이름으로 대신 출제)
+    function isTA() {
+      return isTeacher() &&
+        get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.get('role', '') == 'ta';
+    }
     function isStudent() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/students/$(request.auth.uid));
@@ -233,13 +238,17 @@ service cloud.firestore {
     // 선생님은 본인 담당분 생성·수정, 관리자(원장)는 전체 — 월말 정리 때 관리자가 읽어 보고서 생성 ──
     match /dailyTests/{docId} {
       allow read: if isTeacher() || isAdmin();
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid);
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)
+        || (isTA() && request.resource.data.assignedByUid == request.auth.uid);
+      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isTA() && resource.data.get('assignedByUid', '') == request.auth.uid);
     }
     match /dailyTestResults/{docId} {
       allow read: if isTeacher() || isAdmin();
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid);
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)
+        || (isTA() && request.resource.data.assignedByUid == request.auth.uid);
+      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isTA() && resource.data.get('assignedByUid', '') == request.auth.uid);
     }
     // ── worksheets: 문제 DB로 만든 학습지(학습지만들기.html). 선생님 본인 것 생성·수정·삭제, 선생님·관리자 전체 읽기 ──
     // 출제·오답 입력은 위 dailyTests / dailyTestResults(source == 'worksheet')에 그대로 저장 → 월말보고서 집계에 함께 들어감
@@ -664,14 +673,17 @@ service cloud.firestore {
       allow read: if isTeacher() || isAdmin()
         || (isSignedIn() && resource.data.studentId == request.auth.uid)
         || (isParent() && resource.data.studentId == parentChildId());
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)
+        || (isTA() && request.resource.data.assignedByUid == request.auth.uid);
       allow update: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isTA() && resource.data.get('assignedByUid', '') == request.auth.uid)
         || (isStudent() && resource.data.studentId == request.auth.uid
             && resource.data.get('submitted', false) != true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submitted', 'submittedAt'])
             && request.resource.data.answers is list && request.resource.data.answers.size() <= 200
             && request.resource.data.submitted is bool);
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isTA() && resource.data.get('assignedByUid', '') == request.auth.uid);
     }
 
     // ── variantRequests/{요청번호}: 선생님 변형문제 요청 (2026.11.21) — teacher.html 「변형문제 요청」 → 원장 검수 → 제작 → HCS 등록
