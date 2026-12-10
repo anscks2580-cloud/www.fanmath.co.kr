@@ -10,15 +10,30 @@
    - 미등원 · 지각 알림은 「학생 출결」 메뉴와 선생님 페이지에서 (msg-alert.js · 서버 msgAlert)
    - 설정: msgConfig/main · msgConfig/secret   기록: msgLogs (건마다 cost = 보낸 시점 원가)
    - 평촌관 · 산본관은 항상 따로 (관 선택 후 그 관 학생만)
+   - (Dec 10 2026) 보내기 화면: 카톡 보내기 / 문자 보내기, 휴대폰 모양 화면에 직접 쓰기,
+     받는 사람은 반 · 선생님 · 학년 · 이름 검색으로 넣고 「결과 누적」으로 계속 쌓기
    모든 파일은 같은 전역 범위를 공유합니다 (db, studentsCache, httpsCallable 등)
    ═══════════════════════════════════════════════════════════ */
 let pmBranch = '평촌관';
-let pmType = 'hw';
-let pmRows = [];           // 현재 목록 [{s, route, vars, preview, key, logged}]
 let pmParents = {};        // parentUid → parents 문서
 let pmCfg = {};            // msgConfig/main
 let pmSecretSet = false;
 let pmInited = false;
+// (Dec 10 2026) 보내기 화면 개편 — 카톡 / 문자 두 화면 + 받는 사람 고르기
+let pmMode = 'kakao';          // 'kakao' | 'sms'
+let pmTpl = 'hw';              // 카톡 템플릿 종류
+const pmRcpt = new Map();      // 받는 사람 — 학생 id → 학생 (넣은 순서)
+let pmAccum = true;            // 결과 누적 (켜져 있으면 반·선생님·검색으로 넣을 때 계속 쌓임)
+let pmWho = { parent: true, student: false };
+let pmWhoAuto = false;
+let pmAuto = null;             // 자동 채우기 { type, key, map: 학생 id → 칸 값, logged }
+const pmCommon = {};           // 템플릿별 노란 칸에 직접 쓴 값
+const pmAppMode = {};          // 템플릿별 앱 알림 학부모 처리 (skip · app · kakao)
+let pmPrevSid = '';            // 미리보기 중인 학생
+let pmSearchHits = [];
+let pmSmsText = '';
+let pmTestNo = '';
+let pmSending = false;
 
 const PM_TYPES = {
   hw:      { label: '숙제',        icon: '' },
@@ -48,7 +63,7 @@ const PM_CH_NAME = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자'
 const pmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pmDigits = (v) => String(v || '').replace(/[^0-9]/g, '');
 const pmFill = (t, v) => t.replace(/#\{([^}]+)\}/g, (m, k) => (v[k] != null && String(v[k]).trim() !== '' ? String(v[k]) : '-'));
-const pmPhoneFmt = (p) => { const d = pmDigits(p); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d; };
+const pmPhoneFmt = (p) => { const d = pmDigits(p); if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`; if (d.length === 10) return d.startsWith('02') ? `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`; return d; };
 function pmToday() {
   const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
@@ -84,6 +99,7 @@ function pmBadge(r) {
 window.initParentMsgTab = async function () {
   if (!studentsCache.length) await loadStudents();
   await pmLoadBase();
+  pmInjectCss();
   if (!pmInited) {
     pmInited = true;
     document.getElementById('pmDate').value = pmToday();
@@ -93,9 +109,12 @@ window.initParentMsgTab = async function () {
     const t = pmToday(); const d = new Date(t.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1);
     document.getElementById('pmMonth').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const sm = document.getElementById('pmSettleMonth'); if (sm) sm.value = pmToday().slice(0, 7);
+    pmApplyDefaults();
   }
   pmSyncUI();
   pmRenderStatus();
+  pmRenderPickers();
+  pmRenderCompose();
   pmRenderSettings();
   pmRenderRouteList();
   pmLoadLogs();
@@ -113,16 +132,16 @@ async function pmLoadBase() {
   else pmSecretSet = !!pmCfg.ready;
 }
 
-window.pmSetBranch = function (b) { pmBranch = b; pmRows = []; pmSyncUI(); pmRenderStatus(); pmRenderList(); pmRenderRouteList(); pmLoadLogs(); };
-window.pmSetType = function (t) { pmType = t; pmRows = []; pmSyncUI(); pmRenderList(); };
+window.pmSetBranch = function (b) {
+  if (b === pmBranch) return;
+  if (pmRcpt.size && !confirm(`받는 사람 ${pmRcpt.size}명이 골라져 있어요. ${b}으로 바꾸면 목록이 비워져요. 바꿀까요?`)) return;
+  pmBranch = b; pmRcpt.clear(); pmAuto = null; pmPrevSid = ''; pmSearchHits = [];
+  const q = document.getElementById('pmPickQ'); if (q) q.value = '';
+  pmSyncUI(); pmRenderStatus(); pmRenderPickers(); pmRenderCompose(); pmRenderRouteList(); pmLoadLogs();
+};
 function pmSyncUI() {
   document.querySelectorAll('[data-pmbr]').forEach((el) => el.classList.toggle('active', el.dataset.pmbr === pmBranch));
-  document.querySelectorAll('[data-pmtype]').forEach((el) => el.classList.toggle('active', el.dataset.pmtype === pmType));
-  document.getElementById('pmDateWrap').style.display = (pmType === 'hw' || pmType === 'att' || pmType === 'clinic') ? '' : 'none';
-  const stu = document.getElementById('pmIncStuWrap'); if (stu) stu.style.display = pmType === 'clinic' ? '' : 'none';
-  if (pmType === 'clinic') { const di = document.getElementById('pmDate'); if (di && di.value && new Date(di.value + 'T00:00:00').getDay() !== 6) { const d = new Date(); d.setHours(0, 0, 0, 0); const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); mon.setDate(mon.getDate() + 5); di.value = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`; } }
-  document.getElementById('pmWeekWrap').style.display = pmType === 'weekly' ? '' : 'none';
-  document.getElementById('pmMonthWrap').style.display = pmType === 'monthly' ? '' : 'none';
+  document.querySelectorAll('[data-pmmode]').forEach((el) => el.classList.toggle('active', el.dataset.pmmode === pmMode));
   const tag = document.getElementById('pmBrTag');
   if (tag) { tag.textContent = pmBranch; tag.style.color = pmBranch === '산본관' ? '#C99A0A' : '#5B3FA6'; }
 }
@@ -158,149 +177,634 @@ async function pmRenderStatus() {
   } catch (e) { const c = document.getElementById('pmCost'); if (c) c.textContent = ''; }
 }
 
-// ══ 보낼 목록 만들기 ══
-window.pmLoad = async function () {
-  const box = document.getElementById('pmList');
-  box.innerHTML = '<div style="color:var(--muted);padding:12px 0;">불러오는 중…</div>';
+// ══════════════════════════════════════════════════════════
+//   보내기 (Dec 10 2026 개편) — 카톡 보내기 / 문자 보내기 두 화면
+//   왼쪽: 받는 사람 고르기 (반 · 선생님 · 학년 · 이름 검색, 「결과 누적」이 켜져 있으면 계속 쌓임)
+//   오른쪽: 휴대폰 모양 화면 — 카톡은 알림톡 말풍선의 노란 칸에 직접 쓰고, 문자는 문자 입력창에 직접 씀
+// ══════════════════════════════════════════════════════════
+const PM_TPL_ORDER = ['hw', 'att', 'weekly', 'monthly', 'clinic', 'in', 'out'];
+const PM_TPL_SHORT = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', clinic: '토요클리닉', in: '등원', out: '하원' };
+const PM_FIXED = ['학생', '관', '연락처'];             // 학생마다 자동으로 들어가는 칸
+const PM_AUTOABLE = { hw: 1, att: 1, weekly: 1, monthly: 1, clinic: 1 };   // 「학생별 내용 자동 채우기」가 되는 종류
+const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 2주차', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용' };
+const pmVarsOf = (t) => [...new Set((PM_TPL[t].match(/#\{([^}]+)\}/g) || []).map((x) => x.slice(2, -1)))];
+const pmActive = () => studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원');
+const pmContact = (br) => { const fb = pmCfg.fromByBranch || {}; return pmPhoneFmt(fb[br] || pmCfg.from || ''); };
+const pmBytes = (t) => { let n = 0; for (const ch of String(t)) n += ch.charCodeAt(0) > 127 ? 2 : 1; return n; };
+const pmNowLabel = () => { const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); const h = k.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(k.getMinutes()).padStart(2, '0')}`; };
+const pmDayLabel = () => { const d = new Date(pmToday() + 'T00:00:00'); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`; };
+const pmSatLabel = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`; };
+const pmSmsPrefix = (br) => `[송우찬수학학원 ${br || ''}]\n`.replace('학원 ]', '학원]');
+const pmFillLoose = (t, s) => String(t).replace(/#\{학생\}/g, s ? s.name : '홍길동').replace(/#\{관\}/g, s ? s.branch : pmBranch);
+
+function pmInjectCss() {
+  if (document.getElementById('pmCss')) return;
+  const st = document.createElement('style'); st.id = 'pmCss';
+  st.textContent = `
+  .pm-modes{display:flex;gap:8px;margin-bottom:14px;}
+  .pm-mode{flex:1;max-width:220px;padding:12px 14px;border-radius:12px;border:2px solid rgba(30,24,56,0.12);background:#fff;font-family:inherit;font-size:14.5px;font-weight:800;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px;}
+  .pm-mode .dot{padding:0 6px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;}
+  .pm-mode[data-pmmode="kakao"] .dot{background:#FEE500;color:#3A1D1D;}
+  .pm-mode[data-pmmode="sms"] .dot{background:#4F7CFF;color:#fff;}
+  .pm-mode.active[data-pmmode="kakao"]{border-color:#E5CF00;background:#FFFBE0;color:#3A1D1D;}
+  .pm-mode.active[data-pmmode="sms"]{border-color:#4F7CFF;background:#EEF3FF;color:#1F3FA8;}
+  .pm-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(330px,400px);gap:18px;align-items:start;}
+  @media (max-width:900px){.pm-grid{grid-template-columns:1fr;}}
+  .pm-box{border:1px solid rgba(30,24,56,0.1);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff;}
+  .pm-box-h{font-size:13.5px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .pm-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;}
+  .pm-in{box-sizing:border-box;padding:8px 10px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);}
+  .pm-sel{flex:1;min-width:150px;}
+  .pm-b{padding:8px 11px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;background:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--off-white);}
+  .pm-b:hover{background:rgba(30,24,56,0.04);}
+  .pm-acc{border-color:#2E9E5B;color:#2E9E5B;background:rgba(46,158,91,0.07);}
+  .pm-acc.off{border-color:rgba(30,24,56,0.15);color:var(--muted);background:#fff;}
+  .pm-hits{border:1px solid rgba(30,24,56,0.1);border-radius:8px;max-height:230px;overflow-y:auto;margin-top:6px;}
+  .pm-hit{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:13px;border-bottom:1px solid rgba(30,24,56,0.06);cursor:pointer;}
+  .pm-hit:hover{background:rgba(91,63,166,0.05);}
+  .pm-hit small{color:var(--muted);}
+  .pm-rl{max-height:420px;overflow-y:auto;}
+  .pm-r{display:flex;align-items:center;gap:8px;padding:7px 6px;border-bottom:1px solid rgba(30,24,56,0.06);font-size:13px;cursor:pointer;border-radius:6px;}
+  .pm-r:hover{background:rgba(30,24,56,0.03);}
+  .pm-r.prev{background:rgba(254,229,0,0.16);}
+  .pm-r .x{margin-left:auto;border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0 4px;}
+  .pm-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .pm-phone{width:100%;max-width:370px;margin:0 auto;background:#16151B;border-radius:42px;padding:11px;box-shadow:0 14px 40px rgba(30,24,56,0.22);}
+  .pm-scr{border-radius:32px;overflow:hidden;height:640px;display:flex;flex-direction:column;position:relative;}
+  .pm-sb{display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:12px;font-weight:700;}
+  .pm-k{background:#BACEE0;color:#222;}
+  .pm-kh{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;font-size:15px;}
+  .pm-kh b{flex:1;font-weight:700;} .pm-back{font-size:26px;line-height:1;font-weight:300;}
+  .pm-chat{flex:1;overflow-y:auto;padding:6px 12px 14px;}
+  .pm-day{text-align:center;margin:6px 0 12px;} .pm-day span{display:inline-block;background:rgba(0,0,0,0.12);color:#fff;font-size:11px;padding:3px 10px;border-radius:999px;}
+  .pm-mrow{display:flex;gap:8px;align-items:flex-start;}
+  .pm-av{width:38px;height:38px;border-radius:14px;object-fit:cover;background:#5B3FA6;flex-shrink:0;}
+  .pm-nm{font-size:12px;color:#444;margin-bottom:4px;}
+  .pm-bw{display:flex;align-items:flex-end;gap:5px;}
+  .pm-tm{font-size:10px;color:#556;white-space:nowrap;}
+  .pmk-b{background:#fff;border-radius:4px 14px 14px 14px;overflow:hidden;width:250px;max-width:calc(100vw - 140px);box-shadow:0 1px 1px rgba(0,0,0,0.05);}
+  .pmk-h{background:#FEE500;padding:9px 14px;font-size:13px;font-weight:800;color:#3A1D1D;}
+  .pmk-body{padding:13px 14px 15px;font-size:13px;line-height:1.62;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;color:#222;}
+  .pmv{border-radius:4px;padding:0 2px;}
+  .pmv-fix{background:rgba(91,63,166,0.11);color:#4A2F95;font-weight:700;}
+  .pmv-auto{background:rgba(46,158,91,0.13);color:#1E7A45;}
+  .pmv-ed{background:#FFF4A8;border-bottom:2px solid #E5CF00;outline:none;cursor:text;min-width:28px;display:inline;}
+  .pmv-ed:focus{background:#FFEB66;}
+  .pmv-ed:empty:before{content:attr(data-ph);color:#A39540;}
+  .pm-kin{display:flex;align-items:center;gap:8px;background:#fff;padding:9px 10px 14px;}
+  .pm-plus{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#999;font-size:20px;flex-shrink:0;}
+  .pm-fake{flex:1;background:#F3F3F3;border-radius:18px;padding:8px 13px;font-size:12px;color:#999;}
+  .pm-ksend{background:#FEE500;color:#3A1D1D;border:none;border-radius:16px;padding:8px 13px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;}
+  .pm-ksend:disabled,.pm-ssend:disabled{opacity:0.45;cursor:default;}
+  .pm-s{background:#fff;color:#111;}
+  .pm-sh{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;border-bottom:1px solid #EEE;}
+  .pm-sh b{display:block;font-size:15px;} .pm-sh small{display:block;font-size:11px;color:#888;margin-top:1px;}
+  .pm-sch{background:#fff;}
+  .pm-sday{text-align:center;font-size:11px;color:#999;margin:6px 0 12px;}
+  .pm-srow{display:flex;justify-content:flex-end;align-items:flex-end;gap:5px;}
+  .pms-b{background:#4F7CFF;color:#fff;border-radius:18px 18px 4px 18px;padding:9px 13px;font-size:13.5px;line-height:1.55;max-width:255px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
+  .pms-b.empty{background:#E9EDF8;color:#8A93AE;}
+  .pm-sinfo{text-align:right;font-size:11px;color:#888;margin-top:5px;}
+  .pm-sins{display:flex;gap:6px;padding:6px 12px 0;}
+  .pm-sins button{border:1px solid #DCE3F5;background:#F4F7FF;color:#3657C7;border-radius:999px;padding:4px 10px;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;}
+  .pm-sin{display:flex;align-items:flex-end;gap:8px;padding:8px 10px 14px;}
+  .pm-sin textarea{flex:1;resize:none;border:none;background:#F1F2F6;border-radius:20px;padding:10px 14px;font-family:inherit;font-size:13.5px;line-height:1.45;max-height:150px;outline:none;color:#111;}
+  .pm-ssend{width:38px;height:38px;border-radius:50%;border:none;background:#4F7CFF;color:#fff;font-size:18px;font-weight:900;cursor:pointer;flex-shrink:0;}
+  .pm-nav{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 2px;font-size:12.5px;color:var(--muted);}
+  .pm-nav button{border:1px solid rgba(30,24,56,0.15);background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer;font-family:inherit;}
+  .pm-under{margin-top:12px;font-size:12.5px;}
+  .pm-sum{background:rgba(30,24,56,0.03);border-radius:10px;padding:10px 12px;line-height:1.7;}
+  .pm-go{width:100%;margin-top:10px;padding:13px;border:none;border-radius:12px;font-family:inherit;font-size:14.5px;font-weight:800;cursor:pointer;}
+  .pm-go.k{background:#FEE500;color:#3A1D1D;} .pm-go.s{background:#4F7CFF;color:#fff;}
+  .pm-go:disabled{opacity:0.45;cursor:default;}
+  .pm-test{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(30,24,56,0.15);}
+  .pm-warn{color:#C8541F;font-size:12px;margin-top:6px;line-height:1.5;}
+  `;
+  document.head.appendChild(st);
+}
+
+// ── 기본값 (날짜 칸 등) ──
+function pmApplyDefaults() {
+  const date = document.getElementById('pmDate')?.value || pmToday();
+  ['hw', 'att'].forEach((t) => { (pmCommon[t] = pmCommon[t] || {}).날짜 = pmMD(date); });
+  const wk = document.getElementById('pmWeek');
+  if (wk) { const off = Math.max(0, wk.selectedIndex); const mon = pmMonday(off); (pmCommon.weekly = pmCommon.weekly || {}).주차 = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`; }
+  // 토요클리닉은 이번 주 토요일
+  const d = new Date(pmToday() + 'T00:00:00'); const sat = new Date(d); sat.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
+  pmCommon.clinic = pmCommon.clinic || {};
+  if (!pmCommon.clinic.날짜) pmCommon.clinic.날짜 = pmSatLabel(`${sat.getFullYear()}-${String(sat.getMonth() + 1).padStart(2, '0')}-${String(sat.getDate()).padStart(2, '0')}`);
+}
+function pmKey(t) {
+  if (t === 'hw' || t === 'att' || t === 'clinic') return document.getElementById('pmDate').value || pmToday();
+  if (t === 'weekly') return document.getElementById('pmWeek').value;
+  if (t === 'monthly') return document.getElementById('pmMonth').value;
+  return pmToday();
+}
+const pmAutoNow = () => (pmAuto && pmAuto.type === pmTpl && pmAuto.key === pmKey(pmTpl) ? pmAuto : null);
+
+// 날짜 · 주 · 월을 바꾸면 말풍선의 날짜 칸도 같이 바뀜
+window.pmDateChanged = function () {
+  const v = document.getElementById('pmDate').value;
+  if (v) {
+    if (pmTpl === 'clinic') {
+      if (new Date(v + 'T00:00:00').getDay() !== 6) showMsg('pmMsg', '토요클리닉은 토요일 날짜를 골라 주세요.', 'error');
+      (pmCommon.clinic = pmCommon.clinic || {}).날짜 = pmSatLabel(v);
+    } else (pmCommon[pmTpl] = pmCommon[pmTpl] || {}).날짜 = pmMD(v);
+  }
+  if (pmTpl === 'weekly') { const off = Math.max(0, document.getElementById('pmWeek').selectedIndex); const mon = pmMonday(off); (pmCommon.weekly = pmCommon.weekly || {}).주차 = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`; }
+  pmRenderCompose(); pmRenderRcpt();
+};
+
+// ── 화면 전환 ──
+window.pmSetMode = function (m) { pmMode = m; pmSyncUI(); pmRenderCompose(); pmRenderRcpt(); };
+window.pmSetTpl = function (t) {
+  const was = pmTpl; pmTpl = t;
+  // 토요클리닉은 학생 본인에게도 보내는 게 기본
+  if (t === 'clinic' && !pmWho.student) { pmWho.student = true; pmWhoAuto = true; }
+  else if (was === 'clinic' && t !== 'clinic' && pmWhoAuto) { pmWho.student = false; pmWhoAuto = false; }
+  if (t === 'clinic') { const di = document.getElementById('pmDate'); if (di && di.value && new Date(di.value + 'T00:00:00').getDay() !== 6) { const d = new Date(pmToday() + 'T00:00:00'); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7)); di.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; pmCommon.clinic.날짜 = pmSatLabel(di.value); } }
+  else if (t === 'hw' || t === 'att') { const di = document.getElementById('pmDate'); if (di && di.value) (pmCommon[t] = pmCommon[t] || {}).날짜 = pmMD(di.value); }
+  pmRenderCompose(); pmRenderRcpt();
+};
+window.pmSetWho = function () {
+  pmWho.parent = !!document.getElementById('pmWhoP')?.checked;
+  pmWho.student = !!document.getElementById('pmWhoS')?.checked;
+  pmWhoAuto = false;
+  pmRenderCompose(); pmRenderRcpt();
+};
+
+// ══ 받는 사람 고르기 ══
+function pmRenderPickers() {
+  const list = pmActive();
+  const cls = {}; const tch = {}; const grd = {};
+  list.forEach((s) => {
+    if (s.classGroup) cls[s.classGroup] = (cls[s.classGroup] || 0) + 1;
+    const tk = s.teacherUid || s.teacherName; if (tk) { tch[tk] = tch[tk] || { name: s.teacherName || '이름 없음', n: 0 }; tch[tk].n++; }
+    if (s.grade) grd[s.grade] = (grd[s.grade] || 0) + 1;
+  });
+  const ko = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
+  const c = document.getElementById('pmPickClass');
+  if (c) c.innerHTML = `<option value="">반 고르기 (${Object.keys(cls).length}개 반)</option>` + Object.keys(cls).sort(ko).map((k) => `<option value="${pmEsc(k)}">${pmEsc(k)} · ${cls[k]}명</option>`).join('');
+  const t = document.getElementById('pmPickTeacher');
+  if (t) t.innerHTML = `<option value="">선생님 고르기</option>` + Object.keys(tch).sort((a, b) => ko(tch[a].name, tch[b].name)).map((k) => `<option value="${pmEsc(k)}">${pmEsc(tch[k].name)} 선생님 · ${tch[k].n}명</option>`).join('');
+  const g = document.getElementById('pmPickGrade');
+  if (g) g.innerHTML = `<option value="">학년 고르기</option>` + Object.keys(grd).sort(ko).map((k) => `<option value="${pmEsc(k)}">${pmEsc(k)} · ${grd[k]}명</option>`).join('');
+  const wp = document.getElementById('pmWhoP'); if (wp) wp.checked = pmWho.parent;
+  const ws = document.getElementById('pmWhoS'); if (ws) ws.checked = pmWho.student;
+  const b2 = document.getElementById('pmBrTag2'); if (b2) { b2.textContent = pmBranch; b2.style.color = pmBranch === '산본관' ? '#C99A0A' : '#5B3FA6'; }
+  pmRenderAccum(); pmSearch(); pmRenderRcpt();
+}
+function pmRenderAccum() {
+  const b = document.getElementById('pmAccumBtn'); if (!b) return;
+  b.classList.toggle('off', !pmAccum);
+  b.textContent = pmAccum ? '결과 누적 켜짐 — 계속 쌓여요' : '결과 누적 꺼짐 — 넣을 때마다 새로';
+}
+window.pmToggleAccum = function () { pmAccum = !pmAccum; pmRenderAccum(); };
+
+// 여러 명 넣기 (누적이 꺼져 있으면 목록을 새로 만듦)
+function pmAddStudents(list, label) {
+  const before = pmRcpt.size;
+  if (!pmAccum) pmRcpt.clear();
+  let added = 0, had = 0;
+  list.forEach((s) => { if (!s || s.branch !== pmBranch || s.status === '퇴원') return; if (pmRcpt.has(s.id)) had++; else { pmRcpt.set(s.id, s); added++; } });
+  if (!pmPrevSid || !pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || '';
+  const info = document.getElementById('pmPickInfo');
+  if (info) info.innerHTML = `<b>${pmEsc(label)}</b> — ${added}명 넣음${had ? ` (이미 들어 있던 ${had}명 빼고)` : ''}${!pmAccum && before ? ' · 누적이 꺼져 있어 전에 있던 목록은 비웠어요' : ''} → 지금 받는 사람 <b>${pmRcpt.size}명</b>`;
+  pmRenderRcpt(); pmRenderCompose(); pmSearch();
+}
+window.pmAddBy = function (kind) {
+  const list = pmActive();
+  if (kind === 'class') {
+    const v = document.getElementById('pmPickClass').value; if (!v) { alert('반을 골라 주세요.'); return; }
+    pmAddStudents(list.filter((s) => s.classGroup === v), `${v}반`);
+  } else if (kind === 'teacher') {
+    const v = document.getElementById('pmPickTeacher').value; if (!v) { alert('선생님을 골라 주세요.'); return; }
+    const sel = list.filter((s) => (s.teacherUid || s.teacherName) === v);
+    pmAddStudents(sel, `${sel[0]?.teacherName || ''} 선생님 담당`);
+  } else if (kind === 'grade') {
+    const v = document.getElementById('pmPickGrade').value; if (!v) { alert('학년을 골라 주세요.'); return; }
+    pmAddStudents(list.filter((s) => s.grade === v), v);
+  } else if (kind === 'all') {
+    if (!confirm(`${pmBranch} 재원생 ${list.length}명을 모두 넣을까요?`)) return;
+    pmAddStudents(list, `${pmBranch} 전체`);
+  } else if (kind === 'search') {
+    if (!pmSearchHits.length) { alert('검색 결과가 없어요.'); return; }
+    pmAddStudents(pmSearchHits, `「${document.getElementById('pmPickQ').value.trim()}」 검색 결과`);
+  }
+};
+window.pmAddOne = function (sid) {
+  const s = studentsCache.find((x) => x.id === sid); if (!s) return;
+  if (pmRcpt.has(sid)) { pmRcpt.delete(sid); if (pmPrevSid === sid) pmPrevSid = pmRcpt.keys().next().value || ''; }
+  else { pmRcpt.set(sid, s); pmPrevSid = sid; }
+  pmRenderRcpt(); pmRenderCompose(); pmSearch();
+};
+window.pmRemoveRcpt = function (sid, ev) { if (ev) ev.stopPropagation(); pmRcpt.delete(sid); if (pmPrevSid === sid) pmPrevSid = pmRcpt.keys().next().value || ''; pmRenderRcpt(); pmRenderCompose(); pmSearch(); };
+window.pmClearRcpt = function () { if (pmRcpt.size && !confirm(`받는 사람 ${pmRcpt.size}명을 모두 뺄까요?`)) return; pmRcpt.clear(); pmPrevSid = ''; const i = document.getElementById('pmPickInfo'); if (i) i.textContent = ''; pmRenderRcpt(); pmRenderCompose(); pmSearch(); };
+window.pmPreview = function (sid) { pmPrevSid = sid; pmRenderRcpt(); pmRenderCompose(); };
+window.pmPrevStep = function (d) { const ids = [...pmRcpt.keys()]; if (!ids.length) return; const i = Math.max(0, ids.indexOf(pmPrevSid)); pmPrevSid = ids[(i + d + ids.length) % ids.length]; pmRenderRcpt(); pmRenderCompose(); };
+
+// 이름 검색 (이름 · 학교 · 학년 · 반 · 선생님 · 전화번호 끝자리)
+window.pmSearch = function () {
+  const box = document.getElementById('pmPickRes'); if (!box) return;
+  const q = (document.getElementById('pmPickQ')?.value || '').trim().toLowerCase();
+  if (!q) { pmSearchHits = []; box.innerHTML = ''; return; }
+  const qd = pmDigits(q);
+  pmSearchHits = pmActive().filter((s) => [s.name, s.school, s.grade, s.classGroup, s.teacherName].some((v) => String(v || '').toLowerCase().includes(q)) || (qd.length >= 4 && (pmDigits(s.phone).endsWith(qd) || pmDigits(s.parentPhone).endsWith(qd))))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+  if (!pmSearchHits.length) { box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">검색 결과가 없어요.</div>'; return; }
+  const notIn = pmSearchHits.filter((s) => !pmRcpt.has(s.id)).length;
+  box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;"><span style="color:var(--muted);">검색 결과 ${pmSearchHits.length}명 · 한 명씩 눌러서 넣고 빼요</span>
+      <button type="button" class="pm-b" style="margin-left:auto;padding:5px 10px;" onclick="pmAddBy('search')" ${notIn ? '' : 'disabled'}>${notIn ? `결과 ${notIn}명 모두 넣기` : '모두 들어 있음'}</button></div>
+    <div class="pm-hits">${pmSearchHits.slice(0, 60).map((s) => `<div class="pm-hit" onclick="pmAddOne('${s.id}')">
+      <span style="width:18px;font-weight:900;color:${pmRcpt.has(s.id) ? '#2E9E5B' : '#5B3FA6'};">${pmRcpt.has(s.id) ? '✓' : '+'}</span>
+      <b>${pmEsc(s.name)}</b><small>${pmEsc([s.grade, s.school].filter(Boolean).join(' · '))}</small>
+      <small style="margin-left:auto;">${pmEsc(s.classGroup || '반 없음')}${s.teacherName ? ' · ' + pmEsc(s.teacherName) : ''}</small></div>`).join('')}
+      ${pmSearchHits.length > 60 ? `<div style="font-size:12px;color:var(--muted);padding:6px 10px;">… ${pmSearchHits.length - 60}명 더 (「모두 넣기」에는 다 들어가요)</div>` : ''}</div>`;
+};
+window.pmSearchKey = function (e) { if (e.key === 'Enter') { e.preventDefault(); pmAddBy('search'); } };
+
+// ── 받는 방법 계산 (화면 · 발송 공통) ──
+function pmAppModeNow() { return pmAppMode[pmTpl] || (['hw', 'att', 'weekly', 'monthly'].includes(pmTpl) ? 'skip' : 'app'); }
+function pmPlanOne(s, who) {
+  if (pmMode === 'sms') {
+    if (s.status === '퇴원') return { ch: 'skip', why: '퇴원' };
+    if (who === 'student') { const p = pmDigits(s.phone); return p.length >= 10 ? { ch: 'sms', phone: p } : { ch: 'skip', why: '학생 번호 없음' }; }
+    if ((s.msgMode || 'auto') === 'none') return { ch: 'skip', why: '보내지 않음' };
+    const p = pmDigits(s.msgMode === 'sms' ? (s.msgPhone || s.parentPhone) : s.parentPhone);
+    return p.length >= 10 ? { ch: 'sms', phone: p } : { ch: 'skip', why: '학부모 번호 없음' };
+  }
+  if (who === 'student') {
+    const p = pmDigits(s.phone);
+    if (p.length >= 10) return { ch: 'kakao', phone: p };
+    return s.fcmToken ? { ch: 'app' } : { ch: 'skip', why: '학생 번호 없음' };
+  }
+  const r = pmRoute(s);
+  if (r.ch === 'app') {
+    const am = pmAppModeNow();
+    if (am === 'skip') return { ch: 'skip', why: '앱으로 이미 받음', soft: true };
+    if (am === 'kakao' && r.phone) return { ch: 'kakao', phone: r.phone, fromApp: true };
+  }
+  return r;
+}
+function pmPlan() {
+  const out = [];
+  pmRcpt.forEach((s) => {
+    if (pmWho.parent) out.push({ s, who: 'parent', ...pmPlanOne(s, 'parent') });
+    if (pmWho.student) out.push({ s, who: 'student', ...pmPlanOne(s, 'student') });
+  });
+  return out;
+}
+function pmChipFor(p) {
+  const st = 'display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;';
+  const who = p.who === 'student' ? '학생 ' : (pmWho.student ? '학부모 ' : '');
+  if (p.ch === 'app') return `<span style="${st}background:rgba(46,158,91,0.12);color:#2E9E5B;">${who}앱</span>`;
+  if (p.ch === 'kakao') return `<span style="${st}background:#FEE500;color:#3A1D1D;">${who}카톡</span>`;
+  if (p.ch === 'sms') return `<span style="${st}background:${pmMode === 'sms' ? 'rgba(79,124,255,0.13);color:#2F55D4' : 'rgba(91,63,166,0.12);color:#5B3FA6'};">${who}문자</span>`;
+  return `<span style="${st}background:rgba(30,24,56,0.06);color:${p.soft ? 'var(--muted)' : '#C8541F'};">${who}${pmEsc(p.why || '못 보냄')}</span>`;
+}
+
+function pmRenderRcpt() {
+  const el = document.getElementById('pmRcptList'); if (!el) return;
+  const n = document.getElementById('pmRcptN'); if (n) n.textContent = pmRcpt.size;
+  if (!pmRcpt.size) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:14px 2px;line-height:1.6;">아직 받는 사람이 없어요.<br>위에서 반 · 선생님 · 학년으로 넣거나 이름을 검색해서 넣어 주세요.</div>'; return; }
+  const au = pmMode === 'kakao' ? pmAutoNow() : null;
+  el.innerHTML = `<div class="pm-rl">${[...pmRcpt.values()].map((s) => {
+    const chips = [];
+    if (pmWho.parent) chips.push(pmChipFor({ who: 'parent', ...pmPlanOne(s, 'parent') }));
+    if (pmWho.student) chips.push(pmChipFor({ who: 'student', ...pmPlanOne(s, 'student') }));
+    let extra = '';
+    if (au) {
+      extra += au.map.has(s.id) ? '<span style="font-size:11px;color:#2E9E5B;font-weight:700;">자료 있음</span>' : '<span style="font-size:11px;color:#C8541F;font-weight:700;">자료 없음</span>';
+      if (au.logged[s.id]) extra += ' <span style="font-size:11px;color:var(--muted);">· 이미 보냄</span>';
+    }
+    return `<div class="pm-r ${s.id === pmPrevSid ? 'prev' : ''}" onclick="pmPreview('${s.id}')" title="눌러서 이 학생에게 갈 내용 미리보기">
+      <div style="min-width:0;"><b>${pmEsc(s.name)}</b> <small style="color:var(--muted);">${pmEsc(s.grade || '')}</small>
+        <div style="font-size:11.5px;color:var(--muted);">${pmEsc(s.classGroup || '반 없음')}${s.teacherName ? ' · ' + pmEsc(s.teacherName) : ''}</div></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;align-items:center;">${chips.join('')} ${extra}</div>
+      <button class="x" onclick="pmRemoveRcpt('${s.id}', event)" title="빼기">×</button></div>`;
+  }).join('')}</div>`;
+}
+
+// ══ 학생별 내용 자동 채우기 (그날 숙제 · 출결 · 주간성취도 · 토요클리닉 · 월말보고서) ══
+window.pmFetchAuto = async function () {
+  const info = document.getElementById('pmAutoInfo');
+  const t = pmTpl, key = pmKey(t);
+  if (!PM_AUTOABLE[t]) return;
+  if (!key) { alert('날짜를 골라 주세요.'); return; }
+  if (info) info.innerHTML = '<span style="color:var(--muted);">불러오는 중…</span>';
   const inBr = (sid) => { const s = studentsCache.find((x) => x.id === sid); return s && s.branch === pmBranch && s.status !== '퇴원' ? s : null; };
-  const rows = new Map();   // sid → { s, vars, key }
+  const map = new Map();
   try {
-    if (pmType === 'hw') {
-      const date = document.getElementById('pmDate').value; if (!date) throw new Error('날짜를 골라주세요.');
-      const qs = await getDocs(query(collection(db, 'homeworkLogs'), where('date', '==', date)));
+    if (t === 'hw') {
+      const qs = await getDocs(query(collection(db, 'homeworkLogs'), where('date', '==', key)));
+      const parts = new Map();
       qs.forEach((d) => {
         const h = d.data(); if (h.absent) return;
         (h.studentIds || []).forEach((sid) => {
-          const s = inBr(sid); if (!s) return;
+          if (!inBr(sid)) return;
           const line = `${h.teacherName ? h.teacherName + ' 선생님' : ''}${h.classGroup ? ' · ' + h.classGroup : ''}\n${h.content || ''}`.trim();
-          const r = rows.get(sid) || { s, key: date, parts: [] }; r.parts.push(line); rows.set(sid, r);
+          parts.set(sid, [...(parts.get(sid) || []), line]);
         });
       });
-      rows.forEach((r) => { r.vars = { 날짜: pmMD(date), 숙제: r.parts.join('\n\n').slice(0, 700) }; });
-    } else if (pmType === 'att') {
-      const date = document.getElementById('pmDate').value; if (!date) throw new Error('날짜를 골라주세요.');
-      const dow = '일월화수목금토'[new Date(date + 'T00:00:00').getDay()];
+      parts.forEach((p, sid) => map.set(sid, { 날짜: pmMD(key), 숙제: p.join('\n\n').slice(0, 700) }));
+    } else if (t === 'att') {
+      const dow = '일월화수목금토'[new Date(key + 'T00:00:00').getDay()];
       const [as, bs] = await Promise.all([
-        getDocs(query(collection(db, 'attendance'), where('date', '==', date))),
-        getDocs(query(collection(db, 'absences'), where('dates', 'array-contains', date))).catch(() => null),
+        getDocs(query(collection(db, 'attendance'), where('date', '==', key))),
+        getDocs(query(collection(db, 'absences'), where('dates', 'array-contains', key))).catch(() => null),
       ]);
       const att = {}, abs = {};
       as.forEach((d) => { const a = d.data(); if (a.uid) att[a.uid] = a; });
       if (bs) bs.forEach((d) => { const a = d.data(); if (a.studentId) abs[a.studentId] = a; });
-      studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원' && ((s.days || []).includes(dow) || att[s.id] || abs[s.id])).forEach((s) => {
+      pmActive().filter((s) => (s.days || []).includes(dow) || att[s.id] || abs[s.id]).forEach((s) => {
         const a = att[s.id], b = abs[s.id];
         const txt = a ? `등원 ${a.time || '-'}${a.outTime ? ' · 하원 ' + a.outTime : ' · 하원 기록 없음'}` : b ? `결석 (${b.reason || '사유서 제출'})` : '등원 기록 없음';
-        rows.set(s.id, { s, key: date, vars: { 날짜: pmMD(date), 출결: txt } });
+        map.set(s.id, { 날짜: pmMD(key), 출결: txt });
       });
-    } else if (pmType === 'weekly') {
-      const wk = document.getElementById('pmWeek').value;
+    } else if (t === 'weekly') {
       const off = Math.max(0, document.getElementById('pmWeek').selectedIndex);
       const mon = pmMonday(off); const label = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`;
-      const qs = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', wk)));
+      const qs = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', key)));
       qs.forEach((d) => {
         const w = d.data(); const s = inBr(w.studentId); if (!s) return;
         const rl = w.ratingsLabel || {};
-        rows.set(s.id, { s, key: wk, vars: { 주차: label, 과제: rl.homework || '-', 태도: rl.attitude || '-', 클리닉: rl.clinic || '-', 선생님: w.teacherName || '', 코멘트: (w.memo || '-').slice(0, 500) } });
+        map.set(s.id, { 주차: label, 과제: rl.homework || '', 태도: rl.attitude || '', 클리닉: rl.clinic || '', 코멘트: (w.memo || '').slice(0, 500) });
       });
-    } else if (pmType === 'clinic') {
-      const date = document.getElementById('pmDate').value; if (!date) throw new Error('토요일 날짜를 골라주세요.');
-      const d = new Date(date + 'T00:00:00');
-      const qs = await getDocs(query(collection(db, 'satClinicReports'), where('date', '==', date)));
+    } else if (t === 'clinic') {
+      const qs = await getDocs(query(collection(db, 'satClinicReports'), where('date', '==', key)));
       qs.forEach((x) => {
         const r = x.data(); if (r.isNone || !r.studentId) return; const s = inBr(r.studentId); if (!s) return;
-        rows.set(s.id, { s, key: date, vars: { 날짜: `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`, 시간: String(r.time || '').trim(), 교재: String(r.book || '').trim(), 내용: String(r.content || '').trim() } });
+        map.set(s.id, { 날짜: pmSatLabel(key), 시간: String(r.time || '').trim(), 교재: String(r.book || '').trim(), 내용: String(r.content || '').trim() });
       });
-    } else if (pmType === 'monthly') {
-      const m = document.getElementById('pmMonth').value; if (!m) throw new Error('월을 골라주세요.');
-      const qs = await getDocs(query(collection(db, 'studentReports'), where('month', '==', m)));
-      qs.forEach((d) => {
-        const r = d.data(); if (r.status !== 'sent') return; const s = inBr(r.studentId); if (!s) return;
-        const sm = r.summary || {};
-        rows.set(s.id, { s, key: m, vars: { 월: `${Number(m.slice(5))}월`, 요약: `일일테스트 ${sm.tests ?? 0}회 · ${sm.total ?? 0}문항 · 정답률 ${sm.pct ?? '-'}%${sm.gradeBand ? ' · ' + sm.gradeBand + '등급' : ''}` } });
-      });
+    } else if (t === 'monthly') {
+      const qs = await getDocs(query(collection(db, 'studentReports'), where('month', '==', key)));
+      qs.forEach((d) => { const r = d.data(); if (r.status !== 'sent') return; const s = inBr(r.studentId); if (!s) return; map.set(s.id, { 월: `${Number(key.slice(5))}월` }); });
     }
-    // 이미 보낸 기록
-    const key = [...rows.values()][0]?.key;
     const logged = {};
-    if (key) {
-      try {
-        const ls = await getDocs(query(collection(db, 'msgLogs'), where('type', '==', pmType), where('key', '==', key)));
-        ls.forEach((d) => { const x = d.data(); if (x.ok && x.studentId) logged[x.studentId] = x; });
-      } catch (e) {}
-    }
-    pmRows = [...rows.values()].map((r) => {
-      const route = pmRoute(r.s);
-      const vars = { ...r.vars, 학생: r.s.name, 관: r.s.branch };
-      return { ...r, vars, route, preview: pmFill(PM_TPL[pmType], vars), logged: logged[r.s.id] || null };
-    }).sort((a, b) => (a.s.classGroup || '').localeCompare(b.s.classGroup || '', 'ko') || (a.s.name || '').localeCompare(b.s.name || '', 'ko'));
-    pmRenderList();
-  } catch (e) { box.innerHTML = `<div style="color:#D64545;font-size:13px;">${pmEsc(e.message)}</div>`; }
+    try {
+      const ls = await getDocs(query(collection(db, 'msgLogs'), where('type', '==', t), where('key', '==', key)));
+      ls.forEach((d) => { const x = d.data(); if (x.ok && x.studentId && x.who !== 'student') logged[x.studentId] = x; });
+    } catch (e) {}
+    pmAuto = { type: t, key, map, logged };
+    pmRenderAutoInfo(); pmRenderRcpt(); pmRenderCompose();
+  } catch (e) { if (info) info.innerHTML = `<span style="color:#D64545;">${pmEsc(e.message)}</span>`; }
+};
+function pmRenderAutoInfo() {
+  const info = document.getElementById('pmAutoInfo'); if (!info) return;
+  const au = pmAutoNow();
+  if (!PM_AUTOABLE[pmTpl]) { info.innerHTML = ''; return; }
+  if (!au) { info.innerHTML = `<span style="color:var(--muted);">「자동 채우기」를 누르면 그${pmTpl === 'weekly' ? ' 주' : pmTpl === 'monthly' ? ' 달' : '날'} 올라간 ${PM_TPL_SHORT[pmTpl]} 내용이 학생마다 따로 들어가요.</span>`; return; }
+  const ids = [...au.map.keys()];
+  const inR = ids.filter((id) => pmRcpt.has(id)).length;
+  const noData = [...pmRcpt.keys()].filter((id) => !au.map.has(id)).length;
+  const sent = ids.filter((id) => au.logged[id]).length;
+  info.innerHTML = ids.length
+    ? `<div style="line-height:1.6;">자료 있는 학생 <b>${ids.length}명</b> (받는 사람 중 ${inR}명)${sent ? ` · 이미 보낸 학생 ${sent}명` : ''}
+        <button type="button" class="pm-b" style="padding:4px 9px;margin-left:4px;" onclick="pmAddAuto(false)">자료 있는 ${ids.length}명 넣기</button>
+        ${sent ? `<button type="button" class="pm-b" style="padding:4px 9px;" onclick="pmAddAuto(true)">안 보낸 ${ids.length - sent}명만 넣기</button>` : ''}
+        ${noData ? `<div style="color:#C8541F;font-size:12px;">받는 사람 중 ${noData}명은 자료가 없어 말풍선 노란 칸에 쓴 내용으로 나가요.</div>` : ''}</div>`
+    : `<span style="color:#C8541F;">이 ${pmTpl === 'weekly' ? '주' : pmTpl === 'monthly' ? '달' : '날'} ${pmBranch}에 올라간 ${PM_TPL_SHORT[pmTpl]} 자료가 없어요.</span>`;
+}
+window.pmAddAuto = function (onlyUnsent) {
+  const au = pmAutoNow(); if (!au) return;
+  const list = [...au.map.keys()].filter((id) => !onlyUnsent || !au.logged[id]).map((id) => studentsCache.find((s) => s.id === id)).filter(Boolean);
+  pmAddStudents(list, `${PM_TPL_SHORT[pmTpl]} 자료 있는 학생${onlyUnsent ? '(안 보낸)' : ''}`);
+  pmRenderAutoInfo();
 };
 
-function pmRenderList() {
-  const box = document.getElementById('pmList'); if (!box) return;
-  const btn = document.getElementById('pmSendBtn');
-  if (!pmRows.length) {
-    box.innerHTML = `<div style="color:var(--muted);padding:12px 0;font-size:13px;">${pmEsc(pmBranch)} · ${PM_TYPES[pmType].label} — 위에서 날짜를 고르고 「불러오기」를 눌러 주세요. (불러왔는데 비어 있으면 그날 등록된 ${PM_TYPES[pmType].label}이 없는 거예요)</div>`;
-    if (btn) btn.style.display = 'none';
-    return;
-  }
-  const incApp = document.getElementById('pmIncApp')?.checked;
-  const cell = 'padding:8px 6px;border-bottom:1px solid rgba(30,24,56,0.07);font-size:13px;vertical-align:top;';
-  box.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:720px;">
-    <thead><tr style="text-align:left;font-size:11.5px;color:var(--muted);">
-      <th style="padding:6px;width:28px;"><input type="checkbox" id="pmAll" onchange="pmToggleAll(this.checked)"></th>
-      <th style="padding:6px;">반</th><th style="padding:6px;">이름</th><th style="padding:6px;">받는 방법</th><th style="padding:6px;">보낼 내용</th><th style="padding:6px;">보낸 기록</th>
-    </tr></thead><tbody>
-    ${pmRows.map((r, i) => {
-      const can = r.route.ch !== 'skip' && (r.route.ch !== 'app' || incApp);
-      const def = can && !r.logged;
-      const body = r.preview.trim();
-      return `<tr>
-        <td style="${cell}"><input type="checkbox" class="pm-chk" data-i="${i}" ${def ? 'checked' : ''} ${can ? '' : 'disabled'}></td>
-        <td style="${cell}color:var(--muted);white-space:nowrap;">${pmEsc(r.s.classGroup || '-')}</td>
-        <td style="${cell}white-space:nowrap;"><b>${pmEsc(r.s.name)}</b> <small style="color:var(--muted);">${pmEsc(r.s.grade || '')}</small></td>
-        <td style="${cell}">${pmBadge(r.route)}${r.route.ch === 'app' && !incApp ? '<div style="font-size:11px;color:var(--muted);margin-top:3px;">앱으로 이미 받음</div>' : ''}${r.route.phone && r.route.ch !== 'app' ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${pmPhoneFmt(r.route.phone)}</div>` : ''}</td>
-        <td style="${cell}"><div style="white-space:pre-wrap;font-size:12.5px;max-height:84px;overflow:auto;color:var(--off-white);">${pmEsc(body)}</div></td>
-        <td style="${cell}white-space:nowrap;font-size:12px;">${r.logged ? `<span style="color:#2E9E5B;font-weight:700;">보냄</span><br><small style="color:var(--muted);">${r.logged.sentAt?.toDate ? r.logged.sentAt.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${(r.logged.count || 1) > 1 ? ' · ' + r.logged.count + '번' : ''}</small>` : '<span style="color:var(--muted);">-</span>'}</td>
-      </tr>`;
-    }).join('')}</tbody></table></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px;">이미 보낸 학생은 체크가 빠져 있어요. 다시 보내려면 직접 체크하세요. 내용 전체 모양은 「연동 설정」의 템플릿에서 볼 수 있어요.</div>`;
-  if (btn) btn.style.display = '';
-  pmCountSel();
-  box.querySelectorAll('.pm-chk').forEach((c) => c.addEventListener('change', pmCountSel));
-}
-window.pmRenderList = pmRenderList;
-window.pmToggleAll = function (on) { document.querySelectorAll('.pm-chk:not([disabled])').forEach((c) => { c.checked = on; }); pmCountSel(); };
-function pmCountSel() {
-  const sel = [...document.querySelectorAll('.pm-chk:checked')].map((c) => pmRows[+c.dataset.i]);
-  const n = { app: 0, kakao: 0, sms: 0 }; sel.forEach((r) => { n[r.route.ch] = (n[r.route.ch] || 0) + 1; });
-  const btn = document.getElementById('pmSendBtn');
-  if (btn) btn.textContent = sel.length ? `선택한 ${sel.length}명에게 보내기 (카톡 ${n.kakao} · 문자 ${n.sms}${n.app ? ' · 앱 ' + n.app : ''})` : '보낼 학생을 체크하세요';
+// 한 학생에게 갈 칸 값 (자동으로 불러온 값이 있으면 그것, 없으면 노란 칸에 쓴 값)
+function pmVarsFor(s) {
+  const au = pmAutoNow();
+  const auto = (au && s && au.map.get(s.id)) || {};
+  const v = { ...(pmCommon[pmTpl] || {}) };
+  const autoKeys = new Set();
+  Object.keys(auto).forEach((k) => { if (String(auto[k] ?? '').trim() !== '') { v[k] = auto[k]; autoKeys.add(k); } });
+  v.학생 = s ? s.name : '홍길동'; v.관 = s ? s.branch : pmBranch; v.연락처 = pmContact(s ? s.branch : pmBranch);
+  return { v, autoKeys };
 }
 
-window.pmSend = async function () {
-  const sel = [...document.querySelectorAll('.pm-chk:checked')].map((c) => pmRows[+c.dataset.i]);
-  if (!sel.length) { alert('보낼 학생을 체크해 주세요.'); return; }
-  if (!pmCfg.enabled) { alert('아직 카톡·문자 발송을 시작하지 않았어요. 원장님이 「연동 설정 → 발송 시작하기」를 눌러야 보낼 수 있어요.'); return; }
-  if (!pmSecretSet && sel.some((r) => r.route.ch !== 'app')) { alert('카톡·문자 연동 설정이 아직 안 돼 있어요. 원장님께 연동 설정을 부탁드려 주세요.'); return; }
-  const again = sel.filter((r) => r.logged).length;
-  if (!confirm(`${pmBranch} ${PM_TYPES[pmType].label} — ${sel.length}명에게 보낼까요?${again ? `\n(이 중 ${again}명은 이미 한 번 보냈어요)` : ''}`)) return;
-  const btn = document.getElementById('pmSendBtn'); btn.disabled = true; btn.textContent = '보내는 중…';
-  try {
-    const fn = httpsCallable(functionsInstance, 'msgSend', { timeout: 300000 });
-    const items = sel.map((r) => ({ studentId: r.s.id, type: pmType, key: r.key, vars: r.vars }));
-    if (pmType === 'clinic' && document.getElementById('pmIncStu')?.checked) sel.forEach((r) => items.push({ studentId: r.s.id, type: pmType, key: r.key, vars: r.vars, who: 'student' }));
-    const res = await fn({ items, includeApp: !!document.getElementById('pmIncApp')?.checked });
-    const out = res.data.results || [];
-    const ok = out.filter((x) => x.ok && x.why !== '앱 알림으로 이미 받음'), bad = out.filter((x) => !x.ok && !(x.who === 'student' && /번호 없음/.test(x.why || '')));
-    const nm = (sid) => studentsCache.find((s) => s.id === sid)?.name || sid;
-    showMsg('pmMsg', `보냄 ${ok.length}건${bad.length ? ` · 실패 ${bad.length}건 — ${bad.map((x) => nm(x.studentId) + (x.who === 'student' ? ' 학생' : '') + '(' + (x.why || '오류') + ')').join(', ')}` : ''}`, bad.length ? 'error' : 'success');
-    await pmLoad(); pmRenderStatus(); pmLoadLogs();
-  } catch (e) {
-    showMsg('pmMsg', '발송 오류: ' + (e.message || e) + (String(e.code || '').includes('not-found') ? ' — 서버 함수가 아직 안 올라갔어요. 카톡문자_배포.bat 을 먼저 실행해 주세요.' : ''), 'error');
+// ══ 오른쪽 — 휴대폰 화면 ══
+function pmRenderCompose() {
+  pmSyncUI();
+  const kc = document.getElementById('pmKakaoCtl'); if (kc) kc.style.display = pmMode === 'kakao' ? '' : 'none';
+  document.querySelectorAll('[data-pmtpl]').forEach((el) => el.classList.toggle('active', el.dataset.pmtpl === pmTpl));
+  const dw = document.getElementById('pmDateWrap'); if (dw) dw.style.display = ['hw', 'att', 'clinic'].includes(pmTpl) ? '' : 'none';
+  const ww = document.getElementById('pmWeekWrap'); if (ww) ww.style.display = pmTpl === 'weekly' ? '' : 'none';
+  const mw = document.getElementById('pmMonthWrap'); if (mw) mw.style.display = pmTpl === 'monthly' ? '' : 'none';
+  const ab = document.getElementById('pmAutoBtn'); if (ab) ab.style.display = PM_AUTOABLE[pmTpl] ? '' : 'none';
+  const wp = document.getElementById('pmWhoP'); if (wp) wp.checked = pmWho.parent;
+  const ws = document.getElementById('pmWhoS'); if (ws) ws.checked = pmWho.student;
+  pmRenderAutoInfo();
+  if (pmMode === 'kakao') pmRenderKakaoPhone(); else pmRenderSmsPhone();
+  pmRenderUnder();
+}
+window.pmRenderCompose = pmRenderCompose;
+
+function pmPrevNav() {
+  const s = pmRcpt.get(pmPrevSid);
+  return `<div class="pm-nav">${pmRcpt.size > 1 ? '<button type="button" onclick="pmPrevStep(-1)">◀</button>' : ''}
+    <span>${s ? `<b style="color:var(--off-white);">${pmEsc(s.name)}</b> 학생에게 가는 모습 (${[...pmRcpt.keys()].indexOf(pmPrevSid) + 1}/${pmRcpt.size})` : '받는 사람을 넣으면 학생마다 들어갈 모습을 볼 수 있어요 (지금은 예시 이름)'}</span>
+    ${pmRcpt.size > 1 ? '<button type="button" onclick="pmPrevStep(1)">▶</button>' : ''}</div>`;
+}
+
+function pmRenderKakaoPhone() {
+  const el = document.getElementById('pmPhone'); if (!el) return;
+  const s = pmRcpt.get(pmPrevSid) || null;
+  const { v, autoKeys } = pmVarsFor(s);
+  const body = PM_TPL[pmTpl].split(/(#\{[^}]+\})/).map((part) => {
+    const m = part.match(/^#\{([^}]+)\}$/);
+    if (!m) return pmEsc(part);
+    const k = m[1];
+    if (PM_FIXED.includes(k)) return `<span class="pmv pmv-fix" title="학생마다 자동으로 들어가요">${pmEsc(v[k] || '-')}</span>`;
+    if (autoKeys.has(k)) return `<span class="pmv pmv-auto" title="불러온 자료 — 학생마다 달라요">${pmEsc(v[k])}</span>`;
+    return `<span class="pmv pmv-ed" contenteditable="plaintext-only" spellcheck="false" data-k="${pmEsc(k)}" data-ph="${pmEsc(PM_PH[k] || k)}" oninput="pmEdVar(this)">${pmEsc((pmCommon[pmTpl] || {})[k] || '')}</span>`;
+  }).join('');
+  const plan = pmPlan(); const nGo = plan.filter((p) => p.ch !== 'skip').length;
+  el.innerHTML = `<div class="pm-phone"><div class="pm-scr pm-k">
+      <div class="pm-sb"><span>${pmNowLabel().replace(/^오[전후] /, '')}</span><span>5G ▮▮▮ ▭</span></div>
+      <div class="pm-kh"><span class="pm-back">‹</span><b>송우찬 수학학원</b><span style="font-size:15px;color:#555;">⌕ &nbsp;≡</span></div>
+      <div class="pm-chat">
+        <div class="pm-day"><span>${pmDayLabel()}</span></div>
+        <div class="pm-mrow"><img class="pm-av" src="assets/swc-avatar.jpg" alt="" onerror="this.onerror=null;this.src='logo.png'">
+          <div><div class="pm-nm">송우찬 수학학원</div>
+            <div class="pm-bw"><div class="pmk-b"><div class="pmk-h">알림톡 도착</div><div class="pmk-body">${body}</div></div><span class="pm-tm">${pmNowLabel()}</span></div></div></div>
+      </div>
+      <div class="pm-kin"><span class="pm-plus">＋</span><div class="pm-fake">노란 칸을 눌러 내용을 쓰세요</div>
+        <button type="button" class="pm-ksend" onclick="pmSendKakao()" ${nGo && !pmSending ? '' : 'disabled'}>보내기${nGo ? ' ' + nGo : ''}</button></div>
+    </div></div>${pmPrevNav()}`;
+}
+window.pmEdVar = function (el) {
+  const k = el.dataset.k; (pmCommon[pmTpl] = pmCommon[pmTpl] || {})[k] = el.innerText.replace(/\n+$/, '');
+  if (!el.innerText.trim()) el.innerHTML = '';
+};
+
+function pmRenderSmsPhone() {
+  const el = document.getElementById('pmPhone'); if (!el) return;
+  const plan = pmPlan(); const nGo = plan.filter((p) => p.ch !== 'skip').length;
+  const from = pmContact(pmBranch);
+  el.innerHTML = `<div class="pm-phone"><div class="pm-scr pm-s">
+      <div class="pm-sb"><span>${pmNowLabel().replace(/^오[전후] /, '')}</span><span>5G ▮▮▮ ▭</span></div>
+      <div class="pm-sh"><span class="pm-back" style="color:#4F7CFF;">‹</span><div><b>받는 사람 ${nGo}명</b><small>보내는 번호 ${pmEsc(from || '-')} (${pmEsc(pmBranch)})</small></div></div>
+      <div class="pm-chat pm-sch" id="pmSmsChat">
+        <div class="pm-sday">오늘 ${pmNowLabel()}</div>
+        <div class="pm-srow"><span class="pm-tm" style="color:#999;">${pmNowLabel()}</span><div class="pms-b" id="pmSmsBubble"></div></div>
+        <div class="pm-sinfo" id="pmSmsInfo"></div>
+      </div>
+      <div class="pm-sins"><button type="button" onclick="pmInsVar('학생')">＋ 학생 이름</button><button type="button" onclick="pmInsVar('관')">＋ 관 이름</button></div>
+      <div class="pm-sin"><textarea id="pmSmsTa" rows="1" placeholder="문자 메시지 입력" oninput="pmSmsInput(this)">${pmEsc(pmSmsText)}</textarea>
+        <button type="button" class="pm-ssend" id="pmSmsGo" onclick="pmSendSms()" title="보내기" ${nGo && pmSmsText.trim() && !pmSending ? '' : 'disabled'}>↑</button></div>
+    </div></div>${pmPrevNav()}`;
+  const ta = document.getElementById('pmSmsTa'); pmAutoSize(ta);
+  pmSmsRefresh();
+}
+function pmAutoSize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(150, ta.scrollHeight) + 'px'; }
+function pmSmsRefresh() {
+  const b = document.getElementById('pmSmsBubble'), info = document.getElementById('pmSmsInfo'); if (!b) return;
+  const s = pmRcpt.get(pmPrevSid) || null;
+  const full = pmSmsPrefix(s ? s.branch : pmBranch) + pmFillLoose(pmSmsText.trim(), s);
+  if (!pmSmsText.trim()) { b.className = 'pms-b empty'; b.textContent = '아래 칸에 문자를 쓰면 여기에 보여요.\n맨 앞에 [송우찬수학학원 ' + pmBranch + '] 가 자동으로 붙어요.'; }
+  else { b.className = 'pms-b'; b.textContent = full; }
+  const by = pmBytes(full);
+  if (info) info.innerHTML = pmSmsText.trim() ? `${by <= 90 ? '단문 문자' : '장문 문자'} · ${by}/${by <= 90 ? 90 : 2000}byte${by > 2000 ? ' <b style="color:#D64545;">— 너무 길어요</b>' : ''}` : '';
+  const go = document.getElementById('pmSmsGo');
+  if (go) { const nGo = pmPlan().filter((p) => p.ch !== 'skip').length; go.disabled = !(nGo && pmSmsText.trim() && !pmSending); }
+  const gb = document.getElementById('pmGoBtn'); if (gb && pmMode === 'sms') pmRenderUnder();
+  const chat = document.getElementById('pmSmsChat'); if (chat) chat.scrollTop = chat.scrollHeight;
+}
+window.pmSmsInput = function (ta) { pmSmsText = ta.value; pmAutoSize(ta); pmSmsRefresh(); };
+window.pmInsVar = function (k) {
+  const ta = document.getElementById('pmSmsTa'); if (!ta) return;
+  const tag = `#{${k}}`; const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+  ta.value = ta.value.slice(0, a) + tag + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tag.length;
+  pmSmsInput(ta);
+};
+
+// 휴대폰 아래 — 요약 · 보내기 · 시험 발송
+function pmRenderUnder() {
+  const el = document.getElementById('pmUnder'); if (!el) return;
+  const plan = pmPlan();
+  const c = { kakao: 0, sms: 0, app: 0, skip: 0 }; const why = {};
+  plan.forEach((p) => { c[p.ch]++; if (p.ch === 'skip') why[p.why] = (why[p.why] || 0) + 1; });
+  const nGo = plan.length - c.skip;
+  const testNo = pmEsc(pmTestNo);
+  const whyTxt = Object.keys(why).map((k) => `${k} ${why[k]}`).join(' · ');
+  if (pmMode === 'kakao') {
+    const hasTpl = !!(pmCfg.templates || {})[pmTpl];
+    const hasApp = pmWho.parent && [...pmRcpt.values()].some((s) => pmRoute(s).ch === 'app');
+    const am = pmAppModeNow();
+    el.innerHTML = `<div class="pm-under">
+      ${hasTpl ? '' : `<div class="pm-warn">「${PM_TPL_NAME[pmTpl]}」은 아직 카톡 템플릿 아이디가 없어 문자로 나가요. 연동 설정의 「↻ 상태 새로고침」을 눌러 주세요.</div>`}
+      ${hasApp || pmAppMode[pmTpl] ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;">학원 앱 알림을 켠 학부모님은
+        <select class="pm-in" style="padding:5px 8px;" onchange="pmAppMode[pmTpl]=this.value;pmRenderCompose();pmRenderRcpt();">
+          <option value="skip" ${am === 'skip' ? 'selected' : ''}>보내지 않기 (앱으로 이미 받음)</option>
+          <option value="app" ${am === 'app' ? 'selected' : ''}>앱 알림으로 (무료)</option>
+          <option value="kakao" ${am === 'kakao' ? 'selected' : ''}>카톡으로</option></select></div>` : ''}
+      <div class="pm-sum">${pmRcpt.size ? `받는 사람 ${pmRcpt.size}명 → 카톡 <b>${c.kakao}</b> · 문자 <b>${c.sms}</b>${c.app ? ` · 앱 알림 <b>${c.app}</b>` : ''}${c.skip ? ` · 안 보냄 <b>${c.skip}</b> <span style="color:var(--muted);">(${pmEsc(whyTxt)})</span>` : ''}
+        <div style="font-size:11.5px;color:var(--muted);">카톡을 못 받는 번호는 같은 내용이 문자로 자동 대체돼요.</div>` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}</div>
+      <button type="button" id="pmGoBtn" class="pm-go k" onclick="pmSendKakao()" ${nGo && !pmSending ? '' : 'disabled'}>${pmSending ? '보내는 중…' : nGo ? `${nGo}건 카톡 보내기` : '받는 사람을 넣어 주세요'}</button>
+      ${pmCfg.enabled ? '' : '<div class="pm-warn">아직 「발송 시작 전」이라 실제로는 나가지 않아요. 아래 시험 발송으로 먼저 확인해 보세요.</div>'}
+      <div class="pm-test"><b style="font-size:12.5px;">시험 발송</b>
+        <input class="pm-in" id="pmTestNo" style="width:140px;padding:6px 9px;" placeholder="받을 번호" inputmode="numeric" value="${testNo}" oninput="pmTestNo=this.value">
+        <button type="button" class="pm-b" style="background:#FEE500;border-color:#E5CF00;color:#3A1D1D;" onclick="pmTestSend()">이 내용 그대로 시험 발송</button>
+        <div style="font-size:11.5px;color:var(--muted);width:100%;">지금 화면에 보이는 내용(${pmEsc(pmRcpt.get(pmPrevSid)?.name || '홍길동')})이 그대로 가요. 카톡이 없는 번호로 보내면 대체 문자가 오는지 확인할 수 있어요.</div></div>
+    </div>`;
+  } else {
+    el.innerHTML = `<div class="pm-under">
+      <div class="pm-sum">${pmRcpt.size ? `받는 사람 ${pmRcpt.size}명 → 문자 <b>${c.sms}</b>건${c.skip ? ` · 안 보냄 <b>${c.skip}</b> <span style="color:var(--muted);">(${pmEsc(whyTxt)})</span>` : ''}` : '<span style="color:var(--muted);">왼쪽에서 받는 사람을 넣어 주세요.</span>'}
+        <div style="font-size:11.5px;color:var(--muted);">「＋ 학생 이름」을 넣으면 학생마다 이름이 바뀌어 들어가요. 문자는 앱 알림을 켠 학부모님께도 문자로 가요.</div></div>
+      <button type="button" id="pmGoBtn" class="pm-go s" onclick="pmSendSms()" ${nGo && pmSmsText.trim() && !pmSending ? '' : 'disabled'}>${pmSending ? '보내는 중…' : !nGo ? '받는 사람을 넣어 주세요' : !pmSmsText.trim() ? '문자 내용을 써 주세요' : `${nGo}건 문자 보내기`}</button>
+      ${pmCfg.enabled ? '' : '<div class="pm-warn">아직 「발송 시작 전」이라 실제로는 나가지 않아요. 아래 시험 발송으로 먼저 확인해 보세요.</div>'}
+      <div class="pm-warn" style="color:var(--muted);">직접 쓴 문자는 솔라피 연동 키에 「문자 발송」 권한이 있어야 나가요. 지금 키는 알림톡 권한만 있어서, 시험 발송이 실패하면 키에 문자 권한(고정 IP 필요)을 추가해야 해요.</div>
+      <div class="pm-test"><b style="font-size:12.5px;">시험 발송</b>
+        <input class="pm-in" id="pmTestNo" style="width:140px;padding:6px 9px;" placeholder="받을 번호" inputmode="numeric" value="${testNo}" oninput="pmTestNo=this.value">
+        <button type="button" class="pm-b" style="background:#4F7CFF;border-color:#4F7CFF;color:#fff;" onclick="pmTestSend()">이 내용 그대로 시험 발송</button></div>
+    </div>`;
   }
-  btn.disabled = false; pmCountSel();
+}
+
+// ══ 보내기 ══
+function pmResultMsg(out, label) {
+  const ok = out.filter((x) => x.ok && x.why !== '앱 알림으로 이미 받음');
+  const bad = out.filter((x) => !x.ok);
+  const nm = (sid) => studentsCache.find((s) => s.id === sid)?.name || sid;
+  const by = {}; ok.forEach((x) => { by[x.channel] = (by[x.channel] || 0) + 1; });
+  const chTxt = Object.keys(by).map((k) => `${PM_CH_NAME[k] || k} ${by[k]}`).join(' · ');
+  showMsg('pmMsg', `${label} — 보냄 ${ok.length}건${chTxt ? ` (${chTxt})` : ''}${bad.length ? ` · 실패 ${bad.length}건: ${bad.map((x) => nm(x.studentId) + (x.who === 'student' ? ' 학생' : '') + '(' + (x.why || '오류') + ')').join(', ')}` : ''}`, bad.length ? 'error' : 'success');
+}
+function pmSendGuard() {
+  if (!pmRcpt.size) { alert('받는 사람을 먼저 넣어 주세요.'); return false; }
+  if (!pmWho.parent && !pmWho.student) { alert('학부모님 · 학생 본인 중 하나는 골라 주세요.'); return false; }
+  if (!pmCfg.enabled) { alert('아직 카톡·문자 발송을 시작하지 않았어요.\n원장님이 「연동 설정 → 발송 시작하기」를 눌러야 실제로 보낼 수 있어요.\n지금은 아래 「시험 발송」으로 확인해 보세요.'); return false; }
+  if (!pmSecretSet) { alert('카톡·문자 연동 설정이 아직 안 돼 있어요.'); return false; }
+  return true;
+}
+window.pmSendKakao = async function () {
+  if (pmSending || !pmSendGuard()) return;
+  const plan = pmPlan().filter((p) => p.ch !== 'skip');
+  if (!plan.length) { alert('보낼 수 있는 사람이 없어요.'); return; }
+  const key = pmKey(pmTpl);
+  const au = pmAutoNow();
+  const empty = pmVarsOf(pmTpl).filter((k) => !PM_FIXED.includes(k) && !String((pmCommon[pmTpl] || {})[k] || '').trim() && [...pmRcpt.values()].some((s) => !(au && String((au.map.get(s.id) || {})[k] || '').trim())));
+  const again = au ? [...pmRcpt.keys()].filter((id) => au.logged[id]).length : 0;
+  const c = { kakao: 0, sms: 0, app: 0 }; plan.forEach((p) => { c[p.ch]++; });
+  if (!confirm(`${pmBranch} · ${PM_TPL_NAME[pmTpl]}\n${plan.length}건 보낼까요? (카톡 ${c.kakao} · 문자 ${c.sms}${c.app ? ' · 앱 ' + c.app : ''})${empty.length ? `\n\n비어 있는 칸: ${empty.join(', ')} → 「-」로 나가요` : ''}${again ? `\n\n이 중 ${again}명은 이미 한 번 보냈어요` : ''}`)) return;
+  pmSending = true; pmRenderCompose();
+  try {
+    const items = [];
+    pmRcpt.forEach((s) => {
+      const { v } = pmVarsFor(s); delete v.연락처;
+      if (pmWho.parent) items.push({ studentId: s.id, type: pmTpl, key, vars: v });
+      if (pmWho.student) items.push({ studentId: s.id, type: pmTpl, key, vars: v, who: 'student' });
+    });
+    const res = await httpsCallable(functionsInstance, 'msgSend', { timeout: 300000 })({ items, appMode: pmAppModeNow() });
+    pmResultMsg((res.data.results || []).filter((x) => !(x.why === '앱 알림으로 이미 받음')), `${PM_TPL_NAME[pmTpl]}`);
+    if (au) await pmFetchAuto();
+    pmRenderStatus(); pmLoadLogs();
+  } catch (e) {
+    showMsg('pmMsg', '발송 오류: ' + (e.message || e) + (String(e.code || '').includes('not-found') ? ' — 서버 함수가 아직 안 올라갔어요. 카톡템플릿_배포.bat 을 먼저 실행해 주세요.' : ''), 'error');
+  }
+  pmSending = false; pmRenderCompose();
+};
+window.pmSendSms = async function () {
+  if (pmSending || !pmSendGuard()) return;
+  const text = pmSmsText.trim();
+  if (!text) { alert('문자 내용을 써 주세요.'); return; }
+  const plan = pmPlan().filter((p) => p.ch !== 'skip');
+  if (!plan.length) { alert('보낼 수 있는 번호가 없어요.'); return; }
+  const longest = Math.max(...plan.map((p) => pmBytes(pmSmsPrefix(p.s.branch) + pmFillLoose(text, p.s))));
+  if (longest > 2000) { alert('문자가 너무 길어요. 2000byte 안으로 줄여 주세요.'); return; }
+  if (!confirm(`${pmBranch} · 직접 쓴 문자\n${plan.length}건 보낼까요? (${longest <= 90 ? '단문' : '장문'})\n\n${pmSmsPrefix(pmBranch)}${pmFillLoose(text, plan[0].s)}`)) return;
+  pmSending = true; pmRenderCompose();
+  try {
+    const items = [];
+    pmRcpt.forEach((s) => {
+      if (pmWho.parent) items.push({ studentId: s.id, type: 'free', text });
+      if (pmWho.student) items.push({ studentId: s.id, type: 'free', text, who: 'student' });
+    });
+    const res = await httpsCallable(functionsInstance, 'msgSend', { timeout: 300000 })({ items });
+    pmResultMsg(res.data.results || [], '문자');
+    pmRenderStatus(); pmLoadLogs();
+  } catch (e) {
+    showMsg('pmMsg', '발송 오류: ' + (e.message || e), 'error');
+  }
+  pmSending = false; pmRenderCompose();
+};
+window.pmTestSend = async function () {
+  const phone = pmDigits(pmTestNo);
+  if (phone.length < 10) { alert('시험으로 받을 번호를 적어 주세요.'); return; }
+  const s = pmRcpt.get(pmPrevSid) || null;
+  const br = s ? s.branch : pmBranch;
+  try {
+    let r;
+    if (pmMode === 'kakao') {
+      const { v } = pmVarsFor(s); delete v.연락처;
+      r = await httpsCallable(functionsInstance, 'msgTest')({ phone, branch: br, type: pmTpl, channel: 'kakao', vars: v });
+    } else {
+      if (!pmSmsText.trim()) { alert('문자 내용을 써 주세요.'); return; }
+      r = await httpsCallable(functionsInstance, 'msgTest')({ phone, branch: br, text: pmFillLoose(pmSmsText.trim(), s) });
+    }
+    showMsg('pmMsg', `시험 발송 완료 (${r.data.sent === 'kakao' ? '카톡' : r.data.sent === 'lms' ? '장문 문자' : '문자'}) — ${pmPhoneFmt(phone)} 휴대폰을 확인하세요.`, 'success');
+  } catch (e) { showMsg('pmMsg', '시험 발송 실패: ' + (e.message || e), 'error'); }
 };
 
 // ══ 학생별 받는 방법 설정 ══
@@ -340,7 +844,7 @@ window.pmSaveRoute = async function (sid) {
     s.msgMode = mode; s.msgPhone = mode === 'sms' ? phone : '';
     showMsg('pmRouteMsg', `${s.name} — ${mode === 'auto' ? '자동(앱 → 카톡)' : mode === 'sms' ? '문자만 ' + pmPhoneFmt(phone || s.parentPhone) : '보내지 않음'}으로 저장했습니다.`, 'success');
     pmRenderRouteList(); pmRenderStatus();
-    if (pmRows.length) { pmRows.forEach((r) => { if (r.s.id === sid) r.route = pmRoute(s); }); pmRenderList(); }
+    pmRenderRcpt(); pmRenderCompose();
   } catch (e) { showMsg('pmRouteMsg', '저장 실패: ' + e.message, 'error'); }
 };
 
