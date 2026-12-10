@@ -81,13 +81,21 @@ function pmWeekKey(off) { const m = pmMonday(off); const y = m.getFullYear(); co
 function pmWeekLabel(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); const f = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; return `${f(m)}~${f(s)}`; }
 
 // 학생 한 명의 받는 방법 (서버와 같은 규칙)
+// (Dec 11 2026) 학부모 앱 알림을 받을 수 있는지 — 서버(앱 알림 · 카톡 발송)와 같은 기준
+//   이 학생에 연결된 학부모 계정 모두(studentId · parentUid · parentUids)의 fcmToken · fcmTokens + 예전 parentFcmToken
+function pmParentHasApp(s) {
+  const has = (x) => !!(x && ((typeof x.fcmToken === 'string' && x.fcmToken) || (Array.isArray(x.fcmTokens) && x.fcmTokens.some(Boolean))));
+  if (typeof s.parentFcmToken === 'string' && s.parentFcmToken) return true;
+  const ids = [s.parentUid, ...(Array.isArray(s.parentUids) ? s.parentUids : [])].filter(Boolean);
+  if (ids.some((id) => has(pmParents[id]))) return true;
+  return Object.values(pmParents).some((x) => x && x.studentId === s.id && has(x));
+}
 function pmRoute(s) {
   if (s.status === '퇴원') return { ch: 'skip', why: '퇴원' };
   const mode = s.msgMode || 'auto';
   if (mode === 'none') return { ch: 'skip', why: '보내지 않음' };
   if (mode === 'sms') { const p = pmDigits(s.msgPhone || s.parentPhone); return p ? { ch: 'sms', phone: p } : { ch: 'skip', why: '번호 없음' }; }
-  const par = s.parentUid ? pmParents[s.parentUid] : null;
-  if (par && par.fcmToken) return { ch: 'app', phone: pmDigits(s.parentPhone) };
+  if (pmParentHasApp(s)) return { ch: 'app', phone: pmDigits(s.parentPhone) };
   const p = pmDigits(s.parentPhone);
   return p ? { ch: 'kakao', phone: p } : { ch: 'skip', why: '학부모 번호 없음' };
 }
@@ -471,9 +479,11 @@ function pmPlanOne(s, who) {
     return p.length >= 10 ? { ch: 'sms', phone: p } : { ch: 'skip', why: '학부모 번호 없음' };
   }
   if (who === 'student') {
+    // 학생 본인도 앱 → 카톡 순서
     const p = pmDigits(s.phone);
+    if (typeof s.fcmToken === 'string' && s.fcmToken) return { ch: 'app', phone: p };
     if (p.length >= 10) return { ch: 'kakao', phone: p };
-    return s.fcmToken ? { ch: 'app' } : { ch: 'skip', why: '학생 번호 없음' };
+    return { ch: 'skip', why: '학생 번호 · 앱 없음' };
   }
   const r = pmRoute(s);
   if (r.ch === 'app') {
