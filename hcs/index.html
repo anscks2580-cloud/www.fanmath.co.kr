@@ -1192,7 +1192,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 <div class="modal" id="m_assign"><div class="box w">
   <div class="mh">HCS 학습지 출제하기 <span class="note" id="a_title"></span><button class="sm ghost" onclick="closeAssign()">✕</button></div>
   <div class="mb">
-    <div class="note" id="a_tanote" style="display:none;margin-bottom:10px;padding:9px 12px;background:var(--y2);border-radius:6px;color:#8a5d00">조교 출제는 숙제로만 나가요. 학생 담당 선생님 이름으로 저장돼 선생님 HCS 「수업」과 선생님 포털 숙제에 그대로 떠요.</div><div class="amode"><span class="amq">어떻게 낼까요?</span><button type="button" data-m="hw" onclick="setAssignMode('hw')">숙제<small>학생 앱 숙제 목록·알림 · 앱으로 답 제출</small></button><button type="button" data-m="class" onclick="setAssignMode('class')">수업 테스트<small>오늘 학원에서 풀고 끝 · 숙제로 안 뜸</small></button></div>
+    <div class="note" id="a_tanote" style="display:none;margin-bottom:10px;padding:9px 12px;background:var(--y2);border-radius:6px;color:#8a5d00">조교가 낸 숙제·수업 테스트는 학생 담당 선생님 이름으로 저장돼 선생님 HCS 「수업」(숙제는 선생님 포털 숙제에도)에 그대로 떠요.</div><div class="amode"><span class="amq">어떻게 낼까요?</span><button type="button" data-m="hw" onclick="setAssignMode('hw')">숙제<small>학생 앱 숙제 목록·알림 · 앱으로 답 제출</small></button><button type="button" data-m="class" onclick="setAssignMode('class')">수업 테스트<small>오늘 학원에서 풀고 끝 · 숙제로 안 뜸</small></button></div>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div><label>시험 날짜</label><input type="date" id="a_date" style="width:170px"></div>
       <div id="a_dueBox"><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="a_due" style="width:170px"></div>
       <div><label>관</label><div><span class="chip sm on" data-b="">전체</span><span class="chip sm" data-b="평촌관">평촌관</span><span class="chip sm" data-b="산본관">산본관</span></div></div>
@@ -2219,7 +2219,7 @@ let assignMode=null;
 // 출제 기록의 주인: 선생님·관리자는 본인. 조교는 선생님이 깜빡한 숙제를 대신 내는 것이라 학생 담당 선생님 이름으로 나눠 저장 (2026.12.10)
 function asgOwners(stus){ if(!(ME&&ME.ta)) return [{uid:ME.uid,name:ME.name,stus,by:{}}]; const m=new Map(); stus.forEach(s=>{ const u=s.teacherUid||ME.uid; const o=m.get(u)||{uid:u,name:s.teacherUid?(s.teacherName||''):ME.name,stus:[],by:{assignedByUid:ME.uid,assignedByName:ME.name}}; o.stus.push(s); m.set(u,o); }); return [...m.values()]; }
 function setAssignMode(m){ assignMode=m; document.querySelectorAll('#m_assign .amode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); const d=$('a_dueBox'); if(d) d.style.display=m==='class'?'none':''; const g=document.querySelector('#m_assign .mf button.pri'); if(g) g.textContent=m==='class'?'수업 테스트로 출제':m==='hw'?'숙제로 출제':'출제하기'; }
-function openAssign(i){ if(needLogin()) return; setAssignMode(ME&&ME.ta?'hw':null); { const am=document.querySelector('#m_assign .amode'); if(am) am.style.display=ME&&ME.ta?'none':''; const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
+function openAssign(i){ if(needLogin()) return; setAssignMode(null); { const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
 // 학년 맞추기: '중1', '중학교 1학년', '1학년(중)' 등 → 「중1」
 function gradeKey(g){ g=String(g||''); const lv=/초/.test(g)?'초':/중/.test(g)?'중':/고|N수/.test(g)?'고':''; const n=(g.match(/\d/)||[''])[0]; return lv&&n?lv+n:''; }
 let ASGD=new Set();   // 지금 출제 창의 학습지를 이미 받은 학생
@@ -2236,7 +2236,7 @@ function assignOne(id,v){ v?assignSel.add(id):assignSel.delete(id); renderAssign
 async function saveAssign(){
   if(!assignMode){ toast('숙제인지 수업 테스트인지 먼저 골라 주세요'); const a=document.querySelector('#m_assign .amode'); if(a){ a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } return; }
   if(!assignSel.size){ toast('학생을 골라 주세요'); return; }
-  const mode=ME&&ME.ta?'hw':assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus0=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean), stus=stus0;
+  const mode=assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus0=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean), stus=stus0;
   // 학원 시스템 연동: 문항 종류(객관식 o / 주관식 s), 숙제 기한(비우면 학생별 다음 수업일 — 선생님 페이지 숙제 입력에서 다시 정할 수 있음)
   const kinds=w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
   const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
