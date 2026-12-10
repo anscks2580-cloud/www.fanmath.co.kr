@@ -1167,7 +1167,7 @@ async function pmLoadFails(check) {
     const r = (await httpsCallable(functionsInstance, 'msgCheckFails', { timeout: 120000 })({ action: check ? 'check' : 'list', days: 14 })).data;
     pmFails = r.rows || []; pmFailsAt = r.checkedAt;
   } catch (e) {
-    el.innerHTML = `<div style="color:#D64545;font-size:13px;">확인하지 못했어요: ${pmEsc(e.message || e)}${/not-found|NOT_FOUND/i.test(String(e.code || e.message)) ? ' — 서버 기능이 아직 안 올라갔어요. 카톡템플릿_배포.bat 을 실행해 주세요.' : ''}</div>`;
+    el.innerHTML = `<div style="color:#D64545;font-size:13px;">확인하지 못했어요: ${pmEsc(e.message || e)}${/not-found|internal/i.test(String(e.code) + String(e.message)) ? ' — 서버 기능이 아직 안 올라간 것 같아요. songmath-functions 폴더의 알림정리_배포.bat 을 실행한 뒤 「↻ 다시 확인」을 눌러 주세요.' : ''}</div>`;
     return;
   }
   pmRenderFails(); pmRenderRcpt();
