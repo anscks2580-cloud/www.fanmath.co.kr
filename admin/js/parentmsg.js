@@ -31,6 +31,7 @@ const pmCommon = {};           // 템플릿별 노란 칸에 직접 쓴 값
 const pmAppMode = {};          // 템플릿별 앱 알림 학부모 처리 (skip · app · kakao)
 let pmPrevSid = '';            // 미리보기 중인 학생
 let pmSearchHits = [];
+let pmQ = '';                  // 학생 검색어
 let pmSmsText = '';
 let pmTestNo = '';
 let pmSending = false;
@@ -140,7 +141,7 @@ window.pmSetBranch = function (b) {
   if (b === pmBranch) return;
   if (pmRcpt.size && !confirm(`받는 사람 ${pmRcpt.size}명이 골라져 있어요. ${b}으로 바꾸면 목록이 비워져요. 바꿀까요?`)) return;
   pmBranch = b; pmRcpt.clear(); pmAuto = null; pmPrevSid = ''; pmSearchHits = [];
-  const q = document.getElementById('pmPickQ'); if (q) q.value = '';
+  pmQ = '';
   pmSyncUI(); pmRenderStatus(); pmRenderPickers(); pmRenderCompose(); pmRenderRouteList(); pmLoadLogs(); pmRenderFails();
 };
 function pmSyncUI() {
@@ -212,7 +213,7 @@ function pmInjectCss() {
   .pm-mode[data-pmmode="sms"] .dot{background:#4F7CFF;color:#fff;}
   .pm-mode.active[data-pmmode="kakao"]{border-color:#E5CF00;background:#FFFBE0;color:#3A1D1D;}
   .pm-mode.active[data-pmmode="sms"]{border-color:#4F7CFF;background:#EEF3FF;color:#1F3FA8;}
-  .pm-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(330px,400px);gap:18px;align-items:start;}
+  .pm-grid{display:grid;grid-template-columns:minmax(330px,400px) minmax(300px,1fr);gap:18px;align-items:start;}
   @media (max-width:900px){.pm-grid{grid-template-columns:1fr;}}
   .pm-box{border:1px solid rgba(30,24,56,0.1);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff;}
   .pm-box-h{font-size:13.5px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -223,6 +224,17 @@ function pmInjectCss() {
   .pm-b:hover{background:rgba(30,24,56,0.04);}
   .pm-acc{border-color:#2E9E5B;color:#2E9E5B;background:rgba(46,158,91,0.07);}
   .pm-acc.off{border-color:rgba(30,24,56,0.15);color:var(--muted);background:#fff;}
+  .pm-ptabs{display:flex;gap:0;border:1px solid rgba(30,24,56,0.12);border-radius:10px;overflow:hidden;margin-bottom:12px;}
+  .pm-ptab{flex:1;padding:10px 6px;border:none;background:#fff;font-family:inherit;font-size:13.5px;font-weight:800;color:var(--muted);cursor:pointer;border-right:1px solid rgba(30,24,56,0.08);}
+  .pm-ptab:last-child{border-right:none;}
+  .pm-ptab.active{background:#5B3FA6;color:#fff;}
+  .pm-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;max-height:300px;overflow-y:auto;}
+  .pm-grp{display:flex;align-items:center;gap:7px;padding:9px 10px;border:1.5px solid rgba(30,24,56,0.12);border-radius:10px;background:#fff;font-family:inherit;font-size:13px;cursor:pointer;text-align:left;color:var(--off-white);}
+  .pm-grp b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;} .pm-grp b small{font-weight:500;color:var(--muted);}
+  .pm-grp .n{color:var(--muted);font-size:11.5px;white-space:nowrap;}
+  .pm-grp .ck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(30,24,56,0.25);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;}
+  .pm-grp.on{border-color:#5B3FA6;background:rgba(91,63,166,0.07);} .pm-grp.on .ck{background:#5B3FA6;border-color:#5B3FA6;color:#fff;}
+  .pm-grp.part{border-color:rgba(91,63,166,0.45);} .pm-grp.part .ck{border-color:#5B3FA6;color:#5B3FA6;}
   .pm-hits{border:1px solid rgba(30,24,56,0.1);border-radius:8px;max-height:230px;overflow-y:auto;margin-top:6px;}
   .pm-hit{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:13px;border-bottom:1px solid rgba(30,24,56,0.06);cursor:pointer;}
   .pm-hit:hover{background:rgba(91,63,166,0.05);}
@@ -337,27 +349,57 @@ window.pmSetWho = function () {
   pmRenderCompose(); pmRenderRcpt();
 };
 
-// ══ 받는 사람 고르기 ══
-function pmRenderPickers() {
-  const list = pmActive();
-  const cls = {}; const tch = {}; const grd = {};
-  list.forEach((s) => {
-    if (s.classGroup) cls[s.classGroup] = (cls[s.classGroup] || 0) + 1;
-    const tk = s.teacherUid || s.teacherName; if (tk) { tch[tk] = tch[tk] || { name: s.teacherName || '이름 없음', n: 0 }; tch[tk].n++; }
-    if (s.grade) grd[s.grade] = (grd[s.grade] || 0) + 1;
+// ══ 받는 사람 고르기 (Dec 10 2026 개편) — 오른쪽에서 「반별 · 선생님별 · 학생 검색」 탭으로 나눠 고름 ══
+let pmPickTab = 'class';
+const pmKo = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
+function pmGroups(kind) {
+  const g = {};
+  pmActive().forEach((s) => {
+    const k = kind === 'class' ? s.classGroup : (s.teacherUid || s.teacherName);
+    if (!k) return;
+    (g[k] = g[k] || { key: k, name: kind === 'class' ? s.classGroup : (s.teacherName || '이름 없음'), list: [] }).list.push(s);
   });
-  const ko = (a, b) => String(a).localeCompare(String(b), 'ko', { numeric: true });
-  const c = document.getElementById('pmPickClass');
-  if (c) c.innerHTML = `<option value="">반 고르기 (${Object.keys(cls).length}개 반)</option>` + Object.keys(cls).sort(ko).map((k) => `<option value="${pmEsc(k)}">${pmEsc(k)} · ${cls[k]}명</option>`).join('');
-  const t = document.getElementById('pmPickTeacher');
-  if (t) t.innerHTML = `<option value="">선생님 고르기</option>` + Object.keys(tch).sort((a, b) => ko(tch[a].name, tch[b].name)).map((k) => `<option value="${pmEsc(k)}">${pmEsc(tch[k].name)} 선생님 · ${tch[k].n}명</option>`).join('');
-  const g = document.getElementById('pmPickGrade');
-  if (g) g.innerHTML = `<option value="">학년 고르기</option>` + Object.keys(grd).sort(ko).map((k) => `<option value="${pmEsc(k)}">${pmEsc(k)} · ${grd[k]}명</option>`).join('');
+  return Object.values(g).sort((a, b) => pmKo(a.name, b.name));
+}
+function pmRenderPickers() {
   const wp = document.getElementById('pmWhoP'); if (wp) wp.checked = pmWho.parent;
   const ws = document.getElementById('pmWhoS'); if (ws) ws.checked = pmWho.student;
   const b2 = document.getElementById('pmBrTag2'); if (b2) { b2.textContent = pmBranch; b2.style.color = pmBranch === '산본관' ? '#C99A0A' : '#5B3FA6'; }
-  pmRenderAccum(); pmSearch(); pmRenderRcpt();
+  document.querySelectorAll('[data-pmpick]').forEach((el) => el.classList.toggle('active', el.dataset.pmpick === pmPickTab));
+  const body = document.getElementById('pmPickBody');
+  if (body) {
+    if (pmPickTab === 'search') {
+      body.innerHTML = `<input type="text" id="pmPickQ" class="pm-in" style="width:100%;" placeholder="이름 · 학교 · 반 · 번호 끝 4자리 (Enter = 결과 모두 넣기)" oninput="pmSearch()" onkeydown="pmSearchKey(event)" value="${pmEsc(pmQ)}"><div id="pmPickRes"></div>`;
+      pmSearch();
+    } else pmRenderGroups();
+  }
+  pmRenderAccum(); pmRenderRcpt();
 }
+window.pmSetPickTab = function (t) { pmPickTab = t; pmRenderPickers(); if (t === 'search') { const q = document.getElementById('pmPickQ'); if (q) { q.focus(); q.selectionStart = q.selectionEnd = q.value.length; } } };
+// 반 · 선생님 버튼 — 누르면 그 반(선생님) 학생이 통째로 들어가고, 다 들어 있으면 다시 누를 때 빠짐
+function pmRenderGroups() {
+  const body = document.getElementById('pmPickBody'); if (!body || pmPickTab === 'search') return;
+  const gs = pmGroups(pmPickTab);
+  if (!gs.length) { body.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${pmPickTab === 'class' ? '반이 정해진 학생이 없어요.' : '담당 선생님이 정해진 학생이 없어요.'}</div>`; return; }
+  body.innerHTML = `<div class="pm-groups">${gs.map((g) => {
+    const n = g.list.filter((s) => pmRcpt.has(s.id)).length, all = n === g.list.length;
+    return `<button type="button" class="pm-grp ${all ? 'on' : n ? 'part' : ''}" onclick="pmToggleGroup('${pmPickTab}', '${pmEsc(String(g.key)).replace(/'/g, '&#39;')}')">
+      <span class="ck">${all ? '✓' : n ? '−' : ''}</span><b>${pmEsc(g.name)}${pmPickTab === 'teacher' ? ' <small>선생님</small>' : ''}</b><small class="n">${n && !all ? n + '/' : ''}${g.list.length}명</small></button>`;
+  }).join('')}</div>
+  <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">누르면 ${pmPickTab === 'class' ? '그 반' : '그 선생님 담당'} 학생이 모두 들어가고, 한 번 더 누르면 빠져요. 한 명씩 빼려면 아래 받는 사람 목록에서 ×를 누르세요.</div>`;
+}
+window.pmToggleGroup = function (kind, key) {
+  const g = pmGroups(kind).find((x) => String(x.key) === key); if (!g) return;
+  const all = g.list.every((s) => pmRcpt.has(s.id));
+  const label = kind === 'class' ? `${g.name}반` : `${g.name} 선생님 담당`;
+  if (all) {
+    g.list.forEach((s) => pmRcpt.delete(s.id));
+    if (!pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || '';
+    const info = document.getElementById('pmPickInfo');
+    if (info) info.innerHTML = `<b>${pmEsc(label)}</b> — ${g.list.length}명 뺌 → 지금 받는 사람 <b>${pmRcpt.size}명</b>`;
+    pmRenderRcpt(); pmRenderCompose();
+  } else pmAddStudents(g.list, label);
+};
 function pmRenderAccum() {
   const b = document.getElementById('pmAccumBtn'); if (!b) return;
   b.classList.toggle('off', !pmAccum);
@@ -378,22 +420,12 @@ function pmAddStudents(list, label) {
 }
 window.pmAddBy = function (kind) {
   const list = pmActive();
-  if (kind === 'class') {
-    const v = document.getElementById('pmPickClass').value; if (!v) { alert('반을 골라 주세요.'); return; }
-    pmAddStudents(list.filter((s) => s.classGroup === v), `${v}반`);
-  } else if (kind === 'teacher') {
-    const v = document.getElementById('pmPickTeacher').value; if (!v) { alert('선생님을 골라 주세요.'); return; }
-    const sel = list.filter((s) => (s.teacherUid || s.teacherName) === v);
-    pmAddStudents(sel, `${sel[0]?.teacherName || ''} 선생님 담당`);
-  } else if (kind === 'grade') {
-    const v = document.getElementById('pmPickGrade').value; if (!v) { alert('학년을 골라 주세요.'); return; }
-    pmAddStudents(list.filter((s) => s.grade === v), v);
-  } else if (kind === 'all') {
+  if (kind === 'all') {
     if (!confirm(`${pmBranch} 재원생 ${list.length}명을 모두 넣을까요?`)) return;
     pmAddStudents(list, `${pmBranch} 전체`);
   } else if (kind === 'search') {
     if (!pmSearchHits.length) { alert('검색 결과가 없어요.'); return; }
-    pmAddStudents(pmSearchHits, `「${document.getElementById('pmPickQ').value.trim()}」 검색 결과`);
+    pmAddStudents(pmSearchHits, `「${pmQ.trim()}」 검색 결과`);
   }
 };
 window.pmAddOne = function (sid) {
@@ -410,7 +442,8 @@ window.pmPrevStep = function (d) { const ids = [...pmRcpt.keys()]; if (!ids.leng
 // 이름 검색 (이름 · 학교 · 학년 · 반 · 선생님 · 전화번호 끝자리)
 window.pmSearch = function () {
   const box = document.getElementById('pmPickRes'); if (!box) return;
-  const q = (document.getElementById('pmPickQ')?.value || '').trim().toLowerCase();
+  const qi = document.getElementById('pmPickQ'); if (qi) pmQ = qi.value;
+  const q = pmQ.trim().toLowerCase();
   if (!q) { pmSearchHits = []; box.innerHTML = ''; return; }
   const qd = pmDigits(q);
   pmSearchHits = pmActive().filter((s) => [s.name, s.school, s.grade, s.classGroup, s.teacherName].some((v) => String(v || '').toLowerCase().includes(q)) || (qd.length >= 4 && (pmDigits(s.phone).endsWith(qd) || pmDigits(s.parentPhone).endsWith(qd))))
@@ -468,6 +501,7 @@ function pmChipFor(p) {
 }
 
 function pmRenderRcpt() {
+  pmRenderGroups();
   const el = document.getElementById('pmRcptList'); if (!el) return;
   const n = document.getElementById('pmRcptN'); if (n) n.textContent = pmRcpt.size;
   if (!pmRcpt.size) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:14px 2px;line-height:1.6;">아직 받는 사람이 없어요.<br>위에서 반 · 선생님 · 학년으로 넣거나 이름을 검색해서 넣어 주세요.</div>'; return; }

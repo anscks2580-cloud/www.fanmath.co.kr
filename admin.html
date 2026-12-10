@@ -1879,7 +1879,7 @@
   <!-- ══ 학부모 발송 (카톡 · 문자 · 앱 알림) — admin/js/parentmsg.js ══ -->
   <div class="tab-panel" id="tab-parentmsg">
     <div class="card">
-      <h3>학부모 발송 — 카톡 · 문자</h3>
+      <h3>학부모 발송 — 카톡</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
         학부모 페이지에 올라간 내용을 학부모님 휴대폰으로 보냅니다. 받는 방법은 학생마다 자동으로 정해져요 —
         <b style="color:#2E9E5B;">학원 앱 알림을 켠 학부모님은 앱 알림</b>(이미 자동으로 가요), 나머지는 <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>,
@@ -1894,36 +1894,8 @@
 
     <div class="card">
       <h3>보내기</h3>
-      <div class="pm-modes">
-        <button type="button" class="pm-mode active" data-pmmode="kakao" onclick="pmSetMode('kakao')"><span class="dot">TALK</span>카톡 보내기</button>
-        <button type="button" class="pm-mode" data-pmmode="sms" onclick="pmSetMode('sms')"><span class="dot">SMS</span>문자 보내기</button>
-      </div>
       <div class="pm-grid">
-        <!-- 왼쪽: 받는 사람 고르기 -->
-        <div>
-          <div class="pm-box">
-            <div class="pm-box-h">받는 사람 고르기 <b id="pmBrTag2" style="color:#5B3FA6;">평촌관</b>
-              <span style="margin-left:auto;display:flex;gap:12px;font-weight:600;font-size:13px;">
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoP" checked onchange="pmSetWho()"> 학부모님</label>
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoS" onchange="pmSetWho()"> 학생 본인</label>
-              </span></div>
-            <div class="pm-row"><select id="pmPickClass" class="pm-in pm-sel"></select><button type="button" class="pm-b" onclick="pmAddBy('class')">반 넣기</button></div>
-            <div class="pm-row"><select id="pmPickTeacher" class="pm-in pm-sel"></select><button type="button" class="pm-b" onclick="pmAddBy('teacher')">선생님 담당 넣기</button></div>
-            <div class="pm-row"><select id="pmPickGrade" class="pm-in pm-sel"></select><button type="button" class="pm-b" onclick="pmAddBy('grade')">학년 넣기</button></div>
-            <div><input type="text" id="pmPickQ" class="pm-in" style="width:100%;" placeholder="학생 이름 · 학교 · 반 · 선생님 · 번호 끝 4자리 검색 (Enter = 결과 모두 넣기)" oninput="pmSearch()" onkeydown="pmSearchKey(event)"><div id="pmPickRes"></div></div>
-            <div class="pm-row" style="margin:10px 0 0;">
-              <button type="button" id="pmAccumBtn" class="pm-b pm-acc" onclick="pmToggleAccum()">결과 누적 켜짐</button>
-              <button type="button" class="pm-b" onclick="pmAddBy('all')">관 전체 넣기</button>
-              <button type="button" class="pm-b" style="color:#D64545;" onclick="pmClearRcpt()">모두 빼기</button>
-            </div>
-            <div id="pmPickInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;"></div>
-          </div>
-          <div class="pm-box">
-            <div class="pm-box-h">받는 사람 <b id="pmRcptN" style="color:#5B3FA6;">0</b>명 <span style="font-weight:500;font-size:12px;color:var(--muted);">— 이름을 누르면 그 학생에게 갈 모습이 보여요</span></div>
-            <div id="pmRcptList"></div>
-          </div>
-        </div>
-        <!-- 오른쪽: 휴대폰 화면 -->
+        <!-- 왼쪽: 휴대폰 화면 (카톡) -->
         <div>
           <div id="pmKakaoCtl">
             <div class="pm-chips">
@@ -1946,6 +1918,32 @@
           <div id="pmPhone"></div>
           <div id="pmUnder"></div>
           <div id="pmMsg" class="msg"></div>
+        </div>
+        <!-- 오른쪽: 받는 사람 고르기 -->
+        <div>
+          <div class="pm-box">
+            <div class="pm-box-h">받는 사람 고르기 <b id="pmBrTag2" style="color:#5B3FA6;">평촌관</b>
+              <span style="margin-left:auto;display:flex;gap:12px;font-weight:600;font-size:13px;">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoP" checked onchange="pmSetWho()"> 학부모님</label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoS" onchange="pmSetWho()"> 학생 본인</label>
+              </span></div>
+            <div class="pm-ptabs">
+              <button type="button" class="pm-ptab active" data-pmpick="class" onclick="pmSetPickTab('class')">반별 선택</button>
+              <button type="button" class="pm-ptab" data-pmpick="teacher" onclick="pmSetPickTab('teacher')">선생님별 선택</button>
+              <button type="button" class="pm-ptab" data-pmpick="search" onclick="pmSetPickTab('search')">학생 검색</button>
+            </div>
+            <div id="pmPickBody"></div>
+            <div class="pm-row" style="margin:12px 0 0;">
+              <button type="button" id="pmAccumBtn" class="pm-b pm-acc" onclick="pmToggleAccum()">결과 누적 켜짐</button>
+              <button type="button" class="pm-b" onclick="pmAddBy('all')">관 전체 넣기</button>
+              <button type="button" class="pm-b" style="color:#D64545;" onclick="pmClearRcpt()">모두 빼기</button>
+            </div>
+            <div id="pmPickInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;"></div>
+          </div>
+          <div class="pm-box">
+            <div class="pm-box-h">받는 사람 <b id="pmRcptN" style="color:#5B3FA6;">0</b>명 <span style="font-weight:500;font-size:12px;color:var(--muted);">— 이름을 누르면 그 학생에게 갈 모습이 왼쪽에 보여요</span></div>
+            <div id="pmRcptList"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3129,7 +3127,7 @@
 <script defer src="admin/js/absences.js?v=1794900000"></script>
 <script defer src="admin/js/absentsync.js?v=20261205h"></script>
 <script defer src="admin/js/checkinout.js?v=1795200000"></script>
-<script defer src="admin/js/parentmsg.js?v=1796910000"></script>
+<script defer src="admin/js/parentmsg.js?v=1796930000"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=1794410790"></script>
