@@ -1883,8 +1883,8 @@
     <div class="card">
       <h3>학부모 발송 — 카톡</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
-        알림은 <b style="color:#2E9E5B;">학원 앱</b>이 기본이에요. 숙제 · 주간성취도 · 월말보고서 · 공지 · 선생님 답글은 <b>앱으로만</b> 가요(앱을 깔아야 받아요).
-        <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>은 <b>등원 · 하원</b>(앱이 없거나 앱 알림이 안 간 학부모님께 자동)과, 여기서 직접 보내는 출결 · 토요클리닉 안내에만 써요.
+        알림은 <b style="color:#2E9E5B;">학원 앱</b>이 기본이에요. 숙제 · 월말보고서 · 공지 · 선생님 답글은 <b>앱으로만</b> 가요(앱을 깔아야 받아요).
+        <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>은 <b>등원 · 하원</b>(앱이 없거나 앱 알림이 안 간 학부모님께 자동)과, 여기서 직접 보내는 출결 · 토요클리닉 · 주간성취도 안내에만 써요. 토요클리닉 · 주간성취도는 선생님이 입력한 내용을 학생마다 자동으로 불러와요(주간성취도는 앱 쓰는 분은 입력될 때 이미 앱으로 받아서 카톡을 건너뛰어요).
         카톡은 학생 정보에 등록된 번호로만 가고, 앱 알림을 꺼 둔 분께는 카톡을 보내지 않아요.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -1903,6 +1903,7 @@
             <div class="pm-chips">
               <button type="button" class="notice-target-btn active" data-pmtpl="att" onclick="pmSetTpl('att')">출결</button>
               <button type="button" class="notice-target-btn" data-pmtpl="clinic" onclick="pmSetTpl('clinic')">토요클리닉</button>
+              <button type="button" class="notice-target-btn" data-pmtpl="weekly" onclick="pmSetTpl('weekly')">주간성취도</button>
               <button type="button" class="notice-target-btn" data-pmtpl="in" onclick="pmSetTpl('in')">등원</button>
               <button type="button" class="notice-target-btn" data-pmtpl="out" onclick="pmSetTpl('out')">하원</button>
             </div>
@@ -1921,15 +1922,19 @@
         <!-- 오른쪽: 받는 사람 고르기 -->
         <div>
           <div class="pm-box">
-            <div class="pm-box-h">받는 사람 고르기 <b id="pmBrTag2" style="color:#5B3FA6;">평촌관</b>
+            <div class="pm-box-h">받는 사람 고르기
+              <span style="display:inline-flex;border:1px solid rgba(30,24,56,0.15);border-radius:999px;overflow:hidden;">
+                <button type="button" class="pm-brbtn" data-pmbr="평촌관" onclick="pmSetBranch('평촌관')">평촌관</button>
+                <button type="button" class="pm-brbtn" data-pmbr="산본관" onclick="pmSetBranch('산본관')">산본관</button>
+              </span><b id="pmBrTag2" style="display:none;"></b>
               <span style="margin-left:auto;display:flex;gap:12px;font-weight:600;font-size:13px;">
                 <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoP" checked onchange="pmSetWho()"> 학부모님</label>
                 <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmWhoS" onchange="pmSetWho()"> 학생 본인</label>
               </span></div>
             <div class="pm-ptabs">
-              <button type="button" class="pm-ptab active" data-pmpick="class" onclick="pmSetPickTab('class')">반별 선택</button>
+              <button type="button" class="pm-ptab active" data-pmpick="search" onclick="pmSetPickTab('search')">학생 검색</button>
+              <button type="button" class="pm-ptab" data-pmpick="class" onclick="pmSetPickTab('class')">반별 선택</button>
               <button type="button" class="pm-ptab" data-pmpick="teacher" onclick="pmSetPickTab('teacher')">선생님별 선택</button>
-              <button type="button" class="pm-ptab" data-pmpick="search" onclick="pmSetPickTab('search')">학생 검색</button>
             </div>
             <div id="pmPickBody"></div>
             <div class="pm-row" style="margin:12px 0 0;">
@@ -3127,7 +3132,7 @@
 <script defer src="admin/js/absences.js?v=1794900000"></script>
 <script defer src="admin/js/absentsync.js?v=20261205h"></script>
 <script defer src="admin/js/checkinout.js?v=1795200000"></script>
-<script defer src="admin/js/parentmsg.js?v=1796980000"></script>
+<script defer src="admin/js/parentmsg.js?v=1797020000"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=1794410790"></script>
