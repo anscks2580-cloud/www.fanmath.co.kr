@@ -1238,12 +1238,12 @@ window.FB = {
     return null;
   },
   async students(me) {
-    const q = me.role === 'admin' ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
+    const q = (me.role === 'admin' || me.ta) ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
     const snap = await getDocs(q); const out = [];
     snap.forEach((d) => { const s = { id: d.id, ...d.data() }; if (s.status !== '퇴원') out.push(s); });
     return out;
   },
-  async worksheets(me) { const snap = await getDocs(me.role === 'admin' ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자는 선생님들이 만든 학습지까지 전부 */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async worksheets(me) { const snap = await getDocs((me.role === 'admin' || me.ta) ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자·조교는 선생님들이 만든 학습지까지 전부 (2026.12.10 조교 추가) */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async teacherList() { const snap = await getDocs(collection(db, 'teachers')); const m = {}; snap.forEach((d) => { const x = d.data(); m[d.id] = { name: x.name || '', branch: x.branch || '', ta: x.role === 'ta' }; }); return m; },
   async saveWorksheet(data) { const r = await addDoc(collection(db, 'worksheets'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   async deleteWorksheet(id) { await deleteDoc(doc(db, 'worksheets', id)); },
@@ -1464,10 +1464,14 @@ const needLogin=()=>{ if(!ME){ toast('먼저 로그인해 주세요'); openLogin
 // =================== 학습지 목록 ===================
 function wsCacheGet(uid){ try{ const c=JSON.parse(localStorage.getItem('hcs:ws:'+uid)||'null'); return Array.isArray(c)?c:null; }catch(e){ return null; } }
 function wsCachePut(){ if(!ME) return; try{ localStorage.setItem('hcs:ws:'+ME.uid,JSON.stringify(WS.filter(w=>w.id).map(w=>{ const o={...w}; delete o.createdAt; return o; }))); }catch(e){} }
-async function loadWorksheets(){ if(!ME) return; if(ME.role==='admin'&&!TCH) { try{ TCH=await FB.teacherList(); }catch(e){ TCH={}; console.warn('[선생님 목록]',e.message); } } try{ const list=await FB.worksheets(ME); list.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0)||(b.createdAtStr||'').localeCompare(a.createdAtStr||'')); const keep=new Set([...WSSEL].map(w=>w.id)); WS=list.concat(WS.filter(w=>!w.id)); WSSEL=new Set(WS.filter(w=>w.id&&keep.has(w.id))); renderWS(); wsCachePut(); }catch(e){ console.warn(e); $('wsnote').textContent='학습지 목록을 불러오지 못했어요: '+e.message; } }
+async function loadWorksheets(){ if(!ME) return; if(SEEALL()&&!TCH) { try{ TCH=await FB.teacherList(); }catch(e){ TCH={}; console.warn('[선생님 목록]',e.message); } } try{ const list=await FB.worksheets(ME); list.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0)||(b.createdAtStr||'').localeCompare(a.createdAtStr||'')); const keep=new Set([...WSSEL].map(w=>w.id)); WS=list.concat(WS.filter(w=>!w.id)); WSSEL=new Set(WS.filter(w=>w.id&&keep.has(w.id))); renderWS(); wsCachePut(); }catch(e){ console.warn(e); $('wsnote').textContent='학습지 목록을 불러오지 못했어요: '+e.message; } }
+// 전체 보기(모든 선생님 학습지·모든 학생): 관리자 + 조교 (2026.12.10)
+const SEEALL=()=>!!(ME&&(ME.role==='admin'||ME.ta));
+// 내가 고치거나 지울 수 있는 학습지인지 — 조교는 남이 만든 학습지는 보기·출제·복제만
+const wsMine=w=>!w||!w.id||!ME||ME.role==='admin'||w.teacherUid===ME.uid;
 let wsGrade='', wsTeacher='', TCH=null;   // wsTeacher: 관리자 화면 선생님별 보기(teacherUid, '' = 전체)
 // 관리자 전용: 학습지 목록 선생님 고르기 — 평촌관·산본관·공통으로 나눠 보여 줌
-function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=!!(ME&&ME.role==='admin'); sel.style.display=on?'':'none'; const h2=document.querySelector('#v_ws .listhead h2'); if(h2) h2.textContent=on?'전체 학습지':'내 학습지'; if(!on){ wsTeacher=''; return; }
+function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=SEEALL(); sel.style.display=on?'':'none'; const h2=document.querySelector('#v_ws .listhead h2'); if(h2) h2.textContent=on?'전체 학습지':'내 학습지'; if(!on){ wsTeacher=''; return; }
   const cnt=new Map(); WS.filter(w=>w.id&&(!wsGrade||String(w.grade||'').startsWith(wsGrade))).forEach(w=>{ const k=w.teacherUid||''; const c=cnt.get(k)||{n:0,name:w.teacherName||''}; c.n++; if(!c.name&&w.teacherName) c.name=w.teacherName; cnt.set(k,c); });
   const T=TCH||{}; const grp={'평촌관':[],'산본관':[],'공통':[],'관리자·기타':[]};
   cnt.forEach((c,uid)=>{ const t=T[uid]; const br=t?(t.branch==='평촌관'||t.branch==='산본관'?t.branch:'공통'):'관리자·기타'; grp[br].push({uid,name:(t&&t.name)||c.name||'(이름 없음)',n:c.n}); });
@@ -1514,7 +1518,7 @@ function wsBarAct(a){ const ix=wsSelIdx(); if(!ix.length) return;
   else if(a==='del') wsDelMany(ix); }
 function wsDownload(ix){ if(REMOTE&&!DB.length){ whenCore(()=>wsDownload(ix)); return; } const ws=ix.map(i=>WS[i]);
   const units=[...new Set(ws.flatMap(w=>w.problemIds.map(id=>(byId(id)||{}).unit)).filter(Boolean))];
-  needUnits(units,async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(sheetHTMLFrom).join(''));
+  needUnits(units,async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(pvHTML).join(''));
     if(ws.length===1){ $('pv_assign').style.display=''; $('pv_assign').onclick=()=>openAssign(ix[0]); } else $('pv_assign').style.display='none';
     if(ok) setTimeout(()=>window.print(),300); }); }
 // ── 학습지 PDF 바로 다운로드 (인쇄 창 없이) — 문제지·빠른정답·정답해설·교사용을 골라 하나의 PDF 또는 따로 ──
@@ -1582,17 +1586,17 @@ async function doDown(){
     finally{ $('dl_go').disabled=false; }
   });
 }
-async function wsDelMany(ix){ const ws=ix.map(i=>WS[i]); if(!confirm(`고른 학습지 ${ws.length}개를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return;
+async function wsDelMany(ix){ const ws=ix.map(i=>WS[i]); if(ws.some(w=>!wsMine(w))){ toast('다른 선생님 학습지가 섞여 있어 지울 수 없어요'); return; } if(!confirm(`고른 학습지 ${ws.length}개를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return;
   busy(true); let ok=0, bad=0; for(const w of ws){ try{ if(w.id) await FB.deleteWorksheet(w.id); WS.splice(WS.indexOf(w),1); WSSEL.delete(w); ok++; }catch(e){ console.warn(e); bad++; } } busy(false);
   renderWS(); wsCachePut(); toast(bad?`${ok}개 삭제, ${bad}개 실패`:`${ok}개 삭제했어요`); }
 function wsOf(i){ return WS[i]; }
 // ⋮ 메뉴: 수정 / 복제 후 수정 / 삭제
 function wsMenu(e,i){ e.stopPropagation(); const m=$('wsmenu'); const r=e.currentTarget.getBoundingClientRect();
-  m.innerHTML=`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div><div class="bad" onclick="delWS(${i})">삭제</div>`;
+  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div><div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>`;
   m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=Math.max(8,r.right-180)+'px'; m.classList.add('on'); }
 document.addEventListener('click',()=>{ const m=document.getElementById('wsmenu'); if(m) m.classList.remove('on'); });
 let EDIT=null; // {i, copy, w}
-function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(REMOTE&&!DB.length){ whenCore(()=>editWS(i,copy)); return; }
+function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(!copy&&!wsMine(w)){ toast('다른 선생님 학습지는 「복제 후 수정」으로 고쳐 주세요'); return; } if(REMOTE&&!DB.length){ whenCore(()=>editWS(i,copy)); return; }
   if((w.opts||{}).wk){ if(!ME||ME.role!=='admin'){ toast('위클리 테스트는 관리자만 고칠 수 있어요'); return; } openWeekly(w,copy); return; }
   const ps=w.problemIds.map(byId).filter(Boolean); if(!ps.length){ toast('이 학습지의 문제를 찾을 수 없어요'); return; }
   needUnits([...new Set(ps.map(p=>p.unit))],()=>{
@@ -1606,8 +1610,8 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
     $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher; $('f_frame').value=o.frame==='weekly'?'weekly':'basic';
     $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2); toast(copy?'복제한 학습지를 고쳐요 — 저장할 때 새 이름으로 저장돼요':'학습지를 고쳐요');
   }); }
-function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),sheetHTMLFrom(w)); }); }
-async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w||!confirm(`「${w.title}」 학습지를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return; if(w.id){ try{ await FB.deleteWorksheet(w.id); }catch(e){ toast('삭제 실패: '+e.message); return; } } WS.splice(i,1); renderWS(); wsCachePut(); toast('삭제했어요'); }
+function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),pvHTML(w)); }); }
+async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w&&!wsMine(w)){ toast('다른 선생님 학습지는 지울 수 없어요'); return; } if(!w||!confirm(`「${w.title}」 학습지를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return; if(w.id){ try{ await FB.deleteWorksheet(w.id); }catch(e){ toast('삭제 실패: '+e.message); return; } } WS.splice(i,1); renderWS(); wsCachePut(); toast('삭제했어요'); }
 
 // =================== 마법사 ===================
 let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curBook='', srcTab='unit';
@@ -1897,6 +1901,8 @@ function keyRows(sel){ let out='', row=[], used=0;
   sel.forEach((p,i)=>{ const w=longAns(p.answer)?2:keyW(p.answer); if(used+w>6) flush(); row.push({p,i,w}); used+=w; if(used>=6) flush(); }); flush(); return out; }
 // 제목 길이에 따라 글자 크기 단계 (공백 빼고 센 글자 수)
 function t1Cls(v){ const n=String(v||'').replace(/\s+/g,'').length; return n>34?'L4':n>24?'L3':n>17?'L2':n>12?'L1':''; }
+// 미리보기용: 조교는 선생님이 빠른정답을 안 넣었어도 빠른정답이 항상 보임 (다운로드는 고른 대로)
+function pvHTML(w){ return ME&&ME.ta&&!(w.opts||{}).key?sheetHTMLFrom({...w,opts:{...(w.opts||{}),key:true}}):sheetHTMLFrom(w); }
 function sheetHTMLFrom(w){
   if((w.opts||{}).frame==='weekly') return weeklyHTMLFrom(w);
   const o=w.opts||{}; const sel=w.problemIds.map(byId).filter(Boolean);
@@ -2183,7 +2189,7 @@ let stuBranch='';
 document.querySelectorAll('#v_lesson .stu .hd .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_lesson .stu .hd .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');stuBranch=c.dataset.b;renderStudents();});
 const clsOf=s=>String(s.classGroup||'').trim()||'(반 미배정)';
 const brTag=b=>b?`<span class="tag br ${b==='평촌관'?'p':'s'}">${b}</span>`:'';
-function groups(list){ const g={}; list.forEach(s=>{ const k=(ME&&ME.role==='admin'?(s.teacherName||'담당 없음')+' · ':'')+clsOf(s); (g[k]=g[k]||[]).push(s); }); return Object.keys(g).sort((a,b)=>a.localeCompare(b,'ko')).map(k=>[k,g[k]]); }
+function groups(list){ const g={}; list.forEach(s=>{ const k=(SEEALL()?(s.teacherName||'담당 없음')+' · ':'')+clsOf(s); (g[k]=g[k]||[]).push(s); }); return Object.keys(g).sort((a,b)=>a.localeCompare(b,'ko')).map(k=>[k,g[k]]); }
 const openGrp=new Set();
 function renderStudents(){
   if(!ME){ $('stuList').innerHTML='<div class="empty-note">로그인하면 담당 학생이 보여요.</div>'; return; }
@@ -2285,7 +2291,7 @@ function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrin
   if(!(w.problemIds||[]).length){ toast('이 시험지의 문제 정보가 없어요'); return; }
   needUnits([...new Set(w.problemIds.map(pid=>(byId(pid)||{}).unit).filter(Boolean))],async()=>{
     PVWS=[w]; $('pv_title').textContent=`${t.title} · ${shortDate(t.date)} 출제`; $('pv_assign').style.display='none';
-    $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),sheetHTMLFrom(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
+    $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),pvHTML(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
 function renderAsg(){
   if(!ME){ $('asgrows').innerHTML=''; $('asgnote').textContent='로그인하면 출제한 학습지가 보여요.'; return; }
   const who=$('asgWho');
