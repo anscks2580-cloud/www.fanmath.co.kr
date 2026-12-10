@@ -508,6 +508,35 @@ service cloud.firestore {
     //    학부모: 자기 아이 것만 읽기·작성(authorRole=parent), 읽음 표시(readByParent)만 수정
     //    선생님: 자기 담당(teacherUid) 것만 읽기·답글(authorRole=teacher), 읽음 표시(readByTeacher)만 수정
     //    관리자: 전체 ──
+    // ── 전화상담 요청 (2026.12.11) — 학부모 앱에서 요청 → 담당 선생님이 답글 · 완료 ──
+    //   학부모: 자기 아이 것만 읽기 · 요청 · 추가 메시지 · 취소 / 선생님: 담당(teacherUid) 것만 / 관리자: 전체
+    match /phoneConsults/{docId} {
+      allow read: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isParent() && resource.data.studentId == parentChildId());
+      allow create: if isAdmin()
+        || (isParent()
+            && request.resource.data.studentId == parentChildId()
+            && request.resource.data.parentUid == request.auth.uid
+            && request.resource.data.teacherUid == get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.get('teacherUid', '')
+            && request.resource.data.status == 'requested'
+            && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.time is string && request.resource.data.time.matches('^(1[5-9]|2[0-1]):[0-5][0-9]$')
+            && request.resource.data.message is string && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 1000
+            && request.resource.data.replies is list && request.resource.data.replies.size() == 0);
+      allow update: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies', 'status', 'readByTeacher', 'readByParent', 'updatedAt', 'doneAt'])
+            && request.resource.data.status in ['requested', 'replied', 'done']
+            && request.resource.data.replies is list && request.resource.data.replies.size() <= resource.data.replies.size() + 1 && request.resource.data.replies.size() <= 60)
+        || (isParent() && resource.data.studentId == parentChildId()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies', 'status', 'readByTeacher', 'readByParent', 'updatedAt'])
+            && (request.resource.data.status == resource.data.status
+                || (resource.data.status == 'requested' && request.resource.data.status == 'canceled'))
+            && request.resource.data.replies is list && request.resource.data.replies.size() <= resource.data.replies.size() + 1 && request.resource.data.replies.size() <= 60);
+      allow delete: if isAdmin();
+    }
+
     match /reportComments/{docId} {
       allow read: if isAdmin()
         || (isTeacher() && resource.data.teacherUid == request.auth.uid)

@@ -533,6 +533,7 @@ select option:disabled { color:#6B6489; }
     <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;">오늘 할 일<span class="cal-badge" id="calTodayBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;" title="결석 사유서">결석 사유서<span class="cal-badge" id="absBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('parentcomments')" style="display:inline-flex;align-items:center;" title="학부모 댓글">학부모 댓글<span class="cal-badge" id="pcBadge"></span></button>
+    <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('phoneconsult')" style="display:inline-flex;align-items:center;" title="전화상담 요청">전화상담<span class="cal-badge" id="csBadge"></span></button>
     <span class="badge-name" id="teacherBadge">선생님</span>
     <a href="index.html" class="btn btn-outline btn-sm ad-home-link" style="text-decoration:none;">홈</a>
     <button class="btn btn-outline btn-sm" onclick="logoutTeacher()">로그아웃</button>
@@ -562,6 +563,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('examscore',this);esInit()">시험 점수 입력</button>
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
+    <button class="teacher-tab" onclick="switchTab('phoneconsult',this);csInit()">전화상담 요청</button>
     <button class="teacher-tab" onclick="switchTab('progress',this)">반별 진도</button>
     <button class="teacher-tab" onclick="switchTab('clinic',this);initClinicTab()">토요클리닉</button>
     <button class="teacher-tab" onclick="switchTab('videos',this);loadTeacherVideos()">강의 목록</button>
@@ -1152,6 +1154,45 @@ select option:disabled { color:#6B6489; }
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ══ 전화상담 요청 (2026.12.11): 학부모 앱에서 보낸 전화상담 요청 확인 · 답글 · 완료 ══ -->
+  <div class="tab-panel" id="tab-phoneconsult">
+    <style>
+      .cs-card { border:1px solid var(--border-soft); border-radius:12px; padding:14px 16px; margin-bottom:10px; background:rgba(30,24,56,0.02); }
+      .cs-card.new { border-color:rgba(255,107,107,0.55); background:rgba(255,107,107,0.05); }
+      .cs-card.closed { opacity:.6; }
+      .cs-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      .cs-top .nm { font-weight:800; font-size:15px; color:var(--off-white); }
+      .cs-top .meta { font-size:12px; color:var(--muted); }
+      .cs-when { margin-left:auto; font-weight:800; font-size:14px; color:var(--purple, #5B3FA6); }
+      .cs-badge { font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; }
+      .cs-badge.wait { background:rgba(255,107,107,0.15); color:#D64545; } .cs-badge.rep { background:rgba(91,63,166,0.12); color:#5B3FA6; }
+      .cs-badge.done { background:rgba(46,158,91,0.12); color:#2E9E5B; } .cs-badge.cancel { background:rgba(30,24,56,0.06); color:var(--muted); }
+      .cs-phone { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:var(--off-white); text-decoration:none; padding:4px 10px; border:1px solid rgba(30,24,56,0.15); border-radius:8px; margin-top:8px; }
+      .cs-m { padding:8px 10px; border-radius:10px; margin-top:7px; font-size:13px; line-height:1.55; white-space:pre-wrap; word-break:break-word; color:var(--off-white); }
+      .cs-m.parent { background:rgba(122,184,255,0.12); margin-right:24px; } .cs-m.teacher { background:rgba(245,197,24,0.12); margin-left:24px; }
+      .cs-m .who { font-size:11px; color:var(--muted); margin-bottom:2px; }
+      .cs-quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+      .cs-quick button { border:1px solid rgba(30,24,56,0.15); background:#fff; border-radius:999px; padding:4px 10px; font-size:12px; font-family:inherit; cursor:pointer; color:var(--off-white); }
+      .cs-form { display:flex; gap:6px; margin-top:6px; }
+      .cs-form textarea { flex:1; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid rgba(30,24,56,0.12); background:rgba(30,24,56,0.04); color:var(--off-white); font-family:inherit; font-size:13px; resize:vertical; outline:none; }
+      .cs-form textarea:focus { border-color:var(--gold); }
+    </style>
+    <div class="card">
+      <div class="card-title" style="flex-wrap:wrap;">전화상담 요청
+        <span style="font-size:12px;color:var(--muted);font-weight:400;" id="csStat"></span>
+        <span style="margin-left:auto;display:flex;gap:6px;">
+          <button class="rating-btn selected" id="csf-open" onclick="csFilter('open',this)">진행 중</button>
+          <button class="rating-btn" id="csf-all" onclick="csFilter('all',this)">전체</button>
+          <button class="btn btn-outline btn-sm" onclick="csLoad()">새로고침</button>
+        </span>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);margin:-4px 0 12px;line-height:1.6;">담당 학생 학부모님이 학부모 앱에서 보낸 전화상담 요청이에요. 언제 연락드릴지 답글을 남기면 학부모님 앱으로 알림이 가요. 통화를 마치면 「상담 완료」를 눌러 주세요.</div>
+      <div class="alert ok" id="cs-ok"></div>
+      <div class="alert err" id="cs-err"></div>
+      <div id="csList"><div class="empty-state">아직 전화상담 요청이 없습니다.</div></div>
     </div>
   </div>
 
@@ -6717,6 +6758,114 @@ window.pcOpenStudent = function (sid) {
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRead') pcLoad(); });
 </script>
 
+<!-- ══════════ 전화상담 요청 (2026.12.11): phoneConsults(내 담당) — 상단 배지 · 로그인 시 팝업 · 답글 · 완료 ══════════ -->
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const db = getFirestore(getApp()), auth = getAuth(getApp());
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let csMe = null, csAll = [], csMode = 'open', csPopupShown = false;
+function note(id, msg, type) { const el = $(id); if (!el) return; el.textContent = msg; el.className = `alert ${type}`; el.style.display = 'block'; setTimeout(() => { el.style.display = 'none'; }, 4000); }
+const csTimeLabel = (t) => { const [h, m] = String(t || '').split(':').map(Number); if (isNaN(h)) return t || ''; return `오후 ${h - 12}시${m ? ' ' + m + '분' : ''}`; };
+const csDateLabel = (ds) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ds || ''); if (!m) return ds || ''; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${+m[2]}/${+m[3]}(${'일월화수목금토'[d.getDay()]})`; };
+const csPhone = (p) => { const d = String(p || '').replace(/[^0-9]/g, ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d; };
+const csOpen = (c) => c.status === 'requested' || c.status === 'replied';
+const csNeeds = (c) => csOpen(c) && c.readByTeacher === false;   // 새 요청 · 학부모 추가 메시지 · 취소
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u) { csMe = null; return; }
+  const t = await getDoc(doc(db, 'teachers', u.uid));
+  if (!t.exists()) return;
+  csMe = { uid: u.uid, name: t.data().name || '' };
+  await csLoad(true);
+});
+window.csLoad = async function (first = false) {
+  if (!csMe) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'phoneConsults'), where('teacherUid', '==', csMe.uid)));
+    csAll = []; snap.forEach((d) => csAll.push({ id: d.id, ...d.data() }));
+  } catch (e) { if (!first) note('cs-err', '불러오기 오류: ' + e.message, 'err'); return; }
+  csAll.sort((a, b) => (csNeeds(b) - csNeeds(a)) || (csOpen(b) - csOpen(a)) || String(a.date + a.time).localeCompare(String(b.date + b.time)) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  const need = csAll.filter(csNeeds).length;
+  const badge = $('csBadge'); if (badge) { badge.textContent = need; badge.style.display = need ? 'inline-flex' : 'none'; }
+  if (first && need && !csPopupShown) { csPopupShown = true; csShowPopup(); }
+  csRender();
+};
+function csShowPopup() {
+  const list = csAll.filter(csNeeds).slice(0, 5);
+  const div = document.createElement('div');
+  div.id = 'csPopup';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  div.innerHTML = `<div style="width:100%;max-width:440px;background:var(--bg-card);border:1px solid rgba(91,63,166,0.45);border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(30,24,56,0.15);">
+      <div style="font-size:16px;font-weight:800;color:var(--off-white);margin-bottom:6px;">📞 확인할 전화상담 요청 ${csAll.filter(csNeeds).length}건</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">학부모님이 학부모 앱에서 보낸 요청이에요. 언제 연락드릴지 답글을 남겨 주세요.</div>
+      ${list.map((c) => `<div style="padding:8px 10px;border-radius:8px;background:rgba(30,24,56,0.04);margin-bottom:6px;font-size:13px;"><b style="color:var(--off-white);">${esc(c.studentName)}</b> <span style="color:var(--purple, #5B3FA6);font-size:12px;font-weight:700;">${csDateLabel(c.date)} ${csTimeLabel(c.time)}</span><div style="color:var(--muted);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.message || '')}</div></div>`).join('')}
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="document.getElementById('csPopup').remove()">나중에</button>
+        <button class="btn btn-gold btn-sm" style="flex:1;" onclick="document.getElementById('csPopup').remove();teacherOpenMenu('phoneconsult')">확인하기</button>
+      </div></div>`;
+  div.addEventListener('click', (e) => { if (e.target === div) div.remove(); });
+  document.body.appendChild(div);
+}
+window.csInit = function () { csLoad(); };
+window.csFilter = function (m, btn) { csMode = m; document.querySelectorAll('[id^="csf-"]').forEach((b) => b.classList.remove('selected')); btn.classList.add('selected'); csRender(); };
+function csRender() {
+  const el = $('csList'); if (!el) return;
+  const open = csAll.filter(csOpen).length, need = csAll.filter(csNeeds).length;
+  const st = $('csStat'); if (st) st.textContent = csAll.length ? `진행 중 ${open}건 · 새로 확인할 것 ${need}건` : '';
+  const list = csMode === 'open' ? csAll.filter(csOpen) : csAll;
+  if (!list.length) { el.innerHTML = `<div class="empty-state">${csMode === 'open' ? '진행 중인 전화상담 요청이 없습니다.' : '아직 전화상담 요청이 없습니다.'}</div>`; return; }
+  const when = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+  el.innerHTML = list.map((c) => {
+    const s = c.status === 'done' ? ['done', '상담 완료'] : c.status === 'canceled' ? ['cancel', '학부모님이 취소'] : c.status === 'replied' ? ['rep', '답글 보냄'] : ['wait', '답글 필요'];
+    const msgs = [{ role: 'parent', text: c.message || '', at: c.createdAt?.toDate ? c.createdAt.toDate().toISOString() : '' }, ...(Array.isArray(c.replies) ? c.replies : [])].filter((m) => String(m.text || '').trim());
+    const wish = `${csDateLabel(c.date)} ${csTimeLabel(c.time)}`;
+    return `<div class="cs-card ${csNeeds(c) ? 'new' : ''} ${csOpen(c) ? '' : 'closed'}" onclick="csSeen('${c.id}')">
+      <div class="cs-top"><span class="nm">${esc(c.studentName)} 학부모님</span><span class="meta">${esc(c.branch || '')}${c.classGroup ? ' · ' + esc(c.classGroup) : ''}${c.grade ? ' · ' + esc(c.grade) : ''}</span><span class="cs-badge ${s[0]}">${s[1]}</span>
+        <span class="cs-when">희망 ${wish}</span></div>
+      ${c.phone ? `<a class="cs-phone" href="tel:${esc(c.phone)}" onclick="event.stopPropagation()">📞 ${esc(csPhone(c.phone))}</a>` : '<div style="font-size:12px;color:#C8541F;margin-top:8px;">학부모 번호가 등록돼 있지 않아요 — 관리부에 확인해 주세요</div>'}
+      ${msgs.map((m) => `<div class="cs-m ${m.role === 'teacher' ? 'teacher' : 'parent'}"><div class="who">${m.role === 'teacher' ? esc(m.name || '선생님') : '학부모'}${when(m.at) ? ' · ' + when(m.at) : ''}</div>${esc(m.text)}</div>`).join('')}
+      ${csOpen(c) ? `<div class="cs-quick" onclick="event.stopPropagation()">
+          <button type="button" onclick="csQuick('${c.id}', '요청하신 ${wish}에 연락드리겠습니다.')">요청 시간에 연락</button>
+          <button type="button" onclick="csQuick('${c.id}', '오늘 수업 끝나고 연락드리겠습니다.')">오늘 수업 후 연락</button>
+          <button type="button" onclick="csQuick('${c.id}', '요청하신 시간에는 수업이 있어서, ')">다른 시간 제안</button>
+        </div>
+        <div class="cs-form" onclick="event.stopPropagation()"><textarea id="csTa-${c.id}" maxlength="1000" placeholder="언제 연락드릴지 남겨 주세요"></textarea>
+          <button class="btn btn-gold btn-sm" onclick="csSend('${c.id}')">답글 보내기</button></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;" onclick="event.stopPropagation()"><button class="btn btn-outline btn-sm" onclick="csDone('${c.id}')">상담 완료</button></div>`
+      : c.status === 'done' ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;" onclick="event.stopPropagation()"><button class="btn btn-outline btn-sm" onclick="csReopen('${c.id}')">다시 진행 중으로</button></div>` : ''}
+    </div>`;
+  }).join('');
+}
+window.csQuick = function (id, text) { const ta = $('csTa-' + id); if (!ta) return; ta.value = text; ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; };
+window.csSeen = async function (id) {
+  const c = csAll.find((x) => x.id === id); if (!c || c.readByTeacher !== false) return;
+  try { await updateDoc(doc(db, 'phoneConsults', id), { readByTeacher: true }); c.readByTeacher = true; } catch (e) {}
+  const need = csAll.filter(csNeeds).length; const badge = $('csBadge'); if (badge) { badge.textContent = need; badge.style.display = need ? 'inline-flex' : 'none'; }
+  csRender();
+};
+window.csSend = async function (id) {
+  const ta = $('csTa-' + id); const text = ta ? ta.value.trim() : '';
+  if (!text) { note('cs-err', '답글 내용을 적어 주세요.', 'err'); return; }
+  try {
+    await updateDoc(doc(db, 'phoneConsults', id), { replies: arrayUnion({ role: 'teacher', uid: csMe.uid, name: (csMe.name || '') + ' 선생님', text, at: new Date().toISOString() }), status: 'replied', readByTeacher: true, readByParent: false, updatedAt: serverTimestamp() });
+    note('cs-ok', '답글을 보냈어요. 학부모님 앱으로 알림이 가요.', 'ok');
+    await csLoad();
+  } catch (e) { note('cs-err', '보내지 못했어요: ' + e.message, 'err'); }
+};
+window.csDone = async function (id) {
+  if (!confirm('통화를 마쳤으면 「상담 완료」로 바꿀까요?')) return;
+  try { await updateDoc(doc(db, 'phoneConsults', id), { status: 'done', readByTeacher: true, doneAt: serverTimestamp(), updatedAt: serverTimestamp() }); await csLoad(); }
+  catch (e) { note('cs-err', '바꾸지 못했어요: ' + e.message, 'err'); }
+};
+window.csReopen = async function (id) {
+  try { await updateDoc(doc(db, 'phoneConsults', id), { status: 'replied', updatedAt: serverTimestamp() }); await csLoad(); }
+  catch (e) { note('cs-err', '바꾸지 못했어요: ' + e.message, 'err'); }
+};
+</script>
+
 <!-- ══════════ 사이드바 메뉴 — 숨긴 기존 탭 버튼(#tnavLegacy)을 눌러 전환하므로 switchTab·초기화 함수는 그대로 ══════════ -->
 <script type="module">
 (function () {
@@ -6725,6 +6874,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRea
   const GROUPS = [
     { id: 'home',    label: '오늘',      icon: '', items: [
       { id: 'calendar', tab: '일정 · 할 일', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' },
+      { id: 'phoneconsult', tab: '전화상담', label: '전화상담 요청', desc: '학부모님이 보낸 전화상담 요청 · 답글' },
     ] },
     { id: 'class',   label: '수업 기록', icon: '', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },

@@ -60,6 +60,30 @@
   .ab-go { width:100%; padding:14px; border:0; border-radius:12px; background:var(--warn); color:#fff; font-size:15.5px; font-weight:800; font-family:inherit; cursor:pointer; margin-top:16px; }
   .ab-go:disabled { opacity:.6; }
   .ab-x { width:100%; padding:11px; border:0; background:transparent; color:var(--muted); font-family:inherit; font-size:14px; cursor:pointer; margin-top:4px; }
+  /* (2026.12.11) 전화상담 요청 */
+  .cs-intro { font-size:13px; color:var(--ink-2); line-height:1.6; margin:-2px 0 4px; }
+  .cs-lb { font-size:12.5px; font-weight:800; color:var(--ink-2); margin:14px 0 7px; }
+  .cs-chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .cs-chips button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 13px; font-size:13.5px; font-family:inherit; cursor:pointer; color:var(--ink-2); }
+  .cs-chips button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .cs-chips button:disabled { color:#CFCADB; background:#F7F6FB; cursor:default; }
+  .cs-ta { width:100%; min-height:90px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; font-family:inherit; resize:vertical; box-sizing:border-box; }
+  .cs-go { width:100%; padding:14px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-size:15.5px; font-weight:800; font-family:inherit; cursor:pointer; margin-top:14px; }
+  .cs-go:disabled { opacity:.55; cursor:default; }
+  .cs-item { padding:13px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  .cs-item.new { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+  .cs-item .h { display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:800; font-size:14.5px; }
+  .cs-st { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .cs-st.wait { background:var(--gold-soft); color:var(--gold); } .cs-st.rep { background:var(--accent-soft); color:var(--accent); }
+  .cs-st.done { background:var(--good-soft); color:var(--good); } .cs-st.cancel { background:#F1F0F5; color:var(--muted); }
+  .cs-item .sub { font-size:12px; color:var(--muted); margin-top:3px; }
+  .cs-msg { font-size:13.5px; line-height:1.6; white-space:pre-wrap; word-break:break-word; padding:9px 11px; border-radius:10px; margin-top:8px; }
+  .cs-msg.parent { background:#F3F1F9; margin-right:22px; } .cs-msg.teacher { background:#FFF6D9; margin-left:22px; }
+  .cs-msg .who { font-size:11px; color:var(--muted); font-weight:700; margin-bottom:2px; }
+  .cs-reply { display:flex; gap:6px; margin-top:10px; }
+  .cs-reply textarea { flex:1; min-height:40px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13.5px; font-family:inherit; resize:vertical; }
+  .cs-reply button { border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:800; font-size:13px; font-family:inherit; padding:0 13px; cursor:pointer; }
+  .cs-cancel { border:0; background:transparent; color:var(--muted); font-size:12.5px; font-family:inherit; cursor:pointer; text-decoration:underline; margin-top:8px; padding:0; }
   .nt { padding:14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
   .nt .cat { display:inline-block; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); margin-bottom:6px; }
   .nt .cat.sch { background:var(--gold-soft); color:var(--gold); } .nt .cat.cls { background:var(--good-soft); color:var(--good); }
@@ -151,7 +175,8 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let hwChecks = {};
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
 let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
-{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'notice'].includes(t)) cur = t; }
+let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
+{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
 const openReports = new Set();   // 펼쳐진 보고서 id (최신 달은 자동)
 const frameHeights = {};
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'reportHeight' && e.data.id) { frameHeights[e.data.id] = e.data.h; const f = document.getElementById('rf-' + e.data.id); if (f) f.style.height = (e.data.h + 4) + 'px'; } });
@@ -209,7 +234,7 @@ onAuthStateChanged(auth, async (user) => {
     weekly.sort((a, b) => (b.weekKey || '').localeCompare(a.weekKey || ''));
     monthly = []; ms.forEach((d) => monthly.push({ id: d.id, ...d.data() }));
     monthly.sort((a, b) => (b.month || '').localeCompare(a.month || ''));
-    await Promise.all([loadAttendance(), loadNotices(), loadAbsences()]);
+    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
     if (cur === 'notice') markNoticesSeen();
     render();
     pushInit();
@@ -415,6 +440,115 @@ function attTabHtml() {
   const rows = attDays.map((a) => { const d = new Date(a.date + 'T00:00:00'); return `<div class="att-row"><span class="d">${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})${a.date === kstDateStr(0) ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><span class="tt">등원 ${esc(a.time || '-')} · 하원 ${esc(a.outTime || '-')}${a.method === 'manual' || a.outMethod === 'manual' ? ' <small style="color:var(--muted);">(학원 확인)</small>' : ''}</span></div>`; }).join('');
   return `<div class="card"><h2>출결 (최근 2주)</h2>${rows || `<div class="empty">최근 2주 등원 기록이 없습니다.${attErr ? '<br><small>' + esc(attErr) + '</small>' : ''}</div>`}</div>` + absListHtml();
 }
+// ══ 전화상담 요청 (2026.12.11) — 학부모가 평일 오후 3시 이후 원하는 날짜 · 시간을 골라 메시지와 함께 요청
+//   phoneConsults/{id} 에 저장 → 서버(staffNotify)가 담당 선생님 앱으로 알림 → 선생님이 답글(언제 연락드릴지) → 학부모 앱으로 알림
+const CS_TIMES = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00'];
+let csDate = '', csTime = '', csBusy = false;
+const csTimeLabel = (t) => { const [h, m] = String(t || '').split(':').map(Number); if (isNaN(h)) return t || ''; return `오후 ${h - 12}시${m ? ' ' + m + '분' : ''}`; };
+const csDateLabel = (ds) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ds || ''); if (!m) return ds || ''; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${+m[2]}월 ${+m[3]}일 (${'일월화수목금토'[d.getDay()]})`; };
+const csPhone = (p) => { const d = String(p || '').replace(/[^0-9]/g, ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d; };
+// 고를 수 있는 날: 오늘부터 2주 안의 평일 (오늘은 아직 고를 시간이 남아 있을 때만)
+function csDays() {
+  const out = [];
+  for (let i = 0; i < 15 && out.length < 10; i++) {
+    const ds = kstDateStr(-i); const d = new Date(ds + 'T00:00:00'); const w = d.getDay();
+    if (w === 0 || w === 6) continue;
+    if (i === 0 && !CS_TIMES.some((t) => csTimeOk(ds, t))) continue;
+    out.push(ds);
+  }
+  return out;
+}
+// 오늘이면 지금부터 30분 뒤 시간부터
+function csTimeOk(ds, t) {
+  if (ds !== kstDateStr(0)) return true;
+  const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m >= k.getHours() * 60 + k.getMinutes() + 30;
+}
+async function loadConsults() {
+  consults = [];
+  if (!child || viewer.role !== 'parent') return;
+  try {
+    const qs = await getDocs(query(collection(db, 'phoneConsults'), where('studentId', '==', child.id)));
+    qs.forEach((d) => consults.push({ id: d.id, ...d.data() }));
+    consults.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) { console.warn('[전화상담]', e.message); }
+}
+const csNewCount = () => consults.filter((c) => c.readByParent === false).length;
+async function csMarkRead() {
+  const list = consults.filter((c) => c.readByParent === false);
+  for (const c of list) { try { await updateDoc(doc(db, 'phoneConsults', c.id), { readByParent: true }); c.readByParent = true; } catch (e) {} }
+}
+function consultTabHtml() {
+  const days = csDays();
+  if (csDate && !days.includes(csDate)) csDate = '';
+  if (csTime && csDate && !csTimeOk(csDate, csTime)) csTime = '';
+  const tname = child.teacherName ? `${esc(child.teacherName)} 선생님` : '담당 선생님';
+  const active = consults.filter((c) => c.status === 'requested' || c.status === 'replied');
+  const form = `<div class="card"><h2>📞 전화상담 요청</h2>
+    <div class="cs-intro">${tname}께 전화상담을 요청할 수 있어요. 원하시는 날짜와 시간을 고르고 상담하고 싶은 내용을 남겨 주세요. 선생님이 확인 후 연락드릴 시간을 답글로 알려 드려요.</div>
+    <div class="cs-lb">원하시는 날짜 <span style="font-weight:600;color:var(--muted);">· 평일만</span></div>
+    <div class="cs-chips">${days.map((ds) => `<button type="button" class="${ds === csDate ? 'on' : ''}" onclick="csPickDate('${ds}')">${ds === kstDateStr(0) ? '오늘 · ' : ''}${csDateLabel(ds).replace(/^(\d+)월 (\d+)일 /, '$1/$2 ')}</button>`).join('')}</div>
+    <div class="cs-lb">원하시는 시간 <span style="font-weight:600;color:var(--muted);">· 오후 3시 이후</span></div>
+    <div class="cs-chips">${CS_TIMES.map((t) => `<button type="button" class="${t === csTime ? 'on' : ''}" ${csDate && !csTimeOk(csDate, t) ? 'disabled' : ''} onclick="csPickTime('${t}')">${csTimeLabel(t)}</button>`).join('')}</div>
+    <div class="cs-lb">남기실 말씀</div>
+    <textarea class="cs-ta" id="csMsg" maxlength="1000" placeholder="상담받고 싶은 내용을 적어 주세요.&#10;예) 이번 기말고사 결과와 겨울방학 공부 방향이 궁금합니다."></textarea>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;">선생님이 <b style="color:var(--ink);">${esc(csPhone(child.parentPhone)) || '학원에 등록된 번호'}</b>로 연락드려요. 번호가 바뀌었으면 학원으로 알려 주세요.</div>
+    <button type="button" class="cs-go" id="csGo" onclick="csSubmit()" ${csBusy ? 'disabled' : ''}>${csBusy ? '보내는 중…' : '상담 요청 보내기'}</button>
+  </div>`;
+  const items = consults.map((c) => {
+    const st = c.status === 'done' ? ['done', '상담 완료'] : c.status === 'canceled' ? ['cancel', '취소함'] : c.status === 'replied' ? ['rep', '선생님 답글'] : ['wait', '확인 중'];
+    const msgs = [{ role: 'parent', text: c.message || '', at: c.createdAt?.toDate ? c.createdAt.toDate().toISOString() : '' }, ...(Array.isArray(c.replies) ? c.replies : [])].filter((m) => String(m.text || '').trim());
+    const when = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+    const open = c.status === 'requested' || c.status === 'replied';
+    return `<div class="cs-item ${c.readByParent === false ? 'new' : ''}">
+      <div class="h"><span>${csDateLabel(c.date)} ${csTimeLabel(c.time)}</span><span class="cs-st ${st[0]}">${st[1]}</span></div>
+      <div class="sub">${esc(c.teacherName || '')}${c.teacherName ? ' 선생님께 요청' : ''}</div>
+      ${msgs.map((m) => `<div class="cs-msg ${m.role === 'teacher' ? 'teacher' : 'parent'}"><div class="who">${m.role === 'teacher' ? esc(m.name || '선생님') : '학부모'}${when(m.at) ? ' · ' + when(m.at) : ''}</div>${esc(m.text)}</div>`).join('')}
+      ${open ? `<div class="cs-reply"><textarea id="csr-${c.id}" maxlength="1000" placeholder="선생님께 더 남기실 말씀"></textarea><button type="button" onclick="csReply('${c.id}')">보내기</button></div>` : ''}
+      ${c.status === 'requested' && !(c.replies || []).some((m) => m.role === 'teacher') ? `<button type="button" class="cs-cancel" onclick="csCancel('${c.id}')">요청 취소</button>` : ''}
+    </div>`;
+  }).join('');
+  return form + `<div class="card"><h2>내 상담 요청${active.length ? ` <small style="color:var(--muted);font-weight:600;">· 진행 중 ${active.length}건</small>` : ''}</h2>${items || '<div class="empty">아직 상담 요청이 없어요.</div>'}</div>`;
+}
+const csKeepMsg = () => { const ta = document.getElementById('csMsg'); return ta ? ta.value : ''; };
+const csRestoreMsg = (v) => { const ta = document.getElementById('csMsg'); if (ta && v) ta.value = v; };
+window.csPickDate = (ds) => { const v = csKeepMsg(); csDate = ds; if (csTime && !csTimeOk(ds, csTime)) csTime = ''; render(); csRestoreMsg(v); };
+window.csPickTime = (t) => { const v = csKeepMsg(); csTime = t; render(); csRestoreMsg(v); };
+window.csSubmit = async () => {
+  if (csBusy) return;
+  const msg = csKeepMsg().trim();
+  if (!csDate) { alert('원하시는 날짜를 골라 주세요.'); return; }
+  if (!csTime) { alert('원하시는 시간을 골라 주세요.'); return; }
+  if (!csTimeOk(csDate, csTime)) { alert('이미 지난 시간이에요. 다른 시간을 골라 주세요.'); return; }
+  if (!msg) { alert('상담받고 싶은 내용을 간단히 적어 주세요.'); return; }
+  if (!confirm(`${csDateLabel(csDate)} ${csTimeLabel(csTime)}에 전화상담을 요청할까요?`)) return;
+  csBusy = true; render(); csRestoreMsg(msg);
+  try {
+    await addDoc(collection(db, 'phoneConsults'), {
+      studentId: child.id, studentName: child.name || '', branch: child.branch || '', grade: child.grade || '', classGroup: child.classGroup || '',
+      teacherUid: child.teacherUid || '', teacherName: child.teacherName || '', parentUid: me.uid, phone: String(child.parentPhone || '').replace(/[^0-9]/g, ''),
+      date: csDate, time: csTime, message: msg, status: 'requested', replies: [], readByTeacher: false, readByParent: true, createdAt: serverTimestamp(),
+    });
+    csDate = ''; csTime = '';
+    await loadConsults();
+    csBusy = false; render();
+    alert('상담 요청을 보냈어요. 선생님이 확인 후 답글로 연락드릴 시간을 알려 드려요.');
+  } catch (e) { csBusy = false; render(); csRestoreMsg(msg); alert('보내지 못했어요: ' + e.message); }
+};
+window.csReply = async (id) => {
+  const ta = document.getElementById('csr-' + id); const text = ta ? ta.value.trim() : '';
+  if (!text) return;
+  try {
+    await updateDoc(doc(db, 'phoneConsults', id), { replies: arrayUnion({ role: 'parent', uid: me.uid, name: '학부모', text, at: new Date().toISOString() }), readByTeacher: false, updatedAt: serverTimestamp() });
+    await loadConsults(); render();
+  } catch (e) { alert('보내지 못했어요: ' + e.message); }
+};
+window.csCancel = async (id) => {
+  if (!confirm('이 상담 요청을 취소할까요?')) return;
+  try { await updateDoc(doc(db, 'phoneConsults', id), { status: 'canceled', readByTeacher: false, updatedAt: serverTimestamp() }); await loadConsults(); render(); }
+  catch (e) { alert('취소하지 못했어요: ' + e.message); }
+};
 function noticeTabHtml() {
   const catCls = (c) => c === '학원 일정' ? 'sch' : c === '반 배정' ? 'cls' : '';
   const items = notices.map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt">
@@ -425,7 +559,7 @@ function noticeTabHtml() {
     <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}` : ''}</div></div>`; }).join('');
   return `<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
 }
-window.pTab = (t) => { cur = t; if (t === 'notice') markNoticesSeen(); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
+window.pTab = (t) => { cur = t; if (t === 'notice') markNoticesSeen(); if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
 const threadOf = (type, id) => comments.filter((c) => c.targetType === type && c.targetId === id);
 const isTeacherView = () => viewer.role === 'teacher';
 // 안 읽은 글: 학부모 화면에선 선생님 답글, 선생님 화면에선 학부모 댓글
@@ -680,7 +814,7 @@ window.pTogglePush = async () => {
 };
 function pushHtml() {
   if (isTeacherView() || pushState === 'hidden') return '';
-  const what = '등원·하원 · 숙제 · 주간 성취도 · 월간 보고서 · 선생님 답글 · 공지';
+  const what = '등원·하원 · 숙제 · 주간 성취도 · 월간 보고서 · 선생님 답글 · 전화상담 답글 · 공지';
   if (pushState === 'need-app') return `<div class="card" style="background:#FFF9E6;border-color:#F0C040;display:flex;align-items:center;gap:12px;"><div style="font-size:26px;">📲</div><div style="flex:1;"><div style="font-weight:800;font-size:14.5px;">앱으로 설치하면 알림을 받을 수 있어요</div><div style="font-size:12px;color:var(--ink-2);margin-top:2px;">아이폰은 홈 화면에 설치한 앱에서만 알림이 와요. 설치 후 앱에서 다시 로그인해 주세요.</div></div><button onclick="pInstallApp()" style="background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;white-space:nowrap;">앱 설치</button></div>`;
   const on = pushState === 'on', busy = pushState === 'working';
   const sub = on ? `${what} 알림을 이 휴대폰으로 받아요`
@@ -733,9 +867,11 @@ function render() {
       <button class="tab ${cur === 'att' ? 'active' : ''}" onclick="pTab('att')">출결</button>
       <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
       <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
+      ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
       <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
     </div>
     ${cur === 'att' ? attTabHtml() : ''}
+    ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}
     ${cur === 'notice' ? noticeTabHtml() : ''}
     ${cur === 'homework' && pSheets.length ? `<div class="card"><h2>출제된 시험지</h2><div style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px;">선생님이 내 준 프린트 시험지입니다. 학생이 학원 앱에서 답안을 제출했는지 볼 수 있어요.</div>${pSheets.slice(0, 30).map((s) => { const di = dueInfo(s.dueDate, s.submitted); const t = s.submittedAt?.toDate ? s.submittedAt.toDate() : null; return `
         <div class="wk">
