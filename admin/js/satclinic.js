@@ -56,18 +56,21 @@ function scThisSat() {
   return scYmd(sat);
 }
 
-// 고를 수 있는 토요일: 이번 주 토요일부터 4주 (지난주 이전 것은 안 보임 — 예전 규칙 그대로)
+// 고를 수 있는 토요일: 2주 전 토요일 ~ 3주 뒤 토요일 (2026.12.11: 2주 전까지 볼 수 있게)
+const SC_PAST_WEEKS = 2;
+function scMinSat() { const d = new Date(scThisSat() + 'T00:00:00'); d.setDate(d.getDate() - 7 * SC_PAST_WEEKS); return scYmd(d); }
 function scSatOptions() {
   const base = new Date(scThisSat() + 'T00:00:00');
-  return Array.from({ length: 4 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i * 7); return scYmd(d); });
+  return Array.from({ length: SC_PAST_WEEKS + 4 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + (i - SC_PAST_WEEKS) * 7); return scYmd(d); });
 }
+const scWeekWord = (i) => { const k = i - SC_PAST_WEEKS; return k === 0 ? '이번 주' : k === -1 ? '저번 주' : k < 0 ? `${-k}주 전` : k === 1 ? '다음 주' : `${k}주 뒤`; };
 window.initSatClinicTab = async function () {
   if (typeof loadStudents === 'function' && !studentsCache.length) { try { await loadStudents(); } catch (e) {} }
   const sel = document.getElementById('clinicSat');
   const opts = scSatOptions();
   const keep = sel.value;
-  sel.innerHTML = opts.map((d, i) => `<option value="${d}">${i === 0 ? '이번 주' : i === 1 ? '다음 주' : i + '주 뒤'} 토요일 · ${scDateLabel(d)}</option>`).join('');
-  sel.value = opts.includes(keep) ? keep : opts[0];
+  sel.innerHTML = opts.map((d, i) => `<option value="${d}">${scWeekWord(i)} 토요일 · ${scDateLabel(d)}</option>`).join('');
+  sel.value = opts.includes(keep) ? keep : scThisSat();
   scSyncDates();
   document.getElementById('clinicBranch').value = scBranch;
   scFillTeachers();
@@ -121,13 +124,13 @@ window.loadSatClinicAdmin = async function () {
   const toVal = document.getElementById('clinicDateTo').value;
   const resEl = document.getElementById('clinicAdminResult');
   if (!fromVal || !toVal) { showMsg('clinicAdminMsg', '토요일을 골라 주세요.', 'error'); return; }
-  const minSat = scThisSat();
+  const minSat = scMinSat();
   if (fromVal < minSat || toVal < minSat) {
     const fi = document.getElementById('clinicDateFrom'), ti = document.getElementById('clinicDateTo');
     fi.min = minSat; ti.min = minSat;
     if (fi.value < minSat) fi.value = minSat;
     if (ti.value < minSat) ti.value = minSat;
-    showMsg('clinicAdminMsg', `이번 주 토요일(${scDateLabel(minSat)})부터만 조회할 수 있어요. 날짜를 이번 주로 맞췄으니 다시 조회해 주세요.`, 'error');
+    showMsg('clinicAdminMsg', `${scDateLabel(minSat)} 토요일(2주 전)부터만 조회할 수 있어요. 날짜를 맞췄으니 다시 조회해 주세요.`, 'error');
     return;
   }
   showMsg('clinicAdminMsg', '조회 중...', 'success');
