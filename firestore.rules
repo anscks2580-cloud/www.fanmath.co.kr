@@ -691,8 +691,9 @@ service cloud.firestore {
     // (2026.12.04) 완성된 변형 시험지를 전체 선생님이 함께 쓰도록 선생님은 모든 요청을 읽을 수 있음
     match /variantRequests/{docId} {
       allow read: if isAdmin() || isTeacher();
-      allow create: if isTeacher() && request.resource.data.teacherUid == request.auth.uid
-        && request.resource.data.status == '요청';
+      // (2026.12.10) 관리자: 원본은 올라갔는데 요청서가 빠진 요청을 HCS에서 다시 등록
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.status == '요청');
       allow update: if isAdmin();
       allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid
         && resource.data.status == '요청');

@@ -10,8 +10,8 @@
    ═══════════════════════════════════════════════════════════ */
 import { getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage, ref, listAll, getDownloadURL, uploadBytesResumable, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getStorage, ref, listAll, getDownloadURL, uploadBytes, uploadBytesResumable, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (id) => document.getElementById(id);
@@ -94,6 +94,15 @@ details.lb-grp[open]>summary::before{content:'▾'}
 .lb-req .rv{font-size:12.5px;margin-top:6px;padding:6px 10px;border-radius:6px;background:var(--y2)}
 .lb-req .files{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .lb-req .files button{padding:5px 11px;font-size:13px}
+.lb-adm{margin-top:10px;padding:10px 12px;border-radius:6px;background:#f6fbf8;border:1px dashed #9fd3b4}
+.lb-adm .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.lb-adm .row input{flex:1;min-width:200px;padding:7px 10px;font-size:13px}
+.lb-adm .row button{padding:5px 11px;font-size:13px}
+.lb-adm .stb{font-size:12px;padding:4px 10px}
+.lb-adm .stb.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.lb-adm .stb.done.on{background:var(--ok);border-color:var(--ok)}
+.lb-adm .stb.rej.on{background:var(--bad);border-color:var(--bad)}
+.lb-orph{border:1px solid #f3c2c2;background:#fff6f6;border-radius:6px;padding:12px 14px;margin-bottom:12px}
 /* 미리보기 창 */
 .lb-view{position:fixed;inset:0;z-index:3000;background:rgba(20,18,32,.78);display:none;flex-direction:column}
 .lb-view.on{display:flex}
@@ -164,7 +173,7 @@ const VAR_HTML = ON_VAR + `
     <input type="file" id="vrFile" accept="application/pdf,.pdf,image/*" multiple hidden>
     <div class="lb-pick" id="vrPick"></div><div class="lb-go"><button class="pri" id="vrGo" onclick="LB.vrSend()">요청하기</button></div><div class="lb-msg" id="vrMsg"></div></div>
   <div class="lb-card"><h3 id="vrListHead">내 변형문제 요청<small>요청 → 검수 완료 → 제작 중 → 시험지 제작 완료</small><span class="sp"></span><button class="sm" onclick="LB.vr()">새로고침</button></h3>
-    <div id="vrList"><div class="lb-empty">불러오는 중...</div></div></div></div>`;
+    <div class="lb-chips" id="vrB"></div><div class="lb-chips" id="vrS"></div><div id="vrOrph"></div><div id="vrList"><div class="lb-empty">불러오는 중...</div></div></div></div>`;
 const VIEW_HTML = `<div class="lb-view" id="lbView"><div class="lb-vh"><span class="t" id="lbVT"></span><span class="pg" id="lbVP"></span><span class="lock" id="lbVL" style="display:none">미리보기 전용</span>
   <button onclick="LB.vZoom(-1)">－</button><button onclick="LB.vZoom(1)">＋</button><button id="lbVD" class="pri">다운로드</button><button onclick="LB.vClose()">닫기</button></div>
   <div class="lb-vp" id="lbVB"></div></div>`;
@@ -540,24 +549,133 @@ async function vdInit(force) {
   list.innerHTML = shown.length ? '<div class="lb-grp">' + shown.map((r) => `<div class="lb-req"><div class="t">${vrHead(r)}</div><div class="m">${esc(r.teacherName || '')} 선생님 요청${r.doneAtStr ? ' · ' + ymd(r.doneAtStr) + ' 완성' : ''}${r.memo ? ' · ' + esc(r.memo) : ''}</div><div class="files">${doneBtns(r)}</div></div>`).join('') + '</div>'
     : '<div class="lb-empty">아직 완성된 변형 시험지가 없어요.</div>';
 }
+const VA = { br: 'all', st: 'open' };
+const VR_LABEL = { open: '진행 중', '요청': '검수 대기', [VR_DONE]: '제작 완료', '반려': '반려', all: '전체' };
 async function vrInit() {
   setMyBranch();
   const adm = me.role === 'admin';
   $('vrFormCard').style.display = adm ? 'none' : '';
-  $('vrListHead').firstChild.textContent = adm ? '전체 변형문제 요청 (검수·진행 상태 변경은 관리자 페이지 「변형문제 요청」)' : '내 변형문제 요청';
+  $('vrListHead').firstChild.textContent = adm ? '변형문제 요청 관리' : '내 변형문제 요청';
   const list = $('vrList'); list.innerHTML = '<div class="lb-empty">불러오는 중...</div>';
   try { const snap = await getDocs(adm ? collection(db, 'variantRequests') : query(collection(db, 'variantRequests'), where('teacherUid', '==', me.uid)));
     VR_ROWS = []; snap.forEach((d) => VR_ROWS.push({ id: d.id, ...d.data() })); VR_ROWS.sort((a, b) => String(b.createdAtStr || '').localeCompare(String(a.createdAtStr || ''))); }
   catch (e) { list.innerHTML = `<div class="lb-empty">불러오지 못했어요 (${esc(e.message)})</div>`; return; }
-  if (!VR_ROWS.length) { list.innerHTML = `<div class="lb-empty">${adm ? '아직 들어온 요청이 없어요.' : '아직 요청한 변형문제가 없어요.'}</div>`; return; }
-  list.innerHTML = '<div class="lb-grp">' + VR_ROWS.map((r) => { const st = vrSt(r), idx = VR_STEPS.indexOf(st);
+  vrRender();
+  if (adm) vrOrphans();
+}
+function vrRender() {
+  const adm = me.role === 'admin', list = $('vrList');
+  let rows = VR_ROWS;
+  if (adm) {
+    const inSt = (r, st) => st === 'all' || (st === 'open' ? ![VR_DONE, '반려'].includes(vrSt(r)) : vrSt(r) === st);
+    const n = (b, st) => VR_ROWS.filter((r) => (b === 'all' || r.branch === b) && inSt(r, st)).length;
+    $('vrB').innerHTML = chip('LB.vaB', 'all', VA.br, '전체 관', n('all', VA.st)) + BRANCHES.map((b) => chip('LB.vaB', b, VA.br, b, n(b, VA.st))).join('');
+    $('vrS').innerHTML = ['open', '요청', VR_DONE, '반려', 'all'].map((st) => chip('LB.vaS', st, VA.st, VR_LABEL[st], n(VA.br, st))).join('');
+    rows = VR_ROWS.filter((r) => (VA.br === 'all' || r.branch === VA.br) && inSt(r, VA.st));
+  } else { $('vrB').innerHTML = $('vrS').innerHTML = ''; }
+  if (!rows.length) { list.innerHTML = `<div class="lb-empty">${adm ? '해당하는 요청이 없어요.' : '아직 요청한 변형문제가 없어요.'}</div>`; return; }
+  list.innerHTML = '<div class="lb-grp">' + rows.map((r) => { const st = vrSt(r), idx = VR_STEPS.indexOf(st);
     const steps = st === '반려' ? '<span style="background:var(--bad);color:#fff">반려</span>' : VR_STEPS.map((s, i) => `<span class="${i <= idx ? 'on' : ''}">${s}</span>`).join('<i style="color:#ccc">›</i>');
     const orig = (r.files || []).map((f) => btnV(f.path, '원본 · ' + f.name, f.name, '원본 · ' + esc(f.name))).join('');
+    const done = r.doneFiles || [];
+    const admBox = !adm ? '' : `<div class="lb-adm">
+      <div class="row"><b style="font-size:13px;margin-right:6px">진행 상황</b>${VR_STEPS.map((s) => `<button class="stb${s === VR_DONE ? ' done' : ''}${st === s ? ' on' : ''}" onclick="LB.vaSet('${esc(r.id)}','${s}')">${s}</button>`).join('')}<button class="stb rej${st === '반려' ? ' on' : ''}" onclick="LB.vaSet('${esc(r.id)}','반려')">반려</button><span style="flex:1"></span><button onclick="LB.vaZip('${esc(r.id)}',this)">작업 묶음 내려받기</button></div>
+      <div class="row"><input id="vaNote-${esc(r.id)}" value="${esc(r.reviewNote || '')}" placeholder="선생님께 보일 한마디 (진행 상황 · 검수 의견 · 반려 이유)"><button onclick="LB.vaNote('${esc(r.id)}')">의견 저장</button></div>
+      <div class="row"><b style="font-size:13px;color:var(--ok)">완성 시험지 ${done.length ? done.length + '개' : '없음'}</b>${done.map((f, i) => `<span style="display:inline-flex;gap:4px;align-items:center">${btnV(f.path, f.name, f.name, esc(f.name))}<button class="del" style="color:var(--bad);padding:4px 8px" onclick="LB.vaRm('${esc(r.id)}',${i})">지우기</button></span>`).join('')}
+        <input type="file" id="vaFile-${esc(r.id)}" multiple hidden onchange="LB.vaUp('${esc(r.id)}',this.files);this.value=''"><button class="pri" id="vaUp-${esc(r.id)}" onclick="document.getElementById('vaFile-${esc(r.id)}').click()">완성 시험지 올리기</button></div>
+      <div class="m" style="margin-top:6px">상태를 바꾸면 요청한 선생님 앱으로 알림이 가요. 「${VR_DONE}」을 누르면 선생님 전체에게 알림이 가고 「완성된 변형 시험지」에 올라가요.${st === VR_DONE && r.doneAtStr ? ' · 완료 ' + ymd(r.doneAtStr) : ''}</div></div>`;
     return `<div class="lb-req"><div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${vrHead(r)}</div>
       <div class="m">${esc(r.reqId || r.id)}${adm ? ' · ' + esc(r.teacherName || '') + ' 선생님' : ''}${r.createdAtStr ? ' · ' + ymd(r.createdAtStr) : ''}${r.memo ? ' · ' + esc(r.memo) : ''}</div>
-      <div class="files">${orig}</div><div class="steps">${steps}</div>${r.reviewNote ? `<div class="rv">${esc(r.reviewNote)}</div>` : ''}
-      ${st === VR_DONE ? `<div class="files">${(r.doneFiles || []).length ? doneBtns(r) : '<span class="m">완성 파일 준비 중</span>'}</div>` : ''}</div>
+      <div class="files">${orig}</div><div class="steps">${steps}</div>${r.reviewNote && !adm ? `<div class="rv">${esc(r.reviewNote)}</div>` : ''}
+      ${st === VR_DONE && !adm ? `<div class="files">${done.length ? doneBtns(r) : '<span class="m">완성 파일 준비 중</span>'}</div>` : ''}${admBox}</div>
       ${st === '요청' && !adm && r.teacherUid === me.uid ? `<button class="sm del" style="color:var(--bad)" onclick="LB.vrCancel('${esc(r.id)}')">요청 취소</button>` : ''}</div></div>`; }).join('') + '</div>';
+}
+// ── 관리자: 원본 파일은 올라갔는데 요청서(Firestore)가 저장되지 않은 요청 찾기 → 요청으로 등록 ──
+let VR_ORPH = [];
+async function vrOrphans() {
+  const box = $('vrOrph'); VR_ORPH = [];
+  try {
+    const ts = await getDocs(collection(db, 'teachers')); const T = {}; ts.forEach((d) => { T[d.id] = d.data(); });
+    const have = new Set(VR_ROWS.map((r) => r.reqId || r.id));
+    for (const uid of Object.keys(T)) {
+      let res; try { res = await listAll(ref(storage, 'variantRequests/' + uid)); } catch (e) { continue; }
+      for (const p of res.prefixes) { if (have.has(p.name)) continue;
+        const fl = await listAll(p).catch(() => ({ items: [] }));
+        VR_ORPH.push({ reqId: p.name, uid, name: T[uid].name || '', branch: T[uid].branch || '', files: fl.items.map((it) => ({ name: it.name.replace(/^\d+_/, ''), path: it.fullPath })) }); }
+    }
+  } catch (e) { console.warn('[요청 누락 찾기]', e); }
+  if (!VR_ORPH.length) { box.innerHTML = ''; return; }
+  const dt = (id) => { const m = /REQ-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(id); return m ? `${+m[2]}/${+m[3]} ${m[4]}:${m[5]}` : ''; };
+  box.innerHTML = `<div class="lb-orph"><b style="color:var(--bad)">요청서가 저장되지 않은 요청 ${VR_ORPH.length}건</b><div class="m" style="font-size:12.5px;color:var(--sub);margin:4px 0 8px">원본 파일은 올라왔는데 요청 목록에 빠진 요청이에요. 과목을 고르고 「요청으로 등록」을 누르면 목록에 들어가요.</div>` +
+    VR_ORPH.map((o, i) => `<div style="padding:8px 0;border-top:1px solid #f3d6d6"><div style="font-weight:700;font-size:14px">${esc(o.name)} 선생님 · ${esc(o.branch || '관 미지정')} · ${esc(dt(o.reqId))} <small style="color:var(--sub);font-weight:400">${esc(o.reqId)}</small></div>
+      <div class="files" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${o.files.map((f) => btnV(f.path, '원본 · ' + f.name, f.name, '원본 · ' + esc(f.name))).join('') || '<span style="color:var(--sub);font-size:13px">파일 없음</span>'}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="voSu-${i}" style="width:auto;padding:6px 10px"><option value="">과목 선택</option>${['중1-1', '중1-2', '중2-1', '중2-2', '중3-1', '중3-2'].map((x) => `<option>${x}</option>`).join('')}<option value="공수1">공통수학1</option><option value="공수2">공통수학2</option><option>대수</option><option>미적분1</option><option value="확통">확률과 통계</option><option>기하</option><option>미적분2</option></select>
+        <select id="voMo-${i}" style="width:auto;padding:6px 10px"><option value="숫자">숫자만 변경</option><option value="조건">조건 변경</option></select><button class="pri sm" onclick="LB.voAdd(${i},this)">요청으로 등록</button></div></div>`).join('') + '</div>';
+}
+async function voAdd(i, btn) {
+  const o = VR_ORPH[i]; if (!o) return; const subject = $('voSu-' + i).value; if (!subject) { toast('과목을 골라 주세요'); return; }
+  const m = /REQ-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(o.reqId); const at = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).toISOString() : new Date().toISOString();
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'variantRequests', o.reqId), { reqId: o.reqId, branch: BRANCHES.includes(o.branch) ? o.branch : '평촌관', subject, mode: $('voMo-' + i).value, count: 1, memo: '(요청서 누락 → 관리자가 다시 등록)',
+      files: o.files.map((f) => ({ name: f.name, path: f.path, size: 0, type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/jpeg' })),
+      teacherUid: o.uid, teacherName: o.name, status: '요청', reviewNote: '', hcsCount: 0, restored: true, createdAtStr: at, updatedAtStr: new Date().toISOString() });
+    toast('요청 목록에 등록했어요'); vrInit();
+  } catch (e) { btn.disabled = false; alert('등록하지 못했어요: ' + e.message); }
+}
+// ── 관리자: 진행 상황 · 의견 · 완성 시험지 ──
+const vaFind = (id) => VR_ROWS.find((x) => x.id === id);
+async function vaNotice(r) {   // 선생님 포털 팝업(settings/pastExamNotice)에도 기록 — 앱 알림은 서버 함수가 보냄
+  try { const now = Date.now(); const item = { id: now.toString(36) + 'v', kind: '변형시험지', at: now, exam: `${SUBJ[r.subject] || r.subject} 변형 시험지`,
+      grades: [r.branch || '', `${r.teacherName || ''} 선생님 요청`].filter(Boolean), count: (r.doneFiles || []).length, files: (r.doneFiles || []).map((f) => f.name).slice(0, 8), by: me.name || '' };
+    const nref = doc(db, 'settings', 'pastExamNotice'); const snap = await getDoc(nref); const old = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+    await setDoc(nref, { items: [item].concat(old).slice(0, 30), updatedAt: now }); } catch (e) { console.warn('[변형 시험지 알림]', e); }
+}
+async function vaSet(id, status) {
+  const r = vaFind(id); if (!r) return; const note = ($('vaNote-' + id)?.value || '').trim();
+  if (vrSt(r) === status && status !== VR_DONE) return;
+  if (status === '반려' && !note && !confirm('반려 이유 없이 반려할까요? (의견 칸에 적으면 선생님 화면에 보여요)')) return;
+  const patch = { status, reviewNote: note, updatedAtStr: new Date().toISOString(), reviewedBy: me.name || '' };
+  if (status === VR_DONE) {
+    if (!(r.doneFiles || []).length) { alert('완성 시험지 파일을 먼저 올려 주세요.'); return; }
+    if (!confirm(vrSt(r) === VR_DONE ? '이미 제작 완료된 요청이에요. 선생님 전체에게 알림을 한 번 더 보낼까요?' : `「${VR_DONE}」로 바꾸면 선생님 전체에게 알림이 가고, 완성 시험지 ${r.doneFiles.length}개를 모든 선생님이 내려받을 수 있어요. 진행할까요?`)) return;
+    patch.doneAtStr = new Date().toISOString(); patch.notifyAt = Date.now();   // 같은 상태로 다시 누르면 notifyAt 이 바뀌어 서버가 알림을 다시 보냄
+  }
+  try { await updateDoc(doc(db, 'variantRequests', id), patch); Object.assign(r, patch); vrRender(); toast(status === VR_DONE ? '제작 완료 · 선생님 전체에게 알림을 보냈어요' : `「${status}」로 바꿨어요 · 요청한 선생님께 알림이 가요`); }
+  catch (e) { alert('저장하지 못했어요: ' + e.message); return; }
+  if (status === VR_DONE) { await vaNotice(r); VD.rows = null; }
+}
+async function vaNote(id) { const r = vaFind(id); const note = ($('vaNote-' + id)?.value || '').trim();
+  try { await updateDoc(doc(db, 'variantRequests', id), { reviewNote: note, updatedAtStr: new Date().toISOString() }); if (r) r.reviewNote = note; toast('의견을 저장했어요'); } catch (e) { alert('저장하지 못했어요: ' + e.message); } }
+async function vaUp(id, list) {
+  const r = vaFind(id); const files = [...(list || [])]; if (!r || !files.length) return;
+  const big = files.filter((f) => f.size > 50 * 1024 * 1024); if (big.length) { alert('50MB가 넘는 파일은 올릴 수 없어요:\n' + big.map((f) => f.name).join('\n')); return; }
+  const btn = $('vaUp-' + id); const done = (r.doneFiles || []).slice(), fails = [];
+  for (const [i, f] of files.entries()) { if (btn) { btn.disabled = true; btn.textContent = `올리는 중 ${i + 1}/${files.length}`; }
+    const path = `variantDone/${r.reqId || id}/${Date.now().toString(36)}_${f.name.replace(/[\\/#?\[\]*]/g, '_')}`;
+    try { await uploadBytes(ref(storage, path), f, { contentType: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream') }); done.push({ name: f.name, path, size: f.size }); }
+    catch (e) { fails.push(`${f.name} (${e.code || e.message})`); } }
+  try { await updateDoc(doc(db, 'variantRequests', id), { doneFiles: done, updatedAtStr: new Date().toISOString() }); r.doneFiles = done; } catch (e) { fails.push('목록 저장 실패: ' + e.message); }
+  vrRender(); if (fails.length) alert('올리지 못한 파일:\n' + fails.join('\n')); else toast(`완성 시험지 ${files.length}개를 올렸어요 · 다 올렸으면 「${VR_DONE}」을 눌러 주세요`);
+}
+async function vaRm(id, idx) {
+  const r = vaFind(id); const f = r && (r.doneFiles || [])[idx]; if (!f || !confirm(`「${f.name}」 파일을 지울까요? 선생님 화면에서도 사라져요.`)) return;
+  try { await deleteObject(ref(storage, f.path)); } catch (e) {}
+  const done = r.doneFiles.filter((_, i) => i !== idx);
+  try { await updateDoc(doc(db, 'variantRequests', id), { doneFiles: done, updatedAtStr: new Date().toISOString() }); r.doneFiles = done; vrRender(); } catch (e) { alert('저장하지 못했어요: ' + e.message); }
+}
+async function vaZip(id, btn) {   // 요청서.json + 원본 → zip (다른 컴퓨터 Claude 작업용 · 관리자 페이지와 같은 내용)
+  const r = vaFind(id); if (!r) return; btn.disabled = true; const label = btn.textContent; btn.textContent = '묶는 중...';
+  try {
+    if (!window.JSZip) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('압축 도구를 불러오지 못했어요')); document.head.appendChild(sc); });
+    const zip = new window.JSZip(); const names = [];
+    for (const f of r.files || []) { const url = await getDownloadURL(ref(storage, f.path)); const nm = f.path.split('/').pop(); zip.file(nm, await (await fetch(url)).blob()); names.push(nm); }
+    zip.file('요청서.json', JSON.stringify({ reqId: r.reqId, branch: r.branch, teacher: r.teacherName, subject: r.subject, mode: r.mode, count: +r.count || 1, memo: r.memo || '', files: names }, null, 2));
+    zip.file('읽어주세요.txt', [`변형문제 요청 ${r.reqId}`, '', '이 묶음과 함께 아래 두 파일을 Claude에게 주세요.', ' · C:\\Users\\smc18\\Desktop\\문제DB\\_작업\\변형요청\\변형요청_작업지시서.md', ` · C:\\Users\\smc18\\Desktop\\문제DB\\_작업\\변형요청\\코드표\\코드표_${r.subject}.tsv (있으면)`, '', `완성된 시험지는 HCS › 변형 › 변형문제 요청에서 이 요청에 올리고 「${VR_DONE}」을 눌러 주세요.`].join('\r\n'));
+    const blob = await zip.generateAsync({ type: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${r.reqId}_작업묶음.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (vrSt(r) === '요청' || vrSt(r) === '검수 완료') { if (confirm('작업 묶음을 받았어요. 진행 상황을 「제작 중」으로 바꿀까요? (요청한 선생님께 알림이 가요)')) await vaSet(id, '제작 중'); }
+  } catch (e) { alert('작업 묶음을 만들지 못했어요: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = label; }
 }
 function vrNewId() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `REQ-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 async function vrSend() {
@@ -597,6 +715,7 @@ window.LB = {
   eo: (f) => eoInit(f), eoB: (v) => { EO.st.br = v; listRender('eo'); }, eoG: (v) => { EO.st.gr = v; listRender('eo'); }, eoQ: (q) => { EO.st.q = q.trim(); listRender('eo'); }, eoUp: () => upload('eo'),
   eoGr: () => { const g2 = $('eoGr').value === '고2'; $('eoSuW').style.display = g2 ? '' : 'none'; if (!g2) $('eoSu').value = ''; },
   vd: (f) => vdInit(f), vdB: (b) => { VD.br = b; vdInit(); }, vr: () => vrInit(), vrSend, vrCancel,
+  vaB: (b) => { VA.br = b; vrRender(); }, vaS: (st) => { VA.st = st; vrRender(); }, vaSet, vaNote, vaUp, vaRm, vaZip, voAdd,
   unpick, del,
 };
 
