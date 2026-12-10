@@ -5,6 +5,9 @@
    - 분류: (여러 토요일이면 날짜) › 시간대(시작 시간) › 선생님
    - 필터: 관 · 날짜 범위 · 시간대 · 선생님 · 학년 — 날짜만 다시 불러오고 나머지는 바로 다시 그림
    - 학년(중1·중2…)은 제출 때 저장된 값 → 없으면 현재 학생 정보
+   - (2026.12.11) 날짜는 「그 주 토요일」 하나만 골라 조회 (고르면 바로 불러옴)
+   - (2026.12.11) 선생님이 쓴 내용(시간 · 지참교재 · 클리닉 내용)을 관리자가 「수정」으로 고칠 수 있음
+     → 학부모 발송(토요클리닉)은 고친 내용을 그대로 불러옴. 「이 내용으로 학부모 발송」 버튼으로 바로 이동
    ═══════════════════════════════════════════════════════════ */
 let satClinicData = [];   // 날짜 범위로 불러온 전체 기록 (가공된 행)
 let satClinicView = [];   // 필터를 적용해 화면에 보이는 기록
@@ -53,18 +56,30 @@ function scThisSat() {
   return scYmd(sat);
 }
 
+// 고를 수 있는 토요일: 이번 주 토요일부터 4주 (지난주 이전 것은 안 보임 — 예전 규칙 그대로)
+function scSatOptions() {
+  const base = new Date(scThisSat() + 'T00:00:00');
+  return Array.from({ length: 4 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i * 7); return scYmd(d); });
+}
 window.initSatClinicTab = async function () {
   if (typeof loadStudents === 'function' && !studentsCache.length) { try { await loadStudents(); } catch (e) {} }
-  // 오늘이 속한 주(월~일)의 토요일부터만 고를 수 있음 — 지난주 이전 것은 안 보임
-  const minSat = scThisSat();
-  const fromInput = document.getElementById('clinicDateFrom');
-  const toInput = document.getElementById('clinicDateTo');
-  fromInput.min = minSat; toInput.min = minSat;
-  if (!fromInput.value || fromInput.value < minSat) fromInput.value = minSat;
-  if (!toInput.value || toInput.value < minSat) toInput.value = minSat;
+  const sel = document.getElementById('clinicSat');
+  const opts = scSatOptions();
+  const keep = sel.value;
+  sel.innerHTML = opts.map((d, i) => `<option value="${d}">${i === 0 ? '이번 주' : i === 1 ? '다음 주' : i + '주 뒤'} 토요일 · ${scDateLabel(d)}</option>`).join('');
+  sel.value = opts.includes(keep) ? keep : opts[0];
+  scSyncDates();
   document.getElementById('clinicBranch').value = scBranch;
   scFillTeachers();
+  loadSatClinicAdmin();
 };
+// 고른 토요일 → 예전 시작 · 종료 칸(숨김)에도 같은 날짜 (엑셀 파일 이름 등에 쓰임)
+function scSyncDates() {
+  const v = document.getElementById('clinicSat').value;
+  document.getElementById('clinicDateFrom').value = v;
+  document.getElementById('clinicDateTo').value = v;
+}
+window.scOnSat = function () { scSyncDates(); scEditId = ''; loadSatClinicAdmin(); };
 
 // 선생님 목록: 고른 관에 학생이 있는(또는 그 관 소속) 선생님
 function scFillTeachers() {
@@ -101,10 +116,11 @@ window.scOnBranch = function () {
 window.scOnFilter = function () { if (satClinicData.length) scRender(); };
 
 window.loadSatClinicAdmin = async function () {
+  if (document.getElementById('clinicSat')?.value) scSyncDates();
   const fromVal = document.getElementById('clinicDateFrom').value;
   const toVal = document.getElementById('clinicDateTo').value;
   const resEl = document.getElementById('clinicAdminResult');
-  if (!fromVal || !toVal) { showMsg('clinicAdminMsg', '날짜 범위를 선택해주세요.', 'error'); return; }
+  if (!fromVal || !toVal) { showMsg('clinicAdminMsg', '토요일을 골라 주세요.', 'error'); return; }
   const minSat = scThisSat();
   if (fromVal < minSat || toVal < minSat) {
     const fi = document.getElementById('clinicDateFrom'), ti = document.getElementById('clinicDateTo');
@@ -158,7 +174,8 @@ function scRender() {
   const filterNote = [tUid && (teachersCache.find((t) => t.id === tUid)?.name || '') + 'T', slot && (slot === '시간 미기재' ? slot : slot + ' 시작'), grade].filter(Boolean).join(' · ');
   if (!satClinicView.length && !none.length) {
     resEl.innerHTML = '';
-    showMsg('clinicAdminMsg', `${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 해당 기간에 제출된 토요클리닉이 없습니다.`, 'error');
+    showMsg('clinicAdminMsg', `${scBranch}${filterNote ? ' (' + filterNote + ')' : ''} — 이 토요일에 제출된 토요클리닉이 없습니다.`, 'error');
+    const go0 = document.getElementById('clinicSendBtn'); if (go0) go0.style.display = 'none';
     document.getElementById('clinicExcelBtn').style.display = 'none';
     document.getElementById('clinicSmsBtn').style.display = 'none';
     document.getElementById('clinicImgBtns').style.display = 'none';
@@ -188,13 +205,21 @@ function scRender() {
           <div style="font-weight:700;font-size:13.5px;color:var(--off-white);margin-bottom:6px;">${scEsc(tn)}T <span style="font-weight:400;color:var(--muted);font-size:12px;">${tRows.length}명</span></div>
           <div style="overflow-x:auto;">
             <table class="preview-table" style="width:100%;min-width:640px;">
-              <thead><tr><th style="width:90px;">학생명</th><th style="width:60px;">학년</th><th style="width:120px;">시간</th><th style="width:160px;">지참교재</th><th>클리닉 내용</th></tr></thead>
-              <tbody>${tRows.map((r) => `<tr>
+              <thead><tr><th style="width:90px;">학생명</th><th style="width:60px;">학년</th><th style="width:130px;">시간</th><th style="width:170px;">지참교재</th><th>클리닉 내용</th><th style="width:70px;"></th></tr></thead>
+              <tbody>${tRows.map((r) => scEditId === r.id ? `<tr style="background:rgba(245,197,24,0.08);">
+                <td style="font-weight:600;">${scEsc(r.studentName)}</td>
+                <td>${scEsc(r.grade || '-')}</td>
+                <td><input id="scE-time" value="${scEsc(r.time)}" style="${SC_IN}"></td>
+                <td><input id="scE-book" value="${scEsc(r.book)}" style="${SC_IN}"></td>
+                <td><textarea id="scE-content" rows="3" style="${SC_IN}resize:vertical;">${scEsc(r.content)}</textarea></td>
+                <td style="white-space:nowrap;"><button class="btn btn-primary btn-sm" onclick="scSaveEdit('${r.id}')">저장</button><br><button class="btn btn-secondary btn-sm" style="margin-top:4px;" onclick="scEdit('')">취소</button></td>
+              </tr>` : `<tr>
                 <td style="font-weight:600;">${scEsc(r.studentName)}</td>
                 <td>${scEsc(r.grade || '-')}</td>
                 <td>${scEsc(r.time)}</td>
                 <td>${scEsc(r.book)}</td>
-                <td style="max-width:320px;white-space:pre-wrap;">${scEsc(r.content)}</td>
+                <td style="max-width:320px;white-space:pre-wrap;">${scEsc(r.content)}${r.adminEditedBy ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">관리자 수정 · ${scEsc(r.adminEditedBy)}</div>` : ''}</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="scEdit('${r.id}')">수정</button></td>
               </tr>`).join('')}</tbody>
             </table>
           </div>
@@ -216,7 +241,40 @@ function scRender() {
   document.getElementById('clinicSmsBtn').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('clinicImgBtns').style.display = satClinicView.length ? 'inline-flex' : 'none';
   document.getElementById('scCanvasWrap').style.display = 'none';
+  const go = document.getElementById('clinicSendBtn'); if (go) go.style.display = satClinicView.length ? 'inline-flex' : 'none';
 }
+
+// ══ (2026.12.11) 관리자 수정 — 시간 · 지참교재 · 클리닉 내용 ══
+let scEditId = '';
+const SC_IN = 'width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid rgba(30,24,56,0.2);border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--off-white);';
+window.scEdit = function (id) { scEditId = id; scRender(); if (id) { const el = document.getElementById('scE-content'); if (el) el.focus(); } };
+window.scSaveEdit = async function (id) {
+  const r = satClinicData.find((x) => x.id === id); if (!r) return;
+  const time = document.getElementById('scE-time').value.trim();
+  const book = document.getElementById('scE-book').value.trim();
+  const content = document.getElementById('scE-content').value.trim();
+  if (!time) { alert('시간을 적어 주세요.'); return; }
+  const by = (window.currentAdmin && window.currentAdmin.name) || '관리자';
+  try {
+    const up = { time, book, content, adminEditedBy: by, adminEditedAt: new Date().toISOString() };
+    // 시작 시간(startTime)이 따로 저장된 기록은 고친 시간에 맞춰 같이 고침
+    const st = scStartOf({ time });
+    if (r.startTime && st.key !== '시간 미기재') up.startTime = st.key;
+    await updateDoc(doc(db, 'satClinicReports', id), up);
+    Object.assign(r, up); r.slot = scStartOf(r);
+    scEditId = '';
+    scFillSlotsAndGrades(); scRender();
+    showMsg('clinicAdminMsg', `${r.studentName} 학생 토요클리닉 내용을 고쳤어요. 학부모 발송에도 고친 내용으로 들어가요.`, 'success');
+  } catch (e) { showMsg('clinicAdminMsg', '저장 실패: ' + e.message, 'error'); }
+};
+// ══ (2026.12.11) 이 내용으로 학부모 발송 — 같은 관 · 같은 토요일로 「학부모 발송」을 열고 학생을 넣어 둠 ══
+window.scGoSend = function () {
+  const date = document.getElementById('clinicSat')?.value || document.getElementById('clinicDateFrom').value;
+  if (!date) return;
+  window.pmPending = { tpl: 'clinic', branch: scBranch, date, addAll: true };
+  const btn = document.querySelector('.admin-tab[onclick*="\'parentmsg\'"]');
+  if (btn) btn.click(); else alert('학부모 발송 메뉴를 찾지 못했어요.');
+};
 
 // ══ 이미지: 화면에 보이는 조회 결과(관·필터 그대로)를 표로 그려 PNG 저장/복사 ══
 //   날짜(토요일)별 › 시간대(시작 시간) › 선생님 › 학생 한 줄씩

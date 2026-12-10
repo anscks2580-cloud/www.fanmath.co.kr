@@ -137,6 +137,21 @@ window.initParentMsgTab = async function () {
   pmLoadLogs();
   pmLoadSettle();
   pmLoadFails(!pmFailAuto); pmFailAuto = true;
+  // (Dec 11 2026) 토요클리닉 조회 화면의 「이 내용으로 학부모 발송」 — 같은 관 · 같은 토요일로 열고 학생을 넣어 둠
+  const pend = window.pmPending; window.pmPending = null;
+  if (pend && pend.date) {
+    if (pend.branch && pend.branch !== pmBranch) {
+      pmBranch = pend.branch; pmRcpt.clear(); pmAutoBy = {}; pmPrevSid = ''; pmSearchHits = []; pmQ = '';
+      pmSyncUI(); pmRenderStatus(); pmRenderPickers(); pmRenderRouteList(); pmLoadLogs(); pmRenderFails();
+    }
+    const di = document.getElementById('pmDate'); if (di) di.value = pend.date;
+    pmSetTpl(pend.tpl || 'clinic');
+    pmDateChanged();
+    await pmFetchAuto();
+    if (pend.addAll) { pmAddAuto(false); showMsg('pmMsg', `${pmBranch} ${pmSatLabel(pend.date)} 토요클리닉 내용을 불러와 받는 사람에 넣었어요. 「보내기」를 누르면 미리보기가 떠요.`, 'success'); }
+    try { document.getElementById('pmPhone').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    return;
+  }
   if (PM_AUTOABLE[pmTpl] && !pmAutoNow()) pmFetchAuto();
 };
 
