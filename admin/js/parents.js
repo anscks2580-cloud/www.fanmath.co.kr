@@ -212,3 +212,23 @@ window.resetParentPwToPhone = async function () {
     alert('재설정하지 못했어요: ' + (e.message || e) + (/internal|not-found|mode 는/i.test(String(e.code) + String(e.message)) ? '\n\nsongmath-functions 폴더의 알림정리_배포.bat 을 먼저 실행해 주세요.' : ''));
   }
 };
+
+
+// ── (2026.12.11) 학부모 앱 알림 주소 초기화 — 앱을 지웠는데도 「앱 설치 · 알림 켜짐」으로 남아 카톡이 안 갈 때 ──
+//   이 학생에 연결된 학부모 계정의 알림 주소(fcmToken · fcmTokens)를 모두 지움 → 다음부터 앱이 없는 분으로 보고 카톡으로 감
+//   학부모가 앱을 다시 열고 알림을 켜면 자동으로 다시 등록됨
+window.resetParentPush = async function () {
+  const s = studentsCache.find((x) => x.id === editingStudentId);
+  if (!s) return;
+  if (!confirm(`${s.branch || ''} ${s.name} 학부모의 앱 알림 등록을 지울까요?\n\n· 지우면 등원 · 하원 알림이 카톡으로 가요\n· 학부모님이 앱을 다시 열어 알림을 켜면 다시 앱으로 가요`)) return;
+  const out = document.getElementById('edit-parentStatus');
+  try {
+    const ids = new Set([s.parentUid, ...(Array.isArray(s.parentUids) ? s.parentUids : [])].filter(Boolean));
+    try { (await getDocs(query(collection(db, 'parents'), where('studentId', '==', s.id)))).forEach((d) => ids.add(d.id)); } catch (e) {}
+    let n = 0;
+    for (const id of ids) { try { await updateDoc(doc(db, 'parents', id), { fcmToken: null, fcmTokens: [] }); n++; } catch (e) {} }
+    try { if (s.parentFcmToken) { await updateDoc(doc(db, 'students', s.id), { parentFcmToken: null }); s.parentFcmToken = null; } } catch (e) {}
+    for (const id of ids) { try { await setDoc(doc(db, 'appStatus', id), { pushOn: false }, { merge: true }); } catch (e) {} }
+    if (out) { out.textContent = n ? `앱 알림 등록을 지웠어요 (학부모 계정 ${n}개) — 이제 등원 · 하원은 카톡으로 가요` : '연결된 학부모 계정이 없어요'; out.style.color = n ? '#2E9E5B' : '#C8541F'; }
+  } catch (e) { alert('지우지 못했어요: ' + (e.message || e)); }
+};
