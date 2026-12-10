@@ -34,14 +34,14 @@ window.linkParentAccount = async function (student, parentPhoneRaw) {
       await updateDoc(doc(db, 'parents', student.parentUid), { phone, updatedAt: new Date().toISOString() });
       return 'updated';
     }
-    // 번호 변경 = 비밀번호 변경: 예전 번호로 로그인해서 바꿈
+    // 번호 변경 = 비밀번호도 새 번호로: 예전 번호로 로그인되면 비밀번호까지 바꿈
+    // (2026.12.11) 학부모가 비밀번호를 이미 바꿨거나 카카오·네이버로 가입한 계정이면 로그인이 안 됨
+    //   → 예전에는 여기서 멈춰 번호도 안 바뀌었음. 이제 연락처(카톡 받는 번호)는 그대로 바꾸고 비밀번호만 그대로 둠
     try {
       const cred = await signInWithEmailAndPassword(secondaryAuth, pEmailOf(student), pDigits(student.parentPhone));
       await updatePassword(cred.user, phone);
       await signOut(secondaryAuth);
-    } catch (e) {
-      throw new Error('학부모 비밀번호 변경 실패 (예전 번호가 맞지 않음). 관리자 계정 탭에서 재설정하거나 담당자에게 알려주세요: ' + (e.code || e.message));
-    }
+    } catch (e) { try { await signOut(secondaryAuth); } catch (e2) {} }
     await updateDoc(doc(db, 'students', student.id), { parentPhone: phone });
     await updateDoc(doc(db, 'parents', student.parentUid), { phone, updatedAt: new Date().toISOString() });
     return 'updated';
