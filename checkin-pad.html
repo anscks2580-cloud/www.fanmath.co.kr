@@ -64,9 +64,9 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
   display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:var(--p1);
   transition:border-color .15s,transform .15s;}
 .slot.on{border-color:var(--p2);box-shadow:0 0 0 4px rgba(91,63,166,.12);}
-.slot.fill{animation:pop .18s ease;}
+.slot.fill{animation:pop .1s ease;}
 .slots.shake{animation:shake .4s;}
-@keyframes pop{from{transform:scale(.8)}to{transform:scale(1)}}
+@keyframes pop{from{transform:scale(.9)}to{transform:scale(1)}}
 @keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 .ask .err{min-height:20px;margin-top:10px;font-size:14px;font-weight:700;color:#C8341F;}
 @media (orientation:landscape) and (min-width:700px){ .ask{display:flex;flex-direction:column;justify-content:center;} }
@@ -75,7 +75,7 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));overflow:hidden;gap:1px;background:var(--p-line);
   padding-bottom:var(--safe-b);min-height:0;}
 .key{background:#fff;border:0;font-family:inherit;font-size:clamp(36px,min(11vmin,7.5vh),110px);min-height:0;font-weight:600;color:var(--p2);cursor:pointer;
-  display:flex;align-items:center;justify-content:center;transition:background .1s;}
+  display:flex;align-items:center;justify-content:center;touch-action:none;}
 .key:active,.key.pressed{background:var(--p-soft);}
 .key.fn{font-size:clamp(22px,min(5.5vmin,3.8vh),52px);font-weight:800;color:var(--p1);background:#FAF8FF;}
 .key.go{background:linear-gradient(135deg,var(--p3),var(--p2));color:#fff;font-size:clamp(24px,min(6vmin,4.2vh),56px);font-weight:800;}
@@ -84,11 +84,13 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 
 /* ── 결과 팝업 ── */
 #pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;
-  background:rgba(42,30,85,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:20;}
+  background:rgba(42,30,85,.45);z-index:20;}
+/* (2026.12.11) 결과 팝업은 번호판을 막지 않음 — 다음 사람이 바로 번호를 누를 수 있게 (이름 고르기 팝업만 막음) */
+#pop.pass{pointer-events:none;background:rgba(42,30,85,.18);}
 #pop.on{display:flex;}
 .card{width:100%;max-width:560px;border-radius:26px;padding:38px 28px 32px;text-align:center;color:#fff;
-  background:linear-gradient(150deg,var(--p1),var(--p2) 60%,var(--p3));box-shadow:0 24px 70px rgba(42,30,85,.45);
-  animation:rise .3s cubic-bezier(.2,.9,.3,1.2);}
+  background:linear-gradient(150deg,var(--p1),var(--p2) 60%,var(--p3));box-shadow:0 12px 30px rgba(42,30,85,.35);
+  animation:rise .16s ease-out;}
 .card.out{background:linear-gradient(150deg,#2E1F66,var(--out) 60%,#5B3FA6);}
 .card.warn{background:linear-gradient(150deg,#7A5A00,#B8860B);}
 .card.err{background:linear-gradient(150deg,#8E2416,#C8341F);}
@@ -230,7 +232,9 @@ const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts
 
 let kiosk = null;          // { uid, branch, label }
 let byLast4 = {};          // '1234' → [{ uid, ...학생 }]  (학생 + 조교 합친 것)
-let stuBy = {}, staffBy = {};   // 학생 · 조교 따로 받아서 합침
+let stuBy = {}, staffBy = {};
+// (2026.12.11) 오늘 출결 · 출퇴근 기록을 미리 받아 둠 → 번호를 누르면 서버를 기다리지 않고 바로 등원 / 하원 판단
+let todayAtt = {}, todayStaff = {}, cacheDate = '', attReady = false, staffReady = false;   // 학생 · 조교 따로 받아서 합침
 const mergeBy = () => { const m = {}; [stuBy, staffBy].forEach((src) => Object.entries(src).forEach(([k, arr]) => { (m[k] = m[k] || []).push(...arr); })); byLast4 = m; };
 let minOut = 30;           // 등원 후 이 시간(분)이 지나야 하원으로 처리
 let unsubs = [];
@@ -267,15 +271,29 @@ function drawSlots() {
   }
 }
 function setErr(t) { $('err').textContent = t || ''; if (t) { const s = $('slots'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); } }
+let autoT = null;
 function press(k) {
-  if (busy || !kiosk) return;
+  if (!kiosk) return;
+  if (busy && k !== 'del') return;
   keepAwake();
-  if (k === 'del') { code = code.slice(0, -1); setErr(''); }
-  else if (k === 'go') { submit(); return; }
-  else if (/^\d$/.test(k) && code.length < 4) { code += k; setErr(''); }
+  // 결과 팝업이 떠 있어도 번호를 누르면 바로 닫고 새로 입력 (이름 고르기 팝업은 그대로)
+  if ($('pop').classList.contains('on') && $('pop').classList.contains('pass')) closePop();
+  if (k === 'del') { code = code.slice(0, -1); setErr(''); clearTimeout(autoT); }
+  else if (k === 'go') { clearTimeout(autoT); submit(); return; }
+  else if (/^\d$/.test(k) && code.length < 4) {
+    code += k; setErr('');
+    if (code.length === 4) { clearTimeout(autoT); autoT = setTimeout(() => { if (code.length === 4) submit(); }, 120); }   // 4자리 다 누르면 바로 체크
+  }
   drawSlots();
 }
-$('pad').addEventListener('click', (e) => { const b = e.target.closest('.key'); if (b) press(b.dataset.k); });
+// (2026.12.11) 손가락이 닿는 순간 바로 입력 (click 은 터치 기기에서 늦고, 빨리 누르면 빠지는 경우가 있었음)
+$('pad').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.key'); if (!b) return;
+  e.preventDefault();
+  b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 120);
+  press(b.dataset.k);
+});
+$('pad').addEventListener('click', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
 document.addEventListener('keydown', (e) => {
   if ($('panel').classList.contains('on')) return;
   if (/^\d$/.test(e.key)) press(e.key);
@@ -290,6 +308,7 @@ function closePop() { clearTimeout(popTimer); $('pop').classList.remove('on'); $
 function showPop(html, cls, ms) {
   clearTimeout(popTimer);
   $('pop').innerHTML = `<div class="card ${cls || ''}">${html}</div>`;
+  $('pop').classList.toggle('pass', !/\bpick\b/.test(cls || ''));
   $('pop').classList.add('on');
   if (ms) popTimer = setTimeout(closePop, ms);
 }
@@ -323,26 +342,38 @@ async function submit() {
   };
 }
 
+// 저장은 기다리지 않고 바로 화면에 표시 — 실패하면 그때 알림
+function bgWrite(p, name) {
+  p.catch((e) => {
+    console.warn('[출결 저장 실패]', e);
+    showPop(`<div class="ic">×</div><div class="nm">${esc(name || '')}</div><div class="msg">저장하지 못했어요</div><div class="sub">${e && e.code === 'permission-denied' ? '권한이 없어요 (관리부에 알려 주세요)' : '인터넷 연결을 확인하고 다시 입력해 주세요'}</div>`, 'err', 4000);
+    say('저장하지 못했습니다');
+  });
+}
+const ts = (a) => (a && a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : (a && a._localAt) || 0);
+
 // 조교 출근 · 퇴근 (학부모 알림 없음)
 async function checkStaff(s) {
   const today = todayKST();
   const ref = doc(db, 'staffAttendance', `${s.uid}_${today}`);
-  const cur = await getDoc(ref);
-  if (!cur.exists()) {
+  let a = cacheDate === today && staffReady ? (todayStaff[s.uid] || null) : undefined;
+  if (a === undefined) { const cur = await getDoc(ref); a = cur.exists() ? cur.data() : null; }
+  if (!a) {
     const time = nowKST();
-    await setDoc(ref, {
+    todayStaff[s.uid] = { inTime: time, _localAt: Date.now() };
+    bgWrite(setDoc(ref, {
       uid: s.uid, name: s.name || '', role: 'ta', branch: s.branch || '', kioskBranch: kiosk.branch,
       date: today, month: today.slice(0, 7), inTime: time, method: 'pad', kioskUid: kiosk.uid, createdAt: serverTimestamp(),
-    });
+    }), s.name);
     return { kind: 'sin', name: s.name, time, staff: true };
   }
-  const a = cur.data();
   if (a.outTime) return { kind: 'sdone', name: s.name, time: a.outTime, note: `출근 ${a.inTime || '-'} · 퇴근 ${a.outTime}`, staff: true };
-  const at = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : 0;
+  const at = ts(a);
   const mins = at ? (Date.now() - at) / 60000 : 999;
   if (mins < minOut) return { kind: 'salready', name: s.name, time: a.inTime || '', staff: true };
   const time = nowKST();
-  await updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' });
+  todayStaff[s.uid] = { ...a, outTime: time };
+  bgWrite(updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' }), s.name);
   return { kind: 'sout', name: s.name, time, note: `출근 ${a.inTime || '-'}`, staff: true };
 }
 
@@ -351,28 +382,29 @@ async function checkOne(s) {
   if (s.isStaff) return checkStaff(s);
   const today = todayKST();
   const ref = doc(db, 'attendance', `${s.uid}_${today}`);
-  const cur = await getDoc(ref);
-  if (!cur.exists()) {
+  let a = cacheDate === today && attReady ? (todayAtt[s.uid] || null) : undefined;
+  if (a === undefined) { const cur = await getDoc(ref); a = cur.exists() ? cur.data() : null; }   // 미리 받은 게 없을 때만 서버에 물어봄
+  if (!a) {
     const time = nowKST();
-    await setDoc(ref, {
+    todayAtt[s.uid] = { time, _localAt: Date.now() };
+    bgWrite(setDoc(ref, {
       uid: s.uid, name: s.name || '', branch: s.branch || kiosk.branch, grade: s.grade || '', classGroup: s.classGroup || '',
       date: today, time, method: 'pad', kioskUid: kiosk.uid, createdAt: serverTimestamp(),
-    });
+    }), s.name);
     return { kind: 'in', name: s.name, time };
   }
-  const a = cur.data();
   if (a.outTime) return { kind: 'done', name: s.name, time: a.outTime, note: `등원 ${a.time || '-'} · 하원 ${a.outTime}` };
-  const at = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : 0;
+  const at = ts(a);
   const mins = at ? (Date.now() - at) / 60000 : 999;
   if (mins < minOut) return { kind: 'already', name: s.name, time: a.time || '' };
   const time = nowKST();
-  await updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' });
+  todayAtt[s.uid] = { ...a, outTime: time };
+  bgWrite(updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' }), s.name);
   return { kind: 'out', name: s.name, time, note: `등원 ${a.time || '-'}` };
 }
 
 async function checkMany(students) {
   busy = true; $('goBtn').disabled = true;
-  showPop(`<div class="msg">확인 중…</div>`, '', 0);
   const results = [];
   for (const s of students) {
     try { results.push(await checkOne(s)); }
@@ -451,7 +483,7 @@ $('logo').addEventListener('click', () => {
 
 onAuthStateChanged(auth, async (user) => {
   unsubs.forEach((u) => { try { u(); } catch (e) {} }); unsubs = [];
-  kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {};
+  kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {}; cacheDate = ''; attReady = false; staffReady = false;
   if (!user) { showLogin(); return; }
   const k = await getDoc(doc(db, 'kiosks', user.uid)).catch(() => null);
   if (!k || !k.exists()) {
@@ -484,6 +516,26 @@ onAuthStateChanged(auth, async (user) => {
     snap.forEach((d) => { const s = d.data(); if (!s.last4) return; (m[s.last4] = m[s.last4] || []).push({ uid: d.id, ...s, isStaff: true }); });
     staffBy = m; mergeBy();
   }, (e) => { staffBy = {}; mergeBy(); console.warn('[조교 번호]', e); }));
+  // 오늘 이 관 출결 · 조교 출퇴근 기록 (실시간) — 날짜가 바뀌면 다시 받음
+  const watchToday = () => {
+    const today = todayKST();
+    if (cacheDate === today) return;
+    cacheDate = today; todayAtt = {}; todayStaff = {}; attReady = false; staffReady = false;
+    unsubs.push(onSnapshot(query(collection(db, 'attendance'), where('branch', '==', kiosk.branch), where('date', '==', today)), (snap) => {
+      if (cacheDate !== today) return;
+      const m = {}; snap.forEach((d) => { const x = d.data(); if (x.uid) m[x.uid] = x; });
+      Object.entries(todayAtt).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });   // 방금 누른 것 (아직 서버 반영 전)
+      todayAtt = m; attReady = true;
+    }, (e) => { console.warn('[오늘 출결]', e); attReady = false; }));
+    unsubs.push(onSnapshot(query(collection(db, 'staffAttendance'), where('kioskBranch', '==', kiosk.branch), where('date', '==', today)), (snap) => {
+      if (cacheDate !== today) return;
+      const m = {}; snap.forEach((d) => { const x = d.data(); if (x.uid) m[x.uid] = x; });
+      Object.entries(todayStaff).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });
+      todayStaff = m; staffReady = true;
+    }, (e) => { console.warn('[오늘 출퇴근]', e); staffReady = false; }));
+  };
+  watchToday();
+  const dayTimer = setInterval(watchToday, 60000); unsubs.push(() => clearInterval(dayTimer));
 });
 </script>
 </body>
