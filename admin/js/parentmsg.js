@@ -78,6 +78,10 @@ const pmIsMaster = () => (window.currentAdmin && window.currentAdmin.role) !== '
 // 주차 (선생님 페이지와 같은 계산)
 function pmMonday(off) { const d = new Date(); const day = d.getDay(); const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(d.getDate() - (day === 0 ? 6 : day - 1) - 7 * off); return m; }
 function pmWeekKey(off) { const m = pmMonday(off); const y = m.getFullYear(); const st = new Date(y, 0, 1); return `${y}-W${String(Math.ceil(((m - st) / 86400000 + st.getDay() + 1) / 7)).padStart(2, '0')}`; }
+// (Dec 11 2026) 주차 이름: 그 주 목요일이 속한 달 기준 — 11/30(월)~12/6(일) 주는 목요일이 12/3 이라 「12월 1주차」
+function pmWeekName(off) { const m = pmMonday(off); const th = new Date(m); th.setDate(m.getDate() + 3); return `${th.getMonth() + 1}월 ${Math.ceil(th.getDate() / 7)}주차`; }
+const pmMdShort = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+function pmWeekRange(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); return `${pmMdShort(m)}~${pmMdShort(s)}`; }
 function pmWeekLabel(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); const f = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; return `${f(m)}~${f(s)}`; }
 
 // 학생 한 명의 받는 방법 (서버와 같은 규칙)
@@ -121,7 +125,7 @@ window.initParentMsgTab = async function () {
     pmInited = true;
     document.getElementById('pmDate').value = pmToday();
     const wk = document.getElementById('pmWeek');
-    wk.innerHTML = Array.from({ length: 8 }, (_, i) => `<option value="${pmWeekKey(i)}">${i === 0 ? '이번 주' : i === 1 ? '저번 주' : i + '주 전'} · ${pmWeekLabel(i)}</option>`).join('');
+    wk.innerHTML = Array.from({ length: 8 }, (_, i) => `<option value="${pmWeekKey(i)}">${pmWeekName(i)} (${pmWeekRange(i)}${i === 0 ? ' · 이번 주' : i === 1 ? ' · 저번 주' : ''})</option>`).join('');
     wk.value = pmWeekKey(1);
     const t = pmToday(); const d = new Date(t.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1);
     document.getElementById('pmMonth').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -336,7 +340,7 @@ function pmApplyDefaults() {
   const date = document.getElementById('pmDate')?.value || pmToday();
   ['hw', 'att'].forEach((t) => { (pmCommon[t] = pmCommon[t] || {}).날짜 = pmMD(date); });
   const wk = document.getElementById('pmWeek');
-  if (wk) { const off = Math.max(0, wk.selectedIndex); const mon = pmMonday(off); (pmCommon.weekly = pmCommon.weekly || {}).주차 = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`; }
+  if (wk) { const off = Math.max(0, wk.selectedIndex); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
   // 토요클리닉은 이번 주 토요일
   const d = new Date(pmToday() + 'T00:00:00'); const sat = new Date(d); sat.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
   pmCommon.clinic = pmCommon.clinic || {};
@@ -359,7 +363,7 @@ window.pmDateChanged = function () {
       (pmCommon.clinic = pmCommon.clinic || {}).날짜 = pmSatLabel(v);
     } else (pmCommon[pmTpl] = pmCommon[pmTpl] || {}).날짜 = pmMD(v);
   }
-  if (pmTpl === 'weekly') { const off = Math.max(0, document.getElementById('pmWeek').selectedIndex); const mon = pmMonday(off); (pmCommon.weekly = pmCommon.weekly || {}).주차 = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`; }
+  if (pmTpl === 'weekly') { const off = Math.max(0, document.getElementById('pmWeek').selectedIndex); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
   pmRenderCompose(); pmRenderRcpt();
   if (PM_AUTOABLE[pmTpl] && !pmAutoNow()) pmFetchAuto();
 };
@@ -597,7 +601,7 @@ window.pmFetchAuto = async function () {
       });
     } else if (t === 'weekly') {
       const off = Math.max(0, document.getElementById('pmWeek').selectedIndex);
-      const mon = pmMonday(off); const label = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차`;
+      const label = pmWeekName(off);
       const qs = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', key)));
       qs.forEach((d) => {
         const w = d.data(); const s = inBr(w.studentId); if (!s) return;
