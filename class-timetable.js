@@ -119,7 +119,7 @@ const CSS_TEXT = `
 .ctt .hl{position:absolute;left:0;right:0;border-top:1px solid rgba(30,24,56,.06)}
 .ctt .hl.h{border-top-color:rgba(30,24,56,.12)}
 .ctt .now{position:absolute;left:0;right:0;border-top:2px solid #D64545;z-index:3}
-.ctt .blk{position:absolute;border-radius:4px;padding:3px 4px;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:3px solid var(--c);text-align:left;color:var(--tx);line-height:1.25;font-size:11px}
+.ctt .blk{position:absolute;border-radius:4px;padding:2px 5px;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:3px solid var(--c);text-align:left;color:var(--tx);line-height:1.25;font-size:11px}
 .ctt .blk:hover{z-index:4;box-shadow:0 4px 14px rgba(30,24,56,.18)}
 .ctt .blk.est{border-style:dashed;opacity:.8}
 .ctt .blk.cl{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 10%,#fff) 0 6px,#fff 6px 12px);border-left-style:dotted}
@@ -454,35 +454,40 @@ export async function mountTimetable(el, opts = {}) {
     const keys = []; items.forEach((x) => { const k = x.c.teacherName + '|' + x.c.branch; if (!keys.includes(k)) keys.push(k); });
     keys.sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]) || a.localeCompare(b, 'ko'));
     const multiBranch = new Set(keys.map((k) => k.split('|')[1])).size > 1;
-    drawGrid(host, items, keys.map((k) => { const [t, b] = k.split('|'); return { head: t, sub: multiBranch ? b : '', color: S.colors[t], date, on: false, match: (x) => x.c.teacherName === t && x.c.branch === b }; }), false, `${mdw(date)}에 시간이 정해진 수업이 없습니다.`, keys.length <= 2 ? 360 : 150);
+    drawGrid(host, items, keys.map((k) => { const [t, b] = k.split('|'); return { head: t, sub: multiBranch ? b : '', color: S.colors[t], date, on: false, match: (x) => x.c.teacherName === t && x.c.branch === b }; }), false, `${mdw(date)}에 시간이 정해진 수업이 없습니다.`, 0);
   }
   function drawGrid(host, items, cols, showTeacher, emptyMsg, colMin) {
     if (!items.length || !cols.length) { host.innerHTML = `<div class="note">${emptyMsg}</div>`; return; }
     let lo = Math.floor(Math.min(...items.map((x) => x.s)) / 60) * 60, hi = Math.ceil(Math.max(...items.map((x) => x.e)) / 60) * 60;
-    const PX = 0.9, TOP = 8, H = (hi - lo) * PX + TOP * 2;
+    const PX = 1.5, TOP = 8, H = (hi - lo) * PX + TOP * 2;   // 30분 칸에도 반 · 시간이 다 보이게 (1분 = 1.5px)
+    const LANE = 124;   // 칸 하나 넓이 — 겹치는 칸 수만큼만 넓혀 여백이 적게
     const today = ymd(new Date());
     let lines = ''; for (let m = lo; m <= hi; m += 30) lines += `<div class="hl ${m % 60 ? '' : 'h'}" style="top:${(m - lo) * PX + TOP}px"></div>`;
     let labels = ''; for (let m = lo; m <= hi; m += 60) labels += `<span style="top:${(m - lo) * PX + TOP}px">${m / 60}:00</span>`;
     const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    cols.forEach((col) => {
+      const its = items.filter(col.match).sort((a, b) => a.s - b.s || b.e - a.e);
+      // 겹치는 칸은 나란히 — 칸 넓이는 고정, 열 넓이는 가장 많이 겹치는 만큼
+      const lanes = []; its.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
+      col.its = its; col.lanes = Math.max(1, lanes.length);
+      col.w = Math.max(col.lanes * LANE + 4, colMin || 0);
+    });
     const body = cols.map((col) => {
       const date = col.date;
-      const its = items.filter(col.match).sort((a, b) => a.s - b.s || b.e - a.e);
-      // 겹치는 칸은 나란히
-      const lanes = []; its.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
-      its.forEach((x) => { const grp = its.filter((y) => y.s < x.e && y.e > x.s); x.n = Math.max(...grp.map((y) => y.lane)) + 1; });
+      const its = col.its;
       const blocks = its.map((x) => {
         const r = x.main ? checkStat(x.c, date) : null;
         const hw = r ? `<span class="hw ${r.done >= r.total ? 'ok' : r.done ? 'mid' : 'no'}">숙제 ${r.done}/${r.total}</span>` : '';
         const n = attending(x.c, date).length;
         const cl = x.k === '클리닉';
         return `<button class="blk ${x.est ? 'est' : ''} ${cl ? 'cl' : ''}" data-c="${esc(x.c.id)}" data-d="${date}" title="${esc(`${x.c.cls} · ${x.c.teacherName} · ${x.k} ${fromMin(x.s)}~${fromMin(x.e)}${x.est ? ' (추정 시간)' : ''}`)}"
-          style="--c:${x.c.color};top:${(x.s - lo) * PX + TOP + 1}px;height:${Math.max((x.e - x.s) * PX - 2, 18)}px;left:calc(${(100 / x.n) * x.lane}% + 2px);width:calc(${100 / x.n}% - 4px)">
+          style="--c:${x.c.color};top:${(x.s - lo) * PX + TOP + 1}px;height:${Math.max((x.e - x.s) * PX - 2, 18)}px;left:${2 + x.lane * LANE}px;width:${LANE - 4}px">
           <b>${cl ? '<span class="kk">클리닉</span>' : ''}${esc(x.c.cls)}</b>${showTeacher ? `<span class="t">${esc(x.c.teacherName)}</span><br>` : ''}<span class="t">${fromMin(x.s)}~${fromMin(x.e)} · ${n}명${x.est ? ' · 추정' : ''}</span>${hw ? '<br>' + hw : ''}</button>`;
       }).join('');
       const isT = date === today;
       return `<div class="dcol ${col.on ? 'today' : ''}" style="height:${H}px">${lines}${isT && nowM >= lo && nowM <= hi ? `<div class="now" style="top:${(nowM - lo) * PX + TOP}px"></div>` : ''}${blocks}</div>`;
     }).join('');
-    host.innerHTML = `<div class="gwrap"><div class="grid" style="grid-template-columns:46px repeat(${cols.length},minmax(${colMin || 100}px,1fr));min-width:${46 + cols.length * (colMin || 100)}px">
+    host.innerHTML = `<div class="gwrap" style="width:fit-content;max-width:100%"><div class="grid" style="grid-template-columns:46px ${cols.map((c) => c.w + 'px').join(' ')};width:max-content;min-width:0">
       <div class="gh"></div>${cols.map((c) => `<div class="gh ${c.on ? 'today' : ''}" ${c.color ? `style="box-shadow:inset 0 3px 0 ${c.color}"` : ''}>${esc(c.head)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</div>`).join('')}
       <div class="tcol" style="height:${H}px">${labels}</div>${body}</div></div>`;
     host.querySelectorAll('.blk').forEach((b) => b.onclick = () => { const c = S.classes.find((x) => x.id === b.dataset.c); if (c) openClass(c, b.dataset.d); });
