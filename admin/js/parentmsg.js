@@ -230,7 +230,9 @@ const pmVarsOf = (t) => [...new Set((PM_TPL[t].match(/#\{([^}]+)\}/g) || []).map
 // (2026.12.11) 주간성취도 · 월말보고서는 초 · 중등만 — 고등부 · N수 · 과외반은 받는 사람 목록 · 검색 · 반별 · 선생님별에서 아예 안 보임
 const pmReportTpl = () => pmTpl === 'weekly' || pmTpl === 'monthly';
 const pmReportTarget = (s) => { const g = String(s?.grade || '').trim(); return !(g.startsWith('고') || /N수|재수|졸업/.test(g)) && !/^고|과외/.test(String(s?.classGroup || '')); };
-const pmActive = () => studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원' && (!pmReportTpl() || pmReportTarget(s)));
+// (2026.12.11) 토요클리닉은 선생님이 그 토요일 클리닉을 입력한 학생만 (해당없음 · 빈 내용은 아예 안 보임)
+const pmClinicOk = (s) => { if (pmTpl !== 'clinic') return true; const au = typeof pmAutoNow === 'function' ? pmAutoNow() : null; return !!(au && au.map && au.map.has(s.id)); };
+const pmActive = () => studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원' && (!pmReportTpl() || pmReportTarget(s)) && pmClinicOk(s));
 const pmContact = (br) => { const fb = pmCfg.fromByBranch || {}; return pmPhoneFmt(fb[br] || pmCfg.from || ''); };
 const pmBytes = (t) => { let n = 0; for (const ch of String(t)) n += ch.charCodeAt(0) > 127 ? 2 : 1; return n; };
 const pmNowLabel = () => { const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); const h = k.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(k.getMinutes()).padStart(2, '0')}`; };
@@ -456,7 +458,7 @@ function pmAddStudents(list, label) {
   const before = pmRcpt.size;
   if (!pmAccum) pmRcpt.clear();
   let added = 0, had = 0;
-  list.forEach((s) => { if (!s || s.branch !== pmBranch || s.status === '퇴원' || (pmReportTpl() && !pmReportTarget(s))) return; if (pmRcpt.has(s.id)) had++; else { pmRcpt.set(s.id, s); added++; } });
+  list.forEach((s) => { if (!s || s.branch !== pmBranch || s.status === '퇴원' || (pmReportTpl() && !pmReportTarget(s)) || !pmClinicOk(s)) return; if (pmRcpt.has(s.id)) had++; else { pmRcpt.set(s.id, s); added++; } });
   if (!pmPrevSid || !pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || '';
   const info = document.getElementById('pmPickInfo');
   if (info) info.innerHTML = `<b>${pmEsc(label)}</b> — ${added}명 넣음${had ? ` (이미 들어 있던 ${had}명 빼고)` : ''}${!pmAccum && before ? ' · 누적이 꺼져 있어 전에 있던 목록은 비웠어요' : ''} → 지금 받는 사람 <b>${pmRcpt.size}명</b>`;
@@ -530,6 +532,7 @@ function pmPlanOne(s, who) {
 function pmPlan() {
   const out = [];
   pmRcpt.forEach((s) => {
+    if (!pmClinicOk(s)) return;   // 토요클리닉 해당없음은 절대 안 나감
     if (pmWho.parent) out.push({ s, who: 'parent', ...pmPlanOne(s, 'parent') });
     if (pmWho.student) out.push({ s, who: 'student', ...pmPlanOne(s, 'student') });
   });
@@ -618,7 +621,9 @@ window.pmFetchAuto = async function () {
       const qs = await getDocs(query(collection(db, 'satClinicReports'), where('date', '==', key)));
       qs.forEach((x) => {
         const r = x.data(); if (r.isNone || !r.studentId) return; const s = inBr(r.studentId); if (!s) return;
-        map.set(s.id, { 날짜: pmSatLabel(key), 시간: String(r.time || '').trim(), 교재: String(r.book || '').trim(), 내용: String(r.content || '').trim() });
+        const v = { 날짜: pmSatLabel(key), 시간: String(r.time || '').trim(), 교재: String(r.book || '').trim(), 내용: String(r.content || '').trim() };
+        if (!v.시간 && !v.교재 && !v.내용) return;   // 내용이 비어 있으면 해당없음으로 봄
+        map.set(s.id, v);
       });
     } else if (t === 'monthly') {
       const qs = await getDocs(query(collection(db, 'studentReports'), where('month', '==', key)));
@@ -630,6 +635,8 @@ window.pmFetchAuto = async function () {
       ls.forEach((d) => { const x = d.data(); if (x.ok && x.studentId && x.who !== 'student') logged[x.studentId] = x; });
     } catch (e) {}
     pmAutoBy[`${t}|${key}|${br}`] = { type: t, key, branch: br, map, logged };
+    // 토요클리닉: 해당없는 학생은 받는 사람에서도 뺌
+    if (t === 'clinic' && pmTpl === 'clinic') { [...pmRcpt.keys()].forEach((sid) => { if (!map.has(sid)) pmRcpt.delete(sid); }); if (!pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || ''; pmRenderPickers(); }
     pmRenderAutoInfo(); pmRenderRcpt(); pmRenderCompose();
   } catch (e) { if (info) info.innerHTML = `<span style="color:#D64545;">${pmEsc(e.message)}</span>`; }
 };
