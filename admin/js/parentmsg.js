@@ -816,6 +816,24 @@ function pmResultMsg(out, label) {
   const by = {}; ok.forEach((x) => { by[x.channel] = (by[x.channel] || 0) + 1; });
   const chTxt = Object.keys(by).map((k) => `${PM_CH_NAME[k] || k} ${by[k]}`).join(' · ');
   showMsg('pmMsg', `${label} — 보냄 ${ok.length}건${chTxt ? ` (${chTxt})` : ''}${bad.length ? ` · 실패 ${bad.length}건: ${bad.map((x) => nm(x.studentId) + (x.who === 'student' ? ' 학생' : '') + '(' + (x.why || '오류') + ')').join(', ')}` : ''}`, bad.length ? 'error' : 'success');
+  // (2026.12.11) 보낸 뒤 팝업으로 확실히 알림
+  pmDonePopup(label, ok.length, chTxt, bad.map((x) => `${nm(x.studentId)}${x.who === 'student' ? ' 학생' : ''} — ${x.why || '오류'}`));
+}
+function pmDonePopup(label, n, chTxt, fails) {
+  document.getElementById('pmDonePop')?.remove();
+  const el = document.createElement('div');
+  el.id = 'pmDonePop';
+  el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(26,18,48,.45);display:flex;align-items:center;justify-content:center;';
+  el.innerHTML = `<div style="background:#fff;border-radius:8px;padding:22px 24px;width:92%;max-width:380px;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <div style="font-size:16px;font-weight:800;color:${fails.length ? '#C8341F' : '#2E9E5B'};margin-bottom:8px;">${n ? '발송 완료되었습니다' : '보낸 건이 없습니다'}</div>
+    <div style="font-size:13.5px;color:#1E1838;line-height:1.6;">${pmEsc(label)} · <b>${n}건</b> 보냄${chTxt ? ` <span style="color:var(--muted);">(${pmEsc(chTxt)})</span>` : ''}</div>
+    ${fails.length ? `<div style="margin-top:10px;font-size:12.5px;color:#C8341F;line-height:1.6;max-height:160px;overflow:auto;">실패 ${fails.length}건<br>${fails.map(pmEsc).join('<br>')}</div>` : ''}
+    <button type="button" id="pmDoneOk" style="margin-top:16px;width:100%;padding:10px;border:0;border-radius:6px;background:#5B3FA6;color:#fff;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;">확인</button></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  document.getElementById('pmDoneOk').onclick = close;
+  document.getElementById('pmDoneOk').focus();
 }
 function pmSendGuard() {
   if (!pmRcpt.size) { alert('받는 사람을 먼저 넣어 주세요.'); return false; }
@@ -1174,7 +1192,8 @@ async function pmLoadLogs() {
     const rows = []; qs.forEach((d) => { const x = d.data(); if (x.branch === pmBranch && x.sentAt) rows.push(x); });
     rows.sort((a, b) => (b.sentAt?.seconds || 0) - (a.sentAt?.seconds || 0));
     const chName = { kakao: '카톡', sms: '단문', lms: '장문', app: '앱' };
-    el.innerHTML = rows.length ? rows.slice(0, 80).map((x) => `<div style="display:flex;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid rgba(30,24,56,0.06);">
+    pmLogRows = rows;
+    el.innerHTML = rows.length ? rows.slice(0, 80).map((x, i) => `<div onclick="pmLogOpen(${i})" title="눌러서 보낸 내용 보기" style="cursor:pointer;display:flex;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid rgba(30,24,56,0.06);">
       <span style="color:var(--muted);width:92px;flex-shrink:0;">${x.sentAt.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
       <b style="width:64px;flex-shrink:0;">${pmEsc(x.studentName || '')}</b>
       <span style="width:120px;flex-shrink:0;">${pmEsc(PM_KIND_NAME[x.type] || x.type)}${x.who === 'student' ? ' · 학생' : ''}</span>
@@ -1184,6 +1203,25 @@ async function pmLoadLogs() {
   } catch (e) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;">기록을 불러오지 못했습니다: ${pmEsc(e.message)}</div>`; }
 }
 window.pmLoadLogs = pmLoadLogs;
+// (2026.12.11) 발송 기록 한 줄을 누르면 그 학생에게 간 내용
+let pmLogRows = [];
+window.pmLogOpen = function (i) {
+  const x = pmLogRows[i]; if (!x) return;
+  const chName = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자', app: '앱 알림' };
+  document.getElementById('pmLogPop')?.remove();
+  const el = document.createElement('div');
+  el.id = 'pmLogPop';
+  el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(26,18,48,.45);display:flex;align-items:center;justify-content:center;';
+  const when = x.sentAt && x.sentAt.toDate ? x.sentAt.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  el.innerHTML = `<div style="background:#fff;border-radius:8px;padding:20px 22px;width:92%;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <div style="font-size:15px;font-weight:800;color:#1E1838;">${pmEsc(x.studentName || '')} ${x.who === 'student' ? '학생' : '학부모님'} · ${pmEsc(PM_KIND_NAME[x.type] || x.type || '')}</div>
+    <div style="font-size:12px;color:var(--muted);margin:4px 0 12px;">${pmEsc(when)} · ${pmEsc(chName[x.channel] || x.channel || '')}${x.phone ? ' · 번호 끝 ' + pmEsc(x.phone) : ''}${x.by ? ' · 보낸 사람 ' + pmEsc(x.by) : ''}${x.ok === false ? ` · <b style="color:#D64545;">실패 ${pmEsc(x.why || '')}</b>` : ''}</div>
+    <div style="white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6;color:#1E1838;background:#F7F6FB;border:1px solid rgba(30,24,56,0.08);border-radius:6px;padding:12px;max-height:55vh;overflow:auto;">${x.text ? pmEsc(x.text) : '<span style="color:var(--muted);">보낸 내용이 저장되지 않은 기록이에요. (오늘 저녁 수정 전에 보낸 것은 내용이 남아 있지 않아요)</span>'}</div>
+    <button type="button" id="pmLogOk" style="margin-top:14px;width:100%;padding:10px;border:0;border-radius:6px;background:#5B3FA6;color:#fff;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;">닫기</button></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.getElementById('pmLogOk').onclick = () => el.remove();
+};
 
 // ══ 월별 정산 (관별 · 종류별 · 수단별 건수와 원가) ══
 async function pmLoadSettle() {
