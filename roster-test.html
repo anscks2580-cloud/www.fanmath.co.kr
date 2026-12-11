@@ -724,19 +724,15 @@ function setButtons(m, p) {
   $('bTags').disabled = !en; $('bSib').disabled = !en; $('bWatch').disabled = !en; $('bWipe').disabled = !en;
 }
 function markSel() { document.querySelectorAll('.item[data-k]').forEach((el) => el.classList.toggle('on', el.dataset.k === sel.person)); }
-function setIdle() {
-  MODE = 'idle'; sel.person = null; markSel();
-  writeForm({}); lockForm(true, false); setButtons('idle');
-  $('fTitle').textContent = ''; $('fTags').innerHTML = ''; $('fMode').textContent = '대기'; $('fMode').className = 'mode';
-  $('fInfo').textContent = ''; $('extra').innerHTML = ''; renderAssign();
-}
-function prepNew() {
+// 기본 화면 = 바로 입력할 수 있는 빈 화면. 「입력준비」는 고른 학생 · 쓰던 내용을 지우고 다시 빈 화면으로
+function setIdle(focus) {
   MODE = 'new'; sel.person = null; markSel();
   writeForm({ consultDate: today(), branch: branch, status: '상담생' }); lockForm(false, false); setButtons('new');
-  $('fTitle').textContent = '새 학생 입력'; $('fTags').innerHTML = ''; $('fMode').textContent = '입력준비'; $('fMode').className = 'mode new';
+  $('fTitle').textContent = ''; $('fTags').innerHTML = ''; $('fMode').textContent = '새 학생 입력'; $('fMode').className = 'mode new';
   $('fInfo').textContent = '작성 후 「입력」을 누르면 상담생으로 저장됩니다.'; $('extra').innerHTML = ''; renderAssign();
-  $('f_name').focus();
+  if (focus) $('f_name').focus();
 }
+function prepNew() { setIdle(true); }
 function checkForm(o) {
   if (!o.name) return '성명을 입력해 주세요.';
   if (!o.branch) return '관(평촌관 · 산본관)을 선택해 주세요.';
