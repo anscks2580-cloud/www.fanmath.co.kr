@@ -234,6 +234,7 @@ onAuthStateChanged(auth, async (user) => {
       try { const r = await httpsCallable(getFunctions(app, 'asia-northeast3'), 'parentKids')(); kids = (r.data && r.data.kids) || []; } catch (e) { console.warn('[형제 · 자매]', e.message); kids = []; }
       let want = params.get('sid') || ''; if (!want) { try { want = localStorage.getItem(KID_KEY()) || ''; } catch (e) {} }
       if (want && kids.some((k) => k.id === want)) studentId = want;
+      else if (kids.length && !kids.some((k) => k.id === studentId)) studentId = kids[0].id;   // 원래 아이가 퇴원했으면 다니는 형제로
     }
     await loadChild(studentId);
     pushInit();
