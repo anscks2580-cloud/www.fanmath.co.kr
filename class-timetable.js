@@ -198,7 +198,9 @@ export async function mountTimetable(el, opts = {}) {
       soft(getDocs(collection(db, 'timetables')), '예전 시간표'),
     ]);
     S.students = []; ss && ss.forEach((d) => { const x = d.data(); if (x.status === '퇴원' || x.withdrawn || x.retired) return;
-      if (/^(reviewer|심사용)$/i.test(String(x.name || '').trim())) return;   // 앱스토어 · 플레이스토어 심사용 계정은 시간표에서 뺌 S.students.push({ id: d.id, ...x }); });
+      if (/^(reviewer|심사용)$/i.test(String(x.name || '').trim())) return;   // 앱스토어 · 플레이스토어 심사용 계정은 시간표에서 뺌
+      S.students.push({ id: d.id, ...x });
+    });
     S.teachers = {}; ts && ts.forEach((d) => { S.teachers[d.id] = { uid: d.id, ...d.data() }; });
     S.times = {}; ct && ct.forEach((d) => { S.times[d.id] = { id: d.id, ...d.data() }; });
     S.tt = []; tt && tt.forEach((d) => S.tt.push(d.data()));
