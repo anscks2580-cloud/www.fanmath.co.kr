@@ -59,6 +59,17 @@
   .tag.in{color:#2F6FD6;border-color:#B8CDF2;background:#EEF4FD}
   .tag.cs{color:#B07A00;border-color:#EBD48E;background:#FFF8E1}
   .tag.out{color:#D64545;border-color:#F0BDBD;background:#FDF1F1}
+  .tag.bk{color:#fff;border-color:#1E1838;background:#1E1838}
+  .item.on .tag.bk{background:#1E1838}
+  /* 학생 상태별 배경: 재원생 파랑 · 상담생 노랑 · 퇴원생 빨강 · 블랙 검정 */
+  .info.st-in{background:#E3EEFC}
+  .info.st-cs{background:#FFF4C9}
+  .info.st-out{background:#FBDCDC}
+  .info.st-bk{background:#33313B}
+  .info.st-bk .form label.k,.info.st-bk .rd label,.info.st-bk .memo .lb,.info.st-bk #fTitle,.info.st-bk .hint{color:#fff}
+  .info.st-bk .sec{color:#FFE97A;border-color:#FFE97A}
+  .info.st-bk .sec span,.info.st-bk .admsum{color:#E0DDEA}
+  .note.bkn{background:#1E1838;color:#fff;border:1px solid #1E1838}
   .tag.br{color:#5B3FA6;border-color:#D5CBF0;background:#F5F2FC}
   .tag.br.sb{color:#9A7400;border-color:#EBD48E;background:#FFF8E1}
   .tag.m{color:#6B6489;border-color:#DAD5E8;background:#FAFAFC}
@@ -229,6 +240,7 @@
             <label><input type="checkbox" id="fIn" checked>재원생</label>
             <label><input type="checkbox" id="fCs" checked>상담생</label>
             <label><input type="checkbox" id="fOut">퇴원생</label>
+            <label><input type="checkbox" id="fBk" checked>블랙</label>
           </div>
         </div>
         <div class="list" id="searchList"></div>
@@ -236,7 +248,7 @@
       </section>
       <section class="pane">
         <div class="hd">기본 정보</div>
-        <div class="info">
+        <div class="info" id="infoPane">
           <div class="stat"><span class="big" id="fTitle" style="font-size:calc(19px*var(--fs));font-weight:700"></span><span id="fTags"></span><span class="sp"></span><span class="mode" id="fMode">대기</span></div>
           <div class="form" id="form">
             <label class="k">성명</label><input type="text" id="f_name">
@@ -261,7 +273,7 @@
               <button class="btn y full" id="btnAdm">입학자료</button>
               <button class="btn n" id="bTags">강의 배정</button><button class="btn n" id="bSib">형제 · 자매</button>
               <button class="btn n" id="bWatch">시청현황</button><button class="btn n" id="bPwReset">비번 초기화</button>
-              <button class="btn n d full" id="bWipe">완전 삭제</button>
+              <button class="btn n" id="bBlack">블랙 지정</button><button class="btn n d" id="bWipe">완전 삭제</button>
               <span class="hint full" id="fInfo"></span>
             </div>
           </div>
@@ -517,6 +529,7 @@ async function load() {
   });
   // 입학 처리되어 학생으로 옮겨졌거나 명단에서 지운 상담생은 빼기
   PEOPLE = all.filter((p) => !(p.kind === 'cs' && p.noteFrom && (NOTES[p.noteFrom].movedTo || NOTES[p.noteFrom].hidden)));
+  PEOPLE.forEach((p) => { const n = noteOf(p); p.black = p.kind !== 'in' && !!n.black; p.blackReason = n.blackReason || ''; });
   PEOPLE.filter((p) => p.kind === 'cs').forEach((p) => { p.sameName = students.some((s) => s.kind === 'in' && nm(s.name) === nm(p.name)); });
 }
 const noteOf = (p) => (p && p.noteFrom && NOTES[p.noteFrom]) || {};
@@ -524,7 +537,10 @@ const hasExam = (n) => n.exams && Object.keys(n.exams).length > 0;
 const hasIv = (n) => n.interview && Object.values(n.interview).some((v) => String(v || '').trim());
 
 const inBranch = (p) => !branch || p.branch === branch || (!p.branch && p.kind !== 'cs');
-const KIND_TAG = { in: '<span class="tag in">재원</span>', cs: '<span class="tag cs">상담</span>', out: '<span class="tag out">퇴원</span>' };
+const KIND_TAG = { in: '<span class="tag in">재원</span>', cs: '<span class="tag cs">상담</span>', out: '<span class="tag out">퇴원</span>', bk: '<span class="tag bk">블랙</span>' };
+const stOf = (p) => p.black ? 'bk' : p.kind;   // 재원생 · 상담생 · 퇴원생 · 블랙
+const kTag = (p) => KIND_TAG[stOf(p)];
+const ST_KO = { in: '재원생', cs: '상담생', out: '퇴원생', bk: '블랙' };
 const brTag = (b) => b ? `<span class="tag br${b === '산본관' ? ' sb' : ''}">${brShort(b)}</span>` : '';
 const markTags = (p) => { const n = noteOf(p); return (n.memo ? '<span class="tag m">메모</span>' : '') + (hasExam(n) || hasIv(n) ? '<span class="tag m">입학</span>' : ''); };
 const subLine = (p) => p.kind === 'cs'
@@ -537,7 +553,7 @@ function bind() {
     sel.group = sel.teacher = sel.cls = null; renderAll(); if ($('admWin').style.display !== 'none') renderQuery();
   });
   $('q').oninput = renderSearch;
-  ['fIn', 'fCs', 'fOut'].forEach((id) => $(id).onchange = renderSearch);
+  ['fIn', 'fCs', 'fOut', 'fBk'].forEach((id) => $(id).onchange = renderSearch);
   $('btnReload').onclick = () => reload('새로 불러왔습니다');
   $('btnQuery').onclick = () => openAdm(null, 'query');
   $('f_grade').innerHTML = '<option value="">선택</option>' + GRADES.map((g) => `<option>${g}</option>`).join('');
@@ -547,7 +563,7 @@ function bind() {
   $('bDel').onclick = delPerson;
   $('btnAdm').onclick = () => { const p = cur(); if (p) openAdm(p, 'input'); };
   $('bAdmit').onclick = admit; $('bMove').onclick = transfer; $('bOut').onclick = withdraw; $('bBack').onclick = restore;
-  $('bPwReset').onclick = pwReset;
+  $('bPwReset').onclick = pwReset; $('bBlack').onclick = toggleBlack;
   $('asDate').value = today();
   addEventListener('resize', () => { const w = $('admWin'); if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; });
   bindAdm(); bindStu();
@@ -568,14 +584,14 @@ const cur = () => PEOPLE.find((x) => x.key === sel.person) || null;
 function renderSearch() {
   const q = $('q').value.trim().toLowerCase(), qd = digits(q);
   if (!q) { $('searchList').innerHTML = '<div class="empty">이름 · 전화번호 · 학교로<br>검색하세요.</div>'; $('searchCnt').textContent = ''; return; }
-  const allow = { in: $('fIn').checked, cs: $('fCs').checked, out: $('fOut').checked };
-  const order = { in: 0, cs: 1, out: 2 };
-  const list = PEOPLE.filter((p) => allow[p.kind] && inBranch(p)).filter((p) => {
+  const allow = { in: $('fIn').checked, cs: $('fCs').checked, out: $('fOut').checked, bk: $('fBk').checked };
+  const order = { bk: 0, in: 1, cs: 2, out: 3 };
+  const list = PEOPLE.filter((p) => allow[stOf(p)] && inBranch(p)).filter((p) => {
     if (nm(p.name).toLowerCase().includes(nm(q))) return true;
     if (String(p.school || '').toLowerCase().includes(q)) return true;
     return qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd));
-  }).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name, 'ko'));
-  $('searchList').innerHTML = list.map((p) => `<div class="item two${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}<span class="sub l2">학생 ${esc(phoneFmt(p.phone) || '없음')} · 부모 ${esc(phoneFmt(p.parentPhone) || '없음')}</span></div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
+  }).sort((a, b) => order[stOf(a)] - order[stOf(b)] || a.name.localeCompare(b.name, 'ko'));
+  $('searchList').innerHTML = list.map((p) => `<div class="item two${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${kTag(p)}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}<span class="sub l2">학생 ${esc(phoneFmt(p.phone) || '없음')} · 부모 ${esc(phoneFmt(p.parentPhone) || '없음')}</span></div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
   $('searchCnt').textContent = `${list.length}명`;
   $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
@@ -590,7 +606,7 @@ function groupsOf() {
     if (!m.has(groupKey(p))) m.set(groupKey(p), `0${p.branch === '산본관' ? 1 : 0}${({ 초등: 0, 중등: 1, 고등: 2 })[lv] ?? 3}${gradeNo(p.grade)}`);
   });
   ['평촌관', '산본관'].forEach((b, i) => { if (!branch || branch === b) m.set(`${brShort(b)} 상담생`, `1${i}`); });
-  m.set('퇴원생', '2');
+  m.set('퇴원생', '2'); m.set('블랙', '3');
   return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map((x) => x[0]);
 }
 function teachersOf() {
@@ -604,13 +620,14 @@ function renderGroups() {
   $('typeList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.group = el.dataset.g; sel.teacher = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); renderAssign(); });
   $('teacherList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.teacher = el.dataset.t; sel.group = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); renderAssign(); });
 }
-const isRealClassScope = () => !!sel.cls && sel.cls !== '*' && sel.cls !== '반 미배정' && !(sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생'));
+const isRealClassScope = () => !!sel.cls && sel.cls !== '*' && sel.cls !== '반 미배정' && !(sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생' || sel.group === '블랙'));
 function scopePeople() {
   const P = PEOPLE.filter(inBranch);
   if (sel.teacher) return P.filter((p) => p.kind === 'in' && (p.teacherName || '담당 미배정') === sel.teacher);
   if (!sel.group) return [];
-  if (sel.group === '퇴원생') return P.filter((p) => p.kind === 'out');
-  if (sel.group.endsWith('상담생')) { const b = sel.group.startsWith('산본') ? '산본관' : '평촌관'; return PEOPLE.filter((p) => p.kind === 'cs' && (p.branch || '평촌관') === b); }
+  if (sel.group === '블랙') return PEOPLE.filter((p) => p.black && (!branch || !p.branch || p.branch === branch));
+  if (sel.group === '퇴원생') return P.filter((p) => p.kind === 'out' && !p.black);
+  if (sel.group.endsWith('상담생')) { const b = sel.group.startsWith('산본') ? '산본관' : '평촌관'; return PEOPLE.filter((p) => p.kind === 'cs' && !p.black && (p.branch || '평촌관') === b); }
   return P.filter((p) => p.kind === 'in' && groupKey(p) === sel.group);
 }
 function classKeyOf(p) {
@@ -621,12 +638,12 @@ function classKeyOf(p) {
 function classes() {
   const m = new Map();
   scopePeople().forEach((p) => { const k = classKeyOf(p); m.set(k, (m.get(k) || 0) + 1); });
-  const rev = sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생');
+  const rev = sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생' || sel.group === '블랙');
   return [...m.entries()].sort((a, b) => rev ? b[0].localeCompare(a[0]) : (a[0] === '반 미배정') - (b[0] === '반 미배정') || a[0].localeCompare(b[0], 'ko', { numeric: true }));
 }
 function renderClasses() {
   const list = classes();
-  $('classHd').textContent = sel.group && sel.group.endsWith('상담생') ? '상담 월별' : (sel.group === '퇴원생' ? '퇴원 월별' : '반목록');
+  $('classHd').textContent = sel.group && sel.group.endsWith('상담생') ? '상담 월별' : (sel.group === '퇴원생' ? '퇴원 월별' : sel.group === '블랙' ? '블랙' : '반목록');
   if (!sel.group && !sel.teacher) { $('classList').innerHTML = '<div class="empty" style="padding:12px 6px;">위에서 반형태나<br>담당 선생님을 고르세요.</div>'; return; }
   $('classList').innerHTML = (list.length > 1 ? `<div class="item${sel.cls === '*' ? ' on' : ''}" data-c="*"><span class="nm">전체</span><span class="sub" style="text-align:right">${list.reduce((a, x) => a + x[1], 0)}</span></div>` : '') +
     list.map(([c, n]) => `<div class="item${sel.cls === c ? ' on' : ''}" data-c="${esc(c)}"><span class="nm">${esc(c)}</span><span class="sub" style="text-align:right">${n}</span></div>`).join('') || '<div class="empty">없음</div>';
@@ -636,7 +653,7 @@ function renderMembers() {
   if (!sel.cls) { $('memberHd').textContent = '반별 수강원생'; $('memberList').innerHTML = ''; $('memberCnt').textContent = ''; return; }
   const list = scopePeople().filter((p) => sel.cls === '*' || classKeyOf(p) === sel.cls).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   $('memberHd').textContent = sel.cls === '*' ? '전체 명단' : sel.cls;
-  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.grade || p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
+  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${kTag(p)}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.grade || p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
   $('memberCnt').textContent = list.length + '명';
   $('memberList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
@@ -659,7 +676,7 @@ function classInfo() {
 }
 function renderAssign() {
   const p = cur(), c = classInfo();
-  const who = p ? `<b>${esc(p.name)}</b> (${p.kind === 'cs' ? '상담생' : p.kind === 'in' ? '재원생' : '퇴원생'})` : '학생 미선택';
+  const who = p ? `<b>${esc(p.name)}</b> (${ST_KO[stOf(p)]})` : '학생 미선택';
   const cls = c ? `<b>${esc(c.classGroup)}</b> · ${esc(brShort(c.branch))} · ${esc(c.teacherName ? c.teacherName + 'T' : '담당 없음')}${c.days.length ? ' · ' + esc(c.days.join('')) : ''} · ${c.count}명` : '반 미선택';
   $('asCur').innerHTML = `${who} → ${cls}`;
   $('bAdmit').disabled = !(p && p.kind === 'cs' && c);
@@ -719,6 +736,7 @@ function setButtons(m, p) {
   $('bDel').disabled = m !== 'view' || (p && p.kind !== 'cs');
   $('btnAdm').disabled = m !== 'view';
   $('bPwReset').disabled = !(m === 'view' && p && p.kind === 'in' && !p.raw.selfSignup);
+  $('bBlack').disabled = !(m === 'view' && p && p.kind !== 'in');
   const en = m === 'view' && p && p.kind !== 'cs';
   $('bTags').disabled = !en; $('bSib').disabled = !en; $('bWatch').disabled = !en; $('bWipe').disabled = !en;
 }
@@ -729,6 +747,7 @@ function setIdle(focus) {
   writeForm({ consultDate: today(), branch: branch, status: '상담생' }); lockForm(false, false); setButtons('new');
   $('fTitle').textContent = ''; $('fTags').innerHTML = ''; $('fMode').textContent = '새 학생 입력'; $('fMode').className = 'mode new';
   $('fInfo').textContent = '작성 후 「입력」을 누르면 상담생으로 저장됩니다.'; $('extra').innerHTML = ''; renderAssign();
+  $('infoPane').className = 'info'; $('bBlack').textContent = '블랙 지정';
   if (focus) $('f_name').focus();
 }
 function prepNew() { setIdle(true); }
@@ -742,7 +761,7 @@ function checkForm(o) {
 }
 // 같은 이름 학생 구분용 한 줄 설명 (구분 · 관 · 학년 · 반 · 학교 · 번호)
 const KIND_KO = { in: '재원', cs: '상담', out: '퇴원' };
-const whoLine = (p) => `[${KIND_KO[p.kind]}] ${p.name} · ${[brShort(p.branch), p.grade, p.classGroup, p.school].filter(Boolean).join(' ')} · 학생 ${phoneFmt(p.phone) || '없음'} · 부모 ${phoneFmt(p.parentPhone) || '없음'}`;
+const whoLine = (p) => `[${p.black ? '블랙' : KIND_KO[p.kind]}] ${p.name} · ${[brShort(p.branch), p.grade, p.classGroup, p.school].filter(Boolean).join(' ')} · 학생 ${phoneFmt(p.phone) || '없음'} · 부모 ${phoneFmt(p.parentPhone) || '없음'}`;
 const sameNames = (name, exceptKey) => PEOPLE.filter((p) => p.key !== exceptKey && nm(p.name) === nm(name));
 async function inputNew() {
   const o = readForm(), err = checkForm(o);
@@ -885,6 +904,19 @@ async function editSave() {
     if (note.includes('※')) alert('저장했습니다.' + note); else toast('수정했습니다' + note);
   } catch (e) { alert('저장 실패: ' + (e.message || e.code)); $('bEdit').disabled = false; }
 }
+// 블랙 지정 · 해제 (상담생 · 퇴원생) — 블랙이면 입학 · 복귀가 막힘
+async function toggleBlack() {
+  const p = cur(); if (!p || p.kind === 'in') return;
+  let patch;
+  if (p.black) { if (!confirm(`${p.name} 학생의 블랙 지정을 해제할까요?`)) return; patch = { black: false }; }
+  else {
+    const why = prompt(`${p.name} 학생을 블랙으로 지정합니다.\n사유를 적어 주세요. (비워도 됩니다)`, '');
+    if (why === null) return;
+    patch = { black: true, blackReason: why.trim(), blackAt: new Date().toISOString(), blackBy: ME.name };
+  }
+  try { await saveNote(p, patch); const key = p.key; await load(); renderAll(); showPerson(key); toast(patch.black ? '블랙으로 지정했습니다' : '블랙을 해제했습니다'); }
+  catch (e) { alert('저장 실패: ' + e.message); }
+}
 async function delPerson() {
   const p = cur(); if (!p || p.kind !== 'cs') return;
   if (p.src === 'manual') {
@@ -953,16 +985,19 @@ function showPerson(key) {
   const o = enrolled
     ? { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school || i.school || '', days: p.days,
         consultDate: i.consultDate || (p.consults[0] ? ymd(p.consults[p.consults.length - 1].createdAt) : ''), motive: i.motive || (p.consults[0] ? [...(p.consults[0].visitPath || [])].join(', ') : ''),
-        payPhone: s0.payPhone || i.payPhone || '', status: p.kind === 'out' ? '퇴원생' : '재원생', classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
+        payPhone: s0.payPhone || i.payPhone || '', status: ST_KO[stOf(p)], classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
     : { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school, consultDate: p.consultDate, motive: p.motive || i.motive,
-        status: '상담생', classGroup: '', teacher: '', memo: n.memo };
+        status: ST_KO[stOf(p)], classGroup: '', teacher: '', memo: n.memo };
   ['phone', 'parentPhone', 'payPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
   writeForm(o); lockForm(false, enrolled, p); setButtons('view', p);
   const same = sameNames(p.name, p.key);
-  $('fTitle').textContent = p.name; $('fTags').innerHTML = KIND_TAG[p.kind] + brTag(p.branch) + (same.length ? `<span class="tag cs">같은 이름 ${same.length}명</span>` : '');
+  $('fTitle').textContent = p.name; $('fTags').innerHTML = kTag(p) + brTag(p.branch) + (same.length ? `<span class="tag cs">같은 이름 ${same.length}명</span>` : '');
   $('fMode').textContent = '조회 · 수정'; $('fMode').className = 'mode';
   $('fInfo').textContent = p.kind === 'out' ? '퇴원생: 이름 · 번호는 복귀 후에 바꿀 수 있습니다.' : (n.updatedBy ? '마지막 저장 ' + ymd(n.updatedAt) + ' · ' + n.updatedBy : '');
+  $('infoPane').className = 'info st-' + stOf(p);
+  $('bBlack').textContent = p.black ? '블랙 해제' : '블랙 지정';
   let h = '';
+  if (p.black) h += `<div class="note bkn">블랙으로 지정된 학생입니다.${p.blackReason ? ' 사유: ' + esc(p.blackReason) : ''}${n.blackBy ? ' (' + esc(ymd(n.blackAt)) + ' · ' + esc(n.blackBy) + ')' : ''}</div>`;
   if (same.length) h += `<div class="note warn">같은 이름의 학생이 있습니다 — 번호 · 학년 · 반으로 구분하세요.<br>${same.map((x) => esc(whoLine(x))).join('<br>')}</div>`;
   if (enrolled) h += accountBlock(p);
   h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
@@ -1010,6 +1045,7 @@ function loadBillLeave() {   // 수납 프로그램 연동 (관리자 페이지�
 async function admit() {
   const p = cur(), c = classInfo();
   if (!p || p.kind !== 'cs' || !c) return;
+  if (p.black) { alert('블랙으로 지정된 학생입니다. 입학 처리하려면 먼저 「블랙 해제」를 해 주세요.'); return; }
   const o = readForm();
   const err = checkForm(o); if (err) { alert(err); return; }
   const grade = c.grade || o.grade;
@@ -1081,6 +1117,7 @@ async function withdraw() {
 }
 async function restore() {
   const p = cur(); if (!p || p.kind !== 'out') return;
+  if (p.black) { alert('블랙으로 지정된 학생입니다. 복귀하려면 먼저 「블랙 해제」를 해 주세요.'); return; }
   if (!confirm(`${p.name} 학생을 다시 재원으로 되돌릴까요?\n\n· 학생 · 학부모 로그인이 다시 열리고 예전 반(${p.classGroup || '반 없음'})으로 명단에 다시 보입니다\n· 수납 프로그램도 「재원」으로 바뀌고 퇴원 때 종료된 수강반이 다시 이어집니다\n· 반이 바뀌었으면 복귀 후 「전반」으로 옮겨 주세요`)) return;
   $('bBack').disabled = true;
   try { await httpsCallable(fns, 'restoreStudent')({ uid: p.id }); }
@@ -1388,7 +1425,7 @@ function renderQuery() {
   rows.sort((a, b) => String(b.e.date || '').localeCompare(String(a.e.date || '')) || a.p.name.localeCompare(b.p.name, 'ko'));
   const subs = [...new Set([...CFG.subjects, ...rows.flatMap((r) => Object.keys(r.e.scores || {}))])];
   $('qHead').innerHTML = `<tr><th>시험일</th><th>시험 종류</th><th>이름</th><th>구분</th><th>관</th><th>학년 / 학교</th>${subs.map((s) => `<th>${esc(s)}</th>`).join('')}<th>입력</th></tr>`;
-  $('qBody').innerHTML = rows.map((r, i) => `<tr class="c" data-i="${i}"><td>${esc(r.e.date || '')}</td><td>${esc(r.type)}</td><td><b>${esc(r.p.name)}</b></td><td>${KIND_TAG[r.p.kind]}</td><td>${esc(brShort(r.p.branch))}</td><td>${esc(r.p.grade || r.p.school || '')}</td>${subs.map((s) => `<td style="text-align:center">${esc(r.e.scores?.[s]?.score || '')}</td>`).join('')}<td>${esc(r.e.savedBy || '')}</td></tr>`).join('') || `<tr><td colspan="${7 + subs.length}" style="text-align:center;color:#8C86A3;padding:20px">조건에 맞는 입학시험 기록이 없습니다.</td></tr>`;
+  $('qBody').innerHTML = rows.map((r, i) => `<tr class="c" data-i="${i}"><td>${esc(r.e.date || '')}</td><td>${esc(r.type)}</td><td><b>${esc(r.p.name)}</b></td><td>${kTag(r.p)}</td><td>${esc(brShort(r.p.branch))}</td><td>${esc(r.p.grade || r.p.school || '')}</td>${subs.map((s) => `<td style="text-align:center">${esc(r.e.scores?.[s]?.score || '')}</td>`).join('')}<td>${esc(r.e.savedBy || '')}</td></tr>`).join('') || `<tr><td colspan="${7 + subs.length}" style="text-align:center;color:#8C86A3;padding:20px">조건에 맞는 입학시험 기록이 없습니다.</td></tr>`;
   $('qCnt').textContent = rows.length + '건';
   $('qBody').querySelectorAll('tr.c').forEach((tr) => tr.onclick = () => { const r = rows[+tr.dataset.i]; showPerson(r.p.key); openAdm(r.p, 'input'); $('examType').value = r.type; renderExam(); });
 }
