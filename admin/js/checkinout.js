@@ -83,15 +83,33 @@ window.generateOutCode = async function () {
 // ── 수동 등원 / 하원 ──
 // (2026.12.11) 「알림 없이 처리」를 켜면 학부모 알림이 가지 않음 (silent · outSilent → 서버 msgOnAttendance 가 건너뜀)
 const cioSilentOn = () => !!document.getElementById('cioSilent')?.checked;
+// (2026.12.11) 시간을 직접 넣기 — 비워 두면 지금 시각. 「18:05」「1805」「6시 5분」 모두 됨
+function cioAskTime(label, def) {
+  for (;;) {
+    const v = prompt(`${label} 시간을 넣어 주세요 (예: 18:05)\n그대로 확인을 누르면 ${def}`, def);
+    if (v === null) return null;
+    const t = String(v).trim();
+    if (!t) return def;
+    let m = /^(\d{1,2})\s*[:시.]\s*(\d{1,2})?\s*분?$/.exec(t) || /^(\d{2})(\d{2})$/.exec(t);
+    if (m) {
+      let h = +m[1], mi = +(m[2] || 0);
+      if (h >= 1 && h <= 11 && /오후|pm/i.test(v)) h += 12;
+      if (h <= 23 && mi <= 59) return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+    }
+    alert('시간을 「18:05」처럼 넣어 주세요.');
+  }
+}
+const cioTs = (hhmm) => Timestamp.fromDate(new Date(`${cioToday}T${hhmm}:00+09:00`));
 window.cioManualIn = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); if (!s) return;
   if (cioAtt[sid]) return;
   const silent = cioSilentOn();
-  if (!confirm(`${s.name} 학생을 지금 등원 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 등원 알림이 갑니다.'}`)) return;
+  const time = cioAskTime(`${s.name} 학생 등원`, cioNow()); if (!time) return;
+  if (!confirm(`${s.name} 학생을 ${time} 등원으로 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 등원 알림이 갑니다.'}`)) return;
   try {
     await setDoc(doc(db, 'attendance', `${sid}_${cioToday}`), {
       uid: sid, name: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
-      date: cioToday, time: cioNow(), method: 'manual', byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: Timestamp.now(),
+      date: cioToday, time, method: 'manual', byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: time === cioNow() ? Timestamp.now() : cioTs(time),
       ...(silent ? { silent: true } : {}),
     });
   } catch (e) { alert('등원 처리 실패: ' + e.message); }
@@ -100,9 +118,18 @@ window.cioManualOut = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid];
   if (!s || !r || r.outTime) return;
   const silent = cioSilentOn();
-  if (!confirm(`${s.name} 학생을 지금 하원 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 하원 알림이 갑니다.'}`)) return;
-  try { await updateDoc(doc(db, 'attendance', r.id), { outTime: cioNow(), outAt: Timestamp.now(), outMethod: 'manual', ...(silent ? { outSilent: true } : {}) }); }
+  const time = cioAskTime(`${s.name} 학생 하원`, cioNow()); if (!time) return;
+  if (!confirm(`${s.name} 학생을 ${time} 하원으로 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 하원 알림이 갑니다.'}`)) return;
+  try { await updateDoc(doc(db, 'attendance', r.id), { outTime: time, outAt: time === cioNow() ? Timestamp.now() : cioTs(time), outMethod: 'manual', ...(silent ? { outSilent: true } : {}) }); }
   catch (e) { alert('하원 처리 실패: ' + e.message); }
+};
+// 이미 찍힌 등원 · 하원 시간 고치기 (알림은 다시 가지 않음)
+window.cioEditTime = async function (sid, which) {
+  const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid]; if (!s || !r) return;
+  const cur = which === 'out' ? r.outTime : r.time; if (!cur) return;
+  const time = cioAskTime(`${s.name} 학생 ${which === 'out' ? '하원' : '등원'} (지금 ${cur})`, cur); if (!time || time === cur) return;
+  try { await updateDoc(doc(db, 'attendance', r.id), which === 'out' ? { outTime: time, outAt: cioTs(time) } : { time, createdAt: cioTs(time) }); }
+  catch (e) { alert('시간 수정 실패: ' + e.message); }
 };
 window.cioUndo = async function (sid, which) {
   const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid]; if (!s || !r) return;
@@ -157,11 +184,11 @@ window.renderCheckInOut = function () {
       const ab = !r && absToday ? absToday[s.id] : null;
       if (ab) nAbs++;
       const inCell = r
-        ? `${ok(cioEsc(r.time))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드', legacy: '이전 시스템' }[r.method] || '앱'}${r.silent ? ' · 알림 없음' : ''}</small>${small('취소', `cioUndo('${s.id}','in')`)}`
+        ? `${ok(cioEsc(r.time))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드', legacy: '이전 시스템' }[r.method] || '앱'}${r.silent ? ' · 알림 없음' : ''}</small>${small('시간 수정', `cioEditTime('${s.id}','in')`)}${small('취소', `cioUndo('${s.id}','in')`)}`
         : ab ? `<span style="color:#C8541F;font-weight:800;" title="${cioEsc(ab.detail || '')}">결석</span> <small style="color:#C8541F;">${cioEsc(ab.reason || '')}${ab.source === 'phone' ? ' · 전화' : ''}</small>${small('등원', `cioManualIn('${s.id}')`)}`
         : btn('등원', `cioManualIn('${s.id}')`, '#5B3FA6');
       const outCell = !r ? no('-')
-        : r.outTime ? `${ok(cioEsc(r.outTime))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드' }[r.outMethod] || '앱'}${r.outSilent ? ' · 알림 없음' : ''}</small>${small('취소', `cioUndo('${s.id}','out')`)}`
+        : r.outTime ? `${ok(cioEsc(r.outTime))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드' }[r.outMethod] || '앱'}${r.outSilent ? ' · 알림 없음' : ''}</small>${small('시간 수정', `cioEditTime('${s.id}','out')`)}${small('취소', `cioUndo('${s.id}','out')`)}`
         : btn('하원', `cioManualOut('${s.id}')`, '#2E9E5B');
       const stuCell = sa ? ok('✓ 설치') : no('미설치');
       const parCell = !cioHasParent.has(s.id) ? no('계정 없음')
