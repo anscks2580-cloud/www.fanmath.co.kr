@@ -12,8 +12,7 @@
       { id: 'home', label: '오늘', desc: '할 일 · 제출 현황 · 상담 접수를 한눈에', keywords: ['홈', '대시보드', '오늘', '할일', '현황'] },
     ] },
     { id: 'student', label: '학생', icon: '', items: [
-      { id: 'students',    bundle: '학생 관리', tab: '학생 목록', label: '학생 관리',      desc: '학생 등록 · 정보 수정 · 계정', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '계정', '학생계정', '명단', '삭제'] },
-      { id: 'newstudent',  bundle: '학생 관리', tab: '직접 등록', label: '학생 직접 등록', desc: '급할 때 관리부가 학생 계정을 바로 만들기 (학부모 계정 같이)', keywords: ['직접 등록', '직접등록', '학생등록', '신규등록', '신규 학생', '등록', '수동 등록', '계정 만들기'] },
+      { id: 'roster', label: '학생 관리', desc: '입력 · 입학 · 전반 · 퇴원 · 복귀 · 정보 수정 · 메모 · 입학자료 · 강의 배정 (평촌관 · 산본관)', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '직접 등록', '입학', '전반', '퇴원', '복귀', '상담생', '계정', '학생계정', '명단', '삭제', '메모', '입학자료'] },
       { id: 'signups', label: '가입 승인',      desc: '홈페이지에서 직접 가입한 학생 · 학부모 승인 (평촌관 · 산본관)', keywords: ['가입', '회원가입', '가입승인', '승인', '신규', '신입생', '카카오', '네이버', '구글', '간편가입'] },
       { id: 'appstatus', label: '앱 설치 현황',   desc: '선생님 · 관리부 · 조교 · 학생 · 학부모 정식 앱 설치 · 알림 켜짐 확인 (평촌관 · 산본관)', keywords: ['앱', '앱설치', '앱 설치', '설치', '알림', '푸시', '알람', '앱스토어', '플레이스토어', '설치현황', '미설치'] },
     ] },
@@ -69,8 +68,9 @@
   //   · 반 배정 · 강의 배정 · 엑셀 일괄 등록 · 일괄 진급 · 비밀번호 발급 · 영상 코드 조회 · 홍보영상
   //   · 클리닉실 → 조교 페이지에서만 사용
   //   · 시청현황 → 학생 관리 › 학생 목록에서 학생을 누르면 열림
+  //   · 학생 관리(예전 학생 목록) · 학생 직접 등록 → 2026.12.12 새 「학생 관리」 화면(roster.html, 메뉴 id roster)으로 대체
   //   · 설명회 신청 → 나중에 쓸 때 아래 목록에서 'seminar'만 지우고 상담 그룹에 메뉴 한 줄 다시 넣으면 됨
-  const HIDDEN_MENUS = ['classassign', 'assign', 'excel', 'promotion', 'pwissue', 'clinicroom', 'videocode', 'watchstatus', 'promo', 'seminar'];
+  const HIDDEN_MENUS = ['students', 'newstudent', 'classassign', 'assign', 'excel', 'promotion', 'pwissue', 'clinicroom', 'videocode', 'watchstatus', 'promo', 'seminar'];
 
   // 역할별 기본 노출 그룹 (null = 전체). 계정마다 menuGroups로 직접 지정하면 그게 우선.
   const ROLE_PRESETS = {
