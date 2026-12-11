@@ -258,6 +258,11 @@ window.openEditModal = function(uid) {
   document.getElementById('edit-parentphone').value = s.parentPhone || '';
   document.getElementById('edit-parentStatus').textContent = s.parentUid ? `학부모 계정 연결됨 (아이디 ${s.name} · 비밀번호 ${s.parentPwIssued ? '발급된 비밀번호' : (s.parentPhone || '')})` : '학부모 계정 없음 — 번호를 넣고 저장하면 만들어집니다';
 
+  // 형제 · 자매
+  editSibs = new Set((Array.isArray(s.siblingIds) ? s.siblingIds : []).filter((id) => id !== uid && studentsCache.some((x) => x.id === id)));
+  const sq = document.getElementById('edit-sibQ'); if (sq) sq.value = '';
+  sibRender();
+
   // 선생님 드롭다운 채우기
   const tSel = document.getElementById('edit-teacher');
   tSel.innerHTML = '<option value="">선생님 선택...</option>' +
@@ -416,6 +421,8 @@ window.saveEditStudent = async function() {
     await updateDoc(doc(db, 'students', uid), {
       name, phone, grade, branch, teacherUid, teacherName, days, classGroup, assignedTags
     });
+    // 2-1) 형제 · 자매 (2026.12.11)
+    try { await sibSave(uid, s); } catch (e) { console.warn('[형제 · 자매 저장]', e); }
     // 3) 학부모 계정: 이름이 바뀌면 학부모 아이디(이름.p)도 같이 변경
     let parentNote = '';
     if (nameChanged && s.parentUid && typeof window.renameParentAccount === 'function') {
@@ -436,6 +443,50 @@ window.saveEditStudent = async function() {
     showMsg('editStudentMsg', '오류: ' + authErrMsg(e), 'error');
   }
 };
+
+// ── 형제 · 자매 지정 (2026.12.11) ──
+//  · students/{uid}.siblingIds = 같은 집 아이들(자기 빼고). 한 명에게 지정하면 묶인 아이들 모두에게 같이 저장
+//  · 학부모 앱(parent.html)은 서버 함수 parentKids 가 이것 + 같은 학부모 번호로 아이들을 찾아 위쪽 탭으로 보여 줌
+let editSibs = new Set();
+const sibEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function sibLabel(x) { return `${x.name || ''} <small style="color:var(--muted);font-weight:500;">${sibEsc([x.branch, x.grade, x.classGroup].filter(Boolean).join(' · '))}</small>`; }
+function sibRender() {
+  const box = document.getElementById('edit-sibChips'); if (!box) return;
+  const list = [...editSibs].map((id) => studentsCache.find((x) => x.id === id)).filter(Boolean);
+  box.innerHTML = list.length ? list.map((x) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border:1px solid rgba(91,63,166,0.3);border-radius:6px;background:#fff;font-size:13px;font-weight:700;">${sibLabel(x)}<button type="button" onclick="sibRemove('${x.id}')" style="border:0;background:none;cursor:pointer;font-size:14px;color:#C8341F;padding:0 2px;">×</button></span>`).join('')
+    : '<span style="font-size:12px;color:var(--muted);">지정된 형제 · 자매 없음</span>';
+}
+window.sibSearch = function () {
+  const q = (document.getElementById('edit-sibQ')?.value || '').trim();
+  const res = document.getElementById('edit-sibRes'); if (!res) return;
+  if (!q) { res.innerHTML = ''; return; }
+  const hits = studentsCache.filter((x) => x.id !== editingStudentId && !editSibs.has(x.id) && String(x.name || '').includes(q)).slice(0, 8);
+  res.innerHTML = hits.length ? hits.map((x) => `<button type="button" onclick="sibAdd('${x.id}')" style="text-align:left;padding:6px 10px;border:1px solid rgba(30,24,56,0.12);border-radius:6px;background:#fff;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;">+ ${sibLabel(x)}</button>`).join('')
+    : '<div style="font-size:12px;color:var(--muted);">찾는 학생이 없어요.</div>';
+};
+window.sibAdd = function (id) {
+  editSibs.add(id);
+  const x = studentsCache.find((y) => y.id === id);
+  (Array.isArray(x?.siblingIds) ? x.siblingIds : []).forEach((z) => { if (z !== editingStudentId && studentsCache.some((y) => y.id === z)) editSibs.add(z); });   // 그 아이에게 이미 묶인 형제도 같이
+  const q = document.getElementById('edit-sibQ'); if (q) q.value = '';
+  sibSearch(); sibRender();
+};
+window.sibRemove = function (id) { editSibs.delete(id); sibRender(); };
+async function sibSave(uid, s) {
+  const before = new Set(Array.isArray(s.siblingIds) ? s.siblingIds : []);
+  const now = new Set([...editSibs].filter((id) => id !== uid));
+  if (before.size === now.size && [...now].every((id) => before.has(id))) return;
+  const group = [uid, ...now];
+  // 묶인 아이들: 서로를 형제로 (자기 빼고)
+  for (const m of group) await updateDoc(doc(db, 'students', m), { siblingIds: group.filter((x) => x !== m) });
+  // 빠진 아이들: 이 묶음과의 연결을 끊음
+  for (const r of before) {
+    if (now.has(r)) continue;
+    const x = studentsCache.find((y) => y.id === r) || withdrawnCache.find((y) => y.id === r);
+    const left = (Array.isArray(x?.siblingIds) ? x.siblingIds : []).filter((z) => !group.includes(z));
+    try { await updateDoc(doc(db, 'students', r), { siblingIds: left }); } catch (e) {}
+  }
+}
 
 // 모달 바깥 클릭 시 닫기
 document.getElementById('editStudentModal').addEventListener('click', function(e) {
