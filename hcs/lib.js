@@ -65,6 +65,7 @@ details.lb-grp[open]>summary::before{content:'▾'}
 .lb-row .acts button{padding:5px 11px;font-size:13px}
 .lb-row .acts button.v{border-color:#f3dca0;color:#8a5d00;background:var(--y2)}
 .lb-row .acts button.del{color:var(--bad)}
+.lb-row .acts button.a{border-color:#cfc3f3;color:#5b3fc4;background:#f4f0ff;font-weight:700}
 .lb-sh{font-size:12.5px;color:var(--sub);padding:8px 14px 2px;font-weight:600}
 .lb-new{font-size:10.5px;font-weight:700;color:#fff;background:var(--bad);border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:1px}
 .lb-done{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#e6f7ee;color:var(--ok);margin-left:6px}
@@ -175,7 +176,7 @@ const VAR_HTML = ON_VAR + `
   <div class="lb-card"><h3 id="vrListHead">내 변형문제 요청<small>요청 → 검수 완료 → 제작 중 → 시험지 제작 완료</small><span class="sp"></span><button class="sm" onclick="LB.vr()">새로고침</button></h3>
     <div class="lb-chips" id="vrB"></div><div class="lb-chips" id="vrS"></div><div id="vrOrph"></div><div id="vrList"><div class="lb-empty">불러오는 중...</div></div></div></div>`;
 const VIEW_HTML = `<div class="lb-view" id="lbView"><div class="lb-vh"><span class="t" id="lbVT"></span><span class="pg" id="lbVP"></span><span class="lock" id="lbVL" style="display:none">미리보기 전용</span>
-  <button onclick="LB.vZoom(-1)">－</button><button onclick="LB.vZoom(1)">＋</button><button id="lbVD" class="pri">다운로드</button><button onclick="LB.vClose()">닫기</button></div>
+  <button onclick="LB.vZoom(-1)">－</button><button onclick="LB.vZoom(1)">＋</button><button id="lbVA" style="display:none">학생에게 출제하기</button><button id="lbVD">다운로드</button><button id="lbVR" class="pri">인쇄하기</button><button onclick="LB.vClose()">닫기</button></div>
   <div class="lb-vp" id="lbVB"></div></div>`;
 
 function mount() {
@@ -217,6 +218,9 @@ async function view(opt) {
   const my = ++V.token; V.lock = !!opt.lock; V.scale = 1;
   $('lbVT').textContent = opt.title || ''; $('lbVP').textContent = ''; $('lbVL').style.display = V.lock ? '' : 'none';
   const dl = $('lbVD'); dl.style.display = V.lock ? 'none' : ''; dl.onclick = () => download(opt.path, opt.dlName, dl);
+  const pr = $('lbVR'); pr.style.display = V.lock ? 'none' : ''; pr.onclick = () => printFile(opt.path, pr);
+  const as = $('lbVA'); const canA = !!(opt.assign && window.hcsPxAssign); as.style.display = canA ? '' : 'none';
+  as.onclick = () => { const o = { path: opt.path, title: opt.title || '', grade: opt.grade || '' }; vClose(); window.hcsPxAssign(o); };
   $('lbVB').innerHTML = '<div class="wait">불러오는 중...</div>'; $('lbView').classList.add('on'); document.body.style.overflow = 'hidden';
   try {
     const url = await getDownloadURL(ref(storage, opt.path));
@@ -272,10 +276,35 @@ async function download(path, name, btn) {
     else { if (btn) btn.textContent = label; alert('파일을 받지 못했어요 (' + (e.code || e.message) + ')'); }
   } finally { if (btn) btn.disabled = false; }
 }
+// 미리보기 화면에서 바로 인쇄 — 파일을 받아 보이지 않는 창에 띄운 뒤 인쇄 창을 엶 (안 되는 브라우저는 새 탭으로 열어 줌)
+async function printFile(path, btn) {
+  const label = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '준비 중...'; }
+  let obj = '';
+  try {
+    const url = await getDownloadURL(ref(storage, path));
+    const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const old = $('lbPrintFrame'); if (old) old.remove();
+    const f = document.createElement('iframe'); f.id = 'lbPrintFrame';
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f);
+    if (isImgName(path)) {
+      obj = URL.createObjectURL(blob);
+      f.srcdoc = `<!doctype html><html><head><style>@page{margin:8mm}html,body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:0 auto}</style></head><body><img src="${obj}"></body></html>`;
+    } else { obj = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })); f.src = obj; }
+    await new Promise((res) => { f.onload = res; setTimeout(res, 8000); });
+    await sleep(isImgName(path) ? 300 : 900);
+    try { f.contentWindow.focus(); f.contentWindow.print(); }
+    catch (e) { window.open(obj, '_blank'); }
+  } catch (e) { alert('인쇄 준비를 하지 못했어요 (' + (e.code || e.message) + ')'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
+}
 // 버튼에서 부르는 짧은 이름들: data-p(경로) · data-n(저장 이름) · data-t(제목)
-const vOpen = (b, lock) => view({ path: b.dataset.p, title: b.dataset.t || b.dataset.p.split('/').pop(), dlName: b.dataset.n, lock });
+const vOpen = (b, lock) => view({ path: b.dataset.p, title: b.dataset.t || b.dataset.p.split('/').pop(), dlName: b.dataset.n, lock, assign: b.dataset.a === '1', grade: b.dataset.g || '' });
 const dOpen = (b) => download(b.dataset.p, b.dataset.n, b);
-const btnV = (path, title, name, label = '미리보기', cls = '') => `<button class="${cls}" data-p="${esc(path)}" data-t="${esc(title)}" data-n="${esc(name || '')}" onclick="LB.vo(this)">${label}</button>`;
+const btnV = (path, title, name, label = '미리보기', cls = '', asg = null) => `<button class="${cls}" data-p="${esc(path)}" data-t="${esc(title)}" data-n="${esc(name || '')}"${asg ? ` data-a="1" data-g="${esc(asg.grade || '')}"` : ''} onclick="LB.vo(this)">${label}</button>`;
+// 기출문제 줄의 「출제하기」 버튼 — 미리보기 없이 바로 정답 입력 → 학생 선택
+const btnA = (path, title, grade) => `<button class="a" data-p="${esc(path)}" data-t="${esc(title)}" data-g="${esc(grade || '')}" onclick="LB.asg(this)">출제하기</button>`;
 const btnD = (path, name, label = '다운로드', cls = '') => `<button class="${cls}" data-p="${esc(path)}" data-n="${esc(name || '')}" onclick="LB.dl(this)">${label}</button>`;
 const chip = (fn, v, cur, label, n) => `<span class="chip${v === cur ? ' on' : ''}" onclick="${fn}('${esc(v)}')">${esc(label)}${n != null ? `<span class="n">${n}</span>` : ''}</span>`;
 
@@ -340,7 +369,7 @@ function pxRender() {
   const vn = shown.filter((f) => vars.has(f.path)).length;
   list.innerHTML = `<div class="lb-meta">${esc(st.exam)} · 총 ${shown.length}개${vn ? ` · 변형문제 ${vn}개` : ''}</div>` + keys.map((k) => { const [g, s] = k.split('|');
     return `<div class="lb-grp"><div class="lb-gh"><span class="g">${esc(g)}</span>${s ? esc(s) : ''}<small>${grp[k].length}개</small></div>${grp[k].map((f) => { const nm = f.name.replace(/\.pdf$/i, ''); const hv = vars.has(f.path);
-      return `<div class="lb-row"><span class="nm" title="${esc(f.name)}">${esc(nm)}</span><span class="acts">${btnV(f.path, nm, f.name)}${btnD(f.path, f.name)}${hv ? btnV(toVar(f.path), nm + ' 변형문제', '변형_' + f.name, '변형 미리보기', 'v') + btnD(toVar(f.path), '변형_' + f.name, '변형 다운로드', 'v') : ''}</span></div>`; }).join('')}</div>`; }).join('');
+      return `<div class="lb-row"><span class="nm" title="${esc(f.name)}">${esc(nm)}</span><span class="acts">${btnV(f.path, nm, f.name, '미리보기', '', f)}${btnD(f.path, f.name)}${btnA(f.path, nm, f.grade)}${hv ? btnV(toVar(f.path), nm + ' 변형문제', '변형_' + f.name, '변형 미리보기', 'v', f) + btnD(toVar(f.path), '변형_' + f.name, '변형 다운로드', 'v') + btnA(toVar(f.path), nm + ' 변형문제', f.grade) : ''}</span></div>`; }).join('')}</div>`; }).join('');
 }
 async function pvInit(force) {
   const list = $('pvList');
@@ -365,7 +394,7 @@ function pvRender() {
   const keys = Object.keys(grp).sort((a, b) => { const [ga, sa] = a.split('|'), [gb, sb] = b.split('|'); return orderSort(GRADE_ORDER)(ga, gb) || orderSort(PX_SUBJ_ORDER)(sa, sb); });
   list.innerHTML = `<div class="lb-meta">${esc(st.exam)} · 변형문제 ${shown.length}개</div>` + keys.map((k) => { const [g, s] = k.split('|');
     return `<div class="lb-grp"><div class="lb-gh"><span class="g">${esc(g)}</span>${s ? esc(s) : ''}<small>${grp[k].length}개</small></div>${grp[k].map((f) => { const nm = f.name.replace(/\.pdf$/i, ''); const op = toOrig(f.path);
-      return `<div class="lb-row"><span class="nm" title="${esc(f.name)}">${esc(nm)}</span><span class="acts">${btnV(f.path, nm + ' 변형문제', '변형_' + f.name)}${btnD(f.path, '변형_' + f.name)}${orig.has(op) ? btnV(op, nm + ' 원본', f.name, '원본 보기') : ''}</span></div>`; }).join('')}</div>`; }).join('');
+      return `<div class="lb-row"><span class="nm" title="${esc(f.name)}">${esc(nm)}</span><span class="acts">${btnV(f.path, nm + ' 변형문제', '변형_' + f.name, '미리보기', '', f)}${btnD(f.path, '변형_' + f.name)}${btnA(f.path, nm + ' 변형문제', f.grade)}${orig.has(op) ? btnV(op, nm + ' 원본', f.name, '원본 보기') : ''}</span></div>`; }).join('')}</div>`; }).join('');
 }
 
 // ═════════ 시중교재 · 자체교재 (Storage textbooks) ═════════
@@ -707,6 +736,8 @@ async function vrCancel(id) {
 window.LB = {
   enterLib: (t) => enter('lib', t), enterVar: (t) => enter('var', t),
   vo: (b) => vOpen(b, false), vl: (b) => vOpen(b, true), dl: dOpen, vZoom, vClose,
+  openPath: (o) => { mount(); if (o.dl) download(o.path, o.path.split('/').pop()); else view({ path: o.path, title: o.title }); },
+  asg: (b) => { if (!window.hcsPxAssign) { toast('잠시 후 다시 눌러 주세요'); return; } window.hcsPxAssign({ path: b.dataset.p, title: b.dataset.t, grade: b.dataset.g }); },
   px: (f) => pxInit(f), pxExam: (v) => { PX.st.exam = v; PX.st.grade = 'all'; PX.st.subj = 'all'; pxInit(); }, pxG: (g) => { PX.st.grade = g; PX.st.subj = 'all'; pxRender(); }, pxS: (s) => { PX.st.subj = s; pxRender(); }, pxQ: (q) => { PX.st.q = q.trim().toLowerCase(); pxRender(); },
   pv: (f) => pvInit(f), pvExam: (v) => { PV.st.exam = v; PV.st.grade = 'all'; pvInit(); }, pvG: (g) => { PV.st.grade = g; pvRender(); }, pvQ: (q) => { PV.st.q = q.trim().toLowerCase(); pvRender(); },
   tb: (f) => tbInit(f), tbL: (l) => { TB.st.lv = l; TB.st.gr = ''; tbRender(); }, tbG: (g) => { TB.st.gr = g; tbRender(); }, tbQ: (q) => { TB.st.q = q.trim().toLowerCase(); tbRender(); },

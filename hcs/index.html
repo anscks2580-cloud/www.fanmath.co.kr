@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
 <script src="wk-concepts.js?v=1796700000"></script>
-<script type="module" src="lib.js?v=1796900000"></script>
+<script type="module" src="lib.js?v=1797000000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -1203,6 +1203,29 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   <div class="mf"><span class="note" id="a_sel" style="margin-right:auto">선택된 학생 없음</span><button class="pri" onclick="saveAssign()">출제하기</button></div>
 </div></div>
 
+<div class="modal" id="m_pxkey"><div class="box w">
+  <div class="mh">기출문제 정답 입력 <span class="note" id="pk_title"></span><button class="sm ghost" onclick="$('m_pxkey').classList.remove('on')">✕</button></div>
+  <div class="mb">
+    <div class="note" id="pk_note" style="margin-bottom:10px"></div>
+    <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
+      <div><label>문항 수</label><input id="pk_n" type="number" min="1" max="60" style="width:90px" oninput="pkResize()"></div>
+      <label class="chk" style="margin:0 0 8px"><input type="checkbox" id="pk_lab" checked onchange="pkRender()"> 주관식은 「서답형 1, 2…」로 번호 매기기</label>
+    </div>
+    <div style="margin-top:10px"><label>정답 한 번에 넣기 <small class="note" style="font-weight:400">객관식은 1~5 숫자, 주관식은 답 그대로 · 띄어쓰기나 줄바꿈으로 구분 · 답이 두 개인 객관식은 2,4 처럼</small></label>
+      <div style="display:flex;gap:8px"><textarea id="pk_bulk" rows="2" style="flex:1" placeholder="예) 3 5 2 1 4 2 3 1 5 4 2 3 1 4 5 2 3 4 1 2 12 3/4 -2"></textarea><button onclick="pkBulk()">아래 칸에 채우기</button></div></div>
+    <div id="pk_grid" class="pkgrid"></div>
+  </div>
+  <div class="mf"><span class="note" id="pk_msg" style="margin-right:auto"></span><button class="pri" onclick="pkNext()">다음: 학생 고르기</button></div>
+</div></div>
+<style>
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin-top:12px;max-height:46vh;overflow:auto;padding:2px}
+.pkgrid .pk{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff}
+.pkgrid .pk b{min-width:64px;font-size:13px}
+.pkgrid .pk .kd{padding:3px 7px;font-size:12px;border-radius:4px;min-width:50px}
+.pkgrid .pk .kd.o{background:#f4f0ff;color:#5b3fc4;border-color:#cfc3f3}
+.pkgrid .pk input{flex:1;min-width:0;padding:5px 7px}
+.pkgrid .pk.miss{border-color:var(--bad)}
+</style>
 <script src="데이터/색인.js" onerror="window.REMOTE=1"></script>
 <script src="데이터/유형.js" onerror="window.REMOTE=1"></script>
 <script type="module">
@@ -1258,6 +1281,8 @@ window.FB = {
   async tests(me) { const snap = await getDocs(query(collection(db, 'dailyTests'), where(me.ta ? 'assignedByUid' : 'teacherUid', '==', me.uid), where('source', '==', 'worksheet'))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async results(me) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where(me.ta ? 'assignedByUid' : 'teacherUid', '==', me.uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out.filter((r) => r.source === 'worksheet'); },
   async createTest(data) { const r = await addDoc(collection(db, 'dailyTests'), { ...data, createdAt: serverTimestamp() }); return r.id; },
+  // 기출문제 정답: 같은 PDF를 예전에 누가 출제했으면 그때 넣은 정답을 그대로 불러옴(선생님 모두 공유)
+  async pxKey(path) { const snap = await getDocs(query(collection(db, 'dailyTests'), where('pxPath', '==', path))); let best = null; snap.forEach((d) => { const x = d.data(); const t = (x.createdAt && x.createdAt.seconds) || 0; if ((x.answers || []).length && (!best || t > best.t)) best = { t, answers: x.answers, kinds: x.kinds || [], labels: x.labels || [] }; }); return best; },
   async writeResults(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'dailyTestResults', id), { ...data, updatedAt: serverTimestamp() }, { merge: true })); await b.commit(); },
   async deleteTest(testId) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId))); const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); b.delete(doc(db, 'dailyTests', testId)); await b.commit(); },
   async deleteResult(id) { await deleteDoc(doc(db, 'dailyTestResults', id)); },
@@ -1490,7 +1515,7 @@ function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=SEEALL(); 
 document.querySelectorAll('#v_ws .listhead .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_ws .listhead .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');wsGrade=c.dataset.g;renderWS();});
 function wsSummary(w){ const lv=w.levelDist?LV.filter(l=>w.levelDist[l]).map(l=>l+w.levelDist[l]).join('·'):w.level||''; return `${w.count}문제 | ${lv} | ${esc(w.range||'')}`; }
 // 이 학습지를 이미 받은 학생들 (내가 출제한 것 기준 · 오답 시험지/다시 출제는 빼고)
-function wsAssigned(w){ if(!w||!w.id) return []; const m=new Map(); RESULTS.forEach(r=>{ if(r.worksheetId===w.id&&!r.retakeOf){ const o=m.get(r.studentId)||{id:r.studentId,name:r.studentName||'',cls:r.classGroup||'',modes:new Set()}; o.modes.add(r.mode==='class'?'class':'hw'); m.set(r.studentId,o); } }); return [...m.values()]; }
+function wsAssigned(w){ if(!w||(!w.id&&!w.px)) return []; const m=new Map(); RESULTS.forEach(r=>{ if((w.px?r.pxPath===w.px.path:r.worksheetId===w.id)&&!r.retakeOf){ const o=m.get(r.studentId)||{id:r.studentId,name:r.studentName||'',cls:r.classGroup||'',modes:new Set()}; o.modes.add(r.mode==='class'?'class':'hw'); m.set(r.studentId,o); } }); return [...m.values()]; }
 // 「고1-3A 출제됨」(반 전체가 받았으면 반 이름) / 「송문찬 외 1명 출제됨」
 function wsAsgText(list){ if(!list.length) return null;
   const byCls=new Map(); list.forEach(x=>{ const k=x.cls||'(반 미배정)'; (byCls.get(k)||byCls.set(k,[]).get(k)).push(x); });
@@ -2229,7 +2254,36 @@ let assignMode=null;
 // 출제 기록의 주인: 선생님·관리자는 본인. 조교는 선생님이 깜빡한 숙제를 대신 내는 것이라 학생 담당 선생님 이름으로 나눠 저장 (2026.12.10)
 function asgOwners(stus){ if(!(ME&&ME.ta)) return [{uid:ME.uid,name:ME.name,stus,by:{}}]; const m=new Map(); stus.forEach(s=>{ const u=s.teacherUid||ME.uid; const o=m.get(u)||{uid:u,name:s.teacherUid?(s.teacherName||''):ME.name,stus:[],by:{assignedByUid:ME.uid,assignedByName:ME.name}}; o.stus.push(s); m.set(u,o); }); return [...m.values()]; }
 function setAssignMode(m){ assignMode=m; document.querySelectorAll('#m_assign .amode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); const d=$('a_dueBox'); if(d) d.style.display=m==='class'?'none':''; const g=document.querySelector('#m_assign .mf button.pri'); if(g) g.textContent=m==='class'?'수업 테스트로 출제':m==='hw'?'숙제로 출제':'출제하기'; }
-function openAssign(i){ if(needLogin()) return; setAssignMode(null); { const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=WS[i]; if(!assignW.id){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
+
+// ═══ 기출문제 PDF 출제 (2026.12.11) — 문제 데이터로 바꾸지 않고, 시험지마다 정답만 한 번 넣으면 학생 앱 답 제출·자동 채점 ═══
+// 정답은 dailyTests(pxPath)에 함께 저장 → 같은 PDF를 다음에 누가 출제하든 그대로 불러옴
+let PK=null;
+const CIRCS='①②③④⑤';
+function pkToCirc(v){ const d=String(v).replace(/[^1-5①-⑤]/g,''); return [...new Set(d.split('').map(c=>CIRCS.includes(c)?c:CIRCS[+c-1]))].sort().join(','); }
+function pkFromCirc(a){ return String(a||'').split(/\s*,\s*/).map(c=>CIRCS.indexOf(c)+1||c).join(','); }
+async function hcsPxAssign(o){ if(needLogin()) return;
+  PK={ path:o.path, title:o.title||o.path.split('/').pop().replace(/\.pdf$/i,''), grade:o.grade||'', rows:[] };
+  $('pk_title').textContent=PK.title; $('pk_bulk').value=''; $('pk_msg').textContent=''; $('pk_note').textContent='예전에 넣은 정답을 찾는 중...';
+  $('pk_n').value=''; $('pk_grid').innerHTML=''; $('m_pxkey').classList.add('on');
+  let k=null; try{ k=await FB.pxKey(o.path); }catch(e){ console.warn(e); }
+  if(k){ PK.rows=k.answers.map((a,i)=>({ k:(k.kinds[i]||(/^[①-⑤]/.test(a)?'o':'s')), v:(k.kinds[i]||'o')==='o'&&/^[①-⑤]/.test(a)?pkFromCirc(a):String(a) })); $('pk_lab').checked=(k.labels||[]).some(l=>/서답/.test(l)); $('pk_note').textContent='예전에 넣은 정답을 불러왔어요. 틀린 곳이 있으면 고친 뒤 다음으로 넘어가세요.'; }
+  else { PK.rows=Array.from({length:21},(_,i)=>({k:i<16?'o':'s',v:''})); $('pk_note').textContent='이 시험지는 처음 출제해요. 정답을 한 번만 넣어 두면 다음부터는 바로 출제돼요. (문제 데이터로 바꿀 필요 없어요)'; }
+  $('pk_n').value=PK.rows.length; pkRender(); }
+window.hcsPxAssign=hcsPxAssign;
+function pkLabels(){ const lab=$('pk_lab').checked; let o=0,s2=0; return PK.rows.map(r=>lab&&r.k==='s'?`서답형 ${++s2}`:`${++o}번`); }
+function pkRender(){ const L=pkLabels(); $('pk_grid').innerHTML=PK.rows.map((r,i)=>`<div class="pk" id="pk${i}"><b>${esc(L[i])}</b><button type="button" class="kd ${r.k}" onclick="pkKind(${i})">${r.k==='o'?'객관식':'주관식'}</button><input value="${esc(r.v)}" placeholder="${r.k==='o'?'1~5':'답'}" oninput="PK.rows[${i}].v=this.value;this.parentNode.classList.remove('miss')"></div>`).join(''); }
+function pkKind(i){ PK.rows[i].k=PK.rows[i].k==='o'?'s':'o'; pkRender(); }
+function pkResize(){ const n=Math.max(1,Math.min(60,+$('pk_n').value||0)); if(!n) return; while(PK.rows.length<n) PK.rows.push({k:'s',v:''}); PK.rows.length=n; pkRender(); }
+function pkBulk(){ const toks=$('pk_bulk').value.trim().split(/[\s]+/).filter(Boolean); if(!toks.length){ toast('정답을 넣어 주세요'); return; }
+  PK.rows=toks.map(t=>{ t=t.replace(/^\d+[.)번:]\s*(?=\S)/,''); const o=/^([1-5①-⑤])(,[1-5①-⑤])*$/.test(t); return { k:o?'o':'s', v:o?t.replace(/[①-⑤]/g,c=>CIRCS.indexOf(c)+1):t }; });
+  $('pk_n').value=PK.rows.length; pkRender(); $('pk_msg').textContent=`${PK.rows.length}문항을 채웠어요. 주관식인데 1~5 숫자 답이면 「객관식」을 눌러 바꿔 주세요.`; }
+function pkNext(){ let bad=-1; PK.rows.forEach((r,i)=>{ if(!String(r.v).trim()||(r.k==='o'&&!pkToCirc(r.v))){ if(bad<0) bad=i; const el=$('pk'+i); if(el) el.classList.add('miss'); } });
+  if(bad>=0){ toast('비어 있거나 잘못된 정답이 있어요'); const el=$('pk'+bad); if(el) el.scrollIntoView({block:'center'}); return; }
+  const answers=PK.rows.map(r=>r.k==='o'?pkToCirc(r.v):String(r.v).trim()), kinds=PK.rows.map(r=>r.k), labels=pkLabels();
+  const w={ id:'', px:{ path:PK.path }, title:PK.title, grade:PK.grade, tags:['기출'], range:'', count:answers.length, kinds, labels, problemIds:[], items:answers.map((a,i)=>({n:i+1,answer:a,kind:kinds[i]==='o'?'객관식':'주관식'})) };
+  $('m_pxkey').classList.remove('on'); openAssignW(w); }
+function openAssign(i){ openAssignW(WS[i]); }
+function openAssignW(w){ if(needLogin()) return; setAssignMode(null); { const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=w; if(!assignW.id&&!assignW.px){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
 // 학년 맞추기: '중1', '중학교 1학년', '1학년(중)' 등 → 「중1」
 function gradeKey(g){ g=String(g||''); const lv=/초/.test(g)?'초':/중/.test(g)?'중':/고|N수/.test(g)?'고':''; const n=(g.match(/\d/)||[''])[0]; return lv&&n?lv+n:''; }
 let ASGD=new Set();   // 지금 출제 창의 학습지를 이미 받은 학생
@@ -2248,20 +2302,21 @@ async function saveAssign(){
   if(!assignSel.size){ toast('학생을 골라 주세요'); return; }
   const mode=assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus0=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean), stus=stus0;
   // 학원 시스템 연동: 문항 종류(객관식 o / 주관식 s), 숙제 기한(비우면 학생별 다음 수업일 — 선생님 페이지 숙제 입력에서 다시 정할 수 있음)
-  const kinds=w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
+  const kinds=w.kinds||w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
+  const PXF=w.px?{ kind:'past', pxPath:w.px.path, labels:w.labels||[] }:{};   // 기출문제 PDF 출제: 문제 데이터 없이 정답만
   const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
   try{
   for(const own of asgOwners(stus0)){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
   const sessionId=`${own.uid}_${Date.now()}`;
-  const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
-    items:w.items.map(it=>({n:it.n,type:it.type,unit:it.unitName,diff:it.diff,kind:it.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:w.problemIds, answers:w.items.map(it=>it.answer),
+  const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id||'', date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
+    items:w.items.map(it=>({n:it.n,type:it.type||'',unit:it.unitName||'',diff:it.diff||'',kind:it.kind||''})), itemsParsed:true, itemsSource:w.px?'pastExam':'worksheet', problemIds:w.problemIds||[], answers:w.items.map(it=>it.answer), ...PXF,
     fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A' };
     const testId=await FB.createTest(test);
-    await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id, teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
+    await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
     // 학생 앱·학부모·선생님 페이지·관리부·원장 페이지가 함께 보는 학생별 시험지 문서(정답 없음)
     // 수업 테스트는 학생 앱·숙제 목록에 올리지 않음(학원에서 종이로 풀고 선생님이 채점)
-    if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
+    if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past',labels:w.labels||[]}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
     // 오답 시험지를 출제한 것이면 원래 결과에 「오답 시험지 출제함」 표시 → 선생님 페이지·관리부·원장 페이지에 반영
     if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString() }); }catch(e){ console.warn(e); } }
@@ -2306,6 +2361,7 @@ async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 �
 // 출제한 시험지 보기 / 내려받기 — 출제 때 쓴 학습지(디자인 그대로). 학습지를 지웠으면 출제 기록의 문제로 다시 그림
 function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrint(id,dl)); return; }
   const t=TESTS.find(x=>x.id===id); if(!t) return;
+  if(t.pxPath){ if(window.LB&&LB.openPath) LB.openPath({ path:t.pxPath, title:`${t.title} · ${shortDate(t.date)} 출제`, dl }); return; }   // 기출문제 PDF로 낸 시험
   const w=WS.find(x=>x.id&&x.id===t.worksheetId)||{ title:t.title, problemIds:t.problemIds||[], opts:{ title:t.title, author:t.teacherName||'' }, createdAtStr:t.date };
   if(!(w.problemIds||[]).length){ toast('이 시험지의 문제 정보가 없어요'); return; }
   needUnits([...new Set(w.problemIds.map(pid=>(byId(pid)||{}).unit).filter(Boolean))],async()=>{
@@ -2396,7 +2452,7 @@ function rowReset(ri){ const r=G.rows[ri], o=r.res; if(o.submitted){ r.wrong=new
 function rowAbsent(ri){ const r=G.rows[ri]; r.absent=!r.absent; if(r.absent){ r.wrong.clear(); r.graded=true; } renderGrade(); }
 function gradeAll(v){ G.rows.forEach((r,i)=>{ if(!r.absent) rowAll(i,v); }); renderGrade(); }
 let gSel=0;
-function showGProb(n){ gSel=n; const id=(G.test.problemIds||[])[n-1]; const p=byId(id); const el=$('gprev'); el.style.display='block'; el.className='card gprev';
+function showGProb(n){ gSel=n; const id=(G.test.problemIds||[])[n-1]; const p=byId(id); if(!p){ gSel=0; return; } const el=$('gprev'); el.style.display='block'; el.className='card gprev';
   if(!p){ el.innerHTML='<div class="note">문제를 찾을 수 없어요.</div>'; renderGrade(); return; }
   if(!p._full) return needUnits([p.unit],()=>showGProb(n));
   el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="tag mf" style="font-size:14px;padding:4px 10px">${esc((G.test.labels||[])[n-1]||n+'번 문제')}</span><span class="note">${esc(mfOf(p))} · ${lvOfSel(p)}</span><button class="sm ghost" style="margin-left:auto" onclick="$('gprev').style.display='none';gSel=0;renderGrade()">✕</button></div><div class="qtext">${qText(p)}</div>${p.figure?`<img src="${p.figure}" style="max-width:100%;margin-top:8px">`:''}<div class="ans">정답 ${esc(p.answer)}</div>`;
