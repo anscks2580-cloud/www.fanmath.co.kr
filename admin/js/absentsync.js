@@ -92,12 +92,19 @@ window.absentBuild = async function (branch, dateStr) {
   return out;
 };
 
-// 일일 업무보고 칸 형식 — 선생님별 묶음
+// 일일 업무보고 칸 형식 — 선생님별 묶음, 선생님 안에서 같은 사유는 한 줄로 (2026.12.11)
+//   송문찬T
+//   김근우, 이하엘 - 병결
+//   임태준 - 개인사유
 window.absentText = function (items) {
   const groups = {};
   items.forEach((it) => { (groups[it.teacher] = groups[it.teacher] || []).push(it); });
   return Object.keys(groups).sort((a, b) => (a === '담당 미지정') - (b === '담당 미지정') || a.localeCompare(b, 'ko'))
-    .map((t) => [t, ...groups[t].map((it) => `${it.name} - ${it.reason || (it.noCheckin ? '미등원(등원 기록 없음)' : '사유 미입력')}`)].join('\n'))
+    .map((t) => {
+      const byReason = new Map();
+      groups[t].forEach((it) => { const r = it.reason || (it.noCheckin ? '미등원(등원 기록 없음)' : '사유 미입력'); if (!byReason.has(r)) byReason.set(r, []); byReason.get(r).push(it.name); });
+      return [t, ...[...byReason.entries()].map(([r, names]) => `${names.join(', ')} - ${r}`)].join('\n');
+    })
     .join('\n');
 };
 
@@ -150,7 +157,7 @@ window.absApplyToAttendance = async function (a, on) {
   try {
     if (typeof attCurrentDate !== 'undefined' && a.dates.includes(toLocalDateStr(attCurrentDate))) {
       const k = toLocalDateStr(attCurrentDate);
-      attStatus[a.studentId] = on ? 'absent' : 'present';
+      attStatus[a.studentId] = on ? 'absent' : 'none';   // 해제하면 해당없음 (등원 기록이 있으면 화면이 출석으로 맞춤)
       if (window.attAbsApplied) window.attAbsApplied[a.studentId] = on;
       if (typeof renderAttendance === 'function') renderAttendance();
     }

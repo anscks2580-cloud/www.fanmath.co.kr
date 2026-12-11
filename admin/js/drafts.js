@@ -105,7 +105,7 @@ function getAttData() {
     (s.days||[]).includes(DAY_NAMES[dow]) && (!branchFilter || s.branch === branchFilter)
   );
   const statusSnapshot = {};
-  filtered.forEach(s => { statusSnapshot[s.id] = attStatus[s.id] || 'present'; });
+  filtered.forEach(s => { statusSnapshot[s.id] = attStatus[s.id] || 'none'; });
   return {
     date:   toLocalDateStr(attCurrentDate),
     branch: branchFilter,
