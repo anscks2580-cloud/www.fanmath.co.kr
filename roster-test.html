@@ -24,6 +24,8 @@
   .win.min .wbody{display:none}
   .win.min{height:auto!important}
   .wtitle{height:28px;display:flex;align-items:center;gap:8px;padding:0 4px 0 10px;background:linear-gradient(#6E52BC,#5B3FA6);color:#fff;font-size:12.5px;cursor:move;user-select:none;flex:0 0 auto}
+  .wtitle.fixed{cursor:default}
+  #mainWin{left:14px;top:48px;right:14px;bottom:14px}
   .wtitle .wt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wbtn{width:30px;height:20px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;font:inherit;font-size:12px;line-height:16px;cursor:pointer;padding:0}
   .wbtn:hover{background:rgba(255,255,255,.3)}
@@ -151,9 +153,9 @@
 
 <!-- 메인 창 -->
 <div class="win" id="mainWin" style="display:none">
-  <div class="wtitle" data-drag="mainWin">
+  <div class="wtitle fixed" data-drag="mainWin">
     <span class="wt">전체처리 - 학생 명단 조회 (재원생 · 상담생 · 퇴원생)</span>
-    <button class="wbtn" data-act="min" title="최소화">_</button><button class="wbtn" data-act="max" title="최대화">□</button><button class="wbtn x" data-act="close" title="닫기">×</button>
+    <button class="wbtn x" data-act="close" title="닫기">×</button>
   </div>
   <div class="wbody">
     <div class="bar">
@@ -290,13 +292,13 @@ function placeWin(w, W, H) {
 document.querySelectorAll('[data-drag]').forEach((bar) => {
   const w = $(bar.dataset.drag);
   bar.addEventListener('mousedown', (e) => {
-    if (e.target.closest('button') || w.classList.contains('max')) return;
+    if (e.target.closest('button') || w.classList.contains('max') || w.id === 'mainWin') return;
     const sx = e.clientX - w.offsetLeft, sy = e.clientY - w.offsetTop;
     const mv = (ev) => { w.style.left = Math.min(innerWidth - 80, Math.max(-w.offsetWidth + 120, ev.clientX - sx)) + 'px'; w.style.top = Math.min(innerHeight - 30, Math.max(34, ev.clientY - sy)) + 'px'; };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
-  bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) w.classList.toggle('max'); });
+  bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button') && w.id !== 'mainWin') w.classList.toggle('max'); });
   bar.querySelectorAll('.wbtn').forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
     if (a === 'max') { w.classList.remove('min'); w.classList.toggle('max'); }
@@ -315,7 +317,7 @@ onAuthStateChanged(auth, async (u) => {
   } catch (e) { $('gate').textContent = '권한 확인 실패: ' + e.message; return; }
   try { await load(); } catch (e) { $('gate').textContent = '불러오기 실패: ' + e.message; return; }
   $('gate').style.display = 'none';
-  const mw = $('mainWin'); mw.style.display = 'flex'; placeWin(mw, 1340, 780);
+  $('mainWin').style.display = 'flex';
   bind(); renderAll();
 });
 
@@ -389,7 +391,7 @@ function bind() {
   ['fIn', 'fCs', 'fOut'].forEach((id) => $(id).onchange = renderSearch);
   $('btnReload').onclick = async () => { $('btnReload').disabled = true; try { await load(); renderAll(); if (sel.person) showPerson(sel.person); toast('새로 불러왔습니다'); } catch (e) { alert('불러오기 실패: ' + e.message); } $('btnReload').disabled = false; };
   $('btnQuery').onclick = () => openAdm(null, 'query');
-  addEventListener('resize', () => { [$('mainWin'), $('admWin')].forEach((w) => { if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; }); });
+  addEventListener('resize', () => { [$('admWin')].forEach((w) => { if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; }); });
   bindAdm();
 }
 function renderAll() {
@@ -400,6 +402,7 @@ function renderAll() {
 /* ── 왼쪽 검색 ── */
 function renderSearch() {
   const q = $('q').value.trim().toLowerCase(), qd = digits(q);
+  if (!q) { $('searchList').innerHTML = '<div class="empty">이름 · 전화번호 · 학교로<br>검색하세요.</div>'; $('searchCnt').textContent = ''; return; }
   const allow = { in: $('fIn').checked, cs: $('fCs').checked, out: $('fOut').checked };
   const order = { in: 0, cs: 1, out: 2 };
   const list = PEOPLE.filter((p) => allow[p.kind] && inBranch(p)).filter((p) => {
@@ -408,9 +411,9 @@ function renderSearch() {
     if (String(p.school || '').toLowerCase().includes(q)) return true;
     return qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd));
   }).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name, 'ko'));
-  const shown = q ? list : list.slice(0, 300);
+  const shown = list;
   $('searchList').innerHTML = shown.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}</div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
-  $('searchCnt').textContent = `${list.length}명` + (!q && list.length > 300 ? ' (300명까지 표시)' : '');
+  $('searchCnt').textContent = `${list.length}명`;
   $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
 
