@@ -246,13 +246,10 @@
             <label class="k">HP학생</label><input type="text" id="f_phone" inputmode="tel">
             <label class="k">상담일</label><input type="date" id="f_consultDate">
             <label class="k">보호자</label><input type="text" id="f_guardian" placeholder="어머니 · 아버지 등">
-            <label class="k">생년월일</label><input type="date" id="f_birth">
-            <label class="k">동기</label><select id="f_motive"></select>
+            <label class="k">결제톡HP</label><input type="text" id="f_payPhone" inputmode="tel" placeholder="비우면 HP부모로">
             <label class="k">학교</label><input type="text" id="f_school">
             <label class="k">학년</label><select id="f_grade"></select>
-            <label class="k">희망학교</label><input type="text" id="f_hope">
-            <label class="k">주소</label><input type="text" id="f_address" class="w5">
-            <label class="k">등원요일</label><div class="rd w5" id="f_days"><label><input type="checkbox" class="f_day" value="월">월</label><label><input type="checkbox" class="f_day" value="화">화</label><label><input type="checkbox" class="f_day" value="수">수</label><label><input type="checkbox" class="f_day" value="목">목</label><label><input type="checkbox" class="f_day" value="금">금</label><label><input type="checkbox" class="f_day" value="토">토</label><label><input type="checkbox" class="f_day" value="일">일</label><span class="hint">입학 · 전반 때 반 기준으로 자동</span></div>
+            <label class="k">등원요일</label><div class="rd w3" id="f_days"><label><input type="checkbox" class="f_day" value="월">월</label><label><input type="checkbox" class="f_day" value="화">화</label><label><input type="checkbox" class="f_day" value="수">수</label><label><input type="checkbox" class="f_day" value="목">목</label><label><input type="checkbox" class="f_day" value="금">금</label><label><input type="checkbox" class="f_day" value="토">토</label><label><input type="checkbox" class="f_day" value="일">일</label></div>
             <label class="k">학생상태</label><input type="text" id="f_status" class="ro" readonly>
             <label class="k">수강반</label><input type="text" id="f_class" class="ro" readonly>
             <label class="k">담당</label><input type="text" id="f_teacher" class="ro" readonly>
@@ -545,7 +542,6 @@ function bind() {
   $('btnReload').onclick = () => reload('새로 불러왔습니다');
   $('btnQuery').onclick = () => openAdm(null, 'query');
   $('f_grade').innerHTML = '<option value="">선택</option>' + GRADES.map((g) => `<option>${g}</option>`).join('');
-  $('f_motive').innerHTML = '<option value="">선택</option>' + MOTIVES.map((g) => `<option>${g}</option>`).join('');
   $('bPrep').onclick = prepNew;
   $('bInput').onclick = inputNew;
   $('bEdit').onclick = editSave;
@@ -687,7 +683,7 @@ async function saveNote(p, patch) {
 }
 
 /* ── 가운데 입력 폼 ── */
-const F = ['name', 'branch', 'parentPhone', 'phone', 'consultDate', 'guardian', 'birth', 'motive', 'school', 'grade', 'hope', 'address'];
+const F = ['name', 'branch', 'parentPhone', 'phone', 'consultDate', 'guardian', 'payPhone', 'school', 'grade'];
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 function setSelect(id, v) {
   const s = $(id);
@@ -705,7 +701,7 @@ function readForm() {
   const o = {};
   F.forEach((k) => { o[k] = String($('f_' + k).value || '').trim(); });
   o.name = o.name.replace(/\s+/g, '');
-  o.phone = digits(o.phone); o.parentPhone = digits(o.parentPhone);
+  o.phone = digits(o.phone); o.parentPhone = digits(o.parentPhone); o.payPhone = digits(o.payPhone);
   o.gender = (document.querySelector('input[name="f_gender"]:checked') || {}).value || '';
   return o;
 }
@@ -736,7 +732,7 @@ function setIdle() {
 }
 function prepNew() {
   MODE = 'new'; sel.person = null; markSel();
-  writeForm({ consultDate: today(), branch: branch, status: '상담생 (신규)' }); lockForm(false, false); setButtons('new');
+  writeForm({ consultDate: today(), branch: branch, status: '상담생' }); lockForm(false, false); setButtons('new');
   $('fTitle').textContent = '새 학생 입력'; $('fTags').innerHTML = ''; $('fMode').textContent = '입력준비'; $('fMode').className = 'mode new';
   $('fInfo').textContent = '작성 후 「입력」을 누르면 상담생으로 저장됩니다.'; $('extra').innerHTML = ''; renderAssign();
   $('f_name').focus();
@@ -746,6 +742,7 @@ function checkForm(o) {
   if (!o.branch) return '관(평촌관 · 산본관)을 선택해 주세요.';
   if (o.parentPhone && !/^01[0-9]{8,9}$/.test(o.parentPhone)) return 'HP부모 번호를 확인해 주세요.';
   if (o.phone && !/^01[0-9]{8,9}$/.test(o.phone)) return 'HP학생 번호를 확인해 주세요.';
+  if (o.payPhone && !/^01[0-9]{8,9}$/.test(o.payPhone)) return '결제톡HP 번호를 확인해 주세요.';
   return '';
 }
 // 같은 이름 학생 구분용 한 줄 설명 (구분 · 관 · 학년 · 반 · 학교 · 번호)
@@ -869,7 +866,7 @@ async function editSave() {
   if (authChange && !confirm(`로그인 정보도 함께 바뀝니다.\n\n${[nameChanged ? `아이디: ${s.name} → ${o.name}` : '', password ? `비밀번호: ${password} (새 학생 번호)` : ''].filter(Boolean).join('\n')}\n\n진행할까요?`)) return;
   $('bEdit').disabled = true;
   try {
-    const upd = { name: o.name, phone: o.phone, grade: o.grade || s.grade || '', branch: o.branch, school: o.school || '', days };
+    const upd = { name: o.name, phone: o.phone, grade: o.grade || s.grade || '', branch: o.branch, school: o.school || '', days, payPhone: o.payPhone || '' };
     if (authChange) {
       const payload = { uid };
       if (nameChanged) { payload.name = o.name; upd.loginEmail = o.name + '@songmath.kr'; }
@@ -950,20 +947,21 @@ function accountBlock(p) {
   <table class="f">
     ${row2('학생 아이디', id, '비밀번호', pw)}
     ${row2('학부모 계정', s.parentUid ? `있음 (아이디 ${s.name})` : '없음', '입학일', s.admitDate || ymd(s.createdAt))}
+    ${row2('결제톡 번호', phoneFmt(s.payPhone || s.parentPhone) + (s.payPhone ? '' : (s.parentPhone ? ' (HP부모)' : '')), p.kind === 'out' ? '퇴원일' : '가입', p.kind === 'out' ? p.leaveDate : (s.selfSignup ? '직접 가입' : '학원 등록'))}
   </table>${moves ? `<div class="sec">수강 이력<span>입학 · 전반 · 퇴원 · 복귀</span></div><div class="admsum">${moves}</div>` : ''}`;
 }
 function showPerson(key) {
   const p = PEOPLE.find((x) => x.key === key); if (!p) return;
   MODE = 'view'; sel.person = key; markSel();
   const n = noteOf(p), i = n.info || {};
-  const enrolled = p.kind !== 'cs';
+  const enrolled = p.kind !== 'cs', s0 = p.raw || {};
   const o = enrolled
     ? { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school || i.school || '', days: p.days,
         consultDate: i.consultDate || (p.consults[0] ? ymd(p.consults[p.consults.length - 1].createdAt) : ''), motive: i.motive || (p.consults[0] ? [...(p.consults[0].visitPath || [])].join(', ') : ''),
-        status: p.kind === 'out' ? '퇴원' + (p.leaveDate ? ' (' + p.leaveDate + ')' : '') : '재학생', classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
+        payPhone: s0.payPhone || i.payPhone || '', status: p.kind === 'out' ? '퇴원생' : '재원생', classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
     : { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school, consultDate: p.consultDate, motive: p.motive || i.motive,
-        status: p.src === 'manual' ? '상담생 (직접 입력)' : '상담생 (홈페이지 신청)', classGroup: '', teacher: '', memo: n.memo };
-  ['phone', 'parentPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
+        status: '상담생', classGroup: '', teacher: '', memo: n.memo };
+  ['phone', 'parentPhone', 'payPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
   writeForm(o); lockForm(false, enrolled, p); setButtons('view', p);
   const same = sameNames(p.name, p.key);
   $('fTitle').textContent = p.name; $('fTags').innerHTML = KIND_TAG[p.kind] + brTag(p.branch) + (same.length ? `<span class="tag cs">같은 이름 ${same.length}명</span>` : '');
@@ -1033,7 +1031,7 @@ async function admit() {
   const uid = acc.uid;
   try {
     await setDoc(doc(db, 'students', uid), {
-      name: o.name, phone: o.phone, grade, branch: c.branch, school: o.school || '', assignedTags: c.tags,
+      name: o.name, phone: o.phone, grade, branch: c.branch, school: o.school || '', payPhone: o.payPhone || '', assignedTags: c.tags,
       teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, classGroup: c.classGroup,
       createdAt: new Date().toISOString(), admitDate: date, admitBy: ME.name, admitVia: 'roster', loginEmail: acc.email, initPw: o.phone ? '' : acc.shown
     });
