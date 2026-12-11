@@ -2303,7 +2303,9 @@ async function saveAssign(){
   const mode=assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus0=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean), stus=stus0;
   // 학원 시스템 연동: 문항 종류(객관식 o / 주관식 s), 숙제 기한(비우면 학생별 다음 수업일 — 선생님 페이지 숙제 입력에서 다시 정할 수 있음)
   const kinds=w.kinds||w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
-  const PXF=w.px?{ kind:'past', pxPath:w.px.path, labels:w.labels||[] }:{};   // 기출문제 PDF 출제: 문제 데이터 없이 정답만
+  const PXF=w.px?{ kind:'past', pxPath:w.px.path, labels:w.labels||[] }:{};
+  const LBL=w.labels||((w.items||[]).some(it=>it.label)?w.items.map(it=>it.label||(it.n+'번')):null);   // 위클리 테스트는 1-1, 1-2… 번호 그대로
+  if(LBL&&!w.px) PXF.labels=LBL;   // 기출문제 PDF 출제: 문제 데이터 없이 정답만
   const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
   try{
   for(const own of asgOwners(stus0)){ const stus=own.stus;
@@ -2316,7 +2318,7 @@ async function saveAssign(){
     await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
     // 학생 앱·학부모·선생님 페이지·관리부·원장 페이지가 함께 보는 학생별 시험지 문서(정답 없음)
     // 수업 테스트는 학생 앱·숙제 목록에 올리지 않음(학원에서 종이로 풀고 선생님이 채점)
-    if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past',labels:w.labels||[]}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
+    if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past'}:{}), ...(LBL?{labels:LBL}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
     // 오답 시험지를 출제한 것이면 원래 결과에 「오답 시험지 출제함」 표시 → 선생님 페이지·관리부·원장 페이지에 반영
     if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString() }); }catch(e){ console.warn(e); } }
@@ -2425,7 +2427,7 @@ function closeGrade(){ $('grade').classList.remove('on'); G=null; }
 function fmtStuAns(a,k){ a=String(a||''); if(!a) return '답 없음'; return k==='o'?a.split('').map(c=>'①②③④⑤'[+c-1]||c).join(' '):a; }
 // 주관식: 학생이 적은 답이 정답 표기와 달라 자동 판정을 못 한 것 → 선생님이 정답/오답을 눌러 확정
 function renderReview(){ const el=$('grv'); if(!el) return; const ans=G.test.answers||[]; const items=[];
-  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc((G.test.labels||[])[n-1]||n+'번')}</span> 학생 답 <b class="sa">${esc(r.sa[n-1]||'')}</b> · 정답 <b class="ca">${esc(plain(ans[n-1]||''))}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
+  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc(tLabels(G.test)[n-1]||n+'번')}</span> 학생 답 <b class="sa">${esc(r.sa[n-1]||'')}</b> · 정답 <b class="ca">${esc(plain(ans[n-1]||''))}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
   el.style.display=items.length?'block':'none'; el.innerHTML=items.length?`<div class="rvh">주관식 확인 필요 ${items.length}건 — 학생이 앱에 적은 답이 정답 표기와 달라 자동으로 판정하지 못했어요. 정답/오답을 누른 뒤 저장하면 오답 시험지가 만들어져요.</div>`+items.join(''):''; }
 function rvSet(ri,n,ok){ const r=G.rows[ri]; r.review.delete(n); ok?r.wrong.delete(n):r.wrong.add(n); r.graded=true; renderGrade(); }
 function renderGrade(){
@@ -2436,7 +2438,7 @@ function renderGrade(){
     return `<th class="stu"><div class="nm">${esc(r.res.studentName)}${r.res.submitted?' <span title="학생이 앱에서 답안을 제출함" style="color:#1b7a3e;font-size:11px">●앱</span>':''}</div><div class="cg">${esc(r.res.classGroup||'')}</div>${sc}<div class="bt"><button class="all" onclick="rowAll(${ri},'o')">전체 정답</button><button onclick="rowReset(${ri})" title="${r.res.submitted?'저장돼 있던 채점으로 되돌려요':'채점한 것을 지워요'}">취소</button></div><div class="bt2"><button onclick="rowAll(${ri},'x')">전체 오답</button><button onclick="rowAbsent(${ri})">${r.absent?'결석 취소':'결석'}</button></div></th>`; }).join('')}</tr>`;
   let rows='';
   for(let n=1;n<=N;n++){
-    rows+=`<tr class="${n===gSel?'sel':''}"><td class="qa" onclick="showGProb(${n})" title="${esc(plain(ans[n-1]||''))} — 누르면 문제 보기"><span class="pv">▶</span><span class="n">${esc((t.labels||[])[n-1]||n+'번')}</span><span class="a">${aK(String(ans[n-1]||''))}</span></td>${G.rows.map((r,ri)=>{
+    rows+=`<tr class="${n===gSel?'sel':''}"><td class="qa" onclick="showGProb(${n})" title="${esc(plain(ans[n-1]||''))} — 누르면 문제 보기"><span class="pv">▶</span><span class="n">${esc(tLabels(t)[n-1]||n+'번')}</span><span class="a">${aK(String(ans[n-1]||''))}</span></td>${G.rows.map((r,ri)=>{
       if(r.absent) return '<td class="oc ab">–</td>';
       const st=r.wrong.has(n)?'x':r.graded?'o':''; const rv=r.review.has(n); const sa=r.sa.length?fmtStuAns(r.sa[n-1],kinds[n-1]):'';
       return `<td class="oc${rv?' rv':''}" ${sa?`title="학생 답: ${esc(sa)}"`:''}><button class="o${st==='o'&&!rv?' on':''}" onclick="setCell(${ri},${n},'o')">○</button><button class="x${st==='x'&&!rv?' on':''}" onclick="setCell(${ri},${n},'x')">✕</button>${sa&&(st==='x'||rv)?`<span class="sa">${esc(sa)}</span>`:''}</td>`; }).join('')}</tr>`;
@@ -2452,10 +2454,11 @@ function rowReset(ri){ const r=G.rows[ri], o=r.res; if(o.submitted){ r.wrong=new
 function rowAbsent(ri){ const r=G.rows[ri]; r.absent=!r.absent; if(r.absent){ r.wrong.clear(); r.graded=true; } renderGrade(); }
 function gradeAll(v){ G.rows.forEach((r,i)=>{ if(!r.absent) rowAll(i,v); }); renderGrade(); }
 let gSel=0;
+function tLabels(t){ if(t.labels&&t.labels.length) return t.labels; const w=WS.find(x=>x.id&&x.id===t.worksheetId); return w&&(w.items||[]).some(it=>it.label)?w.items.map(it=>it.label||(it.n+'번')):[]; }
 function showGProb(n){ gSel=n; const id=(G.test.problemIds||[])[n-1]; const p=byId(id); if(!p){ gSel=0; return; } const el=$('gprev'); el.style.display='block'; el.className='card gprev';
   if(!p){ el.innerHTML='<div class="note">문제를 찾을 수 없어요.</div>'; renderGrade(); return; }
   if(!p._full) return needUnits([p.unit],()=>showGProb(n));
-  el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="tag mf" style="font-size:14px;padding:4px 10px">${esc((G.test.labels||[])[n-1]||n+'번 문제')}</span><span class="note">${esc(mfOf(p))} · ${lvOfSel(p)}</span><button class="sm ghost" style="margin-left:auto" onclick="$('gprev').style.display='none';gSel=0;renderGrade()">✕</button></div><div class="qtext">${qText(p)}</div>${p.figure?`<img src="${p.figure}" style="max-width:100%;margin-top:8px">`:''}<div class="ans">정답 ${esc(p.answer)}</div>`;
+  el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="tag mf" style="font-size:14px;padding:4px 10px">${esc(tLabels(G.test)[n-1]||n+'번 문제')}</span><span class="note">${esc(mfOf(p))} · ${lvOfSel(p)}</span><button class="sm ghost" style="margin-left:auto" onclick="$('gprev').style.display='none';gSel=0;renderGrade()">✕</button></div><div class="qtext">${qText(p)}</div>${p.figure?`<img src="${p.figure}" style="max-width:100%;margin-top:8px">`:''}<div class="ans">정답 ${esc(p.answer)}</div>`;
   km(el); renderGrade(); }
 async function saveGrading(){
   const t=G.test, N=t.questionCount;
