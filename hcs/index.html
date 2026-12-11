@@ -895,7 +895,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
       <button class="pri" onclick="openWiz()">⊕ 학습지 만들기</button>
     </div>
     <table class="ws">
-      <tr><th style="width:56px;text-align:center"><input type="checkbox" id="wsAll" onchange="wsAllPick(this.checked)"></th><th style="width:110px">학년</th><th style="width:150px">태그</th><th>학습지명</th><th style="width:150px">생성일</th><th style="width:120px">출제자</th><th style="width:80px;text-align:center">미리보기</th><th style="width:290px;text-align:center">출제</th><th style="width:70px;text-align:center">더보기</th></tr>
+      <tr><th style="width:56px;text-align:center"><input type="checkbox" id="wsAll" onchange="wsAllPick(this.checked)"></th><th style="width:110px">학년</th><th>학습지명</th><th style="width:150px">생성일</th><th style="width:120px">출제자</th><th style="width:80px;text-align:center">미리보기</th><th style="width:290px;text-align:center">출제</th><th style="width:70px;text-align:center">더보기</th></tr>
       <tbody id="wsrows"></tbody>
     </table>
     <div class="note" id="wsnote" style="padding:12px 20px"></div>
@@ -1503,7 +1503,7 @@ function renderWS(){
   const q=($('wsq').value||'').trim();
   wsTchFill();
   const list=WS.filter(w=>(!wsGrade||String(w.grade||'').startsWith(wsGrade))&&(!wsTeacher||!w.id||w.teacherUid===wsTeacher)&&(!q||(w.title+' '+(w.tags||[]).join(' ')+' '+(w.teacherName||'')).includes(q)));
-  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="mini">${esc((w.tags||[]).join(', '))}</td><td class="t"><b>${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center">${(()=>{ const a=wsAsgText(wsAssigned(w)); return a?`<div class="asgd"><span class="asgt" title="${esc(a.full)}" onclick="event.stopPropagation();wsAsgShow(${i})">${esc(a.short)}</span><button class="as2" onclick="openAssign(${i})">추가 출제</button></div>`:`<button class="as" onclick="openAssign(${i})">출제하기</button>`; })()}</td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
+  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="t"><b>${esc(tagPre(w.tags,w.title))}${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center">${(()=>{ const a=wsAsgText(wsAssigned(w)); return a?`<div class="asgd"><span class="asgt" title="${esc(a.full)}" onclick="event.stopPropagation();wsAsgShow(${i})">${esc(a.short)}</span><button class="as2" onclick="openAssign(${i})">추가 출제</button></div>`:`<button class="as" onclick="openAssign(${i})">출제하기</button>`; })()}</td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
   $('wsnote').textContent=ME?(list.length?'':(wsTeacher||wsGrade||q?'조건에 맞는 학습지가 없어요.':'아직 만든 학습지가 없어요. 「⊕ 학습지 만들기」를 눌러 보세요.')):(WS.some(w=>w.id)?'지난번에 받아 둔 목록이에요. 로그인하면 새로 받아요.':'로그인하지 않으면 학습지가 저장되지 않고, 이 화면에서만 잠깐 보여요.');
   WS_VIS=list; wsBar();
 }
@@ -1608,7 +1608,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
   if((w.opts||{}).wk){ if(!ME||ME.role!=='admin'){ toast('위클리 테스트는 관리자만 고칠 수 있어요'); return; } openWeekly(w,copy); return; }
   const ps=w.problemIds.map(byId).filter(Boolean); if(!ps.length){ toast('이 학습지의 문제를 찾을 수 없어요'); return; }
   needUnits([...new Set(ps.map(p=>p.unit))],()=>{
-    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curLvl=lvlOf(curSubject); curBook=''; srcTab='unit';
+    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab='unit';
     checked=new Set(ps.map(p=>p.unit+'/'+p.type)); SEL=ps.map(p=>p.id); curQ=null;
     const o=w.opts||{}; $('f_title').value=w.title; $('f_author').value=ME?ME.name:(o.author||'');
     if(w.grade) $('f_grade').value=w.grade;
@@ -1622,10 +1622,10 @@ function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); retur
 async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w&&!wsMine(w)){ toast('다른 선생님 학습지는 지울 수 없어요'); return; } if(!w||!confirm(`「${w.title}」 학습지를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return; if(w.id){ try{ await FB.deleteWorksheet(w.id); }catch(e){ toast('삭제 실패: '+e.message); return; } } WS.splice(i,1); renderWS(); wsCachePut(); toast('삭제했어요'); }
 
 // =================== 마법사 ===================
-let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curBook='', srcTab='unit';
+let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curSubs=[], curBook='', srcTab='unit';
 let RATIO={ '하':[70,30,0,0], '중':[20,70,10,0], '상':[0,30,60,10], '최상':[0,10,50,40] };
 const RATIO_DEFAULT=JSON.parse(JSON.stringify(RATIO));
-function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; $('wiz').classList.add('on'); curLvl=''; curSubject=''; curBook=''; open.clear(); checked.clear(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
+function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
 function closeWiz(force){ if(!force&&(SEL.length||checked.size)&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
 function backToStep1(){ if(!confirm('지금 구성된 시험지는 삭제됩니다. 범위 선택으로 돌아갈까요?')) return; SEL=[]; curQ=null; goStep(1); }
 function goStep(n){
@@ -1642,48 +1642,51 @@ const isMiddle=n=>/^중|^초/.test(n);
 const lvlOf=n=>/^초/.test(n)?'초':/^중/.test(n)?'중':'고';
 function renderLvlChips(){
   const subs=curLvl?subjects().filter(n=>lvlOf(n)===curLvl):[];
-  if(!subs.includes(curSubject)) curSubject='';
   const has=n=>DB.some(p=>subjectOf(p.unit)===n);
-  $('lvlChips').innerHTML=`<span class="chip sq ${curLvl==='초'?'on':''}" onclick="setLvl('초')">초</span><span class="chip sq ${curLvl==='중'?'on':''}" onclick="setLvl('중')">중</span><span class="chip sq ${curLvl==='고'?'on':''}" onclick="setLvl('고')">고</span><span class="sep"></span>`+subs.map(n=>`<span class="chip ${n===curSubject?'on':''} ${has(n)?'':'dis'}" onclick="${has(n)?`setSubject('${n}')`:''}">${subjShort(n)}</span>`).join('');
+  $('lvlChips').innerHTML=`<span class="chip sq ${curLvl==='초'?'on':''}" onclick="setLvl('초')">초</span><span class="chip sq ${curLvl==='중'?'on':''}" onclick="setLvl('중')">중</span><span class="chip sq ${curLvl==='고'?'on':''}" onclick="setLvl('고')">고</span><span class="sep"></span>`+subs.map(n=>`<span class="chip ${curSubs.includes(n)?'on':''} ${has(n)?'':'dis'}" onclick="${has(n)?`setSubject('${n}')`:''}">${subjShort(n)}</span>`).join('');
   if(srcTab==='book') renderBookChips();
 }
-function setLvl(l){ curLvl=l; curSubject=''; open.clear(); checked.clear(); SEL=[]; renderLvlChips(); renderTree(); updateSum(); }
-function setSubject(n){ curSubject=n; open.clear(); checked.clear(); SEL=[]; curBook=''; renderLvlChips(); renderTree(); updateSum(); }
+function setLvl(l){ curLvl=l; renderLvlChips(); }   // 초·중·고를 바꿔도 이미 고른 학기는 그대로 둠(여러 학기 한 번에 선택)
+function setSubject(n){   // 학기(과목) 칩은 눌러서 켜고 끔 — 여러 개를 함께 고를 수 있음
+  if(curSubs.includes(n)){ curSubs=curSubs.filter(x=>x!==n); [...checked].forEach(k=>{ if(subjectOf(unitOfType(k))===n) checked.delete(k); }); }
+  else curSubs=[...curSubs,n].sort((a,b)=>subjects().indexOf(a)-subjects().indexOf(b));
+  curSubject=curSubs[0]||''; SEL=[]; curBook=''; renderLvlChips(); renderTree(); updateSum(); }
 function renderBookChips(){
-  const books=[...new Set(DB.filter(p=>!p.parent&&subjectOf(p.unit)===curSubject).map(p=>p.book.split(' (')[0]))].sort();
+  const books=[...new Set(DB.filter(p=>!p.parent&&curSubs.includes(subjectOf(p.unit))).map(p=>p.book.split(' (')[0]))].sort();
   if(!books.includes(curBook)) curBook=books[0]||'';
-  $('bookChips').innerHTML='<span class="note" style="margin-right:6px">교재</span>'+books.map(b=>`<span class="chip ${b===curBook?'on':''}" onclick="setBook('${esc(b)}')">${esc(b)} <small style="color:#999;margin-left:4px">${DB.filter(p=>!p.parent&&p.book.split(' (')[0]===b).length}</small></span>`).join('');
+  $('bookChips').innerHTML='<span class="note" style="margin-right:6px">교재</span>'+books.map(b=>`<span class="chip ${b===curBook?'on':''}" onclick="setBook('${esc(b)}')">${esc(b)}</span>`).join('');
 }
 function setBook(b){ curBook=b; open.clear(); checked.clear(); SEL=[]; renderBookChips(); renderTree(); updateSum(); }
 document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.remove('on'));t.classList.add('on');srcTab=t.dataset.s;$('bookChips').style.display=srcTab==='book'?'flex':'none';checked.clear();SEL=[];if(srcTab==='book')renderBookChips();renderTree();updateSum();});
 // --- 트리(매쓰플랫 단원·유형 구조): 대단원 › 중단원 › 소단원 › 유형 › 세부 유형(교재 유형)
 const open=new Set();
-function mfTree(){ return MFT.find(t=>t.subject===curSubject); }
+function mfTree(sj){ sj=sj||curSubject; return MFT.find(t=>t.subject===sj); }
 // 우리 유형 → 트리 위치. 매쓰플랫 유형(con) 밑에 매달림. 매칭 안 된 유형은 그 소단원(우리 단원)과 가장 가까운 소단원의 「기타」로
-function typeNodes(){
-  const t=mfTree(); if(!t) return [];
+function typeNodes(sj,pre){
+  sj=sj||curSubject; pre=pre||''; const t=mfTree(sj); if(!t) return [];
   const out=[]; // [{big, mid, lit, con, types:[typeId]}]
   const idx={};
-  t.big.forEach((b,bi)=>b.mid.forEach((m,mi)=>m.lit.forEach((l,li)=>l.con.forEach((c,ci)=>{ const n={id:`b${bi}m${mi}l${li}c${ci}`,bi,mi,li,ci,big:b.name,mid:m.name,lit:l.name,con:c,types:[]}; out.push(n); idx[b.name+'|'+l.name+'|'+c]=n; }))));
-  const secs=SECS.filter(s=>s.subject===curSubject);
+  t.big.forEach((b,bi)=>b.mid.forEach((m,mi)=>m.lit.forEach((l,li)=>l.con.forEach((c,ci)=>{ const n={id:`${pre}b${bi}m${mi}l${li}c${ci}`,pre,bi,mi,li,ci,big:b.name,mid:m.name,lit:l.name,con:c,types:[]}; out.push(n); idx[b.name+'|'+l.name+'|'+c]=n; }))));
+  const secs=SECS.filter(s=>s.subject===sj);
   secs.forEach(s=>s.types.forEach(ty=>{ const m=TMAP[ty.id]; let n=m&&idx[m.big+'|'+m.lit+'|'+m.mf]; if(!n){ n=out.find(x=>x.con===(m&&m.mf)); } if(n) n.types.push(ty.id); }));
   return out;
 }
 let TN=[]; // 현재 과목의 트리 노드
 function cntOf(tid){ const c=CNT[tid]||{o:0,v:0,books:{}}; if(srcTab==='book') return {o:c.books[curBook]||0,v:0}; return c; }
 function renderTree(){
-  TN=typeNodes(); const t=mfTree();
-  if(!curSubject){ $('tree').innerHTML='<div class="empty-note">학년과 학기를 선택해주세요.</div>'; return; }
-  if(!t){ $('tree').innerHTML='<div class="empty-note">이 과목은 아직 문제 DB가 없어요.</div>'; return; }
+  if(!curSubs.length){ TN=[]; $('tree').innerHTML='<div class="empty-note">학년과 학기를 선택해주세요. (여러 학기를 함께 고를 수 있어요)</div>'; return; }
   const typeName=tid=>{ const s=SEC_BY_CODE[unitOfType(tid)]; const ty=s&&s.types.find(x=>x.id===tid); return ty?ty.name:tid; };
-  let h='';
-  t.big.forEach((b,bi)=>{ const bid=`b${bi}`; const bn=TN.filter(n=>n.bi===bi);
+  let h=''; TN=[]; const multi=curSubs.length>1;
+  curSubs.forEach((sj,si)=>{ const pre=multi?`s${si}`:''; const t=mfTree(sj); const TNs=typeNodes(sj,pre); TN.push(...TNs);
+  if(multi) h+=`<div class="node subjh" style="font-weight:700;color:var(--accent,#5b3fd1);padding:10px 4px 4px;border-top:${si?'1px solid #eee':'0'}">${esc(subjShort(sj))}</div>`;
+  if(!t){ h+='<div class="empty-note">이 과목은 아직 문제 DB가 없어요.</div>'; return; }
+  t.big.forEach((b,bi)=>{ const bid=`${pre}b${bi}`; const bn=TNs.filter(n=>n.bi===bi);
     h+=node(0,bid,b.name,true,sumTag(bn),!bn.some(n=>n.types.some(tid=>cntOf(tid).o)));
     if(!open.has(bid)) return;
-    b.mid.forEach((m,mi)=>{ const mid=`b${bi}m${mi}`; const mn=TN.filter(n=>n.bi===bi&&n.mi===mi);
+    b.mid.forEach((m,mi)=>{ const mid=`${pre}b${bi}m${mi}`; const mn=TNs.filter(n=>n.bi===bi&&n.mi===mi);
       h+=node(1,mid,m.name,true,sumTag(mn),!mn.some(n=>n.types.some(tid=>cntOf(tid).o)));
       if(!open.has(mid)) return;
-      m.lit.forEach((l,li)=>{ const lid=`b${bi}m${mi}l${li}`; const ln=TN.filter(n=>n.bi===bi&&n.mi===mi&&n.li===li);
+      m.lit.forEach((l,li)=>{ const lid=`${pre}b${bi}m${mi}l${li}`; const ln=TNs.filter(n=>n.bi===bi&&n.mi===mi&&n.li===li);
         h+=node(2,lid,l.name,true,sumTag(ln),!ln.some(n=>n.types.some(tid=>cntOf(tid).o)));
         if(!open.has(lid)) return;
         ln.forEach(n=>{ const o=n.types.reduce((a,tid)=>a+cntOf(tid).o,0), v=n.types.reduce((a,tid)=>a+cntOf(tid).v,0);
@@ -1694,16 +1697,17 @@ function renderTree(){
       });
     });
   });
+  });
   $('tree').innerHTML=h;
 }
-function sumTag(nodes){ const o=nodes.reduce((a,n)=>a+n.types.reduce((x,tid)=>x+cntOf(tid).o,0),0); return o?`<span class="tag">${o}문항</span>`:''; }
+function sumTag(nodes){ const o=nodes.reduce((a,n)=>a+n.types.reduce((x,tid)=>x+cntOf(tid).o,0),0); return ''; }   // 문항 수는 어디에도 보이지 않게
 function node(d,id,name,branch,extra,empty){
   const kids=leafIds(id); const all=kids.length&&kids.every(k=>checked.has(k)), some=kids.some(k=>checked.has(k));
   return `<div class="node d${d} ${empty?'empty':''}"><span class="tri ${branch?'':'leaf'}" onclick="tog('${id}')">${open.has(id)?'▼':'▶'}</span><input type="checkbox" ${all?'checked':''} ${empty?'disabled':''} onchange="chk('${id}',this.checked)"><span class="lb" onclick="${branch?`tog('${id}')`:`chkToggle('${id}')`}">${esc(name)}</span><span class="cnt">${extra||''}</span></div>`;
 }
 function leafIds(id){
   const out=[];
-  TN.forEach(n=>{ const path=[`b${n.bi}`,`b${n.bi}m${n.mi}`,`b${n.bi}m${n.mi}l${n.li}`,n.id]; n.types.forEach(tid=>{ if((path.includes(id)||tid===id)&&cntOf(tid).o>0) out.push(tid); }); });
+  TN.forEach(n=>{ const path=[`${n.pre}b${n.bi}`,`${n.pre}b${n.bi}m${n.mi}`,`${n.pre}b${n.bi}m${n.mi}l${n.li}`,n.id]; n.types.forEach(tid=>{ if((path.includes(id)||tid===id)&&cntOf(tid).o>0) out.push(tid); }); });
   return out;
 }
 function tog(id){ open.has(id)?open.delete(id):open.add(id); renderTree(); }
@@ -1726,7 +1730,7 @@ function updateSum(){
   const po=pool(), n=Math.min(po.length,+$('cnt').value||0);
   $('sumN').textContent=n; $('sumT').textContent=new Set(po.map(p=>p.type)).size; $('to2').disabled=!n; SEL=[];
   const want=+$('cnt').value||0, fresh=$('o_exclude').checked?po.filter(p=>!USED.has(p.id)).length:po.length;
-  $('sumNote').textContent=po.length<want&&po.length?`(고른 범위에 ${po.length}문항뿐)`:(fresh<n?`(안 낸 문제 ${fresh}개 + 전에 낸 문제 ${n-fresh}개)`:'');
+  $('sumNote').textContent=po.length<want&&po.length?'(고른 범위의 문제가 모자라 일부만 들어가요)':(fresh<n?`(안 낸 문제 ${fresh}개 + 전에 낸 문제 ${n-fresh}개)`:'');
   drawRatioBar();
 }
 function drawRatioBar(){ const r=RATIO[levelSel()]||[0,100,0,0]; $('ratioBar').innerHTML=r.map((v,i)=>v?`<i class="l${i}" style="width:${v}%" title="${LV[i]} ${v}%">${v>=8?`${LV[i]} ${v}%`:''}</i>`:'').join(''); }
@@ -1870,7 +1874,7 @@ function renderAddTab(){
   if(AD.node&&!loaded) needUnits(units,renderAddTab,true);
 }
 function adList(cand,loaded){ if(cand===undefined){ renderAddTab(); const i=$('adq'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} return; }
-  $('adlist').innerHTML=!AD.node?'<div class="note">단원이나 유형 이름을 누르면 그 범위의 문제가 아래에 떠요.</div>':(!loaded?'<div class="note">문제를 불러오는 중…</div>':`<div class="note" style="margin-bottom:8px">${cand.length}문항</div>${cand.slice(0,40).map((t,j)=>tcard(null,t,j)).join('')}${cand.length>40?`<div class="empty-note">${cand.length-40}문항 더 있음 — 검색으로 좁혀 주세요.</div>`:''}`); }
+  $('adlist').innerHTML=!AD.node?'<div class="note">단원이나 유형 이름을 누르면 그 범위의 문제가 아래에 떠요.</div>':(!loaded?'<div class="note">문제를 불러오는 중…</div>':`${cand.slice(0,40).map((t,j)=>tcard(null,t,j)).join('')}${cand.length>40?`<div class="empty-note">더 있어요 — 검색으로 좁혀 주세요.</div>`:''}`); }
 function adTog(id){ AD.open.has(id)?AD.open.delete(id):AD.open.add(id); renderAddTab(); }
 function adPick(id){ AD.node=AD.node===id?'':id; AD.open.add(id); renderAddTab(); }
 function tcard(p,t,j){ return `<div class="tcard"><div class="qh"><b>${j+1}</b><span style="color:var(--acc);font-weight:600">${esc(mfOf(t))}</span><span class="note">${esc(t.type)}</span><span class="badge-lv l${LV.indexOf(lvOfSel(t))}" style="margin-left:4px">${lvOfSel(t)}</span><div class="acts">${p?`<span onclick="replaceQ('${p.id}','${t.id}')">⇄ 교체</span>`:''}<span class="${SEL.includes(t.id)?'added':''}" onclick="addQ('${t.id}')">${SEL.includes(t.id)?'✓ 추가됨':'＋ 추가'}</span></div></div>
@@ -1901,6 +1905,7 @@ function fillStep3Defaults(){
   if(ME) $('f_author').value=ME.name;
 }
 function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
+function tagPre(tags,title){ return (tags||[]).filter(t=>t&&t!=='기본'&&!String(title||'').startsWith('['+t+']')).map(t=>`[${t}] `).join(''); }   // 학습지 이름 앞에 붙는 태그
 function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),createdAtStr:todayStr(),grade:$('f_grade').value}); }
 // 빠른정답: 한 줄을 세 칸으로 — 짧은 답 1칸, 좀 긴 답 2칸, 아주 긴 답 3칸(6 기준 2·4·6), 번호 순서 유지
 function keyW(ans){ const t=plain(String(ans||'')).replace(/\\(left|right|quad|qquad|displaystyle|text|mathrm)/g,'').replace(/\\[a-zA-Z]+/g,'#').replace(/[{}\s]/g,''); const n=t.length; return n<=14?2:n<=30?4:6; }   // 세 칸 기준(2·4·6) — 세로줄이 모든 줄에서 맞도록
@@ -2036,7 +2041,7 @@ function wkRender(){ if(!WK) return; const el=$('wkL'); const st=el.scrollTop;
   if(WK.subj){ const TNk=wkNodes(); const lits=[]; TNk.forEach(n=>{ const k=n.big+' › '+n.lit; let L=lits.find(z=>z.k===k); if(!L){ L={k,lit:n.lit,big:n.big,ns:[]}; lits.push(L); } L.ns.push(n); });
     const used=new Set(WK.sets.map(x=>x.name));
     lits.forEach(L=>{ const o=L.ns.reduce((a,n)=>a+n.types.reduce((b,tid)=>b+((CNT[tid]||{}).o||0),0),0); if(!o) return;
-      h+=`<div class="lit" onclick="wkTog('${esc(L.k).replace(/'/g,"\\'")}')">${WK.open.has(L.k)?'▾':'▸'} ${esc(L.lit)} <span class="note">${esc(L.big)} · ${o}문항</span></div>`;
+      h+=`<div class="lit" onclick="wkTog('${esc(L.k).replace(/'/g,"\\'")}')">${WK.open.has(L.k)?'▾':'▸'} ${esc(L.lit)} <span class="note">${esc(L.big)}</span></div>`;
       if(WK.open.has(L.k)) L.ns.forEach(n=>{ const c=n.types.reduce((b,tid)=>b+((CNT[tid]||{}).o||0),0);
         h+=`<div class="con ${c?'':'dis'}"><span>${esc(n.con)}</span><span class="tag">${c}</span>${c?`<button onclick="wkAdd('${n.id}')">${used.has(n.con)?'＋ 또':'＋ 추가'}</button>`:''}</div>`; }); });
   }
@@ -2249,7 +2254,7 @@ async function saveAssign(){
   for(const own of asgOwners(stus0)){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
   const sessionId=`${own.uid}_${Date.now()}`;
-  const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, range:w.range||'', questionCount:w.count,
+  const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
     items:w.items.map(it=>({n:it.n,type:it.type,unit:it.unitName,diff:it.diff,kind:it.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:w.problemIds, answers:w.items.map(it=>it.answer),
     fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A' };
     const testId=await FB.createTest(test);
@@ -2343,7 +2348,7 @@ function asgRow(t,rs,names,scope){
   const allNames=rs.map(r=>r.studentName).join(', ');
   const ico=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   return `<tr class="ar">
-    <td class="a1"><div class="ttl"><b onclick="showTestPrint('${t.id}')" title="눌러서 미리보기">${esc(t.title)}</b>${tag}</div><div class="sub">${t.questionCount}문제${t.range?` · ${esc(t.range)}`:''}</div></td>
+    <td class="a1"><div class="ttl"><b onclick="showTestPrint('${t.id}')" title="눌러서 미리보기">${esc(tagPre(t.tags||((WS.find(x=>x.id===t.worksheetId)||{}).tags),t.title))}${esc(t.title)}</b>${tag}</div><div class="sub">${t.questionCount}문제${t.range?` · ${esc(t.range)}`:''}</div></td>
     <td class="a2"><div class="ln">${scope||''}<span class="cls">${esc(t.classGroup||'')}</span>${(t.branch||'').split(', ').filter(Boolean).map(brTag).join('')}</div><div class="nm" title="${esc(allNames)}">${esc(names)}</div></td>
     <td class="a3"><div class="ln">${st}${avgT?`<span class="avg">${avgT}</span>`:''}</div>${meta?`<div class="sub">${meta}</div>`:''}</td>
     <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button><button class="ib del" title="출제 취소" onclick="delTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
@@ -2413,7 +2418,7 @@ function makeWrongSheet(){
     ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
       const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id));
       const pick=fam[0]||shuffle(sim)[0]||base; out.push(pick.id); const more=shuffle(sim.filter(x=>x.id!==pick.id))[0]; if(more) out.push(more.id); });
-    SEL=[...new Set(out)]; curSubject=subjectOf((byId(SEL[0])||{}).unit)||curSubject; curLvl=lvlOf(curSubject);
+    SEL=[...new Set(out)]; curSubject=subjectOf((byId(SEL[0])||{}).unit)||curSubject; curSubs=[curSubject]; curLvl=lvlOf(curSubject);
     closeGrade(); $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2);
     $('f_title').value=`[오답] ${who.res.studentName} · ${t.title}`; document.querySelectorAll('#tagRow .chip').forEach(c=>c.classList.toggle('on',c.textContent==='오답'));
     toast(`오답 ${who.wrong.size}문제의 변형·유사 ${SEL.length}문제로 구성했어요`);
@@ -2436,8 +2441,8 @@ function renderDB(){
   if($('f_unit').options.length!==SECS.length+1){ $('f_unit').innerHTML='<option value="">모든 단원</option>'+SECS.map(s=>`<option value="${s.code}" ${s.code===fu?'selected':''}>${s.code} ${s.name}</option>`).join(''); }
   const hit=p=>{ const b=p.parent?byId(p.parent):p; if(!b) return false; if(fb&&b.book!==fb)return false; if(fu&&p.unit!==fu)return false; if(fv==='orig'&&p.parent)return false; if(fv==='twin'&&!p.parent)return false; if(q&&!((p.num+' '+p.type+' '+mfOf(p)+' '+(p.body||'')).toLowerCase().includes(q)))return false; return true; };
   const sorted=DB.filter(p=>!p.parent).flatMap(p=>[p,...kidsOf(p.id)]).filter(hit);
-  $('f_cnt').textContent=sorted.length+'문항';
-  $('dblist').innerHTML=sorted.slice(0,400).map(p=>`<div class="item ${p.parent?'twin':''} ${cur&&cur.id===p.id?'on':''}" onclick="openProblem('${p.id}')"><b>${esc(p.num)}</b> <span class="tag mf">${esc(mfOf(p))}</span><span class="tag">${p.level}</span>${twTag(p)}<div style="font-size:12px;color:var(--sub);margin-top:2px">${esc(whereLabel(p))} · 세부: ${esc(p.type)}</div><div class="t">${p._full?esc(plain(p.body)):'<span style="color:#bbb">(단원을 고르거나 눌러서 불러오기)</span>'}</div></div>`).join('')+(sorted.length>400?`<div class="empty-note">${sorted.length-400}문항 더 있음 — 교재·단원·검색으로 좁혀 주세요.</div>`:'');
+  $('f_cnt').textContent='';
+  $('dblist').innerHTML=sorted.slice(0,400).map(p=>`<div class="item ${p.parent?'twin':''} ${cur&&cur.id===p.id?'on':''}" onclick="openProblem('${p.id}')"><b>${esc(p.num)}</b> <span class="tag mf">${esc(mfOf(p))}</span><span class="tag">${p.level}</span>${twTag(p)}<div style="font-size:12px;color:var(--sub);margin-top:2px">${esc(whereLabel(p))} · 세부: ${esc(p.type)}</div><div class="t">${p._full?esc(plain(p.body)):'<span style="color:#bbb">(단원을 고르거나 눌러서 불러오기)</span>'}</div></div>`).join('')+(sorted.length>400?`<div class="empty-note">더 있어요 — 교재·단원·검색으로 좁혀 주세요.</div>`:'');
   $('e_unit').innerHTML=SECS.map(s=>`<option value="${s.code}" ${cur&&cur.unit===s.code?'selected':''}>${s.code} ${s.name}</option>`).join('');
   if(!renderDB._t||renderDB._n!==DB.length){ renderDB._n=DB.length; renderDB._t=1; $('typeList').innerHTML=[...new Set(DB.map(p=>p.type))].map(t=>`<option value="${esc(t)}">`).join(''); }
 }
@@ -2452,7 +2457,7 @@ function delProblem(){ if(!cur||!confirm('삭제할까요?'))return; DB=DB.filte
 $('e_figfile').onchange=e=>{const f=e.target.files[0];if(!f||!cur)return;const r=new FileReader();r.onload=()=>{cur.figure=r.result;$('figstat').textContent='그림 있음';preview();};r.readAsDataURL(f);};
 function clearFig(){ if(cur){cur.figure='';$('figstat').textContent='그림 없음';preview();} }
 function exportJSON(){ if(DB.some(p=>!p._full)) toast('불러온 단원만 내보내요'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(DB.filter(p=>p._full).map(({_full,...p})=>p),null,1)],{type:'application/json'})); a.download='문항DB.json'; a.click(); }
-$('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const arr=JSON.parse(r.result);let n=0;arr.forEach(p=>{if(!byId(p.id)){DB.push(Object.assign(p,{_full:1}));n++;}});buildCnt();renderDB();toast(n+'문항 추가됨');}catch(err){alert('JSON 형식 오류');}};r.readAsText(f);};
+$('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const arr=JSON.parse(r.result);let n=0;arr.forEach(p=>{if(!byId(p.id)){DB.push(Object.assign(p,{_full:1}));n++;}});buildCnt();renderDB();toast('추가했어요');}catch(err){alert('JSON 형식 오류');}};r.readAsText(f);};
 
 
 // =================== 교재: 교재 출제 · 채점 · 학생별 현황 · 오답 학습지 (2026.11.28) ===================
