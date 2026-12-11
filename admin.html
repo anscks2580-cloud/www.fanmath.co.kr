@@ -255,7 +255,17 @@
   </style>
   <div class="tab-panel" id="tab-roster"><iframe id="rosterFrame" title="학생 관리"></iframe></div>
   <script>
-    window.initRosterTab = function () { var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261212'; };
+    // 왼쪽 메뉴 · 위쪽 바의 실제 크기를 재서 그 오른쪽 · 아래쪽에 딱 맞게 놓음 (메뉴를 가리거나 화면이 잘리지 않게)
+    window.placeRosterTab = function () {
+      var p = document.getElementById('tab-roster'), side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
+      if (!p) return;
+      var sr = side ? side.getBoundingClientRect() : null;
+      var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
+      p.style.left = (sideOn ? Math.ceil(sr.right) + 8 : 0) + 'px';
+      p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 4 : 0) + 'px';
+    };
+    window.addEventListener('resize', function () { window.placeRosterTab(); });
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261212'; setTimeout(window.placeRosterTab, 300); };
   </script>
 
   <div class="tab-panel" id="tab-students">
