@@ -8,122 +8,247 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font-family:'Gowun Dodum','Pretendard','Malgun Gothic',sans-serif;font-size:12.5px;background:#F7F6FB;color:#1E1838}
-  .top{display:flex;align-items:center;gap:10px;padding:7px 14px;background:#fff;border-bottom:1px solid rgba(30,24,56,.12)}
-  .top img{height:24px;border-radius:50%}
-  .top .t{font-size:14px;color:#5B3FA6;font-weight:700}
-  .top .test{font-size:11px;padding:2px 8px;border-radius:3px;background:#FDECEC;color:#D64545}
-  .top .who{margin-left:auto;font-size:12px;color:#6B6489}
-  .seg{display:inline-flex;border:1px solid #CFC7E8;border-radius:3px;overflow:hidden}
-  .seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:#4A4268}
-  .seg button+button{border-left:1px solid #CFC7E8}
+  html,body{height:100%}
+  body{margin:0;font-family:'Gowun Dodum','Pretendard','Malgun Gothic',sans-serif;font-size:12px;color:#1E1838;overflow:hidden;
+    background:linear-gradient(135deg,#E9E4F7 0%,#F4F1FA 45%,#FBF5DE 100%)}
+  /* 바탕 상단 바 */
+  .desk-top{display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;background:rgba(255,255,255,.75);border-bottom:1px solid rgba(30,24,56,.1);backdrop-filter:blur(6px)}
+  .desk-top img{height:22px;border-radius:50%}
+  .desk-top .t{font-size:13px;color:#5B3FA6;font-weight:700}
+  .desk-top .test{font-size:11px;padding:1px 7px;border-radius:2px;background:#FDECEC;color:#D64545}
+  .desk-top .who{margin-left:auto;font-size:11.5px;color:#6B6489}
+  .desk-top a{color:#5B3FA6;font-size:11.5px}
+  /* 창 */
+  .win{position:absolute;background:#F6F5FA;border:1px solid #8E82B8;box-shadow:0 12px 40px rgba(40,25,90,.25);display:flex;flex-direction:column;min-width:0}
+  .win.max{left:0!important;top:34px!important;width:100vw!important;height:calc(100vh - 34px)!important;border:0}
+  .win.min .wbody{display:none}
+  .win.min{height:auto!important}
+  .wtitle{height:28px;display:flex;align-items:center;gap:8px;padding:0 4px 0 10px;background:linear-gradient(#6E52BC,#5B3FA6);color:#fff;font-size:12.5px;cursor:move;user-select:none;flex:0 0 auto}
+  .wtitle .wt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wbtn{width:30px;height:20px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.15);color:#fff;font:inherit;font-size:12px;line-height:16px;cursor:pointer;padding:0}
+  .wbtn:hover{background:rgba(255,255,255,.3)}
+  .wbtn.x:hover{background:#D64545}
+  .wbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px;gap:6px}
+  .bar{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .seg{display:inline-flex;border:1px solid #B9AEDA;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:3px 10px;font:inherit;cursor:pointer;color:#4A4268}
+  .seg button+button{border-left:1px solid #B9AEDA}
   .seg button.on{background:#5B3FA6;color:#fff}
   .seg button.on.sb{background:#C99A00}
-  main{display:grid;grid-template-columns:230px minmax(360px,1fr) 520px;gap:8px;padding:8px;height:calc(100vh - 41px)}
-  .pane{background:#fff;border:1px solid rgba(30,24,56,.14);display:flex;flex-direction:column;min-height:0}
-  .hd{background:#5B3FA6;color:#fff;font-size:12px;padding:4px 8px;text-align:center;letter-spacing:.5px}
+  .grid{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(330px,1fr) 470px;gap:6px}
+  .pane{background:#fff;border:1px solid #C9C1E2;display:flex;flex-direction:column;min-height:0}
+  .hd{background:#5B3FA6;color:#fff;font-size:11.5px;padding:3px 8px;text-align:center;letter-spacing:.5px;flex:0 0 auto}
   .hd.gray{background:#8C86A3}
-  .tools{padding:6px;border-bottom:1px solid #ECE9F4;display:flex;flex-direction:column;gap:5px}
-  .tools input[type=text]{width:100%;padding:5px 7px;border:1px solid #CFC7E8;border-radius:2px;font:inherit}
-  .tools label{font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer}
-  .tools .row{display:flex;gap:10px;flex-wrap:wrap}
+  .tools{padding:5px;border-bottom:1px solid #ECE9F4;display:flex;flex-direction:column;gap:4px}
+  input[type=text],input[type=date],select,textarea{font:inherit;font-size:12px;border:1px solid #C9C1E2;border-radius:0;padding:3px 6px;background:#fff;color:#1E1838}
+  .tools input[type=text]{width:100%}
+  .tools label{display:flex;align-items:center;gap:3px;cursor:pointer}
+  .tools .row{display:flex;gap:8px;flex-wrap:wrap}
   .list{overflow:auto;flex:1;min-height:0}
-  .item{padding:5px 8px;border-bottom:1px solid #F1EFF7;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .item{padding:4px 7px;border-bottom:1px solid #F1EFF7;cursor:pointer;display:flex;align-items:center;gap:5px}
   .item:hover{background:#F3F0FB}
   .item.on{background:#5B3FA6;color:#fff}
   .item.on .sub{color:#E6E0F7}
   .item .nm{font-weight:700;white-space:nowrap}
   .item .sub{font-size:11px;color:#7A7494;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
-  .tag{font-size:10.5px;padding:1px 5px;border-radius:2px;white-space:nowrap;border:1px solid}
+  .tag{font-size:10px;padding:0 4px;white-space:nowrap;border:1px solid;line-height:15px}
   .tag.in{color:#2F6FD6;border-color:#B8CDF2;background:#EEF4FD}
   .tag.cs{color:#B07A00;border-color:#EBD48E;background:#FFF8E1}
   .tag.out{color:#D64545;border-color:#F0BDBD;background:#FDF1F1}
   .tag.br{color:#5B3FA6;border-color:#D5CBF0;background:#F5F2FC}
   .tag.br.sb{color:#9A7400;border-color:#EBD48E;background:#FFF8E1}
+  .tag.m{color:#6B6489;border-color:#DAD5E8;background:#FAFAFC}
   .item.on .tag{background:#fff}
-  .cnt{font-size:11px;color:#7A7494;padding:4px 8px;border-top:1px solid #ECE9F4}
-  /* 가운데 학생 정보 */
-  .info{overflow:auto;flex:1;padding:10px 12px}
-  .empty{color:#8C86A3;padding:30px 10px;text-align:center;line-height:1.7}
-  .ttl{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-  .ttl .big{font-size:18px;font-weight:700}
-  table.f{width:100%;border-collapse:collapse;margin-bottom:12px}
-  table.f th{width:92px;background:#F5F3FA;font-weight:400;color:#4A4268;text-align:right;padding:5px 8px;border:1px solid #E6E2F0;font-size:12px}
-  table.f td{padding:5px 8px;border:1px solid #E6E2F0;background:#FFFDF2}
+  .cnt{font-size:11px;color:#7A7494;padding:3px 7px;border-top:1px solid #ECE9F4;flex:0 0 auto}
+  /* 가운데 */
+  .info{overflow:auto;flex:1;padding:8px 10px}
+  .empty{color:#8C86A3;padding:26px 10px;text-align:center;line-height:1.7}
+  .ttl{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .ttl .big{font-size:16px;font-weight:700}
+  .ttl .sp{flex:1}
+  table.f{width:100%;border-collapse:collapse;margin-bottom:8px;table-layout:fixed}
+  table.f th{width:78px;background:#F5F3FA;font-weight:400;color:#4A4268;text-align:right;padding:4px 7px;border:1px solid #E6E2F0}
+  table.f td{padding:4px 7px;border:1px solid #E6E2F0;background:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   table.f td.e{color:#B5B0C7}
-  .sec{font-size:12px;color:#5B3FA6;font-weight:700;margin:12px 0 5px;padding-bottom:3px;border-bottom:2px solid #5B3FA6;display:flex;justify-content:space-between}
+  .memo{display:flex;gap:6px;margin-bottom:8px}
+  .memo .lb{writing-mode:vertical-rl;letter-spacing:6px;color:#4A4268;text-align:center;padding:4px 0}
+  .memo textarea{flex:1;height:88px;resize:vertical;background:#FFFBD6;border-color:#E3D78A;line-height:1.5}
+  .btns{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+  .btn{font:inherit;font-size:12px;padding:5px 12px;border:1px solid #B9AEDA;background:linear-gradient(#fff,#EEEAF8);color:#2E2650;cursor:pointer}
+  .btn:hover{background:#F3F0FB}
+  .btn.p{background:linear-gradient(#7A5FC8,#5B3FA6);color:#fff;border-color:#4C3392}
+  .btn.y{background:linear-gradient(#FFE97A,#F5CF3A);border-color:#C99A00;color:#3A2E00}
+  .btn.d{color:#D64545}
+  .btn:disabled{opacity:.5;cursor:default}
+  .sec{font-size:12px;color:#5B3FA6;font-weight:700;margin:10px 0 4px;padding-bottom:2px;border-bottom:2px solid #5B3FA6;display:flex;justify-content:space-between}
   .sec span{font-weight:400;color:#7A7494}
-  .note{font-size:11.5px;color:#7A7494;background:#F7F6FB;border:1px dashed #CFC7E8;padding:6px 8px;margin-bottom:10px;line-height:1.6}
+  .note{font-size:11.5px;color:#7A7494;background:#F7F6FB;border:1px dashed #CFC7E8;padding:5px 8px;margin-bottom:8px;line-height:1.6}
   .note.warn{color:#9A5A00;background:#FFF8E1;border-color:#EBD48E}
-  /* 오른쪽 반 조회 (아카 배치) */
-  .right{display:grid;grid-template-columns:1fr 1fr 150px;grid-template-rows:170px 1fr;gap:6px;min-height:0}
+  .saved{font-size:11px;color:#2F8F5B;margin-left:4px}
+  .admsum{font-size:11.5px;color:#4A4268;line-height:1.7;margin-bottom:8px}
+  .admsum b{color:#5B3FA6;font-weight:400}
+  /* 오른쪽 */
+  .right{display:grid;grid-template-columns:1fr 1fr 130px;grid-template-rows:150px 1fr;gap:6px;min-height:0}
   .right .pane{min-height:0}
-  .r-type{grid-column:1/3}
-  .r-teacher{grid-column:3}
-  .r-class{grid-column:1}
-  .r-member{grid-column:2/4}
-  .r-member .item .nm{min-width:60px}
-  @media(max-width:1200px){
-    main{grid-template-columns:220px 1fr;height:auto}
-    .right{grid-column:1/3;grid-template-rows:170px 340px}
-    .left,.mid{height:560px}
+  .r-type{grid-column:1/3}.r-teacher{grid-column:3}.r-class{grid-column:1}.r-member{grid-column:2/4}
+  /* 입학자료 창 */
+  .shade{position:fixed;inset:0;background:rgba(30,24,56,.18);display:none}
+  .shade.on{display:block}
+  #admWin .wbody{padding:8px}
+  .tabs{display:flex;gap:2px;border-bottom:1px solid #B9AEDA;flex:0 0 auto}
+  .tabs button{flex:1;font:inherit;font-size:12.5px;padding:6px;border:1px solid #B9AEDA;border-bottom:0;background:#ECE9F4;color:#4A4268;cursor:pointer;margin-bottom:-1px}
+  .tabs button.on{background:#fff;font-weight:700;color:#1E1838}
+  .tabbody{flex:1;min-height:0;background:#fff;border:1px solid #B9AEDA;border-top:0;padding:10px;display:none;overflow:auto}
+  .tabbody.on{display:flex;gap:12px}
+  .col{flex:1;display:flex;flex-direction:column;min-width:0;gap:6px}
+  .lbl{display:inline-block;background:#FFE97A;color:#5B3FA6;font-weight:700;padding:2px 10px;font-size:12.5px}
+  .chead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  table.g{width:100%;border-collapse:collapse;table-layout:fixed}
+  table.g th{background:#F5F3FA;font-weight:400;border:1px solid #D8D2EA;padding:4px;color:#4A4268}
+  table.g td{border:1px solid #D8D2EA;padding:0;vertical-align:top}
+  table.g td.k{background:#F5F3FA;text-align:center;vertical-align:middle;padding:4px;color:#4A4268}
+  table.g tr:nth-child(even) td:not(.k){background:#FFFBD6}
+  table.g textarea,table.g input{width:100%;border:0;background:transparent;resize:vertical;padding:5px 6px;line-height:1.5}
+  table.g textarea{min-height:58px}
+  table.g input{text-align:center}
+  table.g textarea:focus,table.g input:focus{outline:2px solid #B9AEDA;outline-offset:-2px;background:#fff}
+  .foot{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .wfoot{display:flex;justify-content:center;padding-top:6px;flex:0 0 auto}
+  table.q{width:100%;border-collapse:collapse}
+  table.q th{background:#F5F3FA;font-weight:400;border:1px solid #D8D2EA;padding:4px 6px;color:#4A4268;position:sticky;top:0}
+  table.q td{border:1px solid #E6E2F0;padding:4px 6px}
+  table.q tr.c{cursor:pointer}
+  table.q tr.c:hover td{background:#F3F0FB}
+  .set textarea{width:100%;height:150px}
+  .hint{font-size:11px;color:#7A7494;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1E1838;color:#fff;padding:7px 16px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+  .toast.on{opacity:.92}
+  .gate{padding:60px;text-align:center;color:#6B6489;font-size:13px}
+  .gate a{color:#5B3FA6}
+  @media print{
+    body{background:#fff;overflow:visible}
+    body *{visibility:hidden}
+    #printArea,#printArea *{visibility:visible}
+    #printArea{position:absolute;left:0;top:0;width:100%}
   }
-  @media(max-width:720px){
-    main{grid-template-columns:1fr}
-    .right{grid-column:1;grid-template-columns:1fr 1fr;grid-template-rows:170px 170px 300px}
-    .r-type{grid-column:1}.r-teacher{grid-column:2}.r-class{grid-column:1}.r-member{grid-column:2}
-    .left,.mid{height:auto;max-height:520px}
-  }
-  .loading{padding:40px;text-align:center;color:#7A7494}
-  a{color:#5B3FA6}
+  #printArea{display:none}
+  @media print{#printArea{display:block}}
+  #printArea h2{font-size:18px;margin:0 0 6px}
+  #printArea table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12px}
+  #printArea th,#printArea td{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}
+  #printArea th{background:#eee;width:110px}
 </style>
 </head>
 <body>
-<div class="top">
+<div class="desk-top">
   <img src="/logo.png" alt="">
-  <span class="t">학생 명단 조회</span>
-  <span class="test">테스트 화면 · 조회 전용</span>
-  <div class="seg" id="brSeg">
-    <button data-b="">전체</button><button data-b="평촌관">평촌관</button><button data-b="산본관" class="sb">산본관</button>
-  </div>
+  <span class="t">송우찬수학학원 업무</span>
+  <span class="test">테스트 화면</span>
   <span class="who" id="who"></span>
+  <a href="/admin.html">관리자 페이지</a>
 </div>
-<div id="gate" class="loading">불러오는 중...</div>
-<main id="app" style="display:none">
-  <!-- 왼쪽: 검색 -->
-  <section class="pane left">
-    <div class="hd">학생 검색</div>
-    <div class="tools">
-      <input type="text" id="q" placeholder="이름 · 전화번호 · 학교" autocomplete="off">
-      <div class="row">
-        <label><input type="checkbox" id="fIn" checked>재원생</label>
-        <label><input type="checkbox" id="fCs" checked>상담생</label>
-        <label><input type="checkbox" id="fOut">퇴원생</label>
+<div id="gate" class="gate">불러오는 중...</div>
+
+<!-- 메인 창 -->
+<div class="win" id="mainWin" style="display:none">
+  <div class="wtitle" data-drag="mainWin">
+    <span class="wt">전체처리 - 학생 명단 조회 (재원생 · 상담생 · 퇴원생)</span>
+    <button class="wbtn" data-act="min" title="최소화">_</button><button class="wbtn" data-act="max" title="최대화">□</button><button class="wbtn x" data-act="close" title="닫기">×</button>
+  </div>
+  <div class="wbody">
+    <div class="bar">
+      <div class="seg" id="brSeg"><button data-b="">전체</button><button data-b="평촌관">평촌관</button><button data-b="산본관" class="sb">산본관</button></div>
+      <span style="flex:1"></span>
+      <button class="btn" id="btnQuery">입학시험 조회</button>
+      <button class="btn" id="btnReload">새로고침</button>
+    </div>
+    <div class="grid">
+      <section class="pane">
+        <div class="hd">학생 검색</div>
+        <div class="tools">
+          <input type="text" id="q" placeholder="이름 · 전화번호 · 학교" autocomplete="off">
+          <div class="row">
+            <label><input type="checkbox" id="fIn" checked>재원생</label>
+            <label><input type="checkbox" id="fCs" checked>상담생</label>
+            <label><input type="checkbox" id="fOut">퇴원생</label>
+          </div>
+        </div>
+        <div class="list" id="searchList"></div>
+        <div class="cnt" id="searchCnt"></div>
+      </section>
+      <section class="pane">
+        <div class="hd">기본 정보</div>
+        <div class="info" id="info"><div class="empty">왼쪽에서 검색하거나<br>오른쪽 반 목록에서 학생을 누르면 기본 정보가 나옵니다.</div></div>
+      </section>
+      <section class="right">
+        <div class="pane r-type"><div class="hd">반형태별 반목록</div><div class="list" id="typeList"></div></div>
+        <div class="pane r-teacher"><div class="hd">담당별 반목록</div><div class="list" id="teacherList"></div></div>
+        <div class="pane r-class"><div class="hd gray" id="classHd">반목록</div><div class="list" id="classList"></div></div>
+        <div class="pane r-member"><div class="hd gray" id="memberHd">반별 수강원생</div><div class="list" id="memberList"></div><div class="cnt" id="memberCnt"></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 입학자료 창 -->
+<div class="shade" id="shade"></div>
+<div class="win" id="admWin" style="display:none">
+  <div class="wtitle" data-drag="admWin">
+    <span class="wt" id="admTitle">입학 시험 · 상담 기록</span>
+    <button class="wbtn" data-act="max" title="최대화">□</button><button class="wbtn x" data-act="close" title="닫기">×</button>
+  </div>
+  <div class="wbody">
+    <div class="tabs" id="admTabs">
+      <button data-t="input" class="on">입학시험 / 입학상담</button><button data-t="query">입학시험 조회</button><button data-t="set">설정</button>
+    </div>
+    <div class="tabbody on" id="tab-input">
+      <div class="col">
+        <div class="chead"><span class="lbl">입학 시험</span><select id="examType"></select><span>시험일</span><input type="date" id="examDate"></div>
+        <table class="g"><colgroup><col style="width:90px"><col style="width:64px"><col></colgroup>
+          <thead><tr><th>과목명</th><th>점수</th><th>평가의견</th></tr></thead><tbody id="examRows"></tbody></table>
+        <div class="foot">
+          <button class="btn" id="btnPrint">성적표 인쇄</button>
+          <button class="btn d" id="btnExamDel">입학시험 삭제</button>
+          <button class="btn p" id="btnExamSave">입학시험 저장</button>
+        </div>
+      </div>
+      <div class="col">
+        <div class="chead"><span class="lbl">입학 면담</span><span class="hint" id="ivHint"></span></div>
+        <table class="g"><colgroup><col style="width:110px"><col></colgroup>
+          <thead><tr><th>항목</th><th>내용</th></tr></thead><tbody id="ivRows"></tbody></table>
+        <div class="foot">
+          <button class="btn" id="btnIvFill">상담신청서 내용 가져오기</button>
+          <button class="btn" id="btnIvReset">입력상담 초기화</button>
+          <button class="btn p" id="btnIvSave">입학상담 저장</button>
+        </div>
       </div>
     </div>
-    <div class="list" id="searchList"></div>
-    <div class="cnt" id="searchCnt"></div>
-  </section>
-
-  <!-- 가운데: 기본 정보 -->
-  <section class="pane mid">
-    <div class="hd">기본 정보</div>
-    <div class="info" id="info"><div class="empty">왼쪽에서 검색하거나<br>오른쪽 반 목록에서 학생을 누르면 기본 정보가 나옵니다.</div></div>
-  </section>
-
-  <!-- 오른쪽: 반 조회 -->
-  <section class="right">
-    <div class="pane r-type"><div class="hd">반형태별 반목록</div><div class="list" id="typeList"></div></div>
-    <div class="pane r-teacher"><div class="hd">담당별 반목록</div><div class="list" id="teacherList"></div></div>
-    <div class="pane r-class"><div class="hd gray" id="classHd">반목록</div><div class="list" id="classList"></div></div>
-    <div class="pane r-member"><div class="hd gray" id="memberHd">반별 수강원생</div><div class="list" id="memberList"></div><div class="cnt" id="memberCnt"></div></div>
-  </section>
-</main>
+    <div class="tabbody" id="tab-query" style="flex-direction:column">
+      <div class="chead">
+        <span>시험일</span><input type="date" id="qFrom"><span>~</span><input type="date" id="qTo">
+        <select id="qType"></select>
+        <input type="text" id="qName" placeholder="이름" style="width:110px">
+        <span class="hint">위쪽 관 선택(전체 · 평촌관 · 산본관)이 그대로 적용됩니다. 줄을 누르면 그 학생 기록이 열립니다.</span>
+      </div>
+      <div style="flex:1;overflow:auto;min-height:0"><table class="q"><thead id="qHead"></thead><tbody id="qBody"></tbody></table></div>
+      <div class="cnt" id="qCnt" style="border:0"></div>
+    </div>
+    <div class="tabbody set" id="tab-set">
+      <div class="col"><b>시험 종류</b><textarea id="setTypes"></textarea><span class="hint">한 줄에 하나씩. 위쪽 선택 칸에 나옵니다.</span></div>
+      <div class="col"><b>시험 과목</b><textarea id="setSubjects"></textarea><span class="hint">한 줄에 하나씩. 과목 이름을 바꾸면 예전 점수는 예전 이름으로 남습니다.</span></div>
+      <div class="col"><b>입학 면담 항목</b><textarea id="setItems"></textarea><span class="hint">한 줄에 하나씩. 번호는 자동으로 붙습니다.</span>
+        <div class="foot"><button class="btn" id="btnSetDefault">기본값으로</button><button class="btn p" id="btnSetSave">상담항목 변경 적용</button></div></div>
+    </div>
+    <div class="wfoot"><button class="btn" id="btnAdmClose" style="min-width:120px">닫 기</button></div>
+  </div>
+</div>
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, getDocs, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app);
 
@@ -135,31 +260,72 @@ const phoneFmt = (v) => { const d = digits(v); if (d.length === 11) return d.rep
 const brOf = (v) => String(v || '').includes('산본') ? '산본관' : (String(v || '').includes('평촌') ? '평촌관' : '');
 const brShort = (b) => b === '산본관' ? '산본' : (b === '평촌관' ? '평촌' : '공통');
 const toDate = (v) => { if (!v) return null; if (v.toDate) return v.toDate(); const d = new Date(v); return isNaN(d) ? null : d; };
-const ymd = (v) => { const d = toDate(v); if (!d) return ''; const k = new Date(d.getTime() + 9 * 3600e3); return k.toISOString().slice(0, 10); };
+const ymd = (v) => { const d = toDate(v); if (!d) return ''; return new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10); };
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const levelOf = (g) => { const s = String(g || ''); if (s.startsWith('초')) return '초등'; if (s.startsWith('중')) return '중등'; if (s.startsWith('고') || s.includes('재수') || s.includes('N수')) return '고등'; return ''; };
 const gradeNo = (g) => (String(g || '').match(/\d/) || [''])[0];
 const STAGE_LABEL = { form_completed: '신청서 저장 · 설문 전', parent_survey_completed: '학부모 설문 완료', consultation_completed: '상담 준비 완료', new: '신규 접수' };
 const SKIP_NAMES = ['reviewer', '심사용'];
-
-let PEOPLE = [];      // 통합 명단 [{ key, kind: 'in'|'out'|'cs', ... }]
+const DEF_CFG = {
+  types: ['입학시험', '레벨테스트', '재시험'],
+  subjects: ['수학', '학교내신'],
+  items: ['진도사항', '부모님 당부사항', '학생 성향 및 태도', '타학원 수강 정보', '학생 진로 예정', '선호 과목 / 비선호 과목', '기타']
+};
+let CFG = JSON.parse(JSON.stringify(DEF_CFG));
+let ME = { uid: '', name: '' };
+let PEOPLE = [], NOTES = {};   // NOTES: { 문서ID: data } — rosterNotes
 let branch = '';
 try { const b = localStorage.getItem('swc_roster_branch'); if (b !== null) branch = b; } catch (e) {}
 const sel = { group: null, teacher: null, cls: null, person: null };
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1800); }
+
+/* ── 창 (끌기 · 최소화 · 최대화 · 닫기) ── */
+function placeWin(w, W, H) {
+  const vw = innerWidth, vh = innerHeight - 34;
+  const ww = Math.min(W, vw - 20), wh = Math.min(H, vh - 20);
+  w.style.width = ww + 'px'; w.style.height = wh + 'px';
+  w.style.left = Math.max(10, (vw - ww) / 2) + 'px'; w.style.top = (34 + Math.max(10, (vh - wh) / 2)) + 'px';
+}
+document.querySelectorAll('[data-drag]').forEach((bar) => {
+  const w = $(bar.dataset.drag);
+  bar.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button') || w.classList.contains('max')) return;
+    const sx = e.clientX - w.offsetLeft, sy = e.clientY - w.offsetTop;
+    const mv = (ev) => { w.style.left = Math.min(innerWidth - 80, Math.max(-w.offsetWidth + 120, ev.clientX - sx)) + 'px'; w.style.top = Math.min(innerHeight - 30, Math.max(34, ev.clientY - sy)) + 'px'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+  bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) w.classList.toggle('max'); });
+  bar.querySelectorAll('.wbtn').forEach((b) => b.onclick = () => {
+    const a = b.dataset.act;
+    if (a === 'max') { w.classList.remove('min'); w.classList.toggle('max'); }
+    if (a === 'min') { w.classList.remove('max'); w.classList.toggle('min'); }
+    if (a === 'close') { if (w.id === 'admWin') closeAdm(); else location.href = '/admin.html'; }
+  });
+});
 
 onAuthStateChanged(auth, async (u) => {
   if (!u) { $('gate').innerHTML = '로그인이 필요합니다. <a href="/login.html">로그인하러 가기</a> 후 이 화면을 다시 열어 주세요. (관리부 계정)'; return; }
   try {
     const a = await getDoc(doc(db, 'admins', u.uid));
     if (!a.exists()) { $('gate').textContent = '관리부(관리자) 계정으로만 볼 수 있는 화면입니다.'; return; }
-    $('who').textContent = (a.data().name || u.email || '') + ' 로그인';
+    ME = { uid: u.uid, name: a.data().name || u.email || '' };
+    $('who').textContent = ME.name + ' 로그인';
   } catch (e) { $('gate').textContent = '권한 확인 실패: ' + e.message; return; }
   try { await load(); } catch (e) { $('gate').textContent = '불러오기 실패: ' + e.message; return; }
-  $('gate').style.display = 'none'; $('app').style.display = '';
+  $('gate').style.display = 'none';
+  const mw = $('mainWin'); mw.style.display = 'flex'; placeWin(mw, 1340, 780);
   bind(); renderAll();
 });
 
 async function load() {
-  const [st, cs] = await Promise.all([getDocs(collection(db, 'students')), getDocs(collection(db, 'consultForms'))]);
+  const [st, cs, nt, cf] = await Promise.all([
+    getDocs(collection(db, 'students')), getDocs(collection(db, 'consultForms')),
+    getDocs(collection(db, 'rosterNotes')), getDoc(doc(db, 'rosterConfig', 'admission')).catch(() => null)
+  ]);
+  NOTES = {}; nt.forEach((d) => { NOTES[d.id] = d.data(); });
+  if (cf && cf.exists()) { const c = cf.data(); ['types', 'subjects', 'items'].forEach((k) => { if (Array.isArray(c[k]) && c[k].length) CFG[k] = c[k]; }); }
   const students = [];
   st.forEach((d) => {
     const s = d.data();
@@ -173,40 +339,43 @@ async function load() {
     });
   });
   // 상담 신청서: 같은 학생(이름 + 학부모 또는 학생 번호 일치)이 명단에 있으면 그 학생에게 붙이고, 없으면 상담생으로
-  const consultOnly = new Map();   // 이름+학부모번호 → 상담생 한 명 (여러 번 신청해도 하나로)
+  const consultOnly = new Map();
   cs.forEach((d) => {
     const c = { id: d.id, ...d.data() };
-    if (c.hidden) return;
-    if (!String(c.studentName || '').trim()) return;
+    if (c.hidden || !String(c.studentName || '').trim()) return;
     const n = nm(c.studentName), pp = digits(c.parentPhone), sp = digits(c.studentPhone);
     const hit = students.find((s) => nm(s.name) === n && ((pp && (digits(s.parentPhone) === pp || digits(s.phone) === pp)) || (sp && digits(s.phone) === sp)));
     if (hit) { hit.consults.push(c); return; }
     const k = n + '|' + (pp || sp || d.id);
-    if (!consultOnly.has(k)) consultOnly.set(k, {
-      key: 'c:' + d.id, kind: 'cs', id: d.id, name: c.studentName, branch: brOf(c.branch), grade: '', school: c.schoolGrade || '',
-      level: c.level || '', phone: c.studentPhone || '', parentPhone: c.parentPhone || '', classGroup: '', teacherName: '', consults: []
-    });
+    if (!consultOnly.has(k)) consultOnly.set(k, { kind: 'cs', name: c.studentName, branch: '', grade: '', school: '', level: '', phone: '', parentPhone: '', classGroup: '', teacherName: '', consults: [] });
     consultOnly.get(k).consults.push(c);
   });
   const t = (c) => toDate(c.createdAt)?.getTime() || 0;
   const all = [...students, ...consultOnly.values()];
   all.forEach((p) => {
     p.consults.sort((a, b) => t(b) - t(a));
-    const last = p.consults[0];
-    if (p.kind === 'cs' && last) {
-      p.consultDate = ymd(last.createdAt); p.level = last.level || p.level; p.school = last.schoolGrade || p.school; p.branch = brOf(last.branch) || p.branch;
-      p.phone = last.studentPhone || p.phone; p.parentPhone = last.parentPhone || p.parentPhone;
+    if (p.kind === 'cs') {
+      const last = p.consults[0], first = p.consults[p.consults.length - 1];
+      p.id = first.id; p.key = 'c:' + first.id;
+      p.consultDate = ymd(last.createdAt); p.level = last.level || ''; p.school = last.schoolGrade || ''; p.branch = brOf(last.branch);
+      p.phone = last.studentPhone || ''; p.parentPhone = last.parentPhone || '';
     }
-    p.sameName = false;
+    // 메모·입학자료 문서: 재원/퇴원생은 s_학생ID, 상담생은 c_첫 상담ID
+    p.noteId = p.kind === 'cs' ? 'c_' + p.id : 's_' + p.id;
+    // 아직 학생 문서에 저장된 게 없으면, 상담생일 때 써 둔 기록을 이어서 보여 줌 (저장하면 학생 문서로 옮겨짐)
+    p.noteFrom = NOTES[p.noteId] ? p.noteId : (p.consults.map((c) => 'c_' + c.id).find((id) => NOTES[id]) || null);
   });
-  // 상담생인데 같은 이름 재원생이 있으면(번호가 달라 자동 연결 안 된 경우) 표시
   all.filter((p) => p.kind === 'cs').forEach((p) => { p.sameName = students.some((s) => s.kind === 'in' && nm(s.name) === nm(p.name)); });
   PEOPLE = all;
 }
+const noteOf = (p) => (p && p.noteFrom && NOTES[p.noteFrom]) || {};
+const hasExam = (n) => n.exams && Object.keys(n.exams).length > 0;
+const hasIv = (n) => n.interview && Object.values(n.interview).some((v) => String(v || '').trim());
 
 const inBranch = (p) => !branch || p.branch === branch || (!p.branch && p.kind !== 'cs');
 const KIND_TAG = { in: '<span class="tag in">재원</span>', cs: '<span class="tag cs">상담</span>', out: '<span class="tag out">퇴원</span>' };
 const brTag = (b) => b ? `<span class="tag br${b === '산본관' ? ' sb' : ''}">${brShort(b)}</span>` : '';
+const markTags = (p) => { const n = noteOf(p); return (n.memo ? '<span class="tag m">메모</span>' : '') + (hasExam(n) || hasIv(n) ? '<span class="tag m">입학</span>' : ''); };
 const subLine = (p) => p.kind === 'cs'
   ? [p.school || p.level, '상담 ' + (p.consultDate || '')].filter(Boolean).join(' · ')
   : [p.grade, p.classGroup || '반 미배정', p.teacherName ? p.teacherName + 'T' : ''].filter(Boolean).join(' · ');
@@ -214,12 +383,15 @@ const subLine = (p) => p.kind === 'cs'
 function bind() {
   document.querySelectorAll('#brSeg button').forEach((b) => b.onclick = () => {
     branch = b.dataset.b; try { localStorage.setItem('swc_roster_branch', branch); } catch (e) {}
-    sel.group = sel.teacher = sel.cls = null; renderAll();
+    sel.group = sel.teacher = sel.cls = null; renderAll(); if ($('admWin').style.display !== 'none') renderQuery();
   });
   $('q').oninput = renderSearch;
   ['fIn', 'fCs', 'fOut'].forEach((id) => $(id).onchange = renderSearch);
+  $('btnReload').onclick = async () => { $('btnReload').disabled = true; try { await load(); renderAll(); if (sel.person) showPerson(sel.person); toast('새로 불러왔습니다'); } catch (e) { alert('불러오기 실패: ' + e.message); } $('btnReload').disabled = false; };
+  $('btnQuery').onclick = () => openAdm(null, 'query');
+  addEventListener('resize', () => { [$('mainWin'), $('admWin')].forEach((w) => { if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; }); });
+  bindAdm();
 }
-
 function renderAll() {
   document.querySelectorAll('#brSeg button').forEach((b) => b.classList.toggle('on', b.dataset.b === branch));
   renderSearch(); renderGroups(); renderClasses(); renderMembers();
@@ -234,27 +406,25 @@ function renderSearch() {
     if (!q) return true;
     if (nm(p.name).toLowerCase().includes(nm(q))) return true;
     if (String(p.school || '').toLowerCase().includes(q)) return true;
-    if (qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd))) return true;
-    return false;
+    return qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd));
   }).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name, 'ko'));
   const shown = q ? list : list.slice(0, 300);
   $('searchList').innerHTML = shown.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}</div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
-  $('searchCnt').textContent = `${list.length}명` + (!q && list.length > 300 ? ' (300명까지 표시 · 이름으로 검색하세요)' : '');
+  $('searchCnt').textContent = `${list.length}명` + (!q && list.length > 300 ? ' (300명까지 표시)' : '');
   $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
 
 /* ── 오른쪽: 반형태별 / 담당별 ── */
+const groupKey = (p) => { const lv = levelOf(p.grade); return `${brShort(p.branch)} ${lv || '기타'}${gradeNo(p.grade) ? ' ' + gradeNo(p.grade) : ''}`; };
 function groupsOf() {
   const m = new Map();
-  const add = (k, sortKey) => { if (!m.has(k)) m.set(k, sortKey); };
   PEOPLE.filter(inBranch).forEach((p) => {
     if (p.kind !== 'in') return;
     const lv = levelOf(p.grade);
-    const k = `${brShort(p.branch)} ${lv || '기타'}${gradeNo(p.grade) ? ' ' + gradeNo(p.grade) : ''}`;
-    add(k, `0${p.branch === '산본관' ? 1 : 0}${({ 초등: 0, 중등: 1, 고등: 2 })[lv] ?? 3}${gradeNo(p.grade)}`);
+    if (!m.has(groupKey(p))) m.set(groupKey(p), `0${p.branch === '산본관' ? 1 : 0}${({ 초등: 0, 중등: 1, 고등: 2 })[lv] ?? 3}${gradeNo(p.grade)}`);
   });
-  ['평촌관', '산본관'].forEach((b, i) => { if (!branch || branch === b) { add(`${brShort(b)} 상담생`, `1${i}`); } });
-  add('퇴원생', '2');
+  ['평촌관', '산본관'].forEach((b, i) => { if (!branch || branch === b) m.set(`${brShort(b)} 상담생`, `1${i}`); });
+  m.set('퇴원생', '2');
   return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map((x) => x[0]);
 }
 function teachersOf() {
@@ -268,19 +438,13 @@ function renderGroups() {
   $('typeList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.group = el.dataset.g; sel.teacher = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); });
   $('teacherList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.teacher = el.dataset.t; sel.group = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); });
 }
-
-/* 선택된 반형태/담당에 해당하는 사람들 → 반 단위로 묶기 */
 function scopePeople() {
   const P = PEOPLE.filter(inBranch);
   if (sel.teacher) return P.filter((p) => p.kind === 'in' && (p.teacherName || '담당 미배정') === sel.teacher);
   if (!sel.group) return [];
   if (sel.group === '퇴원생') return P.filter((p) => p.kind === 'out');
   if (sel.group.endsWith('상담생')) { const b = sel.group.startsWith('산본') ? '산본관' : '평촌관'; return PEOPLE.filter((p) => p.kind === 'cs' && (p.branch || '평촌관') === b); }
-  return P.filter((p) => {
-    if (p.kind !== 'in') return false;
-    const lv = levelOf(p.grade);
-    return `${brShort(p.branch)} ${lv || '기타'}${gradeNo(p.grade) ? ' ' + gradeNo(p.grade) : ''}` === sel.group;
-  });
+  return P.filter((p) => p.kind === 'in' && groupKey(p) === sel.group);
 }
 function classKeyOf(p) {
   if (p.kind === 'cs') return (p.consultDate || '').slice(0, 7).replace('-', '년 ') + '월 상담' + (p.level ? ' · ' + p.level : '');
@@ -290,13 +454,13 @@ function classKeyOf(p) {
 function classes() {
   const m = new Map();
   scopePeople().forEach((p) => { const k = classKeyOf(p); m.set(k, (m.get(k) || 0) + 1); });
-  const cs = sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생');
-  return [...m.entries()].sort((a, b) => cs ? b[0].localeCompare(a[0]) : (a[0] === '반 미배정') - (b[0] === '반 미배정') || a[0].localeCompare(b[0], 'ko', { numeric: true }));
+  const rev = sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생');
+  return [...m.entries()].sort((a, b) => rev ? b[0].localeCompare(a[0]) : (a[0] === '반 미배정') - (b[0] === '반 미배정') || a[0].localeCompare(b[0], 'ko', { numeric: true }));
 }
 function renderClasses() {
   const list = classes();
   $('classHd').textContent = sel.group && sel.group.endsWith('상담생') ? '상담 월별' : (sel.group === '퇴원생' ? '퇴원 월별' : '반목록');
-  if (!sel.group && !sel.teacher) { $('classList').innerHTML = '<div class="empty" style="padding:14px 6px;">위에서 반형태나<br>담당 선생님을 고르세요.</div>'; return; }
+  if (!sel.group && !sel.teacher) { $('classList').innerHTML = '<div class="empty" style="padding:12px 6px;">위에서 반형태나<br>담당 선생님을 고르세요.</div>'; return; }
   $('classList').innerHTML = (list.length > 1 ? `<div class="item${sel.cls === '*' ? ' on' : ''}" data-c="*"><span class="nm">전체</span><span class="sub" style="text-align:right">${list.reduce((a, x) => a + x[1], 0)}</span></div>` : '') +
     list.map(([c, n]) => `<div class="item${sel.cls === c ? ' on' : ''}" data-c="${esc(c)}"><span class="nm">${esc(c)}</span><span class="sub" style="text-align:right">${n}</span></div>`).join('') || '<div class="empty">없음</div>';
   $('classList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.cls = el.dataset.c; renderClasses(); renderMembers(); });
@@ -305,35 +469,55 @@ function renderMembers() {
   if (!sel.cls) { $('memberHd').textContent = '반별 수강원생'; $('memberList').innerHTML = ''; $('memberCnt').textContent = ''; return; }
   const list = scopePeople().filter((p) => sel.cls === '*' || classKeyOf(p) === sel.cls).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   $('memberHd').textContent = sel.cls === '*' ? '전체 명단' : sel.cls;
-  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
+  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
   $('memberCnt').textContent = list.length + '명';
   $('memberList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
 
+/* ── 저장 (rosterNotes) ── */
+async function saveNote(p, patch) {
+  const base = { ...noteOf(p) };
+  const data = { ...base, ...patch, name: p.name, branch: p.branch || '', kind: p.kind, personKey: p.key, updatedAt: serverTimestamp(), updatedBy: ME.name };
+  delete data.movedTo;
+  await setDoc(doc(db, 'rosterNotes', p.noteId), data);
+  if (p.noteFrom && p.noteFrom !== p.noteId) {   // 상담생 때 기록을 학생 문서로 옮겼다는 표시 (원본은 남겨 둠)
+    try { await setDoc(doc(db, 'rosterNotes', p.noteFrom), { ...NOTES[p.noteFrom], movedTo: p.noteId }); } catch (e) {}
+  }
+  NOTES[p.noteId] = { ...data, updatedAt: new Date() };
+  p.noteFrom = p.noteId;
+}
+
 /* ── 가운데 기본 정보 ── */
-const cell = (v) => v ? `<td>${esc(v)}</td>` : '<td class="e">-</td>';
+const cell = (v) => v ? `<td title="${esc(v)}">${esc(v)}</td>` : '<td class="e">-</td>';
 const row2 = (a, av, b, bv) => `<tr><th>${a}</th>${cell(av)}<th>${b}</th>${cell(bv)}</tr>`;
+const progressOf = (c) => c.level === '고등' ? [(c.highSubjects || []).join(', '), c.highLevel].filter(Boolean).join(' · ') : [c.progressGrade, c.progressSemester, c.progressUnit].filter(Boolean).join(' ');
+const examsOf = (c) => { const ex = c.examScores || {}; return ['round1', 'round2', 'round3', 'round4'].map((k) => ex[k]).filter(Boolean).join(' / '); };
 function consultBlock(c, i, total) {
-  const ex = c.examScores || {};
-  const exams = ['round1', 'round2', 'round3', 'round4'].map((k) => ex[k]).filter(Boolean).join(' / ');
-  const prog = c.level === '고등' ? [(c.highSubjects || []).join(', '), c.highLevel].filter(Boolean).join(' · ') : [c.progressGrade, c.progressSemester, c.progressUnit].filter(Boolean).join(' ');
   const path = [...(c.visitPath || []), c.visitPathEtc].filter(Boolean).join(', ');
   const stage = c.stage ? (STAGE_LABEL[c.stage] || c.stage) : (STAGE_LABEL[c.status] || c.status || '');
-  return `<div class="sec">상담 기록${total > 1 ? ` ${total - i}` : ''}<span>접수 ${esc(ymd(c.createdAt) || '-')}${c.flowVersion === 2 ? '' : ' · 기존 방식 접수'}</span></div>
+  return `<div class="sec">상담 신청서${total > 1 ? ` ${total - i}` : ''}<span>접수 ${esc(ymd(c.createdAt) || '-')}</span></div>
   <table class="f">
     ${row2('상담 장소', brOf(c.branch) || c.branch, '과정', c.level ? c.level + '부' : '')}
     ${row2('학교 / 학년', c.schoolGrade, '진행 단계', stage)}
     ${row2('학부모 HP', phoneFmt(c.parentPhone), '학생 HP', phoneFmt(c.studentPhone))}
-    <tr><th>진도</th>${cell(prog)}<th>최근 성적</th>${cell(exams)}</tr>
+    ${row2('진도', progressOf(c), '최근 성적', examsOf(c))}
     <tr><th>방문 경로</th><td colspan="3">${esc(path) || '<span style="color:#B5B0C7">-</span>'}</td></tr>
-    ${(c.strongAreas?.length || c.weakAreas?.length) ? `<tr><th>강한 영역</th>${cell((c.strongAreas || []).join(', '))}<th>약한 영역</th>${cell((c.weakAreas || []).join(', '))}</tr>` : ''}
+    ${(c.strongAreas?.length || c.weakAreas?.length) ? row2('강한 영역', (c.strongAreas || []).join(', '), '약한 영역', (c.weakAreas || []).join(', ')) : ''}
   </table>`;
+}
+function admSummary(p) {
+  const n = noteOf(p);
+  const ex = Object.entries(n.exams || {}).sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')));
+  const lines = ex.map(([type, e]) => `<div><b>${esc(type)}</b> ${esc(e.date || '')} · ${Object.entries(e.scores || {}).filter(([, v]) => v && v.score !== '').map(([s, v]) => esc(s) + ' ' + esc(v.score)).join(' · ') || '점수 없음'}</div>`);
+  if (hasIv(n)) lines.push(`<div><b>입학 면담</b> ${Object.values(n.interview).filter((v) => String(v || '').trim()).length}개 항목 작성</div>`);
+  return lines.length ? `<div class="admsum">${lines.join('')}</div>` : '<div class="admsum" style="color:#B5B0C7">입학자료 없음</div>';
 }
 function showPerson(key) {
   const p = PEOPLE.find((x) => x.key === key); if (!p) return;
   sel.person = key;
   document.querySelectorAll('.item[data-k]').forEach((el) => el.classList.toggle('on', el.dataset.k === key));
-  let h = `<div class="ttl"><span class="big">${esc(p.name)}</span>${KIND_TAG[p.kind]}${brTag(p.branch)}</div>`;
+  const n = noteOf(p);
+  let h = `<div class="ttl"><span class="big">${esc(p.name)}</span>${KIND_TAG[p.kind]}${brTag(p.branch)}<span class="sp"></span><button class="btn y" id="btnAdm">입학자료</button></div>`;
   if (p.kind === 'cs') {
     h += `<div class="note">홈페이지 상담 신청서로 들어온 학생입니다. 아직 학원 명단(재원생)에는 없습니다.</div>`;
     if (p.sameName) h += `<div class="note warn">같은 이름의 재원생이 있습니다. 전화번호가 달라 자동으로 연결하지 않았습니다 — 같은 학생인지 확인해 주세요.</div>`;
@@ -350,13 +534,150 @@ function showPerson(key) {
       ${row2('관', p.branch, '학년', p.grade)}
       ${row2('학교', p.school, '등원 요일', p.days)}
       ${row2('수강반', p.classGroup, '담당', p.teacherName ? p.teacherName + 'T' : '')}
-      ${row2('등록일', ymd(p.createdAt), p.kind === 'out' ? '퇴원일' : '상담 이력', p.kind === 'out' ? p.leaveDate : (p.consults.length ? p.consults.length + '회' : '없음'))}
+      ${row2('등록일', ymd(p.createdAt), p.kind === 'out' ? '퇴원일' : '상담 신청', p.kind === 'out' ? p.leaveDate : (p.consults.length ? p.consults.length + '회' : '없음'))}
     </table>`;
   }
+  h += `<div class="memo"><span class="lb">메모</span><textarea id="memoBox" placeholder="학생별 간단한 메모 (관리부만 보입니다)">${esc(n.memo || '')}</textarea></div>
+    <div class="btns" style="justify-content:flex-end;align-items:center"><span class="hint" id="memoInfo">${n.memoAt ? '마지막 저장 ' + esc(ymd(n.memoAt)) + (n.memoBy ? ' · ' + esc(n.memoBy) : '') : ''}</span><button class="btn p" id="btnMemo">메모 저장</button></div>`;
+  h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
   if (p.consults.length) h += p.consults.map((c, i) => consultBlock(c, i, p.consults.length)).join('');
   else if (p.kind !== 'cs') h += `<div class="note">홈페이지 상담 신청 기록이 없는 학생입니다. (예전 등록 학생이거나 번호가 달라 연결되지 않은 경우)</div>`;
-  $('info').innerHTML = h;
-  $('info').scrollTop = 0;
+  $('info').innerHTML = h; $('info').scrollTop = 0;
+  $('btnAdm').onclick = () => openAdm(p, 'input');
+  $('btnMemo').onclick = async () => {
+    const b = $('btnMemo'); b.disabled = true;
+    try {
+      const memo = $('memoBox').value.trim();
+      await saveNote(p, { memo, memoAt: new Date().toISOString(), memoBy: ME.name });
+      $('memoInfo').textContent = '마지막 저장 ' + today() + ' · ' + ME.name; toast('메모를 저장했습니다'); renderMembers();
+    } catch (e) { alert('저장 실패: ' + e.message); }
+    b.disabled = false;
+  };
+}
+
+/* ── 입학자료 창 ── */
+let admP = null, admDraft = null;
+function openAdm(p, tab) {
+  admP = p;
+  const w = $('admWin');
+  if (w.style.display === 'none') { w.style.display = 'flex'; placeWin(w, 1180, 640); }
+  $('shade').classList.add('on');
+  $('admTitle').textContent = p ? `입학 시험 · 상담 기록 — ${p.name}${p.branch ? ' (' + p.branch + ')' : ''}` : '입학 시험 · 상담 기록';
+  admDraft = p ? JSON.parse(JSON.stringify({ exams: noteOf(p).exams || {}, interview: noteOf(p).interview || {} })) : null;
+  $('admTabs').querySelector('[data-t="input"]').disabled = !p;
+  fillTypeSelects();
+  if (p) { const types = Object.keys(admDraft.exams); $('examType').value = types.includes(CFG.types[0]) || !types.length ? CFG.types[0] : types[0]; renderExam(); renderIv(); }
+  switchTab(p ? tab : 'query');
+}
+function closeAdm() { $('admWin').style.display = 'none'; $('shade').classList.remove('on'); $('admWin').classList.remove('max'); }
+function switchTab(t) {
+  document.querySelectorAll('#admTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  ['input', 'query', 'set'].forEach((x) => $('tab-' + x).classList.toggle('on', x === t));
+  if (t === 'query') renderQuery();
+  if (t === 'set') { $('setTypes').value = CFG.types.join('\n'); $('setSubjects').value = CFG.subjects.join('\n'); $('setItems').value = CFG.items.join('\n'); }
+}
+function fillTypeSelects() {
+  const extra = admDraft ? Object.keys(admDraft.exams).filter((t) => !CFG.types.includes(t)) : [];
+  const cur = $('examType').value;
+  $('examType').innerHTML = [...CFG.types, ...extra].map((t) => `<option>${esc(t)}</option>`).join('');
+  if (cur && [...CFG.types, ...extra].includes(cur)) $('examType').value = cur;
+  const qc = $('qType').value;
+  $('qType').innerHTML = '<option value="">시험 종류 전체</option>' + CFG.types.map((t) => `<option>${esc(t)}</option>`).join('');
+  $('qType').value = qc;
+}
+function collectExam() {
+  const type = $('examType').value, scores = {};
+  $('examRows').querySelectorAll('tr').forEach((tr) => { const s = tr.dataset.s; scores[s] = { score: tr.querySelector('input').value.trim(), opinion: tr.querySelector('textarea').value.trim() }; });
+  return { type, rec: { date: $('examDate').value || '', scores } };
+}
+function renderExam() {
+  const e = admDraft.exams[$('examType').value] || null;
+  const subs = [...CFG.subjects, ...Object.keys(e?.scores || {}).filter((s) => !CFG.subjects.includes(s))];
+  $('examDate').value = e?.date || today();
+  $('examRows').innerHTML = subs.map((s) => { const v = e?.scores?.[s] || {}; return `<tr data-s="${esc(s)}"><td class="k">${esc(s)}</td><td><input type="text" value="${esc(v.score || '')}" style="min-height:58px"></td><td><textarea>${esc(v.opinion || '')}</textarea></td></tr>`; }).join('');
+  $('btnExamDel').disabled = !e;
+}
+function renderIv() {
+  const iv = admDraft.interview || {};
+  const items = [...CFG.items, ...Object.keys(iv).filter((k) => !CFG.items.includes(k) && String(iv[k] || '').trim())];
+  $('ivRows').innerHTML = items.map((k, i) => `<tr data-k="${esc(k)}"><td class="k">${i + 1}. ${esc(k)}</td><td><textarea>${esc(iv[k] || '')}</textarea></td></tr>`).join('');
+  const n = noteOf(admP);
+  $('ivHint').textContent = n.ivAt ? '마지막 저장 ' + ymd(n.ivAt) + (n.ivBy ? ' · ' + n.ivBy : '') : '';
+  $('btnIvFill').style.display = admP.consults.length ? '' : 'none';
+}
+function collectIv() { const o = {}; $('ivRows').querySelectorAll('tr').forEach((tr) => { o[tr.dataset.k] = tr.querySelector('textarea').value.trim(); }); return o; }
+
+function bindAdm() {
+  $('admTabs').querySelectorAll('button').forEach((b) => b.onclick = () => { if (!b.disabled) switchTab(b.dataset.t); });
+  $('btnAdmClose').onclick = closeAdm;
+  $('shade').onclick = () => {};
+  $('examType').onchange = () => renderExam();
+  $('btnExamSave').onclick = async () => {
+    const { type, rec } = collectExam();
+    if (!Object.values(rec.scores).some((v) => v.score || v.opinion)) { alert('점수나 평가의견을 하나 이상 입력해 주세요.'); return; }
+    rec.savedBy = ME.name; rec.savedAt = new Date().toISOString();
+    admDraft.exams[type] = rec;
+    try { await saveNote(admP, { exams: admDraft.exams }); toast(type + ' 저장했습니다'); afterAdmSave(); renderExam(); } catch (e) { alert('저장 실패: ' + e.message); }
+  };
+  $('btnExamDel').onclick = async () => {
+    const type = $('examType').value;
+    if (!admDraft.exams[type] || !confirm(`${admP.name} 학생의 「${type}」 기록을 삭제할까요?`)) return;
+    delete admDraft.exams[type];
+    try { await saveNote(admP, { exams: admDraft.exams }); toast('삭제했습니다'); afterAdmSave(); fillTypeSelects(); renderExam(); } catch (e) { alert('삭제 실패: ' + e.message); }
+  };
+  $('btnIvSave').onclick = async () => {
+    admDraft.interview = collectIv();
+    try { await saveNote(admP, { interview: admDraft.interview, ivAt: new Date().toISOString(), ivBy: ME.name }); toast('입학상담을 저장했습니다'); afterAdmSave(); renderIv(); } catch (e) { alert('저장 실패: ' + e.message); }
+  };
+  $('btnIvReset').onclick = () => { if (confirm('입력한 면담 내용을 지울까요? (저장을 눌러야 실제로 지워집니다)')) $('ivRows').querySelectorAll('textarea').forEach((t) => t.value = ''); };
+  $('btnIvFill').onclick = () => {
+    const c = admP.consults[0]; if (!c) return;
+    const put = (k, v) => { const tr = [...$('ivRows').querySelectorAll('tr')].find((r) => r.dataset.k === k); if (tr && v) { const ta = tr.querySelector('textarea'); if (!ta.value.trim()) ta.value = v; } };
+    put(CFG.items[0], [progressOf(c), examsOf(c) ? '최근 성적 ' + examsOf(c) : ''].filter(Boolean).join(' / '));
+    const strong = (c.strongAreas || []).join(', '), weak = (c.weakAreas || []).join(', ');
+    const pref = CFG.items.find((k) => k.includes('선호')); if (pref) put(pref, [strong ? '강한 영역: ' + strong : '', weak ? '약한 영역: ' + weak : ''].filter(Boolean).join(' / '));
+    toast('비어 있는 칸에만 상담신청서 내용을 넣었습니다');
+  };
+  $('btnPrint').onclick = () => {
+    const { type, rec } = collectExam(); const iv = collectIv(); const p = admP;
+    $('printArea').innerHTML = `<h2>송우찬수학학원 ${esc(type)} 결과</h2>
+      <table><tr><th>성명</th><td>${esc(p.name)}</td><th>관</th><td>${esc(p.branch || '')}</td></tr>
+      <tr><th>학교 / 학년</th><td>${esc(p.school || p.grade || '')}</td><th>시험일</th><td>${esc(rec.date)}</td></tr></table>
+      <table><tr><th>과목</th><th style="width:70px">점수</th><th style="width:auto">평가의견</th></tr>
+      ${Object.entries(rec.scores).map(([s, v]) => `<tr><td>${esc(s)}</td><td>${esc(v.score)}</td><td>${esc(v.opinion).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>
+      ${Object.values(iv).some(Boolean) ? `<table>${Object.entries(iv).filter(([, v]) => v).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>` : ''}`;
+    print();
+  };
+  ['qFrom', 'qTo', 'qType'].forEach((id) => $(id).onchange = renderQuery);
+  $('qName').oninput = renderQuery;
+  $('btnSetDefault').onclick = () => { $('setTypes').value = DEF_CFG.types.join('\n'); $('setSubjects').value = DEF_CFG.subjects.join('\n'); $('setItems').value = DEF_CFG.items.join('\n'); };
+  $('btnSetSave').onclick = async () => {
+    const lines = (id) => [...new Set($(id).value.split('\n').map((s) => s.trim()).filter(Boolean))];
+    const c = { types: lines('setTypes'), subjects: lines('setSubjects'), items: lines('setItems') };
+    if (!c.types.length || !c.subjects.length || !c.items.length) { alert('세 칸 모두 한 줄 이상 있어야 합니다.'); return; }
+    try { await setDoc(doc(db, 'rosterConfig', 'admission'), { ...c, updatedAt: serverTimestamp(), updatedBy: ME.name }); CFG = c; fillTypeSelects(); if (admP) { renderExam(); renderIv(); } toast('상담항목을 적용했습니다'); } catch (e) { alert('저장 실패: ' + e.message); }
+  };
+}
+function afterAdmSave() { if (sel.person === admP.key) showPerson(admP.key); renderMembers(); }
+
+function renderQuery() {
+  const from = $('qFrom').value, to = $('qTo').value, tp = $('qType').value, qn = nm($('qName').value);
+  const rows = [];
+  PEOPLE.filter(inBranch).forEach((p) => {
+    if (qn && !nm(p.name).includes(qn)) return;
+    Object.entries(noteOf(p).exams || {}).forEach(([type, e]) => {
+      if (tp && type !== tp) return;
+      if (from && (e.date || '') < from) return;
+      if (to && (e.date || '') > to) return;
+      rows.push({ p, type, e });
+    });
+  });
+  rows.sort((a, b) => String(b.e.date || '').localeCompare(String(a.e.date || '')) || a.p.name.localeCompare(b.p.name, 'ko'));
+  const subs = [...new Set([...CFG.subjects, ...rows.flatMap((r) => Object.keys(r.e.scores || {}))])];
+  $('qHead').innerHTML = `<tr><th>시험일</th><th>시험 종류</th><th>이름</th><th>구분</th><th>관</th><th>학년 / 학교</th>${subs.map((s) => `<th>${esc(s)}</th>`).join('')}<th>입력</th></tr>`;
+  $('qBody').innerHTML = rows.map((r, i) => `<tr class="c" data-i="${i}"><td>${esc(r.e.date || '')}</td><td>${esc(r.type)}</td><td><b>${esc(r.p.name)}</b></td><td>${KIND_TAG[r.p.kind]}</td><td>${esc(brShort(r.p.branch))}</td><td>${esc(r.p.grade || r.p.school || '')}</td>${subs.map((s) => `<td style="text-align:center">${esc(r.e.scores?.[s]?.score || '')}</td>`).join('')}<td>${esc(r.e.savedBy || '')}</td></tr>`).join('') || `<tr><td colspan="${7 + subs.length}" style="text-align:center;color:#8C86A3;padding:20px">조건에 맞는 입학시험 기록이 없습니다.</td></tr>`;
+  $('qCnt').textContent = rows.length + '건';
+  $('qBody').querySelectorAll('tr.c').forEach((tr) => tr.onclick = () => { const r = rows[+tr.dataset.i]; showPerson(r.p.key); openAdm(r.p, 'input'); $('examType').value = r.type; renderExam(); });
 }
 </script>
 </body>
