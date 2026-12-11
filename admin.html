@@ -259,9 +259,11 @@
     window.placeRosterTab = function () {
       var p = document.getElementById('tab-roster'), side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
       if (!p) return;
+      // 본문(.ad-main)은 글자 크기 설정에 따라 확대 · 축소(zoom)되므로, 그 영향을 받지 않게 화면을 본문 밖(body 바로 아래)으로 옮겨 둠
+      if (p.parentNode !== document.body) document.body.appendChild(p);
       var sr = side ? side.getBoundingClientRect() : null;
       var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
-      p.style.left = (sideOn ? Math.ceil(sr.right) + 20 : 8) + 'px';
+      p.style.left = (sideOn ? Math.ceil(sr.right) + 16 : 8) + 'px';
       p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
