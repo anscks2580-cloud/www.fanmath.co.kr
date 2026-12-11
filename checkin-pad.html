@@ -265,7 +265,7 @@ function drawSlots() {
   const s = $('slots').children;
   for (let i = 0; i < 4; i++) {
     const ch = code[i];
-    s[i].textContent = ch === undefined ? '' : (opts.mask ? '＊' : ch);
+    s[i].textContent = ch === undefined ? '' : ch;   // (2026.12.11) 번호 가리기 없앰 — 항상 숫자로 보임
     s[i].classList.toggle('on', i === code.length);
     if (ch !== undefined && i === code.length - 1) { s[i].classList.remove('fill'); void s[i].offsetWidth; s[i].classList.add('fill'); }
   }
@@ -322,7 +322,7 @@ async function submit() {
   code = ''; drawSlots();
   if (!list.length) {
     setErr('등록된 번호가 없어요. 선생님께 말씀해 주세요.');
-    showPop(`<div class="ic">!</div><div class="msg">등록된 번호가 없어요</div><div class="sub">입력한 번호 뒷자리 ${opts.mask ? '＊＊＊＊' : esc(entered)}<br>번호를 다시 확인하거나 선생님께 말씀해 주세요.</div>`, 'err', 3000);
+    showPop(`<div class="ic">!</div><div class="msg">등록된 번호가 없어요</div><div class="sub">입력한 번호 뒷자리 ${esc(entered)}<br>번호를 다시 확인하거나 선생님께 말씀해 주세요.</div>`, 'err', 3000);
     say('등록된 번호가 없습니다');
     return;
   }
@@ -464,7 +464,6 @@ function showLogin(err) {
 function showSettings() {
   showPanel(`<h2>출결체크 설정</h2><p>${esc(kiosk ? (kiosk.label || kiosk.branch) : '')}</p>
     <div class="opt">출석 안내 음성<div class="sw ${opts.voice ? 'on' : ''}" data-o="voice"></div></div>
-    <div class="opt">입력번호 가리기(별표 표시)<div class="sw ${opts.mask ? 'on' : ''}" data-o="mask"></div></div>
     <button id="sClose" style="margin-top:18px;">닫기</button>
     <button id="sOut" class="ghost">로그아웃</button>`);
   $('panel').querySelectorAll('.sw').forEach((el) => el.onclick = () => {
