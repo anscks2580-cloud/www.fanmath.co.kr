@@ -249,9 +249,9 @@
   </div>
   <!-- 학생 관리 새 화면 (2026.12.12) — roster.html 을 왼쪽 메뉴 오른쪽 영역에 꽉 채워서 보여 줌 (왼쪽 메뉴 · 위쪽 바는 그대로) -->
   <style>
-    #tab-roster.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:0; bottom:0; z-index:50; max-width:none; margin:0; background:#F6F5FA; }
+    #tab-roster.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
     #tab-roster iframe { width:100%; height:100%; border:0; display:block; }
-    @media (max-width:1023px) { #tab-roster.active { left:0; } }
+    @media (max-width:1023px) { #tab-roster.active { left:8px; right:8px; bottom:8px; } }
   </style>
   <div class="tab-panel" id="tab-roster"><iframe id="rosterFrame" title="학생 관리"></iframe></div>
   <script>
@@ -261,11 +261,11 @@
       if (!p) return;
       var sr = side ? side.getBoundingClientRect() : null;
       var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
-      p.style.left = (sideOn ? Math.ceil(sr.right) + 8 : 0) + 'px';
-      p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 4 : 0) + 'px';
+      p.style.left = (sideOn ? Math.ceil(sr.right) + 20 : 8) + 'px';
+      p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261212'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261212b'; setTimeout(window.placeRosterTab, 300); };
   </script>
 
   <div class="tab-panel" id="tab-students">
