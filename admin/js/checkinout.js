@@ -81,22 +81,27 @@ window.generateOutCode = async function () {
 };
 
 // ── 수동 등원 / 하원 ──
+// (2026.12.11) 「알림 없이 처리」를 켜면 학부모 알림이 가지 않음 (silent · outSilent → 서버 msgOnAttendance 가 건너뜀)
+const cioSilentOn = () => !!document.getElementById('cioSilent')?.checked;
 window.cioManualIn = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); if (!s) return;
   if (cioAtt[sid]) return;
-  if (!confirm(`${s.name} 학생을 지금 등원 처리할까요?\n학부모님께 등원 알림이 갑니다.`)) return;
+  const silent = cioSilentOn();
+  if (!confirm(`${s.name} 학생을 지금 등원 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 등원 알림이 갑니다.'}`)) return;
   try {
     await setDoc(doc(db, 'attendance', `${sid}_${cioToday}`), {
       uid: sid, name: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
       date: cioToday, time: cioNow(), method: 'manual', byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: Timestamp.now(),
+      ...(silent ? { silent: true } : {}),
     });
   } catch (e) { alert('등원 처리 실패: ' + e.message); }
 };
 window.cioManualOut = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid];
   if (!s || !r || r.outTime) return;
-  if (!confirm(`${s.name} 학생을 지금 하원 처리할까요?\n학부모님께 하원 알림이 갑니다.`)) return;
-  try { await updateDoc(doc(db, 'attendance', r.id), { outTime: cioNow(), outAt: Timestamp.now(), outMethod: 'manual' }); }
+  const silent = cioSilentOn();
+  if (!confirm(`${s.name} 학생을 지금 하원 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 하원 알림이 갑니다.'}`)) return;
+  try { await updateDoc(doc(db, 'attendance', r.id), { outTime: cioNow(), outAt: Timestamp.now(), outMethod: 'manual', ...(silent ? { outSilent: true } : {}) }); }
   catch (e) { alert('하원 처리 실패: ' + e.message); }
 };
 window.cioUndo = async function (sid, which) {
@@ -113,12 +118,15 @@ window.cioUndo = async function (sid, which) {
 window.renderCheckInOut = function () {
   const el = document.getElementById('cioList'); if (!el) return;
   const branch = document.getElementById('cioBranch')?.value || '';
-  const onlyToday = document.getElementById('cioOnlyToday')?.checked;
+  const onlyToday = true;   // (2026.12.11) 항상 오늘 수업 학생만 (오늘 기록이 있는 학생은 포함)
   const dayName = ['일', '월', '화', '수', '목', '금', '토'][new Date(cioToday + 'T00:00:00').getDay()];
   const lbl = document.getElementById('cioDateLabel'); if (lbl) lbl.textContent = `${cioToday} (${dayName})`;
 
   let list = studentsCache.filter((s) => (!branch || s.branch === branch) && (!onlyToday || (s.days || []).includes(dayName) || cioAtt[s.id]));
-  list.sort((a, b) => (a.branch || '').localeCompare(b.branch || '', 'ko') || (a.classGroup || '').localeCompare(b.classGroup || '', 'ko') || (a.name || '').localeCompare(b.name || '', 'ko'));
+  // (2026.12.11) 아직 등원 체크 안 한 학생 → 결석(사유서) → 등원 중 → 하원 끝 순서
+  const absTodayMap = typeof absMapFor === 'function' ? absMapFor(cioToday) : {};
+  const rank = (s) => { const r = cioAtt[s.id]; if (!r) return absTodayMap[s.id] ? 1 : 0; return r.outTime ? 3 : 2; };
+  list.sort((a, b) => rank(a) - rank(b) || (a.classGroup || '').localeCompare(b.classGroup || '', 'ko', { numeric: true }) || (a.name || '').localeCompare(b.name || '', 'ko'));
 
   const ok = (t) => `<span style="color:#2E9E5B;font-weight:700;">${t}</span>`;
   const no = (t) => `<span style="color:#B3ADC6;">${t}</span>`;
@@ -135,8 +143,12 @@ window.renderCheckInOut = function () {
   const absToday = typeof absMapFor === 'function' ? absMapFor(cioToday) : null;
   const bOrder = (b) => b === '평촌관' ? 0 : b === '산본관' ? 1 : 2;
   Object.keys(byBranch).sort((x, y) => bOrder(x) - bOrder(y)).forEach((b) => {
+    let lastRank = -1;
+    const RANK_NAME = ['아직 등원 체크 안 함', '결석 (사유서)', '등원 · 아직 하원 전', '하원 끝'];
+    const RANK_COLOR = ['#C8541F', '#C8541F', '#5B3FA6', '#2E9E5B'];
     const rows = byBranch[b].map((s) => {
       tot++;
+      const rk = rank(s); const head = rk !== lastRank ? (lastRank = rk, `<tr><td colspan="6" style="padding:10px 6px 4px;font-size:12px;font-weight:800;color:${RANK_COLOR[rk]};">${RANK_NAME[rk]} · ${byBranch[b].filter((x) => rank(x) === rk).length}명</td></tr>`) : '';
       const r = cioAtt[s.id];
       if (r) nIn++; if (r && r.outTime) nOut++;
       const sa = cioApp[s.id]; if (sa) nStuApp++;
@@ -145,17 +157,17 @@ window.renderCheckInOut = function () {
       const ab = !r && absToday ? absToday[s.id] : null;
       if (ab) nAbs++;
       const inCell = r
-        ? `${ok(cioEsc(r.time))} <small style="color:var(--muted);">${r.method === 'manual' ? '수동' : r.method === 'face' ? '얼굴' : '앱'}</small>${small('취소', `cioUndo('${s.id}','in')`)}`
+        ? `${ok(cioEsc(r.time))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드', legacy: '이전 시스템' }[r.method] || '앱'}${r.silent ? ' · 알림 없음' : ''}</small>${small('취소', `cioUndo('${s.id}','in')`)}`
         : ab ? `<span style="color:#C8541F;font-weight:800;" title="${cioEsc(ab.detail || '')}">결석</span> <small style="color:#C8541F;">${cioEsc(ab.reason || '')}${ab.source === 'phone' ? ' · 전화' : ''}</small>${small('등원', `cioManualIn('${s.id}')`)}`
         : btn('등원', `cioManualIn('${s.id}')`, '#5B3FA6');
       const outCell = !r ? no('-')
-        : r.outTime ? `${ok(cioEsc(r.outTime))} <small style="color:var(--muted);">${r.outMethod === 'manual' ? '수동' : r.outMethod === 'face' ? '얼굴' : '앱'}</small>${small('취소', `cioUndo('${s.id}','out')`)}`
+        : r.outTime ? `${ok(cioEsc(r.outTime))} <small style="color:var(--muted);">${{ manual: '수동', face: '얼굴', pad: '패드' }[r.outMethod] || '앱'}${r.outSilent ? ' · 알림 없음' : ''}</small>${small('취소', `cioUndo('${s.id}','out')`)}`
         : btn('하원', `cioManualOut('${s.id}')`, '#2E9E5B');
       const stuCell = sa ? ok('✓ 설치') : no('미설치');
       const parCell = !cioHasParent.has(s.id) ? no('계정 없음')
         : pa.length ? `${ok('✓ 설치')} ${push ? '<span title="알림 켜짐" style="font-size:11px;color:#2E9E5B;font-weight:700;">알림 켬</span>' : '<span title="알림 꺼짐" style="font-size:11px;color:#999;">알림 끔</span>'}`
         : no('미설치');
-      return `<tr>
+      return `${head}<tr style="${rk === 0 ? 'background:#FFF7F2;' : ''}">
         <td style="${cell}color:var(--muted);">${cioEsc(s.classGroup || '-')}</td>
         <td style="${cell}"><b>${cioEsc(s.name)}</b> <small style="color:var(--muted);">${cioEsc(s.grade || '')}</small></td>
         <td style="${cell}">${inCell}</td>
@@ -192,7 +204,7 @@ function cioApplyCardFold() {
   const f = cioGetFold();
   const body = document.getElementById('cioCardBody'), arrow = document.getElementById('cioCardArrow'), sum = document.getElementById('cioCardSum');
   if (!body) return;
-  const folded = f.card !== false; // 기본은 접힘 — 한 번 펼치면 그 상태를 기억
+  const folded = false; // (2026.12.11) 맨 위 카드 — 항상 펼침
   body.style.display = folded ? 'none' : '';
   if (arrow) arrow.style.transform = folded ? 'rotate(-90deg)' : '';
   // 접혀 있을 때도 핵심 숫자는 제목 옆에 보이게

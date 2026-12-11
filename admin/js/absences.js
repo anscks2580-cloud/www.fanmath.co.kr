@@ -49,10 +49,16 @@ window.renderAbsences = function () {
   const br = document.getElementById('absBranch')?.value || '';
   const showPast = document.getElementById('absShowPast')?.checked;
   const today = absToday();
-  const rows = absAll.filter((a) => (!br || a.branch === br) && (showPast || (a.dates || []).some((d) => d >= today)));
+  // (2026.12.11) 기본은 고른 날짜(처음엔 오늘) 사유서만 — 「다른 날짜 전체 조회」를 켜면 예전처럼 앞으로 예정된 것 전부(+지난 것)
+  const di = document.getElementById('absDate'); if (di && !di.value) di.value = today;
+  const day = (di && di.value) || today;
+  const showAll = !!document.getElementById('absShowAll')?.checked;
+  const pw = document.getElementById('absShowPastWrap'); if (pw) pw.style.display = showAll ? 'flex' : 'none';
+  if (di) di.style.display = showAll ? 'none' : '';
+  const rows = absAll.filter((a) => (!br || a.branch === br) && (showAll ? (showPast || (a.dates || []).some((d) => d >= today)) : (a.dates || []).includes(day)));
   const newCnt = absAll.filter((a) => !a.readByAdmin && (a.dates || []).some((d) => d >= today)).length;
   const badge = document.getElementById('absNewBadge'); if (badge) badge.textContent = newCnt ? `새로 ${newCnt}건` : '';
-  if (!rows.length) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${showPast ? '결석 사유서가 없습니다.' : '앞으로 예정된 결석이 없습니다.'}</div>`; return; }
+  if (!rows.length) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${!showAll ? `${absMD(day)}${day === today ? ' (오늘)' : ''} 결석 사유서가 없습니다.` : showPast ? '결석 사유서가 없습니다.' : '앞으로 예정된 결석이 없습니다.'}</div>`; return; }
   const bc = (b) => b === '산본관' ? '#C99A0A' : '#5B3FA6';
   el.innerHTML = rows.map((a) => {
     const ds = [...(a.dates || [])].sort();

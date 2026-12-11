@@ -2427,36 +2427,29 @@
   <div class="tab-panel" id="tab-attendance">
     <!-- 미등원 · 지각 알림 — (Dec 9 2026) 원장님 요청으로 숨김. 다시 쓰려면 아래 한 줄 주석을 풀면 됨 (msg-alert.js · 서버 msgAlert)
     <div class="card" style="border-color:rgba(214,69,69,0.35);"><div id="maBox"></div></div> -->
-    <div class="card" style="border-color:rgba(91,63,166,0.35);display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div style="flex:1;min-width:240px;">
-        <h3 style="margin:0 0 4px;">얼굴 인식 출결 (입구 아이패드)</h3>
-        <div style="font-size:12px;color:var(--muted);line-height:1.6;">학생 얼굴 등록(학부모 동의 필수) · 평촌관/산본관 입구 기기 계정 · 인식 설정. 얼굴로 찍힌 기록은 아래 등원·하원 표에 「얼굴」로 표시돼요.</div>
-      </div>
-      <a class="btn btn-sm" href="face-admin.html" style="text-decoration:none;">얼굴 등록 · 관리 →</a>
-    </div>
-    <div class="card" style="border-color:rgba(245,197,24,0.4);">
-      <h3>오늘의 등원 · 하원 코드</h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">
-        학생이 앱(홈페이지 첫 화면 「등원 · 하원 체크」)에서 코드를 입력하면 기록되고, 학부모님께 등원·하원 알림이 갑니다.
-        등원 코드는 수업 전에, 하원 코드는 수업이 끝날 때 발급해 주세요. (평촌관·산본관 공통 코드)
+    <div class="card">
+      <h3 style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
+        <span style="flex:1;">오늘 등원 · 하원</span>
+        <span id="cioCardSum" style="font-size:12px;font-weight:600;color:var(--muted);"></span>
+      </h3>
+      <div id="cioCardBody" style="margin-top:12px;">
+      <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;line-height:1.6;">
+        오늘 수업이 있는 학생만 보여요. <b>아직 등원 체크를 안 한 학생이 맨 위</b>에 나와요. 출결 패드를 못 찍었거나 다른 방법으로 온 학생은 <b>[등원]</b>·<b>[하원]</b> 버튼으로 처리하세요.<br>
+        「알림 없이 처리」를 켜고 누르면 학부모 알림이 가지 않아요 (늦게 찍어서 하원 때 등원 알림이 가는 일을 막을 때).
       </p>
-      <div style="display:flex;gap:28px;flex-wrap:wrap;">
-        <div>
-          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;">등원 코드</div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div id="dailyCodeDisplay" style="font-size:28px;font-weight:800;letter-spacing:6px;color:var(--purple, #5B3FA6);min-width:120px;">------</div>
-            <button class="btn btn-sm btn-primary" onclick="generateDailyCode()">등원 코드 발급</button>
-          </div>
-          <div id="dailyCodeStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
-        </div>
-        <div>
-          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;">하원 코드</div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div id="dailyOutCodeDisplay" style="font-size:28px;font-weight:800;letter-spacing:6px;color:#2E9E5B;min-width:120px;">------</div>
-            <button class="btn btn-sm" onclick="generateOutCode()" style="background:#2E9E5B;color:#fff;border:none;">하원 코드 발급</button>
-          </div>
-          <div id="dailyOutCodeStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
-        </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+        <div id="cioDateLabel" style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);"></div>
+        <select id="cioBranch" onchange="renderCheckInOut()"
+          style="padding:7px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.4);border-radius:8px;color:#1E1838;font-size:13px;font-family:inherit;outline:none;cursor:pointer;color-scheme:light;">
+          <option value="">전체</option>
+          <option value="평촌관">평촌관</option>
+          <option value="산본관">산본관</option>
+        </select>
+        <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:700;color:#C8541F;"><input type="checkbox" id="cioSilent"> 알림 없이 처리</label>
+        <button class="btn btn-sm btn-secondary" onclick="cioRefreshApp()">↻ 앱 설치 현황 새로고침</button>
+      </div>
+      <div id="cioSummary" style="font-size:13px;margin:6px 0 4px;"></div>
+      <div id="cioList"><div style="color:var(--muted);font-size:13px;">불러오는 중…</div></div>
       </div>
     </div>
     <div class="card" style="border-color:rgba(200,84,31,0.35);">
@@ -2498,36 +2491,46 @@
           style="padding:7px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.4);border-radius:8px;color:#1E1838;font-size:13px;font-family:inherit;outline:none;cursor:pointer;color-scheme:light;">
           <option value="">전체</option><option value="평촌관">평촌관</option><option value="산본관">산본관</option>
         </select>
-        <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="absShowPast" onchange="renderAbsences()"> 지난 결석도 보기</label>
+        <input type="date" id="absDate" onchange="renderAbsences()" style="padding:6px 10px;border:1px solid rgba(245,197,24,0.4);border-radius:8px;font-family:inherit;font-size:13px;color-scheme:light;">
+        <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="absShowAll" onchange="renderAbsences()"> 다른 날짜 전체 조회</label>
+        <label id="absShowPastWrap" style="font-size:13px;display:none;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="absShowPast" onchange="renderAbsences()"> 지난 결석도 보기</label>
       </div>
       <div id="absList"><div style="color:var(--muted);font-size:13px;">불러오는 중…</div></div>
     </div>
-    <div class="card">
-      <h3 onclick="toggleCioCard()" style="cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;margin-bottom:0;">
-        <span style="flex:1;">오늘 등원 · 하원 · 앱 설치 현황</span>
-        <span id="cioCardSum" style="font-size:12px;font-weight:600;color:var(--muted);"></span>
-        <span id="cioCardArrow" style="font-size:13px;color:var(--muted);transition:transform .2s;transform:rotate(-90deg);">▼</span>
-      </h3>
-      <div id="cioCardBody" style="margin-top:12px;display:none;">
-      <p style="font-size:12px;color:var(--muted);margin:-4px 0 12px;line-height:1.6;">
-        휴대폰이 없는 학생은 <b>[등원]</b>·<b>[하원]</b> 버튼으로 수동 처리하세요 (학부모 알림도 똑같이 갑니다). 학생이 앱으로 체크하면 이 표에 바로 반영돼요.<br>
-        앱 설치는 학생·학부모가 <b>앱(홈 화면 아이콘)으로 로그인했을 때</b> 기록됩니다. = 학부모 앱 알림 켜짐
-      </p>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
-        <div id="cioDateLabel" style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);"></div>
-        <select id="cioBranch" onchange="renderCheckInOut()"
-          style="padding:7px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.4);border-radius:8px;color:#1E1838;font-size:13px;font-family:inherit;outline:none;cursor:pointer;color-scheme:light;">
-          <option value="">전체</option>
-          <option value="평촌관">평촌관</option>
-          <option value="산본관">산본관</option>
-        </select>
-        <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="cioOnlyToday" checked onchange="renderCheckInOut()"> 오늘 수업 학생만</label>
-        <button class="btn btn-sm btn-secondary" onclick="cioRefreshApp()">↻ 앱 설치 현황 새로고침</button>
+    <!-- (2026.12.11) 얼굴 인식 출결 · 등원/하원 코드 카드는 숨김 — 코드는 안 쓰고 얼굴 인식은 추후 예정. 다시 쓰려면 주석을 풀면 됨
+    <div class="card" style="border-color:rgba(91,63,166,0.35);display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:240px;">
+        <h3 style="margin:0 0 4px;">얼굴 인식 출결 (입구 아이패드)</h3>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;">학생 얼굴 등록(학부모 동의 필수) · 평촌관/산본관 입구 기기 계정 · 인식 설정. 얼굴로 찍힌 기록은 아래 등원·하원 표에 「얼굴」로 표시돼요.</div>
       </div>
-      <div id="cioSummary" style="font-size:13px;margin:6px 0 4px;"></div>
-      <div id="cioList"><div style="color:var(--muted);font-size:13px;">불러오는 중…</div></div>
+      <a class="btn btn-sm" href="face-admin.html" style="text-decoration:none;">얼굴 등록 · 관리 →</a>
+    </div>
+    <div class="card" style="border-color:rgba(245,197,24,0.4);">
+      <h3>오늘의 등원 · 하원 코드</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6;">
+        학생이 앱(홈페이지 첫 화면 「등원 · 하원 체크」)에서 코드를 입력하면 기록되고, 학부모님께 등원·하원 알림이 갑니다.
+        등원 코드는 수업 전에, 하원 코드는 수업이 끝날 때 발급해 주세요. (평촌관·산본관 공통 코드)
+      </p>
+      <div style="display:flex;gap:28px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;">등원 코드</div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div id="dailyCodeDisplay" style="font-size:28px;font-weight:800;letter-spacing:6px;color:var(--purple, #5B3FA6);min-width:120px;">------</div>
+            <button class="btn btn-sm btn-primary" onclick="generateDailyCode()">등원 코드 발급</button>
+          </div>
+          <div id="dailyCodeStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;">하원 코드</div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div id="dailyOutCodeDisplay" style="font-size:28px;font-weight:800;letter-spacing:6px;color:#2E9E5B;min-width:120px;">------</div>
+            <button class="btn btn-sm" onclick="generateOutCode()" style="background:#2E9E5B;color:#fff;border:none;">하원 코드 발급</button>
+          </div>
+          <div id="dailyOutCodeStatus" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+        </div>
       </div>
     </div>
+    -->
     <div class="card">
       <h3>출결 체크</h3>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
@@ -3140,9 +3143,9 @@
 <script defer src="admin/js/examscores.js?v=1796434000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261205i"></script>
 <script defer src="admin/js/attendance.js?v=20261211c"></script>
-<script defer src="admin/js/absences.js?v=1794900000"></script>
+<script defer src="admin/js/absences.js?v=20261211a"></script>
 <script defer src="admin/js/absentsync.js?v=20261211a"></script>
-<script defer src="admin/js/checkinout.js?v=1795200000"></script>
+<script defer src="admin/js/checkinout.js?v=20261211a"></script>
 <script defer src="admin/js/parentmsg.js?v=20261211q"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
