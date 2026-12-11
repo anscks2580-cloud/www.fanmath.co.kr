@@ -194,7 +194,9 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 // 출결체크 전용 화면 (번호 입력 패드)
 //  · 관리자 페이지 「얼굴 인식 출결 관리 → 입구 기기 계정」에서 종류 「번호 입력 출결」로 만든 계정으로 로그인
 //    (학원 앱에서 이 계정으로 로그인하면 자동으로 이 화면만 뜸)
-//  · 학부모 휴대폰 번호 뒷자리 4자리 → 그 관 학생 찾기 → 오늘 첫 입력이면 등원, 등원 후 일정 시간 지나면 하원
+//  · (2026.12.11 변경) 학생 휴대폰 번호 뒷자리 4자리 → 그 관 학생 찾기 → 오늘 첫 입력이면 등원, 등원 후 일정 시간 지나면 하원
+//      학생 번호가 없는 학생만 예전처럼 학부모 번호 뒷자리로 찾음 · 알림은 그대로 학부모에게
+//  · (2026.12.11) 조교도 조교 번호 뒷자리로 출근 · 퇴근 (padStaff 명단 → staffAttendance 기록, 알림 없음)
 //  · 기록(attendance)이 생기면 서버 함수가 자동으로 학부모에게 알림
 //      앱 설치 학부모 → 앱 알림 / 앱 없는 학부모 → 솔라피 카톡
 //  · 같은 번호 학생(형제·자매)이 여럿이면 이름을 골라서 체크 (함께 온 경우 「모두」)
@@ -227,7 +229,9 @@ try { opts = { ...opts, ...JSON.parse(localStorage.getItem(OPT_KEY) || '{}') }; 
 const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(opts)); } catch (e) {} };
 
 let kiosk = null;          // { uid, branch, label }
-let byLast4 = {};          // '1234' → [{ uid, ...학생 }]
+let byLast4 = {};          // '1234' → [{ uid, ...학생 }]  (학생 + 조교 합친 것)
+let stuBy = {}, staffBy = {};   // 학생 · 조교 따로 받아서 합침
+const mergeBy = () => { const m = {}; [stuBy, staffBy].forEach((src) => Object.entries(src).forEach(([k, arr]) => { (m[k] = m[k] || []).push(...arr); })); byLast4 = m; };
 let minOut = 30;           // 등원 후 이 시간(분)이 지나야 하원으로 처리
 let unsubs = [];
 let code = '';
@@ -307,8 +311,8 @@ async function submit() {
   // 같은 번호 학생이 여럿 (형제·자매)
   showPop(`<div class="msg">누구인가요?</div><div class="sub" style="color:var(--muted);">같은 번호로 등록된 학생이 ${list.length}명이에요</div>
     <div class="pick-list">
-      ${list.map((s, i) => `<button data-i="${i}">${esc(s.name)}<small>${esc([s.grade, s.classGroup].filter(Boolean).join(' · '))}</small></button>`).join('')}
-      <button class="all" data-i="all">모두 체크</button>
+      ${list.map((s, i) => `<button data-i="${i}">${esc(s.name)}<small>${esc(s.isStaff ? '조교' : [s.grade, s.classGroup].filter(Boolean).join(' · '))}</small></button>`).join('')}
+      ${list.some((s) => s.isStaff) ? '' : '<button class="all" data-i="all">모두 체크</button>'}
       <button class="cancel" data-i="x">취소</button>
     </div>`, 'pick', 20000);
   $('pop').querySelector('.pick-list').onclick = (e) => {
@@ -319,8 +323,32 @@ async function submit() {
   };
 }
 
+// 조교 출근 · 퇴근 (학부모 알림 없음)
+async function checkStaff(s) {
+  const today = todayKST();
+  const ref = doc(db, 'staffAttendance', `${s.uid}_${today}`);
+  const cur = await getDoc(ref);
+  if (!cur.exists()) {
+    const time = nowKST();
+    await setDoc(ref, {
+      uid: s.uid, name: s.name || '', role: 'ta', branch: s.branch || '', kioskBranch: kiosk.branch,
+      date: today, month: today.slice(0, 7), inTime: time, method: 'pad', kioskUid: kiosk.uid, createdAt: serverTimestamp(),
+    });
+    return { kind: 'sin', name: s.name, time, staff: true };
+  }
+  const a = cur.data();
+  if (a.outTime) return { kind: 'sdone', name: s.name, time: a.outTime, note: `출근 ${a.inTime || '-'} · 퇴근 ${a.outTime}`, staff: true };
+  const at = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : 0;
+  const mins = at ? (Date.now() - at) / 60000 : 999;
+  if (mins < minOut) return { kind: 'salready', name: s.name, time: a.inTime || '', staff: true };
+  const time = nowKST();
+  await updateDoc(ref, { outTime: time, outAt: serverTimestamp(), outMethod: 'pad' });
+  return { kind: 'sout', name: s.name, time, note: `출근 ${a.inTime || '-'}`, staff: true };
+}
+
 // 한 학생 처리 → { kind, name, time, note }
 async function checkOne(s) {
+  if (s.isStaff) return checkStaff(s);
   const today = todayKST();
   const ref = doc(db, 'attendance', `${s.uid}_${today}`);
   const cur = await getDoc(ref);
@@ -356,17 +384,23 @@ async function checkMany(students) {
     already: { cls: 'warn', ic: '!', msg: '이미 등원 체크했어요.', voice: '이미 등원했습니다' },
     done:    { cls: 'warn', ic: '✓', msg: '오늘 출결이 끝났어요.', voice: '오늘 출결이 끝났습니다' },
     error:   { cls: 'err',  ic: '×', msg: '체크하지 못했어요.', voice: '체크하지 못했습니다' },
+    sin:      { cls: '',     ic: '✓', msg: '출근 체크 되었습니다.', voice: '출근했습니다' },
+    sout:     { cls: 'out',  ic: '✓', msg: '퇴근 체크 되었습니다.', voice: '퇴근했습니다. 수고하셨습니다' },
+    salready: { cls: 'warn', ic: '!', msg: '이미 출근 체크했어요.', voice: '이미 출근했습니다' },
+    sdone:    { cls: 'warn', ic: '✓', msg: '오늘 출퇴근이 끝났어요.', voice: '오늘 출퇴근이 끝났습니다' },
   };
   const subOf = (r) => ({
     in: `${r.time} · 학부모님께 알림이 전송돼요`,
     out: `${r.time} · ${r.note} · 조심히 가세요!`,
     already: `${r.time} 등원 · 하원은 수업이 끝난 뒤 다시 입력해 주세요`,
     done: r.note, error: r.note,
+    sin: `${r.time} 출근`, sout: `${r.time} · ${r.note} · 수고하셨습니다!`,
+    salready: `${r.time} 출근 · 퇴근할 때 다시 입력해 주세요`, sdone: r.note,
   })[r.kind];
   if (results.length === 1) {
     const r = results[0], L = LOOK[r.kind];
-    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} 학생</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : 2600);
-    say(`${r.name} 학생 ${L.voice}`);
+    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} ${r.staff ? '조교' : '학생'}</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : 2600);
+    say(`${r.name} ${r.staff ? '조교' : '학생'} ${L.voice}`);
   } else {
     const main = results.find((r) => r.kind === 'error') ? 'err' : (results.every((r) => r.kind === 'out') ? 'out' : '');
     showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div></div>`).join('')}`, main, 3600);
@@ -417,7 +451,7 @@ $('logo').addEventListener('click', () => {
 
 onAuthStateChanged(auth, async (user) => {
   unsubs.forEach((u) => { try { u(); } catch (e) {} }); unsubs = [];
-  kiosk = null; byLast4 = {};
+  kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {};
   if (!user) { showLogin(); return; }
   const k = await getDoc(doc(db, 'kiosks', user.uid)).catch(() => null);
   if (!k || !k.exists()) {
@@ -433,18 +467,26 @@ onAuthStateChanged(auth, async (user) => {
   unsubs.push(onSnapshot(doc(db, 'settings', 'faceKiosk'), (d) => {
     const v = d.exists() ? Number(d.data().minOutMinutes) : NaN; minOut = v > 0 ? v : 30;
   }, () => {}));
-  // 이 관 학생 명단 (실시간) → 학부모 번호 뒷자리별로 묶기
+  // 이 관 학생 명단 (실시간) → 학생 번호 뒷자리별로 묶기 (2026.12.11 학부모 번호 → 학생 번호로 변경)
+  //   학생 번호가 없는 학생만 학부모 번호 뒷자리로
   unsubs.push(onSnapshot(query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
     const m = {};
     snap.forEach((d) => {
       const s = d.data(); if (s.status === '퇴원') return;
-      const p = digits(s.parentPhone); if (p.length < 4) return;
+      let p = digits(s.phone); if (p.length < 10) p = digits(s.parentPhone);
+      if (p.length < 4) return;
       const key = p.slice(-4);
       (m[key] = m[key] || []).push({ uid: d.id, ...s });
     });
     Object.values(m).forEach((arr) => arr.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')));
-    byLast4 = m;
+    stuBy = m; mergeBy();
   }, (e) => { setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e); }));
+  // 조교 출퇴근 번호 (이 관 + 공통)
+  unsubs.push(onSnapshot(query(collection(db, 'padStaff'), where('branch', 'in', [kiosk.branch, '공통'])), (snap) => {
+    const m = {};
+    snap.forEach((d) => { const s = d.data(); if (!s.last4) return; (m[s.last4] = m[s.last4] || []).push({ uid: d.id, ...s, isStaff: true }); });
+    staffBy = m; mergeBy();
+  }, (e) => { staffBy = {}; mergeBy(); console.warn('[조교 번호]', e); }));
 });
 </script>
 </body>
