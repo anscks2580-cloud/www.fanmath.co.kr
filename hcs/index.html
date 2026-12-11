@@ -174,6 +174,7 @@ table.qt .mv{cursor:pointer;color:#aab0b8;padding:0 4px}table.qt .mv:hover{color
 .qbox .katex-display{margin:2px 0;text-align:left}.qbox .katex-display>.katex{text-align:left}
 .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin-top:10px}
 .choices .c{color:#333;margin-right:4px}
+.choices.cfg>div{display:flex;align-items:flex-start;gap:2px}.choices .cfimg{max-width:100%;max-height:34mm;display:block;margin-top:2px}
 .qcard .qa{display:flex;flex-direction:column;gap:8px;width:84px;align-items:flex-end;justify-content:space-between;flex:none}
 .qcard .qa .del{width:54px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;background:#f3f4f6;border-color:#f3f4f6;color:#6b7078}
 .qcard .qa .del:hover{background:#fdecec;color:var(--bad);border-color:#fdecec}
@@ -1418,8 +1419,10 @@ function qText(p){
   const [main,tail]=splitTail(p.body,!!p.figure);
   let h=`<div>${bodyHTML(main).replace(/&lt;(\/?)u>/g,'<$1u>')}`;
   if(tail){ const t=/^\(/.test(tail)&&/\)$/.test(tail)?tail.slice(1,-1):tail; h+=`<div class="qtail">${t.split('\n').map(l=>bodyHTML(l)).join('<span class="sep"> · </span>')}</div>`; }
-  if(p.choices&&p.choices.length) h+=`<div class="choices">${p.choices.map((c,i)=>`<div><span class="c">${circ[i]}</span>${esc(c)}</div>`).join('')}</div>`;
-  if(p.choicesFigure) h+=`<img src="${p.choicesFigure}" style="max-width:100%;margin-top:6px;display:block">`;
+  const cfA=Array.isArray(p.choicesFigure)?p.choicesFigure:null;   // 보기마다 그림이 따로 있는 문항(배열) — 보기 칸 안에 그림을 넣음
+  if(cfA&&!(p.choices&&p.choices.length)) h+=`<div class="choices cfg">${cfA.map((u,i)=>`<div><span class="c">${circ[i]}</span>${u?`<img class="cfimg" src="${u}">`:''}</div>`).join('')}</div>`;
+  if(p.choices&&p.choices.length) h+=`<div class="choices${cfA?' cfg':''}">${p.choices.map((c,i)=>{ const u=cfA&&cfA[i]; const t=u&&/^\(\s*그림\s*[①-⑩]?\s*\)$/.test(String(c).trim())?'':esc(c); return `<div><span class="c">${circ[i]}</span>${t}${u?`<img class="cfimg" src="${u}">`:''}</div>`; }).join('')}</div>`;
+  if(p.choicesFigure&&!cfA) h+=`<img src="${p.choicesFigure}" style="max-width:100%;margin-top:6px;display:block">`;
   return h+'</div>';
 }
 const VN={easy:'쉬운 버전',similar:'비슷한 버전',hard:'어려운 버전','1':'변형'};
