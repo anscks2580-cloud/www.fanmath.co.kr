@@ -194,8 +194,8 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 // 출결체크 전용 화면 (번호 입력 패드)
 //  · 관리자 페이지 「얼굴 인식 출결 관리 → 입구 기기 계정」에서 종류 「번호 입력 출결」로 만든 계정으로 로그인
 //    (학원 앱에서 이 계정으로 로그인하면 자동으로 이 화면만 뜸)
-//  · (2026.12.11 변경) 학생 휴대폰 번호 뒷자리 4자리 → 그 관 학생 찾기 → 오늘 첫 입력이면 등원, 등원 후 일정 시간 지나면 하원
-//      학생 번호가 없는 학생만 예전처럼 학부모 번호 뒷자리로 찾음 · 알림은 그대로 학부모에게
+//  · (2026.12.11 변경) 학생 번호 또는 학부모 번호 뒷자리 4자리(둘 중 아무거나) → 그 관 학생 찾기 → 오늘 첫 입력이면 등원, 등원 후 일정 시간 지나면 하원
+//      알림은 그대로 학부모에게
 //  · (2026.12.11) 조교도 조교 번호 뒷자리로 출근 · 퇴근 (padStaff 명단 → staffAttendance 기록, 알림 없음)
 //  · 기록(attendance)이 생기면 서버 함수가 자동으로 학부모에게 알림
 //      앱 설치 학부모 → 앱 알림 / 앱 없는 학부모 → 솔라피 카톡
@@ -467,16 +467,13 @@ onAuthStateChanged(auth, async (user) => {
   unsubs.push(onSnapshot(doc(db, 'settings', 'faceKiosk'), (d) => {
     const v = d.exists() ? Number(d.data().minOutMinutes) : NaN; minOut = v > 0 ? v : 30;
   }, () => {}));
-  // 이 관 학생 명단 (실시간) → 학생 번호 뒷자리별로 묶기 (2026.12.11 학부모 번호 → 학생 번호로 변경)
-  //   학생 번호가 없는 학생만 학부모 번호 뒷자리로
+  // 이 관 학생 명단 (실시간) → 학생 번호 · 학부모 번호 뒷자리 둘 다로 묶기 (2026.12.11 — 둘 중 아무거나 입력)
   unsubs.push(onSnapshot(query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
     const m = {};
     snap.forEach((d) => {
       const s = d.data(); if (s.status === '퇴원') return;
-      let p = digits(s.phone); if (p.length < 10) p = digits(s.parentPhone);
-      if (p.length < 4) return;
-      const key = p.slice(-4);
-      (m[key] = m[key] || []).push({ uid: d.id, ...s });
+      const keys = new Set([s.phone, s.parentPhone, s.parentPhone2].map(digits).filter((p) => p.length >= 4).map((p) => p.slice(-4)));
+      keys.forEach((key) => { (m[key] = m[key] || []).push({ uid: d.id, ...s }); });
     });
     Object.values(m).forEach((arr) => arr.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')));
     stuBy = m; mergeBy();
