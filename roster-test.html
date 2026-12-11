@@ -228,6 +228,7 @@
     <div class="bar">
       <div class="seg" id="brSeg"><button data-b="">전체</button><button data-b="평촌관">평촌관</button><button data-b="산본관" class="sb">산본관</button></div>
       <span style="flex:1"></span>
+      <button class="btn d" id="btnReview" style="display:none"></button>
       <button class="btn" id="btnQuery">입학시험 조회</button>
       <button class="btn" id="btnReload">새로고침</button>
     </div>
@@ -285,7 +286,8 @@
         <div class="pane r-teacher"><div class="hd">담당별 반목록</div><div class="list" id="teacherList"></div></div>
         <div class="pane r-class"><div class="hd gray" id="classHd">반목록</div><div class="list" id="classList"></div></div>
         <div class="pane r-member"><div class="hd gray" id="memberHd">반별 수강원생</div><div class="list" id="memberList"></div><div class="cnt" id="memberCnt"></div></div>
-        <div class="pane assign"><span class="lb">배정 · 전반 · 퇴원</span><span class="cur" id="asCur">학생과 반을 고르세요</span><span>기준일</span><input type="date" id="asDate"><button class="btn p" id="bAdmit">입학</button><button class="btn" id="bMove">전반</button><button class="btn d" id="bOut">퇴원</button><button class="btn" id="bBack">복귀</button></div>
+        <div class="pane assign"><span class="lb">배정 · 전반 · 퇴원</span><span class="cur" id="asCur">학생과 반을 고르세요</span><span>기준일</span><input type="date" id="asDate"><button class="btn p" id="bAdmit">입학</button><button class="btn" id="bMove">전반</button><button class="btn d" id="bOut">퇴원</button><button class="btn" id="bBack">복귀</button><label style="display:flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" id="d_on">반 직접 지정</label>
+          <div id="directRow" style="display:none;flex:0 0 100%;gap:calc(6px*var(--sp));align-items:center;flex-wrap:wrap"><select id="d_branch"><option value="">관 선택</option><option>평촌관</option><option>산본관</option></select><select id="d_teacher"></select><input type="text" id="d_class" placeholder="반 이름 (예: 고1 3-C)" style="width:calc(190px*var(--fs))"><span class="hint">학생이 없는 새 반 · 담당만 바꿀 때. 등원 요일은 처리 후 위에서 체크하고 「수정」.</span></div></div>
       </section>
     </div>
   </div>
@@ -406,6 +408,7 @@ const DEF_CFG = {
 };
 let CFG = JSON.parse(JSON.stringify(DEF_CFG));
 let ME = { uid: '', name: '' };
+let TEACHERS = [], REVIEW = [];
 let PEOPLE = [], NOTES = {};   // NOTES: { 문서ID: data } — rosterNotes
 let branch = '';
 try { const b = localStorage.getItem('swc_roster_branch'); if (b !== null) branch = b; } catch (e) {}
@@ -473,10 +476,14 @@ onAuthStateChanged(auth, async (u) => {
    재원·퇴원생: students / 상담생: 홈페이지 상담 신청서(consultForms) + 여기서 직접 입력한 학생(rosterNotes m_)
    메모·입학자료·추가 정보(성별·생년월일·보호자·동기·주소·희망학교): rosterNotes */
 async function load() {
-  const [st, cs, nt, cf] = await Promise.all([
+  const [st, cs, nt, cf, tc, rv] = await Promise.all([
     getDocs(collection(db, 'students')), getDocs(collection(db, 'consultForms')),
-    getDocs(collection(db, 'rosterNotes')), getDoc(doc(db, 'rosterConfig', 'admission')).catch(() => null)
+    getDocs(collection(db, 'rosterNotes')), getDoc(doc(db, 'rosterConfig', 'admission')).catch(() => null),
+    getDocs(collection(db, 'teachers')).catch(() => null), getDoc(doc(db, 'syncLogs', 'studentRosterReview')).catch(() => null)
   ]);
+  TEACHERS = []; if (tc) tc.forEach((d) => { const t = d.data(); if (t.role !== 'ta' && !SKIP_NAMES.includes(String(t.name || '').trim())) TEACHERS.push({ id: d.id, name: t.name || '', branch: t.branch || '' }); });
+  TEACHERS.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  REVIEW = (rv && rv.exists() && Array.isArray(rv.data().review)) ? rv.data().review : [];
   NOTES = {}; nt.forEach((d) => { NOTES[d.id] = d.data(); });
   if (cf && cf.exists()) { const c = cf.data(); ['types', 'subjects', 'items'].forEach((k) => { if (Array.isArray(c[k]) && c[k].length) CFG[k] = c[k]; }); }
   const students = [];
@@ -564,6 +571,9 @@ function bind() {
   $('btnAdm').onclick = () => { const p = cur(); if (p) openAdm(p, 'input'); };
   $('bAdmit').onclick = admit; $('bMove').onclick = transfer; $('bOut').onclick = withdraw; $('bBack').onclick = restore;
   $('bPwReset').onclick = pwReset; $('bBlack').onclick = toggleBlack;
+  $('d_on').onchange = () => { $('directRow').style.display = $('d_on').checked ? 'flex' : 'none'; renderAssign(); };
+  $('d_branch').onchange = () => { fillDirect(); renderAssign(); }; $('d_teacher').onchange = renderAssign; $('d_class').oninput = renderAssign;
+  $('btnReview').onclick = () => alert('홈페이지와 수납 명단이 다른데 자동으로 맞추지 않은 학생입니다.\n실제로 퇴원했으면 여기서 퇴원 처리, 다니는 학생이면 수납에서 재원으로 바꿔 주세요. (1시간마다 다시 확인)\n\n' + REVIEW.join('\n'));
   $('asDate').value = today();
   addEventListener('resize', () => { const w = $('admWin'); if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; });
   bindAdm(); bindStu();
@@ -576,7 +586,14 @@ async function reload(msg) {
 }
 function renderAll() {
   document.querySelectorAll('#brSeg button').forEach((b) => b.classList.toggle('on', b.dataset.b === branch));
-  renderSearch(); renderGroups(); renderClasses(); renderMembers(); renderAssign();
+  renderSearch(); renderGroups(); renderClasses(); renderMembers(); fillDirect(); renderAssign();
+  $('btnReview').style.display = REVIEW.length ? '' : 'none'; $('btnReview').textContent = `명단 확인 필요 ${REVIEW.length}명`;
+}
+// 반 직접 지정 줄: 관을 고르면 그 관 선생님(공통 포함)만
+function fillDirect() {
+  const br = $('d_branch').value, keep = $('d_teacher').value;
+  $('d_teacher').innerHTML = '<option value="">담당 없음</option>' + TEACHERS.filter((t) => !br || !brOf(t.branch) || brOf(t.branch) === br).map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  $('d_teacher').value = keep;
 }
 const cur = () => PEOPLE.find((x) => x.key === sel.person) || null;
 
@@ -659,10 +676,10 @@ function renderMembers() {
 }
 
 /* ── 반 정보 (같은 반 재원생 기준: 관 · 담당 · 등원 요일 · 학년 · 같이 듣는 강의) ── */
-function classInfo() {
-  if (!isRealClassScope()) return null;
-  const peers = scopePeople().filter((p) => p.kind === 'in' && p.classGroup === sel.cls);
-  if (!peers.length) return null;
+const swcClassName = (v) => String(v || '').trim()
+  .replace(/\((초|중|고)([1-6])\)\s*(\d+)\s*-\s*([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4')
+  .replace(/(초|중|고)([1-6])-(\d+)([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4');   // 반 이름 형식 통일 (관리자 페이지와 같게)
+function infoFromPeers(peers, cg) {
   const top = (arr) => { const m = new Map(); arr.forEach((v) => { if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
   const teacherUid = top(peers.map((p) => p.teacherUid));
   const tp = peers.filter((p) => !teacherUid || p.teacherUid === teacherUid);
@@ -670,14 +687,31 @@ function classInfo() {
   let common = null;
   tp.forEach((p) => { const t = new Set(Array.isArray(p.raw.assignedTags) ? p.raw.assignedTags : []); common = common === null ? t : new Set([...common].filter((x) => t.has(x))); });
   return {
-    classGroup: sel.cls, branch: top(tp.map((p) => p.branch)), teacherUid, teacherName: (tp.find((p) => p.teacherUid === teacherUid) || tp[0]).teacherName || '',
+    classGroup: cg, branch: top(tp.map((p) => p.branch)), teacherUid, teacherName: (tp.find((p) => p.teacherUid === teacherUid) || tp[0]).teacherName || '',
     days: daysKey ? daysKey.split(',') : [], grade: top(tp.map((p) => p.grade)), tags: [...(common || [])], count: tp.length
   };
+}
+function classInfo() {
+  // 반 직접 지정: 아직 학생이 없는 새 반 · 담당만 바꾸기 (관리자 페이지 정보 수정의 담당 · 반 입력과 같은 기능)
+  if ($('d_on').checked) {
+    const cg = swcClassName($('d_class').value), br = $('d_branch').value, t = TEACHERS.find((x) => x.id === $('d_teacher').value);
+    if (!cg || !br) return null;
+    const peers = PEOPLE.filter((p) => p.kind === 'in' && p.branch === br && p.classGroup === cg && (!t || p.teacherUid === t.id));
+    if (peers.length) return infoFromPeers(peers, cg);
+    const p = cur();
+    const grade = (cg.match(/^(초|중|고)[1-6]/) || [''])[0] || (p ? p.grade : '');
+    const tags = [...(REC_BY_GRADE[grade] || [])]; const tt = teacherTag(br, t ? t.name : ''); if (tt) tags.push(tt);
+    return { classGroup: cg, branch: br, teacherUid: t ? t.id : '', teacherName: t ? t.name : '', days: p && p.kind === 'in' ? p.days : [], grade, tags, count: 0, fresh: true };
+  }
+  if (!isRealClassScope()) return null;
+  const peers = scopePeople().filter((p) => p.kind === 'in' && p.classGroup === sel.cls);
+  if (!peers.length) return null;
+  return infoFromPeers(peers, sel.cls);
 }
 function renderAssign() {
   const p = cur(), c = classInfo();
   const who = p ? `<b>${esc(p.name)}</b> (${ST_KO[stOf(p)]})` : '학생 미선택';
-  const cls = c ? `<b>${esc(c.classGroup)}</b> · ${esc(brShort(c.branch))} · ${esc(c.teacherName ? c.teacherName + 'T' : '담당 없음')}${c.days.length ? ' · ' + esc(c.days.join('')) : ''} · ${c.count}명` : '반 미선택';
+  const cls = c ? `<b>${esc(c.classGroup)}</b> · ${esc(brShort(c.branch))} · ${esc(c.teacherName ? c.teacherName + 'T' : '담당 없음')}${c.days.length ? ' · ' + esc(c.days.join('')) : ''} · ${c.fresh ? '새 반' : c.count + '명'}` : '반 미선택';
   $('asCur').innerHTML = `${who} → ${cls}`;
   $('bAdmit').disabled = !(p && p.kind === 'cs' && c);
   $('bMove').disabled = !(p && p.kind === 'in' && c);
@@ -932,12 +966,35 @@ async function delPerson() {
 async function pwReset() {
   const p = cur(); if (!p || p.kind !== 'in' || p.raw.selfSignup) return;
   const shown = digits(p.phone) || '1111';
-  if (!confirm(`${p.name} 학생 비밀번호를 「${shown}」(으)로 초기화할까요?\n${digits(p.phone) ? '(학생 휴대폰 번호)' : '(휴대폰이 없는 학생의 초기 비밀번호)'}\n\n다음 로그인 때 새 비밀번호로 한 번 바꾸게 됩니다.`)) return;
+  const input = prompt(`${p.name} 학생 비밀번호를 다시 정합니다.\n\n그대로 [확인]을 누르면 「${shown}」${digits(p.phone) ? ' (학생 휴대폰 번호)' : ' (휴대폰이 없는 학생의 초기 비밀번호)'}(으)로 초기화되고,\n다른 비밀번호를 쓰려면 직접 적어 주세요. (4자 이상)\n\n다음 로그인 때 학생이 새 비밀번호로 한 번 바꾸게 됩니다.`, shown);
+  if (input === null) return;
+  const pwv = input.trim() || shown;
+  if (pwv.length < 4) { alert('비밀번호는 4자 이상이어야 합니다.'); return; }
   try {
-    await httpsCallable(fns, 'updateStudentAuth')({ uid: p.id, password: padPw(shown) });
-    await updateDoc(doc(db, 'students', p.id), { pwChanged: false, pwIssued: false, initPw: digits(p.phone) ? '' : shown });
-    const key = p.key; await load(); renderAll(); showPerson(key); toast(`비밀번호를 ${shown}(으)로 초기화했습니다`);
+    const payload = { uid: p.id, password: padPw(pwv) };
+    if (p._auth && p._auth.exists === false) payload.name = p.name;   // 로그인 계정이 아예 없으면 새로 만듦
+    await httpsCallable(fns, 'updateStudentAuth')(payload);
+    await updateDoc(doc(db, 'students', p.id), { pwChanged: false, pwIssued: false, initPw: pwv === digits(p.phone) ? '' : pwv });
+    const key = p.key; await load(); renderAll(); showPerson(key); toast(`비밀번호를 ${pwv}(으)로 정했습니다`);
   } catch (e) { alert('초기화 실패: ' + (e.message || e.code)); }
+}
+// 실제 로그인 계정 상태 (최근 로그인 · 계정 없음 · 막힘 · 아이디 불일치)
+async function checkAuth(p) {
+  try {
+    const d = (await httpsCallable(fns, 'updateStudentAuth')({ uid: p.id, checkOnly: true })).data || {};
+    p._auth = d;
+    if (sel.person !== p.key || !$('authStat')) return;
+    let t;
+    if (!d.exists) t = '<span style="color:#D64545">로그인 계정이 없습니다 — 「비번 초기화」를 누르면 새로 만들어집니다.</span>';
+    else {
+      let local = String(d.email || '').split('@')[0]; try { local = decodeURIComponent(local); } catch (e) {}
+      const okId = p.raw.selfSignup || local === p.name || new RegExp('^' + p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.[234]$').test(local);
+      t = '최근 로그인 ' + (d.lastSignIn ? esc(new Date(d.lastSignIn).toLocaleString('ko-KR')) : '기록 없음')
+        + (d.disabled ? ' · <span style="color:#D64545">로그인 막힘</span>' : '')
+        + (okId ? '' : ` · <span style="color:#B07A00">실제 로그인 아이디가 이름과 다릅니다 (${esc(local)}) — 이름을 다시 저장하면 맞춰집니다</span>`);
+    }
+    $('authStat').innerHTML = t;
+  } catch (e) { if ($('authStat')) $('authStat').textContent = '확인하지 못했습니다'; }
 }
 
 /* ── 학생 선택 → 폼에 채우기 ── */
@@ -975,6 +1032,7 @@ function accountBlock(p) {
     ${row2('학생 아이디', id, '비밀번호', pw)}
     ${row2('학부모 계정', s.parentUid ? `있음 (아이디 ${s.name})` : '없음', '입학일', s.admitDate || ymd(s.createdAt))}
     ${row2('결제톡 번호', phoneFmt(s.payPhone || s.parentPhone) + (s.payPhone ? '' : (s.parentPhone ? ' (HP부모)' : '')), p.kind === 'out' ? '퇴원일' : '가입', p.kind === 'out' ? p.leaveDate : (s.selfSignup ? '직접 가입' : '학원 등록'))}
+    <tr><th>로그인 상태</th><td colspan="3" id="authStat" style="white-space:normal">${s.selfSignup ? '직접 가입 계정' : '확인 중...'}</td></tr>
   </table>${moves ? `<div class="sec">수강 이력<span>입학 · 전반 · 퇴원 · 복귀</span></div><div class="admsum">${moves}</div>` : ''}`;
 }
 function showPerson(key) {
@@ -1003,6 +1061,7 @@ function showPerson(key) {
   h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
   if (p.consults.length) h += p.consults.map((c, i2) => consultBlock(c, i2, p.consults.length)).join('');
   $('extra').innerHTML = h;
+  if (enrolled) checkAuth(p);
   renderAssign();
 }
 
@@ -1054,7 +1113,7 @@ async function admit() {
   const same = sameNames(o.name, p.key).filter((x) => x.kind !== 'cs');
   if (same.length && !confirm(`같은 이름의 학생이 이미 있습니다.\n\n${same.map(whoLine).join('\n')}\n\n· 위 학생과 다른 학생(동명이인)이면 [확인] → 새 학생으로 입학 처리합니다\n  (로그인 아이디는 똑같이 이름, 비밀번호로 구분됩니다)\n· 같은 학생이면 [취소] → 퇴원생은 그 학생을 골라 「복귀」, 재원생은 「전반」을 쓰세요`)) return;
   const date = $('asDate').value || today();
-  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: 같은 반 학생들이 듣는 강의 ${c.tags.length}개 자동 수강\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone || '1111 (휴대폰이 없어 초기 비밀번호)'}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
+  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: ${c.fresh ? '학년 · 담당 기준 강의' : '같은 반 학생들이 듣는 강의'} ${c.tags.length}개 자동 수강${c.fresh ? '\n· 새 반이라 등원 요일은 입학 후 체크해서 「수정」해 주세요' : ''}\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone || '1111 (휴대폰이 없어 초기 비밀번호)'}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
   $('bAdmit').disabled = true;
   let acc;
   try { acc = await makeStudentLogin(o.name, o.phone); }
