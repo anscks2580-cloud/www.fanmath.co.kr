@@ -16,6 +16,9 @@ const PARENT_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
 
 // 예전 비밀번호(휴대폰 번호)인지 — 아니면 이미 바꾼 것으로 봄
 const phoneLike = (pw) => /^01[0-9]{8,9}$/.test(String(pw || '').replace(/-/g, ''));
+// (2026.12.12) 휴대폰이 없는 학생의 초기 비밀번호(1111 · 2222 … → 내부에서는 1111##)도 꼭 한 번 바꿔야 함
+const padPw = (pw) => pw.length < 6 ? (pw + '######').slice(0, 6) : pw;
+const initLike = (pw) => phoneLike(pw) || /^(\d)\1{3}##$/.test(String(pw || ''));
 const LS = (uid) => 'swc_pw_changed_' + uid;
 // 바꿨다는 표시: 이 기기(localStorage) + 서버(pwChanged). 서버 저장이 막혀도 이 기기에서는 다시 묻지 않음
 async function mark(uid, col) {
@@ -104,7 +107,7 @@ function showForm(user, col, knownPw) {
       if (!/login\.html/.test(location.pathname)) location.replace('login.html');
     };
     $('pwf-go').onclick = async () => {
-      const cur = knownPw || String($('pwf-cur').value || '').trim().replace(/-/g, '');
+      const cur = knownPw || padPw(String($('pwf-cur').value || '').trim().replace(/-/g, ''));
       const pw = $('pwf-new').value, pw2 = $('pwf-new2').value;
       const pd = pw.replace(/[^0-9]/g, '');
       if (!cur) { msg('지금 비밀번호를 넣어 주세요.'); return; }
@@ -117,7 +120,7 @@ function showForm(user, col, knownPw) {
       try {
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, cur));
         // 지금 비밀번호가 휴대폰 번호가 아니면 이미 바꾼 계정 → 표시만 하고 닫음
-        if (!phoneLike(cur)) {
+        if (!initLike(cur)) {
           await mark(user.uid, col);
           msg('이미 바꾼 비밀번호예요. 그대로 쓰시면 돼요.', true);
           setTimeout(() => { box.remove(); resolve(true); }, 1000);
@@ -144,7 +147,7 @@ window.swcPwForce = async function (user, knownPw) {
   const n = await needs(user).catch(() => null);
   if (!n) return true;
   // 방금 넣은 비밀번호가 휴대폰 번호가 아니면 이미 바꾼 것 → 표시만 하고 통과
-  if (knownPw && !phoneLike(knownPw)) { await mark(user.uid, n.col); return true; }
+  if (knownPw && !initLike(knownPw)) { await mark(user.uid, n.col); return true; }
   return showForm(user, n.col, knownPw || '');
 };
 

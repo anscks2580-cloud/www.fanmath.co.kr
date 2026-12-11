@@ -347,6 +347,10 @@ if (savedId) {
 //  · 학생은 브라우저를 닫으면 로그아웃(기존 방식), 학부모는 로그인 유지
 //  · 관리자·선생님·조교·원장은 로그인 유지하되 8시간이 지나면 자동 로그아웃 (session-limit.js)
 const PARENT_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];   // 학부모 계정 (동명이인은 .2.p 부터) — admin/js/parents.js 와 같게
+//  · (2026.12.12) 동명이인 학생: 아이디는 똑같이 이름, 비밀번호로 구분 → 내부 계정 이름 · 이름.2 · 이름.3 · 이름.4 @songmath.kr (학생 명단 화면에서 입학 처리할 때 만들어짐)
+//  · (2026.12.12) 휴대폰이 없는 학생의 초기 비밀번호(1111 등 6자 미만)는 내부에서 뒤를 #으로 채워 6자로 맞춤
+const STUDENT_SUFFIX = ['.2', '.3', '.4'];
+const padPw = (pw) => pw.length < 6 ? (pw + '######').slice(0, 6) : pw;
 window.loginStudent = async function() {
   const id = document.getElementById('s-name').value.trim();
   const pwRaw = document.getElementById('s-pw').value.trim();
@@ -364,11 +368,12 @@ window.loginStudent = async function() {
   // 학생 비밀번호(전화번호)는 '-' 없이 저장됨 → 입력한 그대로 먼저 시도하고, 실패하면 '-' 뺀 값으로 한 번 더
   const pwList = [pwRaw];
   if (pwRaw.includes('-')) pwList.push(pwRaw.replace(/-/g, ''));
+  if (pwRaw.length < 6) { pwList.length = 0; pwList.push(padPw(pwRaw)); }
 
   try {
     await setPersistence(auth, IN_APP ? browserLocalPersistence : browserSessionPersistence); // 앱에서는 모든 계정 로그인 유지
     let cred = null, lastErr = null, usedPw = '';
-    const emails = id.includes('@') ? [email] : [email, ...PARENT_SUFFIX.map(x => id + x + '@songmath.kr')]; // 학생 → 학부모(동명이인 순서) 순서
+    const emails = id.includes('@') ? [email] : [email, ...PARENT_SUFFIX.map(x => id + x + '@songmath.kr'), ...STUDENT_SUFFIX.map(x => id + x + '@songmath.kr')]; // 학생 → 학부모(동명이인 순서) → 동명이인 학생 순서
     let disabledErr = null;
     outer: for (const em of emails) {
       for (const pw of pwList) {
@@ -418,7 +423,7 @@ window.togglePwChange = function() {
 // 비밀번호 변경
 window.changePassword = async function() {
   const name   = document.getElementById('pc-name').value.trim();
-  const curPw  = document.getElementById('pc-cur').value.trim().replace(/-/g,'');
+  const curPw  = padPw(document.getElementById('pc-cur').value.trim().replace(/-/g,''));
   const newPw  = document.getElementById('pc-new').value;
   const newPw2 = document.getElementById('pc-new2').value;
   const btn    = document.getElementById('pc-btn');
@@ -442,7 +447,7 @@ window.changePassword = async function() {
 
   try {
     // 1) 현재 비밀번호로 재인증 — 학생 계정 먼저, 안 열리면 학부모 계정(이름.p@songmath.kr)
-    const emails = name.includes('@') ? [name] : [name + '@songmath.kr', ...PARENT_SUFFIX.map(x => name + x + '@songmath.kr')];
+    const emails = name.includes('@') ? [name] : [name + '@songmath.kr', ...PARENT_SUFFIX.map(x => name + x + '@songmath.kr'), ...STUDENT_SUFFIX.map(x => name + x + '@songmath.kr')];
     let cred = null, email = '', lastErr = null;
     for (const em of emails) {
       try { cred = await signInWithEmailAndPassword(auth, em, curPw); email = em; break; } catch (e) { lastErr = e; }

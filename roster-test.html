@@ -98,6 +98,8 @@
   .form .w3{grid-column:span 3}.form .w5{grid-column:span 5}
   .form .rd{display:flex;gap:calc(10px*var(--sp));align-items:center}
   .form .rd label{display:flex;align-items:center;gap:3px;cursor:pointer}
+  .item.two{flex-wrap:wrap}
+  .item .sub.l2{flex:0 0 100%}
   .form input:disabled,.form select:disabled{background:#F1EFF5;color:#6B6489}
   .form input.ro{background:#F5F3FA}
   .form input.hp{background:#FFFBD6}
@@ -236,6 +238,7 @@
             <label class="k">학년</label><select id="f_grade"></select>
             <label class="k">희망학교</label><input type="text" id="f_hope">
             <label class="k">주소</label><input type="text" id="f_address" class="w5">
+            <label class="k">등원요일</label><div class="rd w5" id="f_days"><label><input type="checkbox" class="f_day" value="월">월</label><label><input type="checkbox" class="f_day" value="화">화</label><label><input type="checkbox" class="f_day" value="수">수</label><label><input type="checkbox" class="f_day" value="목">목</label><label><input type="checkbox" class="f_day" value="금">금</label><label><input type="checkbox" class="f_day" value="토">토</label><label><input type="checkbox" class="f_day" value="일">일</label><span class="hint">입학 · 전반 때 반 기준으로 자동</span></div>
             <label class="k">학생상태</label><input type="text" id="f_status" class="ro" readonly>
             <label class="k">수강반</label><input type="text" id="f_class" class="ro" readonly>
             <label class="k">담당</label><input type="text" id="f_teacher" class="ro" readonly>
@@ -246,6 +249,7 @@
               <button class="btn" id="bPrep">입력준비</button><button class="btn p" id="bInput">입력</button>
               <button class="btn" id="bEdit">수정</button><button class="btn d" id="bDel">삭제</button>
               <button class="btn y full" id="btnAdm">입학자료</button>
+              <button class="btn full" id="bPwReset" style="font-weight:400">비밀번호 초기화</button>
               <span class="hint full" id="fInfo"></span>
             </div>
           </div>
@@ -257,7 +261,7 @@
         <div class="pane r-teacher"><div class="hd">담당별 반목록</div><div class="list" id="teacherList"></div></div>
         <div class="pane r-class"><div class="hd gray" id="classHd">반목록</div><div class="list" id="classList"></div></div>
         <div class="pane r-member"><div class="hd gray" id="memberHd">반별 수강원생</div><div class="list" id="memberList"></div><div class="cnt" id="memberCnt"></div></div>
-        <div class="pane assign"><span class="lb">배정</span><span class="cur" id="asCur">학생과 반을 고르세요</span><span>입학일</span><input type="date" id="asDate"><button class="btn p" id="bAdmit">입학</button></div>
+        <div class="pane assign"><span class="lb">배정 · 전반 · 퇴원</span><span class="cur" id="asCur">학생과 반을 고르세요</span><span>기준일</span><input type="date" id="asDate"><button class="btn p" id="bAdmit">입학</button><button class="btn" id="bMove">전반</button><button class="btn d" id="bOut">퇴원</button><button class="btn" id="bBack">복귀</button></div>
       </section>
     </div>
   </div>
@@ -320,13 +324,17 @@
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updatePassword, updateEmail, deleteUser } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 const FB = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" };
 const app = initializeApp(FB);
 const auth = getAuth(app), db = getFirestore(app);
 // 학생·학부모 로그인 계정을 만들 때 쓰는 보조 연결 (관리부 로그인은 그대로 유지)
 const auth2 = getAuth(initializeApp(FB, 'roster-secondary'));
+const fns = getFunctions(app, 'asia-northeast3');   // 퇴원 · 복귀 · 로그인 정보 수정 (관리자 페이지와 같은 서버 기능)
+// 수납 연동 파일(admin/js/billing-leave.js)이 쓰는 것들
+Object.assign(window, { db, doc, updateDoc, getDocs, query, where, collection, Timestamp });
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -405,6 +413,7 @@ onAuthStateChanged(auth, async (u) => {
     const a = await getDoc(doc(db, 'admins', u.uid));
     if (!a.exists()) { $('gate').textContent = '관리부(관리자) 계정으로만 볼 수 있는 화면입니다.'; return; }
     ME = { uid: u.uid, name: a.data().name || u.email || '' };
+    window.currentAdmin = { name: ME.name, email: u.email || '' };
     $('who').textContent = ME.name + ' 로그인';
   } catch (e) { $('gate').textContent = '권한 확인 실패: ' + e.message; return; }
   try { await load(); } catch (e) { $('gate').textContent = '불러오기 실패: ' + e.message; return; }
@@ -503,7 +512,8 @@ function bind() {
   $('bEdit').onclick = editSave;
   $('bDel').onclick = delPerson;
   $('btnAdm').onclick = () => { const p = cur(); if (p) openAdm(p, 'input'); };
-  $('bAdmit').onclick = admit;
+  $('bAdmit').onclick = admit; $('bMove').onclick = transfer; $('bOut').onclick = withdraw; $('bBack').onclick = restore;
+  $('bPwReset').onclick = pwReset;
   $('asDate').value = today();
   addEventListener('resize', () => { const w = $('admWin'); if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; });
   bindAdm();
@@ -531,7 +541,7 @@ function renderSearch() {
     if (String(p.school || '').toLowerCase().includes(q)) return true;
     return qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd));
   }).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name, 'ko'));
-  $('searchList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}</div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
+  $('searchList').innerHTML = list.map((p) => `<div class="item two${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}<span class="sub l2">학생 ${esc(phoneFmt(p.phone) || '없음')} · 부모 ${esc(phoneFmt(p.parentPhone) || '없음')}</span></div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
   $('searchCnt').textContent = `${list.length}명`;
   $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
@@ -619,6 +629,9 @@ function renderAssign() {
   const cls = c ? `<b>${esc(c.classGroup)}</b> · ${esc(brShort(c.branch))} · ${esc(c.teacherName ? c.teacherName + 'T' : '담당 없음')}${c.days.length ? ' · ' + esc(c.days.join('')) : ''} · ${c.count}명` : '반 미선택';
   $('asCur').innerHTML = `${who} → ${cls}`;
   $('bAdmit').disabled = !(p && p.kind === 'cs' && c);
+  $('bMove').disabled = !(p && p.kind === 'in' && c);
+  $('bOut').disabled = !(p && p.kind === 'in');
+  $('bBack').disabled = !(p && p.kind === 'out');
 }
 
 /* ── 저장 (rosterNotes) ── */
@@ -636,7 +649,7 @@ async function saveNote(p, patch) {
 
 /* ── 가운데 입력 폼 ── */
 const F = ['name', 'branch', 'parentPhone', 'phone', 'consultDate', 'guardian', 'birth', 'motive', 'school', 'grade', 'hope', 'address'];
-const LOCK_ENROLLED = ['name', 'branch', 'parentPhone', 'phone', 'grade'];   // 재원·퇴원생은 관리자 페이지 학생 관리에서 바꿈 (로그인 계정과 연결된 정보)
+const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 function setSelect(id, v) {
   const s = $(id);
   if (v && ![...s.options].some((o) => o.value === v)) s.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
@@ -645,6 +658,7 @@ function setSelect(id, v) {
 function writeForm(o) {
   F.forEach((k) => { const el = $('f_' + k); if (el.tagName === 'SELECT') setSelect('f_' + k, o[k] || ''); else el.value = o[k] || ''; });
   document.querySelectorAll('input[name="f_gender"]').forEach((r) => r.checked = r.value === (o.gender || ''));
+  document.querySelectorAll('.f_day').forEach((c) => c.checked = (o.days || []).includes(c.value));
   $('f_status').value = o.status || ''; $('f_class').value = o.classGroup || ''; $('f_teacher').value = o.teacher || '';
   $('memoBox').value = o.memo || '';
 }
@@ -656,9 +670,13 @@ function readForm() {
   o.gender = (document.querySelector('input[name="f_gender"]:checked') || {}).value || '';
   return o;
 }
-function lockForm(all, enrolled) {
-  F.forEach((k) => { $('f_' + k).disabled = all || (enrolled && LOCK_ENROLLED.includes(k)); });
+const readDays = () => DAYS.filter((d) => document.querySelector(`.f_day[value="${d}"]`).checked);
+// all: 전부 잠금 / enrolled: 재원·퇴원생 (등원 요일까지 열림) / selfSignup: 직접 가입 학생은 이름(로그인 아이디가 따로 있음)만 잠금
+function lockForm(all, enrolled, p) {
+  F.forEach((k) => { $('f_' + k).disabled = all; });
+  if (p && p.kind === 'out') ['name', 'phone', 'parentPhone'].forEach((k) => { $('f_' + k).disabled = true; });   // 퇴원생: 로그인이 막혀 있어 복귀 후 수정
   document.querySelectorAll('input[name="f_gender"]').forEach((r) => r.disabled = all);
+  document.querySelectorAll('.f_day').forEach((c) => c.disabled = all || !enrolled);
   $('memoBox').disabled = all;
 }
 function setButtons(m, p) {
@@ -666,6 +684,7 @@ function setButtons(m, p) {
   $('bEdit').disabled = m !== 'view';
   $('bDel').disabled = m !== 'view' || (p && p.kind !== 'cs');
   $('btnAdm').disabled = m !== 'view';
+  $('bPwReset').disabled = !(m === 'view' && p && p.kind === 'in' && !p.raw.selfSignup);
 }
 function markSel() { document.querySelectorAll('.item[data-k]').forEach((el) => el.classList.toggle('on', el.dataset.k === sel.person)); }
 function setIdle() {
@@ -684,16 +703,19 @@ function prepNew() {
 function checkForm(o) {
   if (!o.name) return '성명을 입력해 주세요.';
   if (!o.branch) return '관(평촌관 · 산본관)을 선택해 주세요.';
-  if (!o.parentPhone && !o.phone) return 'HP부모나 HP학생 중 하나는 입력해 주세요.';
   if (o.parentPhone && !/^01[0-9]{8,9}$/.test(o.parentPhone)) return 'HP부모 번호를 확인해 주세요.';
   if (o.phone && !/^01[0-9]{8,9}$/.test(o.phone)) return 'HP학생 번호를 확인해 주세요.';
   return '';
 }
+// 같은 이름 학생 구분용 한 줄 설명 (구분 · 관 · 학년 · 반 · 학교 · 번호)
+const KIND_KO = { in: '재원', cs: '상담', out: '퇴원' };
+const whoLine = (p) => `[${KIND_KO[p.kind]}] ${p.name} · ${[brShort(p.branch), p.grade, p.classGroup, p.school].filter(Boolean).join(' ')} · 학생 ${phoneFmt(p.phone) || '없음'} · 부모 ${phoneFmt(p.parentPhone) || '없음'}`;
+const sameNames = (name, exceptKey) => PEOPLE.filter((p) => p.key !== exceptKey && nm(p.name) === nm(name));
 async function inputNew() {
   const o = readForm(), err = checkForm(o);
   if (err) { alert(err); return; }
-  const dup = PEOPLE.find((p) => nm(p.name) === o.name && ((o.parentPhone && digits(p.parentPhone) === o.parentPhone) || (o.phone && digits(p.phone) === o.phone)));
-  if (dup && !confirm(`같은 이름·번호의 학생이 이미 있습니다 (${dup.kind === 'cs' ? '상담생' : dup.kind === 'in' ? '재원생' : '퇴원생'}).\n그래도 새로 입력할까요?`)) { showPerson(dup.key); return; }
+  const same = sameNames(o.name);
+  if (same.length && !confirm(`같은 이름의 학생이 이미 ${same.length}명 있습니다.\n\n${same.map(whoLine).join('\n')}\n\n위 학생과 다른 학생(동명이인)이면 [확인] → 새로 입력합니다.\n같은 학생이면 [취소] 후 검색해서 그 학생을 골라 주세요.`)) return;
   const memo = $('memoBox').value.trim();
   const id = 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   $('bInput').disabled = true;
@@ -703,20 +725,132 @@ async function inputNew() {
     await load(); renderAll(); showPerson('m:' + id); toast(o.name + ' 학생을 입력했습니다');
   } catch (e) { alert('저장 실패: ' + e.message); $('bInput').disabled = false; }
 }
+
+/* ── 학부모 계정 (관리자 페이지 admin/js/parents.js 와 같은 방식) ──
+   아이디는 학생 이름, 비밀번호는 학부모 번호. 내부 주소는 이름.p → 이름.2.p → 이름.3.p → 이름.4.p */
+const P_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
+async function isActiveStudent(id) { try { const d = await getDoc(doc(db, 'students', id)); return d.exists() && d.data().status !== '퇴원'; } catch (e) { return true; } }
+async function linkParent(stu, phoneRaw) {   // stu: { id, name, parentUid, parentPhone, parentEmail, parentPwIssued }
+  const phone = digits(phoneRaw);
+  if (!phone) throw new Error('학부모 전화번호가 비어 있습니다.');
+  if (stu.parentUid) {
+    if (digits(stu.parentPhone) === phone) return 'unchanged';
+    if (!stu.parentPwIssued) {
+      // 번호 변경 = 비밀번호도 새 번호로 (예전 번호로 로그인되면). 학부모가 이미 비밀번호를 바꿨으면 연락처만 바뀜
+      try { const c = await signInWithEmailAndPassword(auth2, stu.parentEmail || `${stu.name}.p@songmath.kr`, digits(stu.parentPhone)); await updatePassword(c.user, phone); await signOut(auth2); }
+      catch (e) { try { await signOut(auth2); } catch (e2) {} }
+    }
+    await updateDoc(doc(db, 'students', stu.id), { parentPhone: phone });
+    await updateDoc(doc(db, 'parents', stu.parentUid), { phone, updatedAt: new Date().toISOString() });
+    return 'updated';
+  }
+  let uid = '', usedEmail = '';
+  for (const suf of P_SUFFIX) {
+    const em = `${stu.name}${suf}@songmath.kr`;
+    try { const c = await createUserWithEmailAndPassword(auth2, em, phone); uid = c.user.uid; usedEmail = em; await signOut(auth2); break; }
+    catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
+    let openUid = '';
+    try { const c = await signInWithEmailAndPassword(auth2, em, phone); openUid = c.user.uid; await signOut(auth2); } catch (e2) {}
+    if (openUid) {
+      const pd = await getDoc(doc(db, 'parents', openUid));
+      const other = pd.exists() ? String(pd.data().studentId || '') : '';
+      if (!other || other === stu.id || !(await isActiveStudent(other))) {
+        if (other && other !== stu.id) await updateDoc(doc(db, 'students', other), { parentUid: '' }).catch(() => {});
+        uid = openUid; usedEmail = em; break;
+      }
+      throw new Error(`같은 이름(${stu.name}) 학생의 학부모 번호와 똑같습니다. 학부모 번호를 다시 확인해 주세요.`);
+    }
+    // 번호가 달라 안 열림 → 서버 확인: 주인 없는 계정이면 새 번호로 바꿔 연결, 다른 재원생 것이면 다음 주소로
+    let r = null;
+    try { r = (await httpsCallable(fns, 'pwIssue')({ mode: 'parentFix', studentId: stu.id, phone, email: em })).data; }
+    catch (e3) { throw new Error(e3.message || '학부모 계정을 연결하지 못했습니다.'); }
+    if (r && r.result === 'relinked') return 'created';
+  }
+  if (!uid) throw new Error(`같은 이름(${stu.name})의 학부모 계정이 이미 4개 있습니다.`);
+  await setDoc(doc(db, 'parents', uid), { studentId: stu.id, studentName: stu.name, phone, email: usedEmail, createdAt: new Date().toISOString() });
+  await updateDoc(doc(db, 'students', stu.id), { parentPhone: phone, parentUid: uid, parentEmail: usedEmail });
+  return 'created';
+}
+// 학생 이름(=학부모 아이디)이 바뀌면 학부모 계정 주소도 같이 바꿈
+async function renameParent(stu, oldName, newName) {
+  if (!stu.parentUid || oldName === newName) return 'none';
+  if (stu.parentPwIssued) { const r = await httpsCallable(fns, 'pwIssue')({ mode: 'rename', studentId: stu.id, newName }); return r.data && r.data.result === 'renamed' ? 'renamed' : 'none'; }
+  if (!stu.parentPhone) return 'none';
+  const oldEmail = stu.parentEmail || `${oldName}.p@songmath.kr`;
+  const newEmail = newName + oldEmail.slice(oldName.length);
+  let user;
+  try { user = (await signInWithEmailAndPassword(auth2, oldEmail, digits(stu.parentPhone))).user; }
+  catch (e) { throw new Error(`학부모 계정 아이디는 바꾸지 못했습니다 (학부모가 비밀번호를 바꾼 것 같습니다). 학부모는 당분간 '${oldName}'(으)로 로그인해야 합니다.`); }
+  try { await updateEmail(user, newEmail); }
+  catch (e) {
+    try { await deleteUser(user); } catch (e2) { await signOut(auth2); throw new Error('학부모 계정 아이디 변경 실패: ' + (e.code || e.message)); }
+    await signOut(auth2);
+    await updateDoc(doc(db, 'students', stu.id), { parentUid: '' });
+    await deleteDoc(doc(db, 'parents', stu.parentUid));
+    await linkParent({ ...stu, name: newName, parentUid: '' }, stu.parentPhone);
+    return 'recreated';
+  }
+  await signOut(auth2);
+  await updateDoc(doc(db, 'parents', stu.parentUid), { studentName: newName, email: newEmail, updatedAt: new Date().toISOString() });
+  if (stu.parentEmail) await updateDoc(doc(db, 'students', stu.id), { parentEmail: newEmail }).catch(() => {});
+  return 'renamed';
+}
+
+/* ── 수정 ── */
 async function editSave() {
   const p = cur(); if (!p) return;
   const o = readForm();
-  if (p.kind === 'cs') { const err = checkForm(o); if (err) { alert(err); return; } }
   const memo = $('memoBox').value.trim();
   const old = noteOf(p);
   const patch = { info: o, memo };
   if (memo !== (old.memo || '')) { patch.memoAt = new Date().toISOString(); patch.memoBy = ME.name; }
+  if (p.kind === 'cs') {
+    const err = checkForm(o); if (err) { alert(err); return; }
+    $('bEdit').disabled = true;
+    try { await saveNote(p, patch); const key = p.key; await load(); renderAll(); showPerson(key); toast('수정했습니다'); }
+    catch (e) { alert('저장 실패: ' + e.message); $('bEdit').disabled = false; }
+    return;
+  }
+  // 재원 · 퇴원생: 학생 정보 + 로그인 계정까지 같이 수정
+  const s = p.raw, uid = p.id;
+  const err = checkForm(o); if (err) { alert(err); return; }
+  const days = readDays();
+  const nameChanged = o.name !== (s.name || '');
+  const phoneChanged = o.phone !== digits(s.phone);
+  // 비밀번호: 번호가 바뀌면 새 번호로 — 단, 본인이 바꿨거나(pwChanged) 발급받았거나(pwIssued) 직접 가입한 학생은 그대로
+  const password = (phoneChanged && o.phone && !s.pwIssued && !s.pwChanged && !s.selfSignup) ? o.phone : '';
+  if (nameChanged && s.selfSignup && !confirm('직접 회원가입한 학생입니다. 표시되는 이름만 바뀌고 로그인 아이디는 그대로입니다. 계속할까요?')) return;
+  const authChange = !s.selfSignup && (nameChanged || password);
+  if (nameChanged) {
+    const same = sameNames(o.name, p.key).filter((x) => x.kind !== 'cs');
+    if (same.length && !confirm(`바꾸려는 이름과 같은 학생이 있습니다.\n\n${same.map(whoLine).join('\n')}\n\n그래도 바꿀까요? (로그인 주소가 겹치면 바뀌지 않고 오류가 납니다)`)) return;
+  }
+  if (authChange && !confirm(`로그인 정보도 함께 바뀝니다.\n\n${[nameChanged ? `아이디: ${s.name} → ${o.name}` : '', password ? `비밀번호: ${password} (새 학생 번호)` : ''].filter(Boolean).join('\n')}\n\n진행할까요?`)) return;
   $('bEdit').disabled = true;
   try {
+    const upd = { name: o.name, phone: o.phone, grade: o.grade || s.grade || '', branch: o.branch, school: o.school || '', days };
+    if (authChange) {
+      const payload = { uid };
+      if (nameChanged) { payload.name = o.name; upd.loginEmail = o.name + '@songmath.kr'; }
+      if (password) { payload.password = password; upd.initPw = ''; }
+      await httpsCallable(fns, 'updateStudentAuth')(payload);
+    }
+    await updateDoc(doc(db, 'students', uid), upd);
+    let note = '';
+    const stu = { id: uid, name: s.name, parentUid: s.parentUid || '', parentPhone: s.parentPhone || '', parentEmail: s.parentEmail || '', parentPwIssued: !!s.parentPwIssued };
+    if (nameChanged && s.parentUid) {
+      try { const r = await renameParent(stu, s.name, o.name); if (r === 'renamed') { note += ' · 학부모 아이디도 변경'; if (stu.parentEmail) stu.parentEmail = o.name + stu.parentEmail.slice(s.name.length); } else if (r === 'recreated') { note += ' · 학부모 계정 새 이름으로 다시 만듦'; stu.parentUid = 'done'; stu.parentPhone = o.parentPhone; } }
+      catch (e) { note += '\n※ ' + e.message; }
+    }
+    stu.name = o.name;
+    if (o.parentPhone && stu.parentUid !== 'done' && o.parentPhone !== digits(s.parentPhone)) {
+      try { const r = await linkParent(stu, o.parentPhone); note += r === 'created' ? ' · 학부모 계정 생성' : r === 'updated' ? ' · 학부모 번호 변경' : ''; }
+      catch (e) { note += '\n※ 학부모 계정: ' + e.message; }
+    }
     await saveNote(p, patch);
-    if (p.kind !== 'cs' && o.school !== (p.raw.school || '')) await updateDoc(doc(db, 'students', p.id), { school: o.school });
-    const key = p.key; await load(); renderAll(); showPerson(key); toast('수정했습니다');
-  } catch (e) { alert('저장 실패: ' + e.message); $('bEdit').disabled = false; }
+    const key = p.key; await load(); renderAll(); showPerson(key);
+    if (note.includes('※')) alert('저장했습니다.' + note); else toast('수정했습니다' + note);
+  } catch (e) { alert('저장 실패: ' + (e.message || e.code)); $('bEdit').disabled = false; }
 }
 async function delPerson() {
   const p = cur(); if (!p || p.kind !== 'cs') return;
@@ -728,6 +862,17 @@ async function delPerson() {
     try { await saveNote(p, { hidden: true }); } catch (e) { alert('삭제 실패: ' + e.message); return; }
   }
   await load(); renderAll(); setIdle(); toast('삭제했습니다');
+}
+// 비밀번호 초기화: 학생 번호(없으면 1111)로 되돌리고, 다음 로그인 때 다시 바꾸게 함
+async function pwReset() {
+  const p = cur(); if (!p || p.kind !== 'in' || p.raw.selfSignup) return;
+  const shown = digits(p.phone) || '1111';
+  if (!confirm(`${p.name} 학생 비밀번호를 「${shown}」(으)로 초기화할까요?\n${digits(p.phone) ? '(학생 휴대폰 번호)' : '(휴대폰이 없는 학생의 초기 비밀번호)'}\n\n다음 로그인 때 새 비밀번호로 한 번 바꾸게 됩니다.`)) return;
+  try {
+    await httpsCallable(fns, 'updateStudentAuth')({ uid: p.id, password: padPw(shown) });
+    await updateDoc(doc(db, 'students', p.id), { pwChanged: false, pwIssued: false, initPw: digits(p.phone) ? '' : shown });
+    const key = p.key; await load(); renderAll(); showPerson(key); toast(`비밀번호를 ${shown}(으)로 초기화했습니다`);
+  } catch (e) { alert('초기화 실패: ' + (e.message || e.code)); }
 }
 
 /* ── 학생 선택 → 폼에 채우기 ── */
@@ -755,92 +900,162 @@ function admSummary(p) {
   if (hasIv(n)) lines.push(`<div><b>입학 면담</b> ${Object.values(n.interview).filter((v) => String(v || '').trim()).length}개 항목 작성</div>`);
   return lines.length ? `<div class="admsum">${lines.join('')}</div>` : '<div class="admsum" style="color:#B5B0C7">입학자료 없음 — 위 「입학자료」에서 입력</div>';
 }
+function accountBlock(p) {
+  const s = p.raw, n = noteOf(p);
+  const pw = s.selfSignup ? '직접 가입 (본인이 정함)' : s.pwChanged ? '본인이 바꿈' : s.pwIssued ? '발급받은 비밀번호' : s.initPw ? `초기 비밀번호 ${s.initPw} (아직 안 바꿈)` : digits(s.phone) ? '학생 휴대폰 번호 (아직 안 바꿈)' : '확인 필요';
+  const id = s.selfSignup ? (s.loginId || (s.signupVia ? s.signupVia + ' 간편 로그인' : s.name)) : s.name;
+  const moves = (n.moves || []).slice().reverse().map((m) => `<div>${esc(m.date)} · ${esc(m.type)} · ${esc(m.from || '-')} → ${esc(m.to || '-')} <span style="color:#8C86A3">${esc(m.by || '')}</span></div>`).join('');
+  return `<div class="sec">로그인 계정<span>학생 · 학부모</span></div>
+  <table class="f">
+    ${row2('학생 아이디', id, '비밀번호', pw)}
+    ${row2('학부모 계정', s.parentUid ? `있음 (아이디 ${s.name})` : '없음', '입학일', s.admitDate || ymd(s.createdAt))}
+  </table>${moves ? `<div class="sec">수강 이력<span>입학 · 전반 · 퇴원 · 복귀</span></div><div class="admsum">${moves}</div>` : ''}`;
+}
 function showPerson(key) {
   const p = PEOPLE.find((x) => x.key === key); if (!p) return;
   MODE = 'view'; sel.person = key; markSel();
   const n = noteOf(p), i = n.info || {};
   const enrolled = p.kind !== 'cs';
   const o = enrolled
-    ? { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school || i.school || '',
+    ? { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school || i.school || '', days: p.days,
         consultDate: i.consultDate || (p.consults[0] ? ymd(p.consults[p.consults.length - 1].createdAt) : ''), motive: i.motive || (p.consults[0] ? [...(p.consults[0].visitPath || [])].join(', ') : ''),
         status: p.kind === 'out' ? '퇴원' + (p.leaveDate ? ' (' + p.leaveDate + ')' : '') : '재학생', classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
     : { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school, consultDate: p.consultDate, motive: p.motive || i.motive,
         status: p.src === 'manual' ? '상담생 (직접 입력)' : '상담생 (홈페이지 신청)', classGroup: '', teacher: '', memo: n.memo };
   ['phone', 'parentPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
-  writeForm(o); lockForm(false, enrolled); setButtons('view', p);
-  $('fTitle').textContent = p.name; $('fTags').innerHTML = KIND_TAG[p.kind] + brTag(p.branch) + (p.sameName ? '<span class="tag cs">동명 재원생 있음</span>' : '');
+  writeForm(o); lockForm(false, enrolled, p); setButtons('view', p);
+  const same = sameNames(p.name, p.key);
+  $('fTitle').textContent = p.name; $('fTags').innerHTML = KIND_TAG[p.kind] + brTag(p.branch) + (same.length ? `<span class="tag cs">같은 이름 ${same.length}명</span>` : '');
   $('fMode').textContent = '조회 · 수정'; $('fMode').className = 'mode';
-  $('fInfo').textContent = enrolled ? '성명 · 관 · 학년 · 전화번호는 관리자 페이지 학생 관리에서 바꿉니다.' : (n.updatedBy ? '마지막 저장 ' + ymd(n.updatedAt) + ' · ' + n.updatedBy : '');
-  let h = `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
-  if (p.sameName) h += `<div class="note warn">같은 이름의 재원생이 있습니다. 전화번호가 달라 자동으로 연결하지 않았습니다 — 같은 학생인지 확인해 주세요.</div>`;
+  $('fInfo').textContent = p.kind === 'out' ? '퇴원생: 이름 · 번호는 복귀 후에 바꿀 수 있습니다.' : (n.updatedBy ? '마지막 저장 ' + ymd(n.updatedAt) + ' · ' + n.updatedBy : '');
+  let h = '';
+  if (same.length) h += `<div class="note warn">같은 이름의 학생이 있습니다 — 번호 · 학년 · 반으로 구분하세요.<br>${same.map((x) => esc(whoLine(x))).join('<br>')}</div>`;
+  if (enrolled) h += accountBlock(p);
+  h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
   if (p.consults.length) h += p.consults.map((c, i2) => consultBlock(c, i2, p.consults.length)).join('');
   $('extra').innerHTML = h;
   renderAssign();
 }
 
-/* ── 입학 처리: 상담생 + 반 선택 → 학생 계정 만들고 그 반에 넣기 ── */
-const P_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
-async function linkParent(stu, phone) {
-  for (const suf of P_SUFFIX) {
-    const em = `${stu.name}${suf}@songmath.kr`;
-    let uid = '';
-    try { uid = (await createUserWithEmailAndPassword(auth2, em, phone)).user.uid; await signOut(auth2); }
-    catch (e) {
-      if (e.code !== 'auth/email-already-in-use') throw e;
-      try { uid = (await signInWithEmailAndPassword(auth2, em, phone)).user.uid; await signOut(auth2); } catch (e2) { uid = ''; }
-      if (!uid) continue;   // 다른 번호로 쓰는 같은 이름 학부모 계정 → 다음 주소
-      const pd = await getDoc(doc(db, 'parents', uid));
-      const other = pd.exists() ? String(pd.data().studentId || '') : '';
-      if (other && other !== stu.id && PEOPLE.some((x) => x.kind === 'in' && x.id === other)) throw new Error(`같은 이름(${stu.name}) 재원생의 학부모 번호와 똑같습니다. 학부모 번호를 확인해 주세요.`);
-    }
-    await setDoc(doc(db, 'parents', uid), { studentId: stu.id, studentName: stu.name, phone, email: em, createdAt: new Date().toISOString() });
-    await updateDoc(doc(db, 'students', stu.id), { parentPhone: phone, parentUid: uid, parentEmail: em });
-    return em;
+/* ── 입학 · 전반 · 퇴원 · 복귀 ── */
+// 학생 로그인 계정 만들기 — 아이디는 이름, 비밀번호는 학생 번호(없으면 1111)
+//  · 같은 이름이 이미 있으면 내부 주소를 이름.2 · 이름.3 · 이름.4 로 따로 만들고, 로그인 화면이 비밀번호가 맞는 계정으로 들여보냄
+//  · 번호 없는 동명이인끼리는 초기 비밀번호가 겹치지 않게 1111 → 2222 → 3333 → 4444
+const S_SUFFIX = ['', '.2', '.3', '.4'];
+const INIT_PW = ['1111', '2222', '3333', '4444'];
+const padPw = (pw) => pw.length < 6 ? (pw + '######').slice(0, 6) : pw;   // 로그인 화면(login.html)과 같은 규칙: 6자 미만이면 뒤를 #으로 채움
+async function makeStudentLogin(name, phone) {
+  let pi = 0;
+  for (const suf of S_SUFFIX) {
+    const email = name + suf + '@songmath.kr';
+    const shown = phone || INIT_PW[pi], pw = padPw(shown);
+    try { const c = await createUserWithEmailAndPassword(auth2, email, pw); await signOut(auth2); return { uid: c.user.uid, email, shown, reused: false }; }
+    catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
+    let uid2 = '';
+    try { uid2 = (await signInWithEmailAndPassword(auth2, email, pw)).user.uid; await signOut(auth2); } catch (e2) {}
+    if (!uid2) continue;   // 다른 비밀번호를 쓰는 같은 이름 계정 → 다음 주소
+    const used = (await Promise.all(['students', 'teachers', 'admins', 'parents'].map((c) => getDoc(doc(db, c, uid2)).then((d) => d.exists()).catch(() => true)))).some(Boolean);
+    if (!used) return { uid: uid2, email, shown, reused: true };   // 명단에 없는 예전 계정 → 살려서 씀
+    if (phone) throw new Error(`같은 이름 · 같은 번호(${phoneFmt(phone)})로 로그인되는 계정이 이미 있습니다. 이미 등록된 학생이 아닌지 확인해 주세요.`);
+    pi = Math.min(pi + 1, INIT_PW.length - 1);
   }
-  throw new Error('같은 이름의 학부모 계정이 이미 여러 개 있습니다. 관리자 페이지 학생 관리에서 학부모 번호를 다시 저장해 주세요.');
+  throw new Error(`「${name}」 이름의 로그인 계정이 이미 4개 있습니다.`);
+}
+async function addMove(p, noteId, m) {
+  const cur0 = NOTES[noteId] || {};
+  const data = { ...cur0, name: p.name, moves: [...(cur0.moves || []), { ...m, by: ME.name, at: new Date().toISOString() }], updatedAt: serverTimestamp(), updatedBy: ME.name };
+  await setDoc(doc(db, 'rosterNotes', noteId), data); NOTES[noteId] = data;
+}
+function loadBillLeave() {   // 수납 프로그램 연동 (관리자 페이지와 같은 파일을 그대로 씀)
+  return new Promise((res) => {
+    if (window.billLeave) return res(true);
+    const s = document.createElement('script'); s.src = '/admin/js/billing-leave.js';
+    s.onload = () => res(!!window.billLeave); s.onerror = () => res(false); document.head.appendChild(s);
+  });
 }
 async function admit() {
   const p = cur(), c = classInfo();
   if (!p || p.kind !== 'cs' || !c) return;
   const o = readForm();
   const err = checkForm(o); if (err) { alert(err); return; }
-  if (!o.phone) { alert('HP학생이 비어 있습니다.\n학생 로그인 비밀번호가 학생 휴대폰 번호라서 꼭 필요합니다. 입력 후 다시 눌러 주세요.'); $('f_phone').focus(); return; }
-  const grade = o.grade || c.grade;
+  const grade = c.grade || o.grade;
   if (!grade) { alert('학년을 선택해 주세요.'); return; }
   if (o.branch && o.branch !== c.branch && !confirm(`학생은 ${o.branch}인데 고른 반은 ${c.branch} 반입니다. 그래도 ${c.branch}으로 입학 처리할까요?`)) return;
-  if (o.grade && c.grade && o.grade !== c.grade && !confirm(`학생 학년(${o.grade})과 반 학년(${c.grade})이 다릅니다. 그래도 진행할까요?`)) return;
+  const same = sameNames(o.name, p.key).filter((x) => x.kind !== 'cs');
+  if (same.length && !confirm(`같은 이름의 학생이 이미 있습니다.\n\n${same.map(whoLine).join('\n')}\n\n· 위 학생과 다른 학생(동명이인)이면 [확인] → 새 학생으로 입학 처리합니다\n  (로그인 아이디는 똑같이 이름, 비밀번호로 구분됩니다)\n· 같은 학생이면 [취소] → 퇴원생은 그 학생을 골라 「복귀」, 재원생은 「전반」을 쓰세요`)) return;
   const date = $('asDate').value || today();
-  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: 같은 반 학생들이 듣는 강의 ${c.tags.length}개 자동 수강\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
+  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: 같은 반 학생들이 듣는 강의 ${c.tags.length}개 자동 수강\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone || '1111 (휴대폰이 없어 초기 비밀번호)'}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
   $('bAdmit').disabled = true;
-  let uid = '';
-  try {
-    uid = (await createUserWithEmailAndPassword(auth2, o.name + '@songmath.kr', o.phone)).user.uid;
-    await signOut(auth2);
-  } catch (e) {
-    $('bAdmit').disabled = false;
-    if (e.code === 'auth/email-already-in-use') { alert(`「${o.name}」 이름의 로그인 계정이 이미 있습니다 (재원생 · 퇴원생 · 예전 계정 · 동명이인).\n이 경우는 관리자 페이지 › 학생 직접 등록에서 처리해 주세요. (퇴원생 복귀 · 예전 계정 살리기를 거기서 확인합니다)`); return; }
-    alert('학생 계정을 만들지 못했습니다: ' + e.message); return;
-  }
+  let acc;
+  try { acc = await makeStudentLogin(o.name, o.phone); }
+  catch (e) { $('bAdmit').disabled = false; alert('학생 계정을 만들지 못했습니다.\n' + (e.message || e.code)); return; }
+  const uid = acc.uid;
   try {
     await setDoc(doc(db, 'students', uid), {
       name: o.name, phone: o.phone, grade, branch: c.branch, school: o.school || '', assignedTags: c.tags,
       teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, classGroup: c.classGroup,
-      createdAt: new Date().toISOString(), admitDate: date, admitBy: ME.name, admitVia: 'roster'
+      createdAt: new Date().toISOString(), admitDate: date, admitBy: ME.name, admitVia: 'roster', loginEmail: acc.email, initPw: o.phone ? '' : acc.shown
     });
     let pNote = '';
     if (o.parentPhone) { try { await linkParent({ id: uid, name: o.name }, o.parentPhone); pNote = ' · 학부모 계정 생성'; } catch (e) { pNote = ' · 학부모 계정 실패: ' + e.message; } }
     // 메모 · 입학자료 · 추가 정보를 학생 쪽으로 옮김 (상담생 기록에는 옮겼다는 표시)
     const n = noteOf(p);
-    await setDoc(doc(db, 'rosterNotes', 's_' + uid), { ...n, info: { ...o, grade, branch: c.branch }, memo: $('memoBox').value.trim(), name: o.name, branch: c.branch, kind: 'in', personKey: 's:' + uid,
-      admitFrom: p.noteFrom || p.noteId, admitDate: date, updatedAt: serverTimestamp(), updatedBy: ME.name });
+    const data = { ...n, info: { ...o, grade, branch: c.branch }, memo: $('memoBox').value.trim(), name: o.name, branch: c.branch, kind: 'in', personKey: 's:' + uid,
+      admitFrom: p.noteFrom || p.noteId, admitDate: date, moves: [{ type: '입학', date, from: '', to: c.classGroup, by: ME.name, at: new Date().toISOString() }], updatedAt: serverTimestamp(), updatedBy: ME.name };
+    delete data.movedTo; delete data.hidden;
+    await setDoc(doc(db, 'rosterNotes', 's_' + uid), data);
     await setDoc(doc(db, 'rosterNotes', p.noteFrom || p.noteId), { ...(n || {}), name: p.name, kind: 'cs', movedTo: 's_' + uid, movedAt: new Date().toISOString() });
     await load(); renderAll(); showPerson('s:' + uid);
-    if (pNote.includes('실패')) alert(o.name + ' 학생은 입학 처리됐습니다.\n' + pNote.replace(' · ', ''));
-    toast(`${o.name} 학생 입학 완료 — ${c.classGroup}${pNote}`);
+    alert(`${o.name} 학생 입학 완료 — ${c.branch} ${c.classGroup}\n\n학생 로그인: 아이디 ${o.name} · 비밀번호 ${acc.shown}${o.phone ? '' : ' (초기 비밀번호 — 첫 로그인 때 바꾸게 됩니다)'}${acc.reused ? '\n(명단에 없던 예전 로그인 계정을 살려서 썼습니다)' : ''}${pNote ? '\n' + pNote.replace(' · ', '') : ''}`);
   } catch (e) {
-    alert('학생 계정은 만들어졌지만 정보 저장 중 오류가 났습니다: ' + e.message + '\n관리자 페이지 학생 관리에서 확인해 주세요.');
+    alert('학생 계정은 만들어졌지만 정보 저장 중 오류가 났습니다: ' + e.message + '\n새로고침 후 확인해 주세요.');
     await reload();
   }
+}
+// 전반: 재원생 + 반 선택 → 반 · 담당 · 등원 요일 · 학년을 그 반 기준으로 바꾸고, 그 반 강의를 추가 (기존 강의는 그대로)
+async function transfer() {
+  const p = cur(), c = classInfo();
+  if (!p || p.kind !== 'in' || !c) return;
+  if (p.classGroup === c.classGroup && p.teacherUid === c.teacherUid) { alert('이미 그 반 학생입니다.'); return; }
+  const date = $('asDate').value || today();
+  const grade = c.grade || p.grade;
+  if (!confirm(`${p.name} 학생을 전반할까요? (${date})\n\n· 반: ${p.classGroup || '반 없음'} → ${c.classGroup}\n· 담당: ${p.teacherName || '-'} → ${c.teacherName || '-'}\n· 관: ${p.branch} → ${c.branch}\n· 학년: ${p.grade} → ${grade}\n· 등원 요일: ${p.days.join('') || '-'} → ${c.days.join('') || '-'}\n· 강의: 새 반 강의 추가 (기존 강의는 그대로)`)) return;
+  $('bMove').disabled = true;
+  try {
+    const tags = [...new Set([...(Array.isArray(p.raw.assignedTags) ? p.raw.assignedTags : []), ...c.tags])];
+    await updateDoc(doc(db, 'students', p.id), { classGroup: c.classGroup, teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, branch: c.branch, grade, assignedTags: tags });
+    await addMove(p, p.noteFrom || p.noteId, { type: '전반', date, from: p.classGroup, to: c.classGroup });
+    const key = p.key; await load(); renderAll(); showPerson(key); toast(`${p.name} 학생 전반 완료 — ${c.classGroup}`);
+  } catch (e) { alert('전반 실패: ' + e.message); $('bMove').disabled = false; }
+}
+// 퇴원: 로그인만 막고 기록은 모두 남김 (관리자 페이지와 같은 서버 기능) + 수납 프로그램도 퇴원
+async function withdraw() {
+  const p = cur(); if (!p || p.kind !== 'in') return;
+  const date = $('asDate').value || today();
+  if (!confirm(`${p.name} 학생을 ${date}에 퇴원 처리할까요?\n\n· 학생 · 학부모 로그인이 막히고 재원생 명단에서 빠집니다\n· 주간성취도 · 보고서 · 시청기록 · 숙제 · 출결 등 이전 기록은 모두 남습니다 (퇴원생에서 「복귀」 가능)\n· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n· 이미 발생한 수강료 · 미납 금액은 그대로 남습니다`)) return;
+  $('bOut').disabled = true;
+  try { await httpsCallable(fns, 'withdrawStudent')({ uid: p.id, leaveDate: date }); }
+  catch (e) { alert('퇴원 처리 실패: ' + e.message); $('bOut').disabled = false; return; }
+  let bill = '';
+  try {
+    if (await loadBillLeave()) { const b = await window.billLeave.leaveByHomepageStudent(p.id, date); bill = (b.real.students || b.test.students) ? '\n수납: 퇴원으로 변경' : '\n수납: 연결된 수납 학생이 없습니다'; }
+    else bill = '\n※ 수납 연동 파일을 불러오지 못했습니다. 수납 페이지에서 직접 퇴원으로 바꿔 주세요.';
+  } catch (e) { bill = '\n※ 수납 연동 실패: ' + e.message; }
+  try { await addMove(p, p.noteFrom || p.noteId, { type: '퇴원', date, from: p.classGroup, to: '' }); } catch (e) {}
+  const key = p.key; await load(); renderAll(); showPerson(key);
+  alert(`${p.name} 학생 퇴원 처리 완료 (기록 보존)${bill}`);
+}
+async function restore() {
+  const p = cur(); if (!p || p.kind !== 'out') return;
+  if (!confirm(`${p.name} 학생을 다시 재원으로 되돌릴까요?\n\n· 학생 · 학부모 로그인이 다시 열리고 예전 반(${p.classGroup || '반 없음'})으로 명단에 다시 보입니다\n· 수납 프로그램도 「재원」으로 바뀌고 퇴원 때 종료된 수강반이 다시 이어집니다\n· 반이 바뀌었으면 복귀 후 「전반」으로 옮겨 주세요`)) return;
+  $('bBack').disabled = true;
+  try { await httpsCallable(fns, 'restoreStudent')({ uid: p.id }); }
+  catch (e) { alert('복귀 처리 실패: ' + e.message); $('bBack').disabled = false; return; }
+  let bill = '';
+  try { if (await loadBillLeave()) { const b = await window.billLeave.restoreByHomepageStudent(p.id); bill = (b.real || b.test) ? '\n수납: 재원으로 변경' : ''; } } catch (e) { bill = '\n※ 수납 연동 실패: ' + e.message; }
+  try { await addMove(p, p.noteFrom || p.noteId, { type: '복귀', date: today(), from: '', to: p.classGroup }); } catch (e) {}
+  const key = p.key; await load(); renderAll(); showPerson(key);
+  alert(`${p.name} 학생 복귀 완료${bill}`);
 }
 
 /* ── 입학자료 창 ── */
