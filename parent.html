@@ -14,6 +14,11 @@
   .wrap { max-width:720px; margin:0 auto; padding:16px 16px 48px; }
   /* 아이폰 앱: 위쪽 시계·배터리 줄에 가려지지 않게 (2026.12.05) */
   .wrap { padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .kids { display:flex; gap:6px; margin-bottom:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .kids button { flex:0 0 auto; border:1.5px solid #DAD3EE; background:#fff; color:#4A4466; border-radius:999px; padding:8px 16px; font-size:14px; font-weight:800; font-family:inherit; cursor:pointer; }
+  .kids button small { font-weight:600; color:#8A84A3; margin-left:4px; font-size:11.5px; }
+  .kids button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .kids button.on small { color:rgba(255,255,255,.75); }
   .head { background:var(--ink); color:#fff; border-radius:16px; padding:20px; margin-bottom:14px; display:flex; align-items:center; gap:12px; }
   .head .brand { font-size:11px; letter-spacing:2px; color:#F0C040; font-weight:700; }
   .head h1 { font-size:20px; font-weight:800; margin-top:2px; }
@@ -166,6 +171,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { dueInfo, mdw as shMdw } from "./sheet-core.js?v=1794660000";   // HCS 시험지 연동(기한·제출 여부)
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
@@ -185,6 +191,21 @@ window.pToggleReport = (id) => { if (openReports.has(id)) openReports.delete(id)
 let viewer = { role: 'parent', name: '' };
 const params = new URLSearchParams(location.search);
 const openThreads = new Set();
+// (2026.12.11) 형제 · 자매 — 학부모 한 번 로그인으로 아이들을 위쪽 탭으로 따로 봄 (서버 함수 parentKids 가 같은 학부모 번호 아이들을 찾아 줌)
+let kids = [];
+const KID_KEY = () => 'swc_parent_kid_' + (me ? me.uid : '');
+window.pPickKid = async (id) => {
+  if (!kids.some((k) => k.id === id) || (child && child.id === id)) return;
+  try { localStorage.setItem(KID_KEY(), id); } catch (e) {}
+  $app.innerHTML = `${kidsHtml(id)}<div class="empty">불러오는 중...</div>`;
+  try { await loadChild(id); window.scrollTo({ top: 0 }); }
+  catch (e) { $app.innerHTML = `<div class="empty">불러오지 못했습니다.<br><small>${esc(e.message)}</small></div>`; }
+};
+function kidsHtml(sel) {
+  if (kids.length < 2 || viewer.role !== 'parent') return '';
+  const on = sel || (child && child.id);
+  return `<div class="kids">${kids.map((k) => `<button class="${k.id === on ? 'on' : ''}" onclick="pPickKid('${esc(k.id)}')">${esc(k.name)}<small>${esc(k.grade || '')}</small></button>`).join('')}</div>`;
+}
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.replace('login.html'); return; }
@@ -208,6 +229,21 @@ onAuthStateChanged(auth, async (user) => {
       }
     }
     if (!studentId) { $app.innerHTML = '<div class="empty">학부모 계정이 아닙니다. 학원에 문의해 주세요.</div>'; return; }
+    // 형제 · 자매 찾기 (학부모 계정만) — 알림을 눌러 들어오면 ?sid= 아이, 아니면 마지막에 보던 아이
+    if (viewer.role === 'parent') {
+      try { const r = await httpsCallable(getFunctions(app, 'asia-northeast3'), 'parentKids')(); kids = (r.data && r.data.kids) || []; } catch (e) { console.warn('[형제 · 자매]', e.message); kids = []; }
+      let want = params.get('sid') || ''; if (!want) { try { want = localStorage.getItem(KID_KEY()) || ''; } catch (e) {} }
+      if (want && kids.some((k) => k.id === want)) studentId = want;
+    }
+    await loadChild(studentId);
+    pushInit();
+  } catch (e) { $app.innerHTML = `<div class="empty">불러오지 못했습니다.<br><small>${esc(e.message)}</small></div>`; }
+});
+
+// 아이 한 명 자료 불러와서 화면 그리기 (형제 · 자매 탭을 바꿀 때도)
+async function loadChild(studentId) {
+  const user = me;
+  {
     const sd = await getDoc(doc(db, 'students', studentId));
     child = { id: studentId, ...(sd.exists() ? sd.data() : {}) };
     if (child.status === '퇴원' && viewer.role !== 'teacher') { $app.innerHTML = '<div class="empty">퇴원 처리된 학생입니다. 학원에 문의해 주세요.</div>'; try { await auth.signOut(); } catch (e) {} return; }
@@ -237,10 +273,9 @@ onAuthStateChanged(auth, async (user) => {
     await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
     if (cur === 'notice') markNoticesSeen();
     render();
-    pushInit();
     setTimeout(pNewHwPopup, 400);
-  } catch (e) { $app.innerHTML = `<div class="empty">불러오지 못했습니다.<br><small>${esc(e.message)}</small></div>`; }
-});
+  }
+}
 
 
 // ══ 새 숙제 팝업 — 학부모 페이지(앱)를 켰을 때 아직 못 본 숙제·시험지를 한 번 띄움 (본 것은 이 휴대폰에 기억, 처음엔 오늘 것만) ══
@@ -855,6 +890,7 @@ function hwMonthHtml() {
 function render() {
   const lvl = (v) => v >= 4 ? 'hi' : v <= 2 ? 'lo' : '';
   $app.innerHTML = `
+    ${kidsHtml()}
     <div class="head">
       <div><div class="brand">SONGMATH · 학부모${isTeacherView() ? ` <span style="background:#C8541F;color:#fff;padding:1px 8px;border-radius:999px;font-size:10px;letter-spacing:0;">선생님 보기 · ${esc(viewer.name)}</span>` : ''}</div><h1>${esc(child.name)} 학생</h1><div class="sub">${esc(child.grade || '')}${child.classGroup ? ' · ' + esc(child.classGroup) : ''}${child.teacherName ? ' · ' + esc(child.teacherName) + ' 선생님' : ''}</div></div>
       ${isTeacherView() ? '' : '<button onclick="pLogout()">로그아웃</button>'}

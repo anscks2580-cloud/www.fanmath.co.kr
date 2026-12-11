@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>학부모 페이지 | 송우찬수학학원</title>
+<link rel="icon" href="swc-logo.svg">
+<style>
+  :root { --ink:#1A1230; --ink-2:#4A4160; --muted:#8B86A0; --line:#E8E5F0; --paper:#F6F5FA; --card:#FFFFFF;
+          --accent:#5B3FA6; --accent-soft:#EEE9F8; --gold:#C49A28; --gold-soft:#FBF3DA; --good:#2E8B57; --good-soft:#E3F3EA; --warn:#C8541F; --warn-soft:#FBE9E0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif; background:var(--paper); color:var(--ink); line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
+  .wrap { max-width:720px; margin:0 auto; padding:16px 16px 48px; }
+  /* 아이폰 앱: 위쪽 시계·배터리 줄에 가려지지 않게 (2026.12.05) */
+  .wrap { padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .head { background:var(--ink); color:#fff; border-radius:16px; padding:20px; margin-bottom:14px; display:flex; align-items:center; gap:12px; }
+  .head .brand { font-size:11px; letter-spacing:2px; color:#F0C040; font-weight:700; }
+  .head h1 { font-size:20px; font-weight:800; margin-top:2px; }
+  .head .sub { font-size:12px; opacity:.65; margin-top:2px; }
+  .head button { margin-left:auto; background:transparent; border:1px solid rgba(255,255,255,.3); color:#fff; border-radius:8px; padding:6px 10px; font-size:12px; font-family:inherit; cursor:pointer; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:1 0 auto; white-space:nowrap; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:14px; font-weight:700; color:var(--muted); font-family:inherit; cursor:pointer; }
+  .tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .att-today { display:flex; gap:10px; margin-bottom:12px; }
+  .att-box { flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .att-box .k { font-size:12px; color:var(--muted); font-weight:700; }
+  .att-box .v { font-size:20px; font-weight:800; margin-top:2px; letter-spacing:-.3px; }
+  .att-box.in .v { color:var(--accent); } .att-box.out .v { color:var(--good); } .att-box .v.none { color:#B9B3CC; font-size:15px; font-weight:700; padding-top:4px; }
+  .att-row { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:space-between; align-items:center; padding:11px 2px; border-bottom:1px solid var(--line); font-size:14px; }
+  .att-row:last-child { border-bottom:0; }
+  .att-row .d { font-weight:700; } .att-row .tt { color:var(--ink-2); font-size:13.5px; }
+  .ab-btn { width:100%; padding:13px; border:1.5px dashed var(--warn); border-radius:12px; background:var(--warn-soft); color:var(--warn); font-weight:800; font-size:14.5px; font-family:inherit; cursor:pointer; margin-bottom:12px; }
+  .ab-item { padding:12px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; }
+  .ab-item .h { display:flex; justify-content:space-between; gap:8px; font-weight:800; font-size:14px; }
+  .ab-item .h small { color:var(--muted); font-weight:600; font-size:12px; white-space:nowrap; }
+  .ab-item .ds { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .ab-item .ds span { background:var(--warn-soft); color:var(--warn); font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; }
+  .ab-item .r { font-size:13px; color:var(--ink-2); margin-top:6px; white-space:pre-wrap; }
+  .ab-ov { position:fixed; inset:0; z-index:9000; background:rgba(20,14,40,.5); display:flex; align-items:flex-end; justify-content:center; padding:10px; }
+  @media(min-width:600px){ .ab-ov { align-items:center; } }
+  .ab-sheet { background:#fff; width:100%; max-width:440px; max-height:92vh; overflow:auto; border-radius:20px; padding:20px 18px 18px; }
+  .ab-sheet h3 { margin:0 0 4px; font-size:18px; } .ab-sheet .sub { font-size:12.5px; color:var(--muted); margin-bottom:14px; }
+  .ab-lb { font-size:12.5px; font-weight:800; color:var(--ink-2); margin:14px 0 6px; }
+  .ab-cal { border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .ab-cal .nav { display:flex; justify-content:space-between; align-items:center; font-weight:800; margin-bottom:6px; }
+  .ab-cal .nav button { border:0; background:var(--accent-soft); color:var(--accent); width:32px; height:32px; border-radius:8px; font-size:16px; cursor:pointer; }
+  .ab-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; }
+  .ab-grid .w { font-size:11px; color:var(--muted); font-weight:700; padding:2px 0; }
+  .ab-grid .w.sun { color:#D64545; } .ab-grid .w.sat { color:#2F7FD6; }
+  .ab-grid button { border:0; background:transparent; height:38px; border-radius:10px; font-size:14px; font-family:inherit; cursor:pointer; color:var(--ink); }
+  .ab-grid button.today { box-shadow:inset 0 0 0 1.5px var(--accent); }
+  .ab-grid button.on { background:var(--warn); color:#fff; font-weight:800; }
+  .ab-grid button:disabled { color:#CFCADB; cursor:default; }
+  .ab-chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .ab-chips button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:13.5px; font-family:inherit; cursor:pointer; color:var(--ink-2); }
+  .ab-chips button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .ab-sheet textarea { width:100%; min-height:80px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; font-family:inherit; resize:vertical; box-sizing:border-box; }
+  .ab-go { width:100%; padding:14px; border:0; border-radius:12px; background:var(--warn); color:#fff; font-size:15.5px; font-weight:800; font-family:inherit; cursor:pointer; margin-top:16px; }
+  .ab-go:disabled { opacity:.6; }
+  .ab-x { width:100%; padding:11px; border:0; background:transparent; color:var(--muted); font-family:inherit; font-size:14px; cursor:pointer; margin-top:4px; }
+  /* (2026.12.11) 전화상담 요청 */
+  .cs-intro { font-size:13px; color:var(--ink-2); line-height:1.6; margin:-2px 0 4px; }
+  .cs-lb { font-size:12.5px; font-weight:800; color:var(--ink-2); margin:14px 0 7px; }
+  .cs-chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .cs-chips button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 13px; font-size:13.5px; font-family:inherit; cursor:pointer; color:var(--ink-2); }
+  .cs-chips button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .cs-chips button:disabled { color:#CFCADB; background:#F7F6FB; cursor:default; }
+  .cs-ta { width:100%; min-height:90px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:14px; font-family:inherit; resize:vertical; box-sizing:border-box; }
+  .cs-go { width:100%; padding:14px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-size:15.5px; font-weight:800; font-family:inherit; cursor:pointer; margin-top:14px; }
+  .cs-go:disabled { opacity:.55; cursor:default; }
+  .cs-item { padding:13px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  .cs-item.new { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+  .cs-item .h { display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:800; font-size:14.5px; }
+  .cs-st { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .cs-st.wait { background:var(--gold-soft); color:var(--gold); } .cs-st.rep { background:var(--accent-soft); color:var(--accent); }
+  .cs-st.done { background:var(--good-soft); color:var(--good); } .cs-st.cancel { background:#F1F0F5; color:var(--muted); }
+  .cs-item .sub { font-size:12px; color:var(--muted); margin-top:3px; }
+  .cs-msg { font-size:13.5px; line-height:1.6; white-space:pre-wrap; word-break:break-word; padding:9px 11px; border-radius:10px; margin-top:8px; }
+  .cs-msg.parent { background:#F3F1F9; margin-right:22px; } .cs-msg.teacher { background:#FFF6D9; margin-left:22px; }
+  .cs-msg .who { font-size:11px; color:var(--muted); font-weight:700; margin-bottom:2px; }
+  .cs-reply { display:flex; gap:6px; margin-top:10px; }
+  .cs-reply textarea { flex:1; min-height:40px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13.5px; font-family:inherit; resize:vertical; }
+  .cs-reply button { border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:800; font-size:13px; font-family:inherit; padding:0 13px; cursor:pointer; }
+  .cs-cancel { border:0; background:transparent; color:var(--muted); font-size:12.5px; font-family:inherit; cursor:pointer; text-decoration:underline; margin-top:8px; padding:0; }
+  .nt { padding:14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  .nt .cat { display:inline-block; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); margin-bottom:6px; }
+  .nt .cat.sch { background:var(--gold-soft); color:var(--gold); } .nt .cat.cls { background:var(--good-soft); color:var(--good); }
+  .nt .tt { font-weight:800; font-size:15px; } .nt .bd { font-size:14px; color:var(--ink); white-space:pre-wrap; margin-top:6px; line-height:1.6; }
+  .nt .dt { font-size:11.5px; color:var(--muted); margin-top:8px; }
+  .nt img { width:100%; border-radius:10px; margin-top:8px; display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:10px; }
+  .card h2 { font-size:14px; font-weight:800; margin-bottom:10px; }
+  .item { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; text-decoration:none; color:inherit; }
+  .item:hover { border-color:var(--accent); }
+  .item .t { font-weight:700; font-size:14.5px; }
+  .item .s { font-size:12px; color:var(--muted); margin-top:2px; }
+  .item .r { margin-left:auto; text-align:right; }
+  .item .pct { font-size:18px; font-weight:800; color:var(--accent); }
+  .item .go { font-size:12px; color:var(--accent); font-weight:700; white-space:nowrap; }
+  .wk { padding:12px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; }
+  .wk .t { font-weight:700; font-size:14px; display:flex; justify-content:space-between; }
+  .wk .t small { color:var(--muted); font-weight:500; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 6px; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .pill.lo { background:var(--warn-soft); color:var(--warn); } .pill.hi { background:var(--good-soft); color:var(--good); }
+  .memo { font-size:13.5px; color:var(--ink-2); background:var(--gold-soft); border-left:3px solid var(--gold); padding:8px 12px; border-radius:8px; margin-top:6px; white-space:pre-wrap; }
+  .empty { text-align:center; color:var(--muted); padding:36px 0; font-size:14px; }
+  .noti { background:#C8541F; color:#fff; border-radius:14px; padding:14px 16px; margin-bottom:12px; box-shadow:0 8px 24px rgba(200,84,31,0.3); animation:notiIn .4s ease; }
+  @keyframes notiIn { from { transform:translateY(-8px); opacity:0; } to { transform:none; opacity:1; } }
+  .noti h3 { font-size:15px; font-weight:800; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .noti h3 .dot { width:10px; height:10px; border-radius:50%; background:#fff; animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+  .noti button { display:flex; width:100%; align-items:center; gap:8px; background:rgba(255,255,255,.15); border:none; color:#fff; border-radius:10px; padding:9px 12px; margin-top:6px; font-family:inherit; font-size:13px; cursor:pointer; text-align:left; }
+  .noti button:hover { background:rgba(255,255,255,.25); }
+  .noti button b { white-space:nowrap; }
+  .noti button span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.9; }
+  .cm-box { margin-top:10px; background:#F7F5FC; border:1px solid #E3DDF3; border-radius:12px; padding:10px 12px; }
+  .cm-head { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:var(--accent); margin-bottom:6px; }
+  .cm-head small { font-weight:500; color:var(--muted); }
+  .cm-new { background:var(--warn); color:#fff; font-size:10px; padding:1px 7px; border-radius:999px; }
+  .cm { padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:13px; line-height:1.55; }
+  .cm .txt { white-space:pre-wrap; }
+  .cm.parent { background:var(--accent-soft); margin-left:24px; }
+  .cm.teacher { background:var(--gold-soft); margin-right:24px; }
+  .cm .who { font-size:11px; color:var(--muted); margin-bottom:2px; display:flex; gap:8px; align-items:center; }
+  .cm .who .act { margin-left:auto; display:flex; gap:8px; }
+  .cm .who .act button { background:none; border:none; color:var(--muted); font-size:11px; font-family:inherit; cursor:pointer; padding:0; }
+  .cm .who .act button:hover { color:var(--accent); }
+  .cm textarea { width:100%; min-height:48px; padding:8px 10px; border:1px solid var(--accent); border-radius:8px; font-family:inherit; font-size:13px; resize:vertical; outline:none; margin-top:4px; }
+  .cm .eact { display:flex; gap:6px; justify-content:flex-end; margin-top:4px; }
+  .cm .eact button { font-family:inherit; font-size:12px; border-radius:8px; padding:5px 10px; cursor:pointer; border:1px solid var(--line); background:#fff; }
+  .cm .eact button.ok { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .cm-form { display:flex; gap:6px; margin-top:4px; }
+  .cm-form textarea { flex:1; min-height:42px; padding:9px 12px; border:1.5px solid #CFC6EA; background:#fff; border-radius:10px; font-family:inherit; font-size:13.5px; resize:vertical; outline:none; }
+  .cm-form textarea::placeholder { color:#9A92B8; }
+  .cm-form textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(91,63,166,.12); }
+  .cm-form button { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:0 16px; font-family:inherit; font-size:13.5px; font-weight:800; cursor:pointer; white-space:nowrap; }
+  .cm-form button:hover { filter:brightness(1.08); }
+  .item-wrap { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+  .item-wrap.latest { border-color:var(--accent); box-shadow:0 4px 18px rgba(91,63,166,.12); }
+  .rep-frame { width:100%; border:none; display:block; border-radius:12px; background:transparent; margin-top:10px; min-height:200px; }
+  .rep-tag { font-size:10.5px; padding:2px 8px; border-radius:999px; background:var(--accent); color:#fff; font-weight:700; margin-left:6px; vertical-align:middle; }
+  .item-wrap .item { border:none; padding:0; margin:0; }
+  .foot { font-size:11px; color:var(--muted); text-align:center; margin-top:16px; }
+</style>
+<!-- 앱 설치(PWA) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#4B3391">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="송우찬수학">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<script src="/pwa.js?v=10" defer></script>
+<script src="native-app.js?v=1794940000"></script>
+<script src="/push-nudge.js?v=1796620000"></script>
+<script src="/app-back.js?v=1796600000"></script>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">불러오는 중...</div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
+import { dueInfo, mdw as shMdw } from "./sheet-core.js?v=1794660000";   // HCS 시험지 연동(기한·제출 여부)
+
+const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
+const auth = getAuth(app), db = getFirestore(app);
+const $app = document.getElementById('app');
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let hwChecks = {};
+let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
+let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
+let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
+{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
+const openReports = new Set();   // 펼쳐진 보고서 id (최신 달은 자동)
+const frameHeights = {};
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'reportHeight' && e.data.id) { frameHeights[e.data.id] = e.data.h; const f = document.getElementById('rf-' + e.data.id); if (f) f.style.height = (e.data.h + 4) + 'px'; } });
+window.pToggleReport = (id) => { if (openReports.has(id)) openReports.delete(id); else openReports.add(id); render(); };
+// viewer: 'parent'(학부모 본인) | 'student'(학생 계정) | 'teacher'(선생님·관리자가 ?student=학생uid 로 열어봄 — 답글 작성용)
+let viewer = { role: 'parent', name: '' };
+const params = new URLSearchParams(location.search);
+const openThreads = new Set();
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { location.replace('login.html'); return; }
+  me = user;
+  try {
+    const p = await getDoc(doc(db, 'parents', user.uid));
+    let studentId;
+    if (p.exists()) { studentId = p.data().studentId; viewer = { role: 'parent', name: '' }; savedFcm = p.data().fcmToken ?? null; savedTokens = Array.isArray(p.data().fcmTokens) ? p.data().fcmTokens : [];
+      // 예전 방식으로 알림을 꺼 둔 계정(fcmToken 빈 값) → 이 휴대폰도 꺼진 상태로 시작
+      try { if (savedFcm === '' && localStorage.getItem('swcPushMuted_' + user.uid) === null) localStorage.setItem('swcPushMuted_' + user.uid, '1'); } catch (e) {}
+      // (2026.12.11) 전에 이 휴대폰에서 알림을 꺼 둔 계정 → 「직접 꺼 둠」 표시를 남김 (서버가 카톡으로 돌리지 않도록)
+      try { if (savedFcm !== '' && !savedTokens.length && localStorage.getItem('swcPushMuted_' + user.uid) === '1') { savedFcm = ''; updateDoc(doc(db, 'parents', user.uid), { fcmToken: '' }).catch(() => {}); } } catch (e) {} }
+    else {
+      const s = await getDoc(doc(db, 'students', user.uid));
+      if (s.exists()) { studentId = user.uid; viewer = { role: 'student', name: s.data().name || '' }; } // 학생 계정으로도 열람 가능
+      else if (params.get('student')) {
+        // 선생님·관리자가 특정 학생의 학부모 화면을 열어 답글 작성
+        const t = await getDoc(doc(db, 'teachers', user.uid));
+        const a = t.exists() ? null : await getDoc(doc(db, 'admins', user.uid));
+        if (t.exists() || (a && a.exists())) { studentId = params.get('student'); viewer = { role: 'teacher', name: (t.exists() ? t.data().name : a.data().name) || '', isTeacher: t.exists() }; }
+      }
+    }
+    if (!studentId) { $app.innerHTML = '<div class="empty">학부모 계정이 아닙니다. 학원에 문의해 주세요.</div>'; return; }
+    const sd = await getDoc(doc(db, 'students', studentId));
+    child = { id: studentId, ...(sd.exists() ? sd.data() : {}) };
+    if (child.status === '퇴원' && viewer.role !== 'teacher') { $app.innerHTML = '<div class="empty">퇴원 처리된 학생입니다. 학원에 문의해 주세요.</div>'; try { await auth.signOut(); } catch (e) {} return; }
+    const [ws, ms, cs, hs] = await Promise.all([
+      getDocs(query(collection(db, 'weeklyReports'), where('studentId', '==', studentId))),
+      getDocs(query(collection(db, 'studentReports'), where('studentId', '==', studentId), where('status', '==', 'sent'))),
+      // 선생님은 규칙상 본인 담당 댓글만 읽을 수 있으므로 조건을 좁혀서 조회 (관리자는 전체)
+      getDocs(viewer.role === 'teacher' && viewer.isTeacher
+        ? query(collection(db, 'reportComments'), where('studentId', '==', studentId), where('teacherUid', '==', user.uid))
+        : query(collection(db, 'reportComments'), where('studentId', '==', studentId))),
+      getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', studentId))),
+    ]);
+    homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() }));
+    // 학생이 학원 앱에서 누른 숙제 완료 체크 (homeworkChecks)
+    hwChecks = {};
+    try { const hc = await getDocs(query(collection(db, 'homeworkChecks'), where('studentId', '==', studentId))); hc.forEach((d) => { const x = d.data(); if (x.logId && x.done) hwChecks[x.logId] = x; }); } catch (e) { console.warn('[숙제 체크]', e.message); }
+    homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    pSheets = [];
+    try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', studentId))); sh.forEach((d) => pSheets.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[시험지]', e.message); }
+    pSheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    comments = []; cs.forEach((d) => comments.push({ id: d.id, ...d.data() }));
+    comments.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+    weekly = []; ws.forEach((d) => weekly.push({ id: d.id, ...d.data() }));
+    weekly.sort((a, b) => (b.weekKey || '').localeCompare(a.weekKey || ''));
+    monthly = []; ms.forEach((d) => monthly.push({ id: d.id, ...d.data() }));
+    monthly.sort((a, b) => (b.month || '').localeCompare(a.month || ''));
+    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
+    if (cur === 'notice') markNoticesSeen();
+    render();
+    pushInit();
+    setTimeout(pNewHwPopup, 400);
+  } catch (e) { $app.innerHTML = `<div class="empty">불러오지 못했습니다.<br><small>${esc(e.message)}</small></div>`; }
+});
+
+
+// ══ 새 숙제 팝업 — 학부모 페이지(앱)를 켰을 때 아직 못 본 숙제·시험지를 한 번 띄움 (본 것은 이 휴대폰에 기억, 처음엔 오늘 것만) ══
+const P_NEW_KEY = () => `swc_phw_seen_${child.id}`;
+const pMd = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return ''; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${+m[2]}/${+m[3]}(${'일월화수목금토'[d.getDay()]})`; };
+function pMarkHwSeen() { try { localStorage.setItem(P_NEW_KEY(), JSON.stringify([...homework.map((h) => h.id), ...pSheets.map((t) => t.id)].slice(0, 600))); } catch (e) {} }
+function pNewHwPopup() {
+  if (!child || viewer.role !== 'parent' || document.getElementById('pNewHw')) return;
+  let seen = null; try { const r = localStorage.getItem(P_NEW_KEY()); seen = r ? new Set(JSON.parse(r)) : null; } catch (e) {}
+  const from = seen ? kstDateStr(14) : kstDateStr(0);
+  const hw = homework.filter((h) => !h.absent && String(h.content || '').trim() && (h.date || '') >= from && !(seen && seen.has(h.id)));
+  const linked = new Set(hw.flatMap((h) => (h.sheets || []).map((x) => x.testId)));
+  const sh = pSheets.filter((t) => (t.date || '') >= from && !(seen && seen.has(t.id)) && !linked.has(t.testId));
+  if (!hw.length && !sh.length) { pMarkHwSeen(); return; }
+  const row = (w, c) => `<div style="padding:12px 0;border-top:1px solid #EEE9F7;"><div style="font-size:12px;color:#8A84A3;font-weight:700;">${w}</div><div style="font-size:15px;font-weight:700;line-height:1.5;margin-top:3px;white-space:pre-wrap;word-break:break-word;color:#1E1838;">${c}</div></div>`;
+  const who = (x) => `${pMd(x.date)} · ${esc(x.teacherName || '')}${x.teacherName ? ' 선생님' : ''}${x.dueDate ? ` · <b style="color:#D64545;">${pMd(x.dueDate)}까지</b>` : ''}`;
+  const el = document.createElement('div');
+  el.id = 'pNewHw';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(26,18,48,.5);display:flex;align-items:flex-end;justify-content:center;';
+  el.innerHTML = `<div style="width:100%;max-width:560px;background:#fff;border-radius:24px 24px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom));">
+    <div style="font-size:18px;font-weight:800;color:#1E1838;">📝 ${esc(child.name || '')} 학생 새 숙제 ${hw.length + sh.length}건</div>
+    <div style="font-size:13px;color:#8A84A3;margin:3px 0 8px;">선생님이 새로 등록한 숙제입니다.</div>
+    <div style="max-height:46vh;overflow:auto;">${hw.map((h) => row(who(h), esc(h.content))).join('')}${sh.map((t) => row(who(t), `📄 시험지 「${esc(t.title || '')}」 ${t.count || 0}문제`)).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:14px;"><button id="pNewHwOk" style="flex:1;border:0;border-radius:13px;padding:14px;font-size:15px;font-weight:800;background:#F3F1F9;color:#4A4466;font-family:inherit;">확인</button><button id="pNewHwGo" style="flex:1;border:0;border-radius:13px;padding:14px;font-size:15px;font-weight:800;background:#5B3FA6;color:#fff;font-family:inherit;">숙제 보기</button></div></div>`;
+  const close = (goHw) => { pMarkHwSeen(); el.remove(); if (goHw) { cur = 'homework'; render(); window.scrollTo({ top: 0 }); } };
+  el.addEventListener('click', (e) => { if (e.target === el) close(false); });
+  document.body.appendChild(el);
+  document.getElementById('pNewHwOk').onclick = () => close(false);
+  document.getElementById('pNewHwGo').onclick = () => close(true);
+}
+// 숙제·시험지만 다시 불러와서 새 숙제 팝업 확인 (알림이 왔을 때 · 앱으로 돌아왔을 때)
+let pHwLoadAt = Date.now();
+async function pRefreshHw() {
+  if (!child || viewer.role !== 'parent') return;
+  pHwLoadAt = Date.now();
+  try {
+    const hs = await getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', child.id)));
+    homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() })); homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', child.id))); pSheets = []; sh.forEach((d) => pSheets.push({ id: d.id, ...d.data() })); pSheets.sort((a, b) => (b.date || '').localeCompare(a.date || '')); } catch (e) {}
+    if (!document.querySelector('textarea:focus, input:focus')) render();
+    pNewHwPopup();
+  } catch (e) { console.warn('[새 숙제 확인]', e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - pHwLoadAt > 60000) pRefreshHw(); });
+try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'swc-push') pRefreshHw(); }); } catch (e) {}
+window.addEventListener('swc-push', () => pRefreshHw());   // 정식 앱(native-app.js)
+
+// ══ 출결: 최근 14일 등원·하원 (문서 id = 학생uid_날짜) ══
+function kstDateStr(offsetDays) {
+  const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  k.setDate(k.getDate() - (offsetDays || 0));
+  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
+}
+async function loadAttendance() {
+  attDays = []; attErr = '';
+  try {
+    const days = Array.from({ length: 14 }, (_, i) => kstDateStr(i));
+    const snaps = await Promise.all(days.map((d) => getDoc(doc(db, 'attendance', `${child.id}_${d}`)).catch(() => null)));
+    snaps.forEach((sn, i) => { if (sn && sn.exists()) attDays.push({ date: days[i], ...sn.data() }); });
+  } catch (e) { attErr = e.message; }
+}
+// ══ 공지: 우리 아이에게 해당하는 공지만 (전체 / 우리 관 / 우리 반 / 우리 아이) ══
+async function loadNotices() {
+  notices = [];
+  try {
+    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40)));
+    ns.forEach((d) => {
+      const n = d.data();
+      const mine = n.target === 'all'
+        || (n.target === 'branch' && (n.branches || []).includes(child.branch))
+        || (n.target === 'custom' && ((n.classGroups || []).includes(child.classGroup) || (n.studentIds || []).includes(child.id)));
+      if (mine) notices.push({ id: d.id, ...n });
+    });
+  } catch (e) { /* 공지를 못 불러와도 나머지 화면은 보이게 */ }
+}
+const NOTICE_SEEN_KEY = () => `swc_notice_seen_${me ? me.uid : ''}`;
+const newNoticeCount = () => { let seen = 0; try { seen = Number(localStorage.getItem(NOTICE_SEEN_KEY()) || 0); } catch (e) {} return notices.filter((n) => (n.createdAt?.seconds || 0) > seen).length; };
+function markNoticesSeen() { try { const top = notices[0]?.createdAt?.seconds || 0; if (top) localStorage.setItem(NOTICE_SEEN_KEY(), String(top)); } catch (e) {} }
+
+// ══ 결석 사유서 (학부모만 제출) ══
+//  · absences 컬렉션: { studentId, dates:[YYYY-MM-DD...], reason, detail, source:'parent'|'phone', ... }
+//  · 제출하면 관리자 출결 체크에 자동으로 결석 표시 + 관리자 홈 · 담당 선생님 「오늘 할 일」에 바로 보임
+async function loadAbsences() {
+  absences = [];
+  try {
+    const qs = await getDocs(query(collection(db, 'absences'), where('studentId', '==', child.id)));
+    qs.forEach((d) => absences.push({ id: d.id, ...d.data() }));
+    absences.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) { /* 규칙 반영 전이면 조용히 */ }
+}
+const absenceOn = (date) => absences.find((a) => (a.dates || []).includes(date));
+const fmtMD = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`; };
+function absListHtml() {
+  const canSubmit = viewer.role === 'parent';
+  const today = kstDateStr(0);
+  const items = absences.slice(0, 20).map((a) => {
+    const ds = [...(a.dates || [])].sort();
+    const past = ds.length && ds[ds.length - 1] < today;
+    const canCancel = canSubmit && a.source === 'parent' && ds.length && ds[0] > today;
+    return `<div class="ab-item" style="${past ? 'opacity:.6;' : ''}">
+      <div class="h"><span>📝 ${esc(a.reason || '결석')}${a.source === 'phone' ? ' <small style="color:var(--muted);font-weight:600;">(전화 접수)</small>' : ''}</span><small>${a.createdAt?.toDate ? (() => { const d = a.createdAt.toDate(); return `${d.getMonth() + 1}/${d.getDate()} 제출`; })() : ''}</small></div>
+      <div class="ds">${ds.map((x) => `<span>${fmtMD(x)}</span>`).join('')}</div>
+      ${a.detail ? `<div class="r">${esc(a.detail)}</div>` : ''}
+      ${(Array.isArray(a.replies) ? a.replies : []).map((r) => { const t = new Date(r.at); return `<div style="margin-top:8px;padding:9px 12px;background:var(--accent-soft);border-radius:10px;font-size:13.5px;line-height:1.55;"><div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:2px;">🏫 학원 확인${isNaN(t) ? '' : ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`}</div><div style="white-space:pre-wrap;color:var(--ink);">${esc(r.text)}</div></div>`; }).join('')}
+      ${canCancel ? `<div style="text-align:right;margin-top:6px;"><a href="#" onclick="pAbsCancel('${a.id}');return false;" style="font-size:12px;color:var(--muted);">제출 취소</a></div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card"><h2>결석 사유서</h2>
+    ${canSubmit ? '<button class="ab-btn" onclick="pAbsOpen()">📝 결석 사유서 제출하기</button>' : ''}
+    ${items || '<div class="empty" style="padding:14px 0;">제출한 결석 사유서가 없습니다.</div>'}
+  </div>`;
+}
+let abSel = new Set(), abMonth = null, abReason = '';
+function abCalHtml() {
+  const y = abMonth.getFullYear(), m = abMonth.getMonth();
+  const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+  const today = kstDateStr(0), minD = kstDateStr(7); // 지난 7일까지 제출 가능
+  let cells = '';
+  for (let i = 0; i < first.getDay(); i++) cells += '<span></span>';
+  for (let d = 1; d <= last.getDate(); d++) {
+    const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dis = ds < minD;
+    cells += `<button type="button" class="${abSel.has(ds) ? 'on' : ''} ${ds === today ? 'today' : ''}" ${dis ? 'disabled' : ''} onclick="pAbsDay('${ds}')">${d}</button>`;
+  }
+  return `<div class="nav"><button type="button" onclick="pAbsMonth(-1)">‹</button><span>${y}년 ${m + 1}월</span><button type="button" onclick="pAbsMonth(1)">›</button></div>
+    <div class="ab-grid"><span class="w sun">일</span><span class="w">월</span><span class="w">화</span><span class="w">수</span><span class="w">목</span><span class="w">금</span><span class="w sat">토</span>${cells}</div>`;
+}
+function abRender() {
+  const ov = document.getElementById('abOv'); if (!ov) return;
+  const sel = [...abSel].sort();
+  ov.querySelector('.ab-cal').innerHTML = abCalHtml();
+  ov.querySelector('#abSelTxt').innerHTML = sel.length ? `선택한 날짜 <b>${sel.length}일</b> · ${sel.map(fmtMD).join(', ')}` : '결석할 날짜를 눌러서 고르세요 (여러 날 가능)';
+  ov.querySelectorAll('.ab-chips button').forEach((b) => b.classList.toggle('on', b.dataset.r === abReason));
+}
+window.pAbsOpen = () => {
+  abSel = new Set(); abReason = '';
+  const k = new Date(kstDateStr(0) + 'T00:00:00'); abMonth = new Date(k.getFullYear(), k.getMonth(), 1);
+  const ov = document.createElement('div'); ov.className = 'ab-ov'; ov.id = 'abOv';
+  ov.innerHTML = `<div class="ab-sheet">
+    <h3>📝 결석 사유서</h3>
+    <div class="sub">${esc(child.name)} 학생 · ${esc(child.branch || '')} ${esc(child.classGroup || '')}<br>제출하면 학원 출결에 바로 결석으로 처리되고, 관리부와 담당 선생님께 전달돼요.</div>
+    <div class="ab-lb">결석 날짜</div>
+    <div class="ab-cal"></div>
+    <div id="abSelTxt" style="font-size:12.5px;color:var(--ink-2);margin-top:8px;line-height:1.5;"></div>
+    <div class="ab-lb">결석 사유</div>
+    <div class="ab-chips">${['질병·병원', '가족 행사', '학교 행사', '여행', '기타'].map((r) => `<button type="button" data-r="${r}" onclick="pAbsReason('${r}')">${r}</button>`).join('')}</div>
+    <div class="ab-lb">자세한 내용 (선택)</div>
+    <textarea id="abDetail" maxlength="1000" placeholder="예) 감기 몸살로 병원 진료 예정입니다."></textarea>
+    <button class="ab-go" id="abGo" onclick="pAbsSubmit()">제출하기</button>
+    <button class="ab-x" onclick="pAbsClose()">닫기</button>
+  </div>`;
+  ov.addEventListener('click', (e) => { if (e.target === ov) pAbsClose(); });
+  document.body.appendChild(ov);
+  abRender();
+};
+window.pAbsClose = () => { const ov = document.getElementById('abOv'); if (ov) ov.remove(); };
+window.pAbsMonth = (d) => { abMonth = new Date(abMonth.getFullYear(), abMonth.getMonth() + d, 1); abRender(); };
+window.pAbsDay = (ds) => { if (abSel.has(ds)) abSel.delete(ds); else abSel.add(ds); abRender(); };
+window.pAbsReason = (r) => { abReason = r; abRender(); };
+window.pAbsSubmit = async () => {
+  const dates = [...abSel].sort();
+  if (!dates.length) { alert('결석할 날짜를 골라 주세요.'); return; }
+  if (!abReason) { alert('결석 사유를 골라 주세요.'); return; }
+  if (dates.length > 31) { alert('한 번에 31일까지 제출할 수 있어요.'); return; }
+  const btn = document.getElementById('abGo'); btn.disabled = true; btn.textContent = '제출 중…';
+  try {
+    await addDoc(collection(db, 'absences'), {
+      studentId: child.id, studentName: child.name || '', branch: child.branch || '', grade: child.grade || '', classGroup: child.classGroup || '',
+      teacherUid: child.teacherUid || '', teacherName: child.teacherName || '',
+      dates, reason: abReason, detail: (document.getElementById('abDetail').value || '').trim().slice(0, 1000),
+      source: 'parent', submittedBy: me.uid, readByAdmin: false, readByTeacher: false, createdAt: serverTimestamp(),
+    });
+    pAbsClose();
+    await loadAbsences(); cur = 'att'; render();
+    alert(`결석 사유서가 제출됐어요.\n${dates.map(fmtMD).join(', ')} 결석으로 처리됩니다.`);
+  } catch (e) {
+    alert('제출하지 못했어요. 잠시 후 다시 시도해 주세요.\n' + e.message);
+    btn.disabled = false; btn.textContent = '제출하기';
+  }
+};
+window.pAbsCancel = async (id) => {
+  if (!confirm('이 결석 사유서 제출을 취소할까요?')) return;
+  try { await deleteDoc(doc(db, 'absences', id)); await loadAbsences(); render(); }
+  catch (e) { alert('취소하지 못했어요: ' + e.message); }
+};
+function attTodayHtml() {
+  const t = attDays.find((a) => a.date === kstDateStr(0));
+  const ab = !t && absenceOn(kstDateStr(0));
+  if (ab) return `<div class="att-today"><div class="att-box" style="border-color:#F0B9A0;background:var(--warn-soft);"><div class="k">오늘 출결</div><div class="v" style="color:var(--warn);">결석 <small style="font-size:13px;font-weight:700;">· ${esc(ab.reason || '')} (사유서 제출됨)</small></div></div></div>`;
+  return `<div class="att-today">
+    <div class="att-box in"><div class="k">오늘 등원</div><div class="v ${t ? '' : 'none'}">${t ? esc(t.time || '') : '아직 등원 전'}</div></div>
+    <div class="att-box out"><div class="k">오늘 하원</div><div class="v ${t && t.outTime ? '' : 'none'}">${t && t.outTime ? esc(t.outTime) : (t ? '수업 중' : '-')}</div></div>
+  </div>`;
+}
+function attTabHtml() {
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  const rows = attDays.map((a) => { const d = new Date(a.date + 'T00:00:00'); return `<div class="att-row"><span class="d">${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})${a.date === kstDateStr(0) ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><span class="tt">등원 ${esc(a.time || '-')} · 하원 ${esc(a.outTime || '-')}${a.method === 'manual' || a.outMethod === 'manual' ? ' <small style="color:var(--muted);">(학원 확인)</small>' : ''}</span></div>`; }).join('');
+  return `<div class="card"><h2>출결 (최근 2주)</h2>${rows || `<div class="empty">최근 2주 등원 기록이 없습니다.${attErr ? '<br><small>' + esc(attErr) + '</small>' : ''}</div>`}</div>` + absListHtml();
+}
+// ══ 전화상담 요청 (2026.12.11) — 학부모가 평일 오후 3시 이후 원하는 날짜 · 시간을 골라 메시지와 함께 요청
+//   phoneConsults/{id} 에 저장 → 서버(staffNotify)가 담당 선생님 앱으로 알림 → 선생님이 답글(언제 연락드릴지) → 학부모 앱으로 알림
+const CS_TIMES = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00'];
+let csDate = '', csTime = '', csBusy = false;
+const csTimeLabel = (t) => { const [h, m] = String(t || '').split(':').map(Number); if (isNaN(h)) return t || ''; return `오후 ${h - 12}시${m ? ' ' + m + '분' : ''}`; };
+const csDateLabel = (ds) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ds || ''); if (!m) return ds || ''; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${+m[2]}월 ${+m[3]}일 (${'일월화수목금토'[d.getDay()]})`; };
+const csPhone = (p) => { const d = String(p || '').replace(/[^0-9]/g, ''); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d; };
+// 고를 수 있는 날: 오늘부터 2주 안의 평일 (오늘은 아직 고를 시간이 남아 있을 때만)
+function csDays() {
+  const out = [];
+  for (let i = 0; i < 15 && out.length < 10; i++) {
+    const ds = kstDateStr(-i); const d = new Date(ds + 'T00:00:00'); const w = d.getDay();
+    if (w === 0 || w === 6) continue;
+    if (i === 0 && !CS_TIMES.some((t) => csTimeOk(ds, t))) continue;
+    out.push(ds);
+  }
+  return out;
+}
+// 오늘이면 지금부터 30분 뒤 시간부터
+function csTimeOk(ds, t) {
+  if (ds !== kstDateStr(0)) return true;
+  const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m >= k.getHours() * 60 + k.getMinutes() + 30;
+}
+async function loadConsults() {
+  consults = [];
+  if (!child || viewer.role !== 'parent') return;
+  try {
+    const qs = await getDocs(query(collection(db, 'phoneConsults'), where('studentId', '==', child.id)));
+    qs.forEach((d) => consults.push({ id: d.id, ...d.data() }));
+    consults.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) { console.warn('[전화상담]', e.message); }
+}
+const csNewCount = () => consults.filter((c) => c.readByParent === false).length;
+async function csMarkRead() {
+  const list = consults.filter((c) => c.readByParent === false);
+  for (const c of list) { try { await updateDoc(doc(db, 'phoneConsults', c.id), { readByParent: true }); c.readByParent = true; } catch (e) {} }
+}
+function consultTabHtml() {
+  const days = csDays();
+  if (csDate && !days.includes(csDate)) csDate = '';
+  if (csTime && csDate && !csTimeOk(csDate, csTime)) csTime = '';
+  const tname = child.teacherName ? `${esc(child.teacherName)} 선생님` : '담당 선생님';
+  const active = consults.filter((c) => c.status === 'requested' || c.status === 'replied');
+  const form = `<div class="card"><h2>📞 전화상담 요청</h2>
+    <div class="cs-intro">${tname}께 전화상담을 요청할 수 있어요. 원하시는 날짜와 시간을 고르고 상담하고 싶은 내용을 남겨 주세요. 선생님이 확인 후 연락드릴 시간을 답글로 알려 드려요.</div>
+    <div class="cs-lb">원하시는 날짜 <span style="font-weight:600;color:var(--muted);">· 평일만</span></div>
+    <div class="cs-chips">${days.map((ds) => `<button type="button" class="${ds === csDate ? 'on' : ''}" onclick="csPickDate('${ds}')">${ds === kstDateStr(0) ? '오늘 · ' : ''}${csDateLabel(ds).replace(/^(\d+)월 (\d+)일 /, '$1/$2 ')}</button>`).join('')}</div>
+    <div class="cs-lb">원하시는 시간 <span style="font-weight:600;color:var(--muted);">· 오후 3시 이후</span></div>
+    <div class="cs-chips">${CS_TIMES.map((t) => `<button type="button" class="${t === csTime ? 'on' : ''}" ${csDate && !csTimeOk(csDate, t) ? 'disabled' : ''} onclick="csPickTime('${t}')">${csTimeLabel(t)}</button>`).join('')}</div>
+    <div class="cs-lb">남기실 말씀</div>
+    <textarea class="cs-ta" id="csMsg" maxlength="1000" placeholder="상담받고 싶은 내용을 적어 주세요.&#10;예) 이번 기말고사 결과와 겨울방학 공부 방향이 궁금합니다."></textarea>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;">선생님이 <b style="color:var(--ink);">${esc(csPhone(child.parentPhone)) || '학원에 등록된 번호'}</b>로 연락드려요. 번호가 바뀌었으면 학원으로 알려 주세요.</div>
+    <button type="button" class="cs-go" id="csGo" onclick="csSubmit()" ${csBusy ? 'disabled' : ''}>${csBusy ? '보내는 중…' : '상담 요청 보내기'}</button>
+  </div>`;
+  const items = consults.map((c) => {
+    const st = c.status === 'done' ? ['done', '상담 완료'] : c.status === 'canceled' ? ['cancel', '취소함'] : c.status === 'replied' ? ['rep', '선생님 답글'] : ['wait', '확인 중'];
+    const msgs = [{ role: 'parent', text: c.message || '', at: c.createdAt?.toDate ? c.createdAt.toDate().toISOString() : '' }, ...(Array.isArray(c.replies) ? c.replies : [])].filter((m) => String(m.text || '').trim());
+    const when = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+    const open = c.status === 'requested' || c.status === 'replied';
+    return `<div class="cs-item ${c.readByParent === false ? 'new' : ''}">
+      <div class="h"><span>${csDateLabel(c.date)} ${csTimeLabel(c.time)}</span><span class="cs-st ${st[0]}">${st[1]}</span></div>
+      <div class="sub">${esc(c.teacherName || '')}${c.teacherName ? ' 선생님께 요청' : ''}</div>
+      ${msgs.map((m) => `<div class="cs-msg ${m.role === 'teacher' ? 'teacher' : 'parent'}"><div class="who">${m.role === 'teacher' ? esc(m.name || '선생님') : '학부모'}${when(m.at) ? ' · ' + when(m.at) : ''}</div>${esc(m.text)}</div>`).join('')}
+      ${open ? `<div class="cs-reply"><textarea id="csr-${c.id}" maxlength="1000" placeholder="선생님께 더 남기실 말씀"></textarea><button type="button" onclick="csReply('${c.id}')">보내기</button></div>` : ''}
+      ${c.status === 'requested' && !(c.replies || []).some((m) => m.role === 'teacher') ? `<button type="button" class="cs-cancel" onclick="csCancel('${c.id}')">요청 취소</button>` : ''}
+    </div>`;
+  }).join('');
+  return form + `<div class="card"><h2>내 상담 요청${active.length ? ` <small style="color:var(--muted);font-weight:600;">· 진행 중 ${active.length}건</small>` : ''}</h2>${items || '<div class="empty">아직 상담 요청이 없어요.</div>'}</div>`;
+}
+const csKeepMsg = () => { const ta = document.getElementById('csMsg'); return ta ? ta.value : ''; };
+const csRestoreMsg = (v) => { const ta = document.getElementById('csMsg'); if (ta && v) ta.value = v; };
+window.csPickDate = (ds) => { const v = csKeepMsg(); csDate = ds; if (csTime && !csTimeOk(ds, csTime)) csTime = ''; render(); csRestoreMsg(v); };
+window.csPickTime = (t) => { const v = csKeepMsg(); csTime = t; render(); csRestoreMsg(v); };
+window.csSubmit = async () => {
+  if (csBusy) return;
+  const msg = csKeepMsg().trim();
+  if (!csDate) { alert('원하시는 날짜를 골라 주세요.'); return; }
+  if (!csTime) { alert('원하시는 시간을 골라 주세요.'); return; }
+  if (!csTimeOk(csDate, csTime)) { alert('이미 지난 시간이에요. 다른 시간을 골라 주세요.'); return; }
+  if (!msg) { alert('상담받고 싶은 내용을 간단히 적어 주세요.'); return; }
+  if (!confirm(`${csDateLabel(csDate)} ${csTimeLabel(csTime)}에 전화상담을 요청할까요?`)) return;
+  csBusy = true; render(); csRestoreMsg(msg);
+  try {
+    await addDoc(collection(db, 'phoneConsults'), {
+      studentId: child.id, studentName: child.name || '', branch: child.branch || '', grade: child.grade || '', classGroup: child.classGroup || '',
+      teacherUid: child.teacherUid || '', teacherName: child.teacherName || '', parentUid: me.uid, phone: String(child.parentPhone || '').replace(/[^0-9]/g, ''),
+      date: csDate, time: csTime, message: msg, status: 'requested', replies: [], readByTeacher: false, readByParent: true, createdAt: serverTimestamp(),
+    });
+    csDate = ''; csTime = '';
+    await loadConsults();
+    csBusy = false; render();
+    alert('상담 요청을 보냈어요. 선생님이 확인 후 답글로 연락드릴 시간을 알려 드려요.');
+  } catch (e) { csBusy = false; render(); csRestoreMsg(msg); alert('보내지 못했어요: ' + e.message); }
+};
+window.csReply = async (id) => {
+  const ta = document.getElementById('csr-' + id); const text = ta ? ta.value.trim() : '';
+  if (!text) return;
+  try {
+    await updateDoc(doc(db, 'phoneConsults', id), { replies: arrayUnion({ role: 'parent', uid: me.uid, name: '학부모', text, at: new Date().toISOString() }), readByTeacher: false, updatedAt: serverTimestamp() });
+    await loadConsults(); render();
+  } catch (e) { alert('보내지 못했어요: ' + e.message); }
+};
+window.csCancel = async (id) => {
+  if (!confirm('이 상담 요청을 취소할까요?')) return;
+  try { await updateDoc(doc(db, 'phoneConsults', id), { status: 'canceled', readByTeacher: false, updatedAt: serverTimestamp() }); await loadConsults(); render(); }
+  catch (e) { alert('취소하지 못했어요: ' + e.message); }
+};
+function noticeTabHtml() {
+  const catCls = (c) => c === '학원 일정' ? 'sch' : c === '반 배정' ? 'cls' : '';
+  const items = notices.map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt">
+    ${n.category ? `<span class="cat ${catCls(n.category)}">${esc(n.category)}</span>` : ''}
+    <div class="tt">${esc(n.title || '')}</div>
+    <div class="bd">${esc(n.body || '')}</div>
+    ${(n.imageUrls || []).map((u) => `<img src="${esc(u)}" alt="">`).join('')}
+    <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}` : ''}</div></div>`; }).join('');
+  return `<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
+}
+window.pTab = (t) => { cur = t; if (t === 'notice') markNoticesSeen(); if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
+const threadOf = (type, id) => comments.filter((c) => c.targetType === type && c.targetId === id);
+const isTeacherView = () => viewer.role === 'teacher';
+// 안 읽은 글: 학부모 화면에선 선생님 답글, 선생님 화면에선 학부모 댓글
+const unreadOf = (type, id) => threadOf(type, id).filter((c) => isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent)).length;
+window.pMarkRead = async (key) => {
+  const [type, id] = key.split('|');
+  const field = isTeacherView() ? 'readByTeacher' : 'readByParent';
+  const unread = threadOf(type, id).filter((c) => isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent));
+  if (!unread.length) return;
+  for (const c of unread) { try { await updateDoc(doc(db, 'reportComments', c.id), { [field]: true }); c[field] = true; } catch (e) {} }
+  render(); try { window.parent.postMessage({ type: 'pcRead' }, '*'); } catch (e) {}
+};
+// 안 읽은 답글 알림 한 번에 지우기
+window.pReadAll = async () => {
+  const field = isTeacherView() ? 'readByTeacher' : 'readByParent';
+  const unread = comments.filter((c) => isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent));
+  unread.forEach((c) => { c[field] = true; });
+  render();
+  for (const c of unread) { try { await updateDoc(doc(db, 'reportComments', c.id), { [field]: true }); } catch (e) {} }
+  try { window.parent.postMessage({ type: 'pcRead' }, '*'); } catch (e) {}
+};
+window.pToggle = async (key) => {
+  if (openThreads.has(key)) openThreads.delete(key); else openThreads.add(key);
+  render();
+  // 열면 상대방 글 읽음 처리
+  if (openThreads.has(key)) {
+    const [type, id] = key.split('|');
+    const field = isTeacherView() ? 'readByTeacher' : 'readByParent';
+    const unread = threadOf(type, id).filter((c) => isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent));
+    for (const c of unread) { try { await updateDoc(doc(db, 'reportComments', c.id), { [field]: true }); c[field] = true; } catch (e) {} }
+    if (unread.length) { render(); try { window.parent.postMessage({ type: 'pcRead' }, '*'); } catch (e) {} }
+  }
+};
+let editingId = null;
+window.pEdit = (id) => { editingId = id; render(); const ta = document.getElementById(`cm-edit-${id}`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } };
+window.pEditCancel = () => { editingId = null; render(); };
+window.pEditSave = async (id) => {
+  const c = comments.find((x) => x.id === id); if (!c) return;
+  const text = (document.getElementById(`cm-edit-${id}`)?.value || '').trim();
+  if (!text) { alert('내용을 적어주세요.'); return; }
+  try { await updateDoc(doc(db, 'reportComments', id), { text, editedAt: new Date().toISOString() }); c.text = text; c.editedAt = new Date().toISOString(); editingId = null; render(); }
+  catch (e) { alert('수정하지 못했습니다: ' + e.message); }
+};
+window.pDelete = async (id) => {
+  const c = comments.find((x) => x.id === id); if (!c) return;
+  if (!confirm('이 글을 삭제할까요?')) return;
+  try { await deleteDoc(doc(db, 'reportComments', id)); comments = comments.filter((x) => x.id !== id); render(); try { window.parent.postMessage({ type: 'pcRead' }, '*'); } catch (e) {} }
+  catch (e) { alert('삭제하지 못했습니다: ' + e.message); }
+};
+window.pSend = async (type, id, teacherUid, teacherName, label) => {
+  const ta = document.getElementById(`cm-ta-${type}-${id}`);
+  const text = (ta?.value || '').trim();
+  if (!text) return;
+  ta.disabled = true;
+  try {
+    const asTeacher = isTeacherView();
+    const data = {
+      targetType: type, targetId: id, targetLabel: label,
+      studentId: child.id, studentName: child.name || '',
+      teacherUid: asTeacher ? me.uid : (teacherUid || child.teacherUid || ''), teacherName: asTeacher ? viewer.name : (teacherName || child.teacherName || ''),
+      authorRole: asTeacher ? 'teacher' : 'parent', authorUid: me.uid, authorName: asTeacher ? `${viewer.name} 선생님` : `${child.name} 학부모`,
+      text, readByTeacher: asTeacher, readByParent: !asTeacher, createdAt: serverTimestamp(),
+    };
+    const ref = await addDoc(collection(db, 'reportComments'), data);
+    comments.push({ id: ref.id, ...data, createdAt: { seconds: Date.now() / 1000 } });
+    if (asTeacher) { // 답글 달면 그 대화의 학부모 댓글은 읽음 처리
+      for (const c of threadOf(type, id).filter((c) => c.authorRole === 'parent' && !c.readByTeacher)) { try { await updateDoc(doc(db, 'reportComments', c.id), { readByTeacher: true }); c.readByTeacher = true; } catch (e) {} }
+      try { window.parent.postMessage({ type: 'pcRead' }, '*'); } catch (e) {}
+    }
+    render();
+  } catch (e) { alert('댓글을 보내지 못했습니다: ' + e.message); ta.disabled = false; }
+};
+// 들어오자마자 보이는 알림: ① 아직 안 본 새 월간 보고서 ② 안 읽은 상대방 댓글
+const newReports = () => isTeacherView() ? [] : monthly.filter((r) => !r.parentViewedAt);
+window.pOpenNewReport = async (id) => {
+  cur = 'monthly'; openReports.add(id); render();
+  const r = monthly.find((x) => x.id === id);
+  if (r && !r.parentViewedAt) { try { await updateDoc(doc(db, 'studentReports', id), { parentViewedAt: new Date().toISOString() }); r.parentViewedAt = new Date().toISOString(); render(); } catch (e) {} }
+  setTimeout(() => { const el = document.getElementById(`rf-${id}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+};
+function notiHtml() {
+  const unread = comments.filter((c) => isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent));
+  const reps = newReports();
+  if (!unread.length && !reps.length) return '';
+  const groups = {};
+  unread.forEach((c) => { const k = `${c.targetType}|${c.targetId}`; (groups[k] = groups[k] || { c, n: 0 }).n++; });
+  let html = '';
+  if (reps.length) html += `<div class="noti" style="background:var(--accent);box-shadow:0 8px 24px rgba(91,63,166,.3);">
+    <h3><span class="dot"></span>${reps.length === 1 ? `${reps[0].month.replace('-', '년 ')}월 학습보고서가 도착했어요` : `새 학습보고서 ${reps.length}개가 도착했어요`}</h3>
+    ${reps.map((r) => `<button onclick="pOpenNewReport('${r.id}')"><b>${r.month.replace('-', '년 ')}월 보고서</b><span>정답률 ${r.summary?.pct ?? '-'}% · ${r.summary?.gradeBand ?? '-'}등급 · ${esc(r.teacherName || '')} 선생님 의견</span><b>›</b></button>`).join('')}
+  </div>`;
+  if (unread.length) html += `<div class="noti">
+    <h3 style="display:flex;align-items:center;gap:8px;"><span class="dot"></span><span style="flex:1;">${isTeacherView() ? `학부모 댓글 ${unread.length}개가 답글을 기다려요` : `선생님 답글 ${unread.length}개가 도착했어요`}</span><a href="#" onclick="pReadAll();return false;" style="font-size:12px;font-weight:700;color:inherit;opacity:.85;text-decoration:underline;white-space:nowrap;">모두 읽음 ✕</a></h3>
+    ${Object.entries(groups).map(([k, g]) => `<button onclick="pGoThread('${k}')"><b>${esc(g.c.targetLabel || '')}</b><span>${esc(g.c.authorName || '')}: ${esc(g.c.text)}</span><b>›</b></button>`).join('')}
+  </div>`;
+  return html;
+}
+window.pGoThread = async (key) => {
+  const [type] = key.split('|');
+  cur = type === 'weekly' ? 'weekly' : type === 'monthly' ? 'monthly' : cur;
+  await pMarkRead(key); render();
+  setTimeout(() => { const el = document.getElementById(`th-${key.replace(/[^a-zA-Z0-9]/g, '_')}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50);
+};
+function threadHtml(type, id, teacherUid, teacherName, label) {
+  const key = `${type}|${id}`, th = threadOf(type, id), unread = unreadOf(type, id);
+  const who = isTeacherView() ? '답글 달기' : '댓글 달기';
+  return `<div class="cm-box" id="th-${key.replace(/[^a-zA-Z0-9]/g, '_')}">
+      <div class="cm-head">💬 ${who} ${th.length ? `<small>${th.length}개</small>` : `<small>${isTeacherView() ? '' : '궁금한 점이나 전하실 말씀을 남겨주세요'}</small>`} ${unread ? `<span class="cm-new">${isTeacherView() ? '새 댓글' : '새 답글'} ${unread}</span>` : ''}</div>
+      ${th.map((c) => { const mine = c.authorUid === me.uid; const editing = editingId === c.id; return `<div class="cm ${c.authorRole}" id="cm-${c.id}">
+        <div class="who"><span>${esc(c.authorName || (c.authorRole === 'teacher' ? '선생님' : '학부모'))} · ${c.createdAt?.seconds ? new Date(c.createdAt.seconds * 1000).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : ''}${c.editedAt ? ' · 수정됨' : ''}</span>
+          ${mine && !editing ? `<span class="act"><button onclick="pEdit('${c.id}')">수정</button><button onclick="pDelete('${c.id}')">삭제</button></span>` : ''}</div>
+${editing ? `<textarea id="cm-edit-${c.id}">${esc(c.text)}</textarea><div class="eact"><button onclick="pEditCancel()">취소</button><button class="ok" onclick="pEditSave('${c.id}')">저장</button></div>` : `<div class="txt">${esc(c.text)}</div>`}</div>`; }).join('')}
+      <div class="cm-form"><textarea id="cm-ta-${type}-${id}" placeholder="${isTeacherView() ? '답글을 입력하세요' : '댓글을 입력하세요'}" onfocus="pMarkRead('${key}')"></textarea><button onclick="pSend('${type}','${id}','${esc(teacherUid || '')}','${esc(teacherName || '')}','${esc(label)}')">보내기</button></div>
+    </div>`;
+}
+// 계정 삭제 요청 — 학원 관리부가 확인 후 계정과 정보를 지움 (관리자 홈에 표시)
+window.pAskDelete = async () => {
+  if (!confirm('학부모 계정 삭제를 요청할까요?\n\n학원 관리부가 확인한 뒤 계정이 삭제되고, 이후에는 이 계정으로 로그인할 수 없어요.')) return;
+  try {
+    await setDoc(doc(db, 'accountDeletionRequests', me.uid), { uid: me.uid, role: 'parent', name: (child.name || '') + ' 학부모', studentId: child.id, branch: child.branch || '', status: '요청', requestedAt: serverTimestamp() });
+    alert('삭제 요청이 접수됐어요. 학원에서 확인 후 처리하고 연락드릴게요.');
+  } catch (e) { alert('요청하지 못했어요: ' + e.message + '\n학원(평촌관 031-386-8899 · 산본관 031-346-8899)으로 연락해 주세요.'); }
+};
+// 화면 맨 아래: 개인정보처리방침 · 계정 삭제 요청 (학부모 본인 로그인일 때만)
+{ const __pRender = render;
+  render = function () { __pRender(); try { if (viewer && viewer.role === 'parent' && !isTeacherView()) { const f = document.createElement('div'); f.style.cssText = 'text-align:center;font-size:12px;color:var(--muted);margin:22px 0 10px;'; f.innerHTML = '<a href="privacy.html" style="color:var(--muted);">개인정보처리방침</a> · <button onclick="pAskDelete()" style="border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;font-family:inherit;padding:0;">계정 삭제 요청</button>'; $app.appendChild(f); } } catch (e) {} }; }
+window.pLogout = async () => {
+  // 이 휴대폰에서 로그아웃 → 이 계정 알림이 이 휴대폰으로 더 오지 않게 알림 주소 지움
+  try { if (me && viewer && viewer.role === 'parent') await pDropMyToken(); } catch (e) {}
+  await signOut(auth); location.replace('login.html'); };
+
+const tabDot = (type) => comments.some((c) => c.targetType === type && (isTeacherView() ? (c.authorRole === 'parent' && !c.readByTeacher) : (c.authorRole === 'teacher' && !c.readByParent))) ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '';
+// ══ 앱 알림(등원·하원·숙제·주간성취도·월간보고서·선생님 답글·공지) ══
+//  · 학부모가 「알림 켜기」를 누르면 이 휴대폰의 알림 주소를 parents/{uid}.fcmTokens(휴대폰마다) · fcmToken(마지막) 에 저장
+//  · 서버(학부모알림 함수)가 일이 생기면 그 주소로 알림을 보냄
+//  · 아이폰은 홈 화면에 설치한 앱에서만 알림을 받을 수 있음
+let savedFcm = null, savedTokens = [], pushState = 'hidden', pushErr = '', pushListening = false;
+// 같은 학부모 계정으로 휴대폰 여러 대(엄마 · 아빠) 로그인 → 휴대폰마다 알림 주소를 fcmTokens 에 따로 저장 (2026.12.05)
+//  · 알림 끄기 · 로그아웃은 이 휴대폰 것만 지움 (다른 휴대폰 알림은 그대로)
+const pMyTokKey = () => 'swcPushTok_' + (me ? me.uid : '');
+const pMuteKey = () => 'swcPushMuted_' + (me ? me.uid : '');
+const pMuted = () => { try { return localStorage.getItem(pMuteKey()) === '1'; } catch (e) { return false; } };
+async function pKeepToken(token) {
+  let old = ''; try { old = localStorage.getItem(pMyTokKey()) || ''; } catch (e) {}
+  if (old && old !== token && savedTokens.includes(old)) { try { await updateDoc(doc(db, 'parents', me.uid), { fcmTokens: arrayRemove(old) }); savedTokens = savedTokens.filter((t) => t !== old); } catch (e) {} }
+  if (token !== savedFcm || !savedTokens.includes(token)) {
+    await updateDoc(doc(db, 'parents', me.uid), { fcmToken: token, fcmTokens: arrayUnion(token) });
+    savedFcm = token; if (!savedTokens.includes(token)) savedTokens.push(token);
+  }
+  try { localStorage.setItem(pMyTokKey(), token); localStorage.removeItem(pMuteKey()); } catch (e) {}
+}
+async function pDropMyToken() {
+  let mine = ''; try { mine = localStorage.getItem(pMyTokKey()) || ''; } catch (e) {}
+  if (!mine) return;
+  const rest = savedTokens.filter((t) => t !== mine);
+  const up = { fcmTokens: arrayRemove(mine) };
+  if (savedFcm === mine) up.fcmToken = rest[0] || null;
+  await updateDoc(doc(db, 'parents', me.uid), up);
+  savedTokens = rest; if ('fcmToken' in up) savedFcm = up.fcmToken;
+  try { localStorage.removeItem(pMyTokKey()); } catch (e) {}
+}
+const isIOSdev = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAppMode = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || (window.SWCNative&&window.SWCNative.is)||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+// 앱을 열면 휴대폰 알림창에 쌓인 학원 알림은 지움 (이미 앱에서 확인하므로)
+async function clearShownNotifications() {
+  try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) return; (await reg.getNotifications()).forEach((n) => n.close()); } catch (e) {}
+}
+// 알림을 안 켠 학부모에게 앱을 열 때마다 큰 안내창 (push-nudge.js · 정식 앱만)
+function pNudge() {
+  if (!window.SWCPushNudge || !viewer || viewer.role !== 'parent') return;
+  window.SWCPushNudge.open({ key: 'parent_' + me.uid, what: '등원 · 하원, 숙제, 주간 성취도, 월간 보고서, 선생님 답글, 공지를 휴대폰 알림으로 바로 받아요.',
+    state: () => pushState, enable: () => window.pEnablePush(), refresh: () => pushInitCore() });
+}
+async function pushInit() { await pushInitCore(); pNudge(); }
+async function pushInitCore() {
+  if (viewer.role !== 'parent') { pushState = 'hidden'; return; }
+  // 정식 앱(앱스토어·플레이스토어): 휴대폰 기본 알림
+  if (window.SWCNative && window.SWCNative.is) {
+    const p = await window.SWCNative.permission();
+    if (pMuted() && p !== 'denied' && p !== 'unsupported') { pushState = 'muted'; render(); return; }
+    if (p === 'granted') { pushState = 'on'; render(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; render(); } }
+    else if (p === 'denied') { pushState = 'denied'; render(); }
+    else if (p === 'prompt') { pushState = 'off'; render(); await window.pEnablePush(); }
+    else { pushState = 'unsupported'; render(); }
+    return;
+  }
+  clearShownNotifications();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) clearShownNotifications(); });
+  let ok = ('Notification' in window) && ('serviceWorker' in navigator);
+  if (ok) { try { ok = await isSupported(); } catch (e) { ok = false; } }
+  if (!ok) { pushState = (isIOSdev && !isAppMode()) ? 'need-app' : 'unsupported'; render(); return; }
+  if (pMuted() && Notification.permission !== 'denied') { pushState = 'muted'; render(); return; }
+  if (Notification.permission === 'granted') { pushState = 'on'; render(); try { await pushSaveToken(); } catch (e) { pushState = 'error'; pushErr = e.message; render(); } }
+  else if (Notification.permission === 'denied') { pushState = 'denied'; render(); }
+  else { pushState = 'off'; render(); }
+}
+async function pushSaveToken() {
+  if (window.SWCNative && window.SWCNative.is) {
+    const token = await window.SWCNative.token(true);
+    if (!token) throw new Error('알림이 허용되지 않았어요');
+    await pKeepToken(token);
+    try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: true, native: window.SWCNative.platform, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
+    return;
+  }
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  await navigator.serviceWorker.ready;
+  const messaging = getMessaging(app);
+  const token = await getToken(messaging, { serviceWorkerRegistration: reg });
+  if (token) await pKeepToken(token);
+  try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: true, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
+  if (!pushListening) {
+    pushListening = true;
+    // 앱을 보고 있는 중에 온 알림은 화면 위에 잠깐 띄움
+    onMessage(messaging, (m) => {
+      const n = m.notification || m.data || {};
+      const t = document.createElement('div');
+      t.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:9999;background:#1A1230;color:#fff;border-radius:14px;padding:13px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px;line-height:1.45;';
+      t.innerHTML = `<b>${esc(n.title || '알림')}</b><div style="opacity:.85;margin-top:2px;">${esc(n.body || '')}</div>`;
+      t.onclick = () => location.reload();
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 6000);
+    });
+  }
+}
+window.pEnablePush = async () => {
+  if (window.SWCNative && window.SWCNative.is) {
+    try { pushState = 'working'; render(); await pushSaveToken(); pushState = 'on'; }
+    catch (e) { pushState = (await window.SWCNative.permission()) === 'denied' ? 'denied' : 'off'; }
+    render(); return;
+  }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') { pushState = 'working'; render(); await pushSaveToken(); pushState = 'on'; }
+    else pushState = perm === 'denied' ? 'denied' : 'off';
+  } catch (e) { pushState = 'error'; pushErr = e.message; }
+  render();
+};
+window.pInstallApp = () => { if (window.swcOpenInstall) window.swcOpenInstall(); };
+// 알림 켜기·끄기 스위치 — 끄면 이 휴대폰의 알림 주소를 비워서(빈 값) 서버가 보내지 않음
+window.pTogglePush = async () => {
+  if (pushState === 'on') {
+    if (!confirm('학원 알림을 끌까요?\n끄면 등원·하원·숙제·보고서 알림이 휴대폰으로 오지 않아요.')) return;
+    pushState = 'working'; render();
+    try { await pDropMyToken(); try { localStorage.setItem(pMuteKey(), '1'); } catch (e) {} pushState = 'muted';
+      // (2026.12.11) 알림 받는 휴대폰이 하나도 안 남으면 「직접 꺼 둠」 표시(빈 글자) → 서버가 카톡으로 돌리지 않음
+      if (!savedTokens.length) { try { await updateDoc(doc(db, 'parents', me.uid), { fcmToken: '' }); savedFcm = ''; } catch (e) {} } }
+    catch (e) { pushState = 'on'; alert('알림을 끄지 못했어요: ' + (e.message || e)); }
+    try { await setDoc(doc(db, 'appStatus', me.uid), { role: 'parent', studentId: child.id, pushOn: false, lastSeen: serverTimestamp() }, { merge: true }); } catch (e) {}
+    render(); return;
+  }
+  await window.pEnablePush();
+};
+function pushHtml() {
+  if (isTeacherView() || pushState === 'hidden') return '';
+  const what = '등원·하원 · 숙제 · 주간 성취도 · 월간 보고서 · 선생님 답글 · 전화상담 답글 · 공지';
+  if (pushState === 'need-app') return `<div class="card" style="background:#FFF9E6;border-color:#F0C040;display:flex;align-items:center;gap:12px;"><div style="font-size:26px;">📲</div><div style="flex:1;"><div style="font-weight:800;font-size:14.5px;">앱으로 설치하면 알림을 받을 수 있어요</div><div style="font-size:12px;color:var(--ink-2);margin-top:2px;">아이폰은 홈 화면에 설치한 앱에서만 알림이 와요. 설치 후 앱에서 다시 로그인해 주세요.</div></div><button onclick="pInstallApp()" style="background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;white-space:nowrap;">앱 설치</button></div>`;
+  const on = pushState === 'on', busy = pushState === 'working';
+  const sub = on ? `${what} 알림을 이 휴대폰으로 받아요`
+    : busy ? '알림 설정 중이에요…'
+    : pushState === 'denied' ? '휴대폰에서 알림이 막혀 있어요. 휴대폰 설정 › 애플리케이션 › 송우찬수학학원 › 알림을 켠 뒤 앱을 다시 열어 주세요.'
+    : pushState === 'error' ? '알림을 켜지 못했어요. 스위치를 다시 눌러 주세요. ' + esc(pushErr)
+    : pushState === 'unsupported' && window.SWCNative && window.SWCNative.is ? '앱 알림 기능을 불러오지 못했어요. 앱을 완전히 껐다가 다시 열어 주세요. ' + esc(window.SWCNative.diag ? window.SWCNative.diag() : '')
+    : pushState === 'unsupported' ? '이 화면에서는 알림을 받을 수 없어요. 홈페이지 첫 화면의 앱 다운로드로 앱을 설치해서 이용해 주세요.'
+    : `꺼져 있어요. 켜면 ${what}을 휴대폰 알림으로 받아요.`;
+  const canToggle = pushState !== 'unsupported' && pushState !== 'denied' && !busy;
+  const swOn = on || busy;
+  return `<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 16px;${on ? '' : 'background:#FFF9E6;border-color:#F0C040;'}">
+    <div style="font-size:22px;">${on ? '🔔' : '🔕'}</div>
+    <div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:14.5px;">학원 알림 ${on ? '<span style="color:var(--good);">켜짐</span>' : busy ? '' : '<span style="color:var(--muted);">꺼짐</span>'}</div><div style="font-size:12px;color:var(--ink-2);margin-top:2px;line-height:1.45;">${sub}</div></div>
+    <button onclick="pTogglePush()" ${canToggle ? '' : 'disabled'} aria-label="학원 알림 켜기·끄기" style="position:relative;width:52px;height:30px;border-radius:999px;border:0;padding:0;flex:none;cursor:pointer;background:${swOn ? 'var(--accent)' : '#D5D0E0'};${canToggle ? '' : 'opacity:.5;'}"><span style="position:absolute;top:3px;left:${swOn ? 25 : 3}px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s;"></span></button>
+  </div>`;
+}
+// ══ 이번 달 숙제 문제 수 (교재 숙제 + 출제된 시험지, 내준 문제 수 기준) ══
+function hwMonthHtml() {
+  const now = new Date();
+  const ym = (d) => String(d || '').slice(0, 7);
+  const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prev = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`;
+  const sum = (m) => {
+    const book = homework.filter((h) => !h.absent && ym(h.date) === m).reduce((a, h) => a + (+h.problemCount || 0), 0);
+    const sheet = pSheets.filter((x) => ym(x.date) === m).reduce((a, x) => a + (+x.count || 0), 0);
+    return { book, sheet, total: book + sheet };
+  };
+  const c = sum(cur), p = sum(prev);
+  if (!c.total && !p.total) return '';
+  return `<div class="card"><h2>${now.getMonth() + 1}월 숙제 문제 수</h2>
+    <div style="display:flex;align-items:baseline;gap:8px;"><b style="font-size:30px;color:#5B3FA6;">${c.total.toLocaleString()}</b><span style="font-size:14px;color:var(--muted);">문제</span></div>
+    <div style="font-size:13px;color:var(--muted);margin-top:4px;">교재 숙제 ${c.book.toLocaleString()}문제 · 시험지 ${c.sheet.toLocaleString()}문제${p.total ? ` · 지난달 ${p.total.toLocaleString()}문제` : ''}</div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">선생님이 내 준 문제 수 기준입니다.</div></div>`;
+}
+
+function render() {
+  const lvl = (v) => v >= 4 ? 'hi' : v <= 2 ? 'lo' : '';
+  $app.innerHTML = `
+    <div class="head">
+      <div><div class="brand">SONGMATH · 학부모${isTeacherView() ? ` <span style="background:#C8541F;color:#fff;padding:1px 8px;border-radius:999px;font-size:10px;letter-spacing:0;">선생님 보기 · ${esc(viewer.name)}</span>` : ''}</div><h1>${esc(child.name)} 학생</h1><div class="sub">${esc(child.grade || '')}${child.classGroup ? ' · ' + esc(child.classGroup) : ''}${child.teacherName ? ' · ' + esc(child.teacherName) + ' 선생님' : ''}</div></div>
+      ${isTeacherView() ? '' : '<button onclick="pLogout()">로그아웃</button>'}
+    </div>
+    ${pushHtml()}
+    ${notiHtml()}
+    ${attTodayHtml()}
+    <div class="tabs">
+      <button class="tab ${cur === 'homework' ? 'active' : ''}" onclick="pTab('homework')">숙제</button>
+      <button class="tab ${cur === 'att' ? 'active' : ''}" onclick="pTab('att')">출결</button>
+      <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
+      <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
+      ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
+      <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
+    </div>
+    ${cur === 'att' ? attTabHtml() : ''}
+    ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}
+    ${cur === 'notice' ? noticeTabHtml() : ''}
+    ${cur === 'homework' && pSheets.length ? `<div class="card"><h2>출제된 시험지</h2><div style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px;">선생님이 내 준 프린트 시험지입니다. 학생이 학원 앱에서 답안을 제출했는지 볼 수 있어요.</div>${pSheets.slice(0, 30).map((s) => { const di = dueInfo(s.dueDate, s.submitted); const t = s.submittedAt?.toDate ? s.submittedAt.toDate() : null; return `
+        <div class="wk">
+          <div class="t"><span>📄 ${esc(s.title || '시험지')}</span><small>${esc(s.teacherName || '')} 선생님 · ${shMdw(s.date)} 출제</small></div>
+          <div style="font-size:13px;color:var(--muted);margin-top:5px;">${s.count || 0}문제${s.range ? ' · ' + esc(s.range) : ''}${di ? ` · 기한 <b style="color:${di.late ? '#D64545' : 'var(--ink)'};">${di.text}</b>` : ''}</div>
+          ${s.submitted ? `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">✅ 답안 제출 완료${t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''}</div>` : `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:${di && di.late ? '#D64545' : 'var(--muted)'};">⏳ 아직 답안을 제출하지 않았어요${di && di.late ? ' (기한 지남)' : ''}</div>`}
+        </div>`; }).join('')}</div>` : ''}
+    ${cur === 'homework' ? hwMonthHtml() : ''}
+    ${cur === 'homework' ? `<div class="card"><h2>숙제</h2>${homework.length ? homework.slice(0, 60).map((h) => { const d = new Date(h.date + 'T00:00:00'); const dow = ['일','월','화','수','목','금','토'][d.getDay()]; const isToday = h.date === new Date().toISOString().slice(0, 10); return `
+        <div class="wk" style="${isToday ? 'border-color:var(--accent);' : ''}">
+          <div class="t"><span>${d.getMonth() + 1}월 ${d.getDate()}일 (${dow})${isToday ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><small>${esc(h.teacherName || '')} 선생님 · ${esc(h.classGroup || '')}</small></div>
+          <div style="font-size:14.5px;color:var(--ink);margin-top:6px;white-space:pre-wrap;">${esc(h.content)}</div>
+          ${!h.absent && h.problemCount ? `<div style="margin-top:6px;"><span class="pill" style="font-size:12px;">📘 교재 숙제 ${h.problemCount}문제</span></div>` : ''}
+          ${!h.absent && h.dueDate ? `<div style="margin-top:6px;font-size:12.5px;color:var(--muted);">기한 <b style="color:var(--ink);">${dueInfo(h.dueDate, true).text}</b></div>` : ''}
+          ${h.absent ? '' : hwChecks[h.id] ? (() => { const t = hwChecks[h.id].checkedAt?.toDate ? hwChecks[h.id].checkedAt.toDate() : null; return `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">✅ 학생이 완료 체크했어요${t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''}</div>`; })() : '<div style="margin-top:8px;font-size:12.5px;color:var(--muted);">⏳ 아직 완료 체크 안 함</div>'}
+        </div>`; }).join('') : '<div class="empty">아직 등록된 숙제가 없습니다.</div>'}</div>` : ''}
+    ${cur === 'monthly' ? `<div class="card"><h2>월간 학습보고서</h2>${monthly.length ? monthly.map((r, i) => { const open = i === 0 || openReports.has(r.id); return `
+        <div class="item-wrap ${i === 0 ? 'latest' : ''}">
+        <a class="item" href="#" onclick="${i === 0 ? 'return false;' : `pToggleReport('${r.id}');return false;`}">
+          <div><div class="t">${r.month.replace('-', '년 ')}월 보고서${i === 0 ? '<span class="rep-tag">최신</span>' : ''}</div><div class="s">일일테스트 ${r.summary?.tests ?? 0}회 · ${r.summary?.total ?? 0}문항 · ${r.summary?.gradeBand ?? '-'}등급</div></div>
+          <div class="r"><div class="pct">${r.summary?.pct ?? '-'}%</div><div class="go">${i === 0 ? '' : open ? '접기 ▲' : '보기 ▼'}</div></div>
+        </a>
+        ${open ? `<iframe class="rep-frame" id="rf-${r.id}" src="report.html?id=${encodeURIComponent(r.id)}&embed=1" style="height:${(frameHeights[r.id] || 900) + 4}px" title="보고서"></iframe>` : ''}
+        ${threadHtml('monthly', r.id, r.teacherUid, r.teacherName, `${r.month.replace('-', '년 ')}월 보고서`)}
+        </div>`; }).join('') : '<div class="empty">아직 공개된 보고서가 없습니다.<br><small>매달 초에 지난달 보고서가 올라옵니다.</small></div>'}</div>`
+    : cur === 'weekly' ? `<div class="card"><h2>주간 성취도</h2>${weekly.length ? weekly.map((w) => { const rl = w.ratingsLabel || {}, rt = w.ratings || {}; return `
+        <div class="wk">
+          <div class="t"><span>${esc(w.weekLabel || w.weekKey)}</span><small>${esc(w.teacherName || '')} 선생님</small></div>
+          <div class="pills"><span class="pill ${lvl(rt.homework)}">과제 ${esc(rl.homework || '-')}</span><span class="pill ${lvl(rt.attitude)}">수업태도 ${esc(rl.attitude || '-')}</span><span class="pill ${lvl(rt.clinic)}">클리닉 ${esc(rl.clinic || '-')}</span></div>
+          ${w.memo ? `<div class="memo">${esc(w.memo)}</div>` : ''}
+          ${threadHtml('weekly', w.id, w.teacherUid, w.teacherName, `주간성취도 ${w.weekLabel || w.weekKey}`)}
+        </div>`; }).join('') : '<div class="empty">아직 등록된 주간 성취도가 없습니다.</div>'}</div>` : ''}
+    <p class="foot">송우찬수학학원 ${child.branch === '산본관' ? '산본관 · 031-346-8899' : '평촌관 · 031-386-8899'}</p>`;
+}
+</script>
+<script type="module" src="/pw-force.js?v=20261208"></script>
+</body>
+</html>

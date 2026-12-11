@@ -227,7 +227,10 @@ const PM_FIXED = ['학생', '관', '연락처'];             // 학생마다 자
 const PM_AUTOABLE = { hw: 1, att: 1, weekly: 1, monthly: 1, clinic: 1 };   // 「학생별 내용 자동 채우기」가 되는 종류
 const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 2주차', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용' };
 const pmVarsOf = (t) => [...new Set((PM_TPL[t].match(/#\{([^}]+)\}/g) || []).map((x) => x.slice(2, -1)))];
-const pmActive = () => studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원');
+// (2026.12.11) 주간성취도 · 월말보고서는 초 · 중등만 — 고등부 · N수 · 과외반은 받는 사람 목록 · 검색 · 반별 · 선생님별에서 아예 안 보임
+const pmReportTpl = () => pmTpl === 'weekly' || pmTpl === 'monthly';
+const pmReportTarget = (s) => { const g = String(s?.grade || '').trim(); return !(g.startsWith('고') || /N수|재수|졸업/.test(g)) && !/^고|과외/.test(String(s?.classGroup || '')); };
+const pmActive = () => studentsCache.filter((s) => s.branch === pmBranch && s.status !== '퇴원' && (!pmReportTpl() || pmReportTarget(s)));
 const pmContact = (br) => { const fb = pmCfg.fromByBranch || {}; return pmPhoneFmt(fb[br] || pmCfg.from || ''); };
 const pmBytes = (t) => { let n = 0; for (const ch of String(t)) n += ch.charCodeAt(0) > 127 ? 2 : 1; return n; };
 const pmNowLabel = () => { const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); const h = k.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(k.getMinutes()).padStart(2, '0')}`; };
@@ -377,6 +380,9 @@ window.pmSetTpl = function (t) {
   else if (was === 'clinic' && t !== 'clinic' && pmWhoAuto) { pmWho.student = false; pmWhoAuto = false; }
   if (t === 'clinic') { const di = document.getElementById('pmDate'); if (di && di.value && new Date(di.value + 'T00:00:00').getDay() !== 6) { const d = new Date(pmToday() + 'T00:00:00'); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7)); di.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; pmCommon.clinic.날짜 = pmSatLabel(di.value); } }
   else if (t === 'hw' || t === 'att') { const di = document.getElementById('pmDate'); if (di && di.value) (pmCommon[t] = pmCommon[t] || {}).날짜 = pmMD(di.value); }
+  // 주간성취도 · 월말보고서로 바꾸면 이미 골라 둔 고등부 학생은 빠짐
+  if (pmReportTpl()) { let out = 0; [...pmRcpt.values()].forEach((x) => { if (!pmReportTarget(x)) { pmRcpt.delete(x.id); out++; } }); if (out && !pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || ''; }
+  pmRenderPickers();
   pmRenderCompose(); pmRenderRcpt();
   if (PM_AUTOABLE[t] && !pmAutoNow()) pmFetchAuto();   // (Dec 11 2026) 선생님이 입력한 내용을 바로 불러옴
 };
@@ -450,7 +456,7 @@ function pmAddStudents(list, label) {
   const before = pmRcpt.size;
   if (!pmAccum) pmRcpt.clear();
   let added = 0, had = 0;
-  list.forEach((s) => { if (!s || s.branch !== pmBranch || s.status === '퇴원') return; if (pmRcpt.has(s.id)) had++; else { pmRcpt.set(s.id, s); added++; } });
+  list.forEach((s) => { if (!s || s.branch !== pmBranch || s.status === '퇴원' || (pmReportTpl() && !pmReportTarget(s))) return; if (pmRcpt.has(s.id)) had++; else { pmRcpt.set(s.id, s); added++; } });
   if (!pmPrevSid || !pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || '';
   const info = document.getElementById('pmPickInfo');
   if (info) info.innerHTML = `<b>${pmEsc(label)}</b> — ${added}명 넣음${had ? ` (이미 들어 있던 ${had}명 빼고)` : ''}${!pmAccum && before ? ' · 누적이 꺼져 있어 전에 있던 목록은 비웠어요' : ''} → 지금 받는 사람 <b>${pmRcpt.size}명</b>`;
