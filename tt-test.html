@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>반별 시간표 · 숙제 확인 (테스트) | 송우찬수학학원</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
+<style>
+  body{margin:0;font-family:'Gowun Dodum','Pretendard','Malgun Gothic',sans-serif;background:#F7F6FB;color:#1E1838}
+  .top{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#fff;border-bottom:1px solid rgba(30,24,56,.1)}
+  .top img{height:26px;border-radius:50%}
+  .top .t{font-size:14px;color:#5B3FA6}
+  .top .who{margin-left:auto;font-size:12px;color:#6B6489}
+  .top .test{font-size:11px;padding:2px 8px;border-radius:4px;background:#FDECEC;color:#D64545}
+  main{padding:12px 16px 40px}
+  html.teacher .ctt{--ctt-main:#C99A00}
+  a{color:#5B3FA6}
+</style>
+</head>
+<body>
+<div class="top"><img src="/logo.png" alt=""><span class="t">반별 시간표 · 숙제 확인</span><span class="test">테스트 화면</span><span class="who" id="who"></span></div>
+<main><div id="tt"></div></main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
+const auth = getAuth(app), db = getFirestore(app);
+const { mountTimetable } = await import('/class-timetable.js?v=' + Date.now());
+onAuthStateChanged(auth, async (u) => {
+  const box = document.getElementById('tt');
+  if (!u) { box.innerHTML = '<p>로그인이 필요합니다. <a href="/login.html">로그인하러 가기</a> 후 이 화면을 다시 열어 주세요. (관리부 · 선생님 · 조교 계정)</p>'; return; }
+  let label = u.email || '';
+  try { const t = await getDoc(doc(db, 'teachers', u.uid)); if (t.exists()) { label = (t.data().name || '') + (t.data().role === 'ta' ? ' 조교' : ' 선생님'); if (t.data().role !== 'ta') document.documentElement.classList.add('teacher'); } } catch (e) {}
+  document.getElementById('who').textContent = label + ' 로그인';
+  mountTimetable(box);
+});
+</script>
+</body>
+</html>

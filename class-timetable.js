@@ -1,0 +1,642 @@
+/* ═══════════════════════════════════════════════════════════
+   반별 시간표 · 숙제 확인 (2026.12.11) — 관리자 · 선생님 · 조교 페이지 공용
+   mountTimetable(el, { role })   role 을 비우면 로그인 계정으로 자동 판단
+     · 관리부(admin)  : 평촌관 · 산본관 전체 + 반 시간 설정
+     · 선생님(teacher): 본인 반만
+     · 조교(ta)       : 소속 관 전체 (공통이면 두 관 모두) — 숙제 체크 가능
+
+   반 목록은 학생 명단(students: 관 · 담당 선생님 · 반 · 등원 요일)에서 자동으로 만듦
+   수업 시간  : classTimes/{관__선생님uid__반}  { branch, teacherUid, teacherName, classGroup, times:{ 월:{s,e}, ... }, hidden }
+                (아직 안 정한 반은 예전 선생님 시간표 timetables 의 학년 시간으로 추정해서 점선으로 보여 줌)
+   숙제       : homeworkLogs (선생님 · 관리부가 입력한 숙제) — 그 날 수업 기준 바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제
+   숙제 확인  : hwStatus/{숙제id}_{학생uid}  { items:[{t,s}] s: o 완료 · p 미흡 · x 안 함 } → 저장하면 학부모 앱 알림(서버 notifyHwStatus)
+   반별 진도  : progressReports (선생님 반별 진도 제출분, 반 이름으로 연결)
+   ═══════════════════════════════════════════════════════════ */
+import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, Timestamp, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
+const PALETTE = ['#5B3FA6', '#D9A400', '#2F7FD6', '#2E9E5B', '#D64545', '#0E9384', '#D97B1A', '#8E44AD', '#C2185B', '#5D6D7E', '#7A8B00', '#00838F'];
+const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '미흡', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '안 함', c: '#D64545', bg: '#FDECEC' } };
+const NEXT = { '': 'o', o: 'p', p: 'x', x: '' };
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const p2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const parseYmd = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const md = (s) => { const d = parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const mdw = (s) => { const d = parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+const dowOf = (s) => DOW[parseYmd(s).getDay()];
+const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const fromMin = (n) => `${p2(Math.floor(n / 60))}:${p2(n % 60)}`;
+const mondayOf = (s) => { const d = parseYmd(s); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return ymd(d); };
+// 반 이름 형식 통일 — 고1-3A → 고1 3-A · (중2)2-A → 중2 2-A
+const clsName = (v) => String(v || '').trim()
+  .replace(/\((초|중|고)([1-6])\)\s*(\d+)\s*-\s*([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4')
+  .replace(/(초|중|고)([1-6])-(\d+)([A-Za-z])(?![A-Za-z0-9])/g, '$1$2 $3-$4');
+const clsNorm = (v) => clsName(v).replace(/\s+/g, '').toLowerCase();
+const tNorm = (v) => String(v || '').replace(/\s+/g, '').replace(/(부원장|원장)?T$/i, '').replace(/(부원장|원장)$/, '');
+const daysOf = (s) => {
+  const arr = Array.isArray(s?.days) ? s.days : String(s?.days || '').split(/[\s,·/]+/);
+  const out = []; arr.forEach((x) => String(x).trim().split('').forEach((ch) => { if (DOW.includes(ch) && !out.includes(ch)) out.push(ch); }));
+  return out;
+};
+const GRADES = ['초등', '중1', '중2', '중3', '고1', '고2', '고3', 'N수', '기타'];
+function gradeOfCls(cls, studs) {
+  const m = /^(초|중|고)\s*(\d)/.exec(cls);
+  if (m) return m[1] === '초' ? '초등' : m[1] + m[2];
+  if (/재수|N수|n수/.test(cls)) return 'N수';
+  const cnt = {}; studs.forEach((s) => { const g = String(s.grade || ''); const k = /^초/.test(g) ? '초등' : /^(중|고)[1-3]/.test(g) ? g.slice(0, 2) : /N수|재수/.test(g) ? 'N수' : ''; if (k) cnt[k] = (cnt[k] || 0) + 1; });
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || '기타';
+}
+const gradeKey = (g) => { const i = GRADES.indexOf(g); return i < 0 ? 99 : i; };
+const clsKey = (c) => { const m = String(c || '').match(/^(초|중|고)\s*(\d)/); return m ? ({ 초: 0, 중: 1, 고: 2 }[m[1]] * 10 + parseInt(m[2], 10)) : 99; };
+const ctId = (branch, uid, cls) => `${branch}__${uid}__${cls}`.replace(/\//g, '_');
+const stId = (logId, sid) => `${logId}_${sid}`;
+// 숙제 한 건 → 체크 항목 (교재 · HCS 시험지 · 메모 줄)
+function itemsOf(log) {
+  const out = [];
+  (Array.isArray(log.books) ? log.books : []).forEach((b) => out.push(`${b.name || '교재'} p.${String(b.range || '').replace(/\s+/g, '')}`));
+  (Array.isArray(log.sheets) ? log.sheets : []).forEach((s) => out.push(`HCS ${s.title || '시험지'}`));
+  const memo = ('memo' in log) ? (log.memo || '') : (log.content || '');
+  memo.split(/\n+/).map((x) => x.trim()).filter(Boolean).forEach((x) => out.push(x));
+  if (!out.length && log.content) out.push(String(log.content).trim());
+  return out.slice(0, 12);
+}
+
+const CSS_TEXT = `
+.ctt{--m:var(--ctt-main,#5B3FA6);--m2:var(--ctt-main2,#7B5CC9);--tx:#1E1838;--mut:#6B6489;--ln:rgba(30,24,56,.12);--bg:#fff;font-size:12.5px;color:var(--tx);font-family:inherit}
+.ctt *{box-sizing:border-box}
+.ctt button{font:inherit;cursor:pointer;text-transform:none;letter-spacing:normal;margin:0;box-shadow:none;height:auto;line-height:1.35;width:auto}
+.ctt select{width:auto;height:auto;margin:0}
+.ctt input{margin:0;height:auto}
+.ctt table.tb{margin:0}
+.ctt .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.ctt .seg{display:inline-flex;border:1px solid var(--ln);border-radius:6px;overflow:hidden;background:#fff}
+.ctt .seg button{border:0;background:none;padding:5px 11px;color:var(--mut);border-right:1px solid var(--ln)}
+.ctt .seg button:last-child{border-right:0}
+.ctt .seg button.on{background:var(--m);color:#fff}
+.ctt .btn{border:1px solid var(--ln);background:#fff;border-radius:6px;padding:5px 10px;color:var(--tx)}
+.ctt .btn:hover{border-color:var(--m)}
+.ctt .btn.pri{background:var(--m);border-color:var(--m);color:#fff}
+.ctt .btn.sm{padding:3px 8px;font-size:11.5px}
+.ctt .wk{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
+.ctt .wk .lb{min-width:120px;text-align:center;color:var(--mut)}
+.ctt .kpis{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ctt .kpi{border:1px solid var(--ln);background:#fff;border-radius:6px;padding:5px 10px;color:var(--mut)}
+.ctt .kpi b{color:var(--tx);font-size:14px;margin-left:4px}
+.ctt .kpi.bad b{color:#D64545}
+.ctt .chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.ctt .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ln);background:#fff;border-radius:5px;padding:3px 8px;font-size:11.5px;color:var(--tx)}
+.ctt .chip i{width:9px;height:9px;border-radius:2px;background:var(--c)}
+.ctt .chip.on{border-color:var(--c,var(--m));box-shadow:inset 0 0 0 1px var(--c,var(--m));font-weight:700}
+.ctt .sec{margin-bottom:14px}
+.ctt .sec h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px}
+.ctt .sec h4 i{width:10px;height:10px;border-radius:2px;background:var(--c)}
+.ctt .sec h4 small{color:var(--mut);font-weight:400}
+.ctt .gwrap{overflow-x:auto;border:1px solid var(--ln);background:#fff;border-radius:6px}
+.ctt .grid{display:grid;min-width:760px;position:relative}
+.ctt .gh{position:sticky;top:0;z-index:2;background:#F4F2FA;border-bottom:1px solid var(--ln);text-align:center;padding:5px 2px;font-weight:700}
+.ctt .gh.today{background:var(--m);color:#fff}
+.ctt .gh small{display:block;font-weight:400;font-size:10.5px;opacity:.8}
+.ctt .tcol{position:relative;border-right:1px solid var(--ln)}
+.ctt .tcol span{position:absolute;right:4px;transform:translateY(-50%);font-size:10.5px;color:var(--mut)}
+.ctt .dcol{position:relative;border-right:1px solid var(--ln)}
+.ctt .dcol:last-child{border-right:0}
+.ctt .dcol.today{background:rgba(245,197,24,.07)}
+.ctt .hl{position:absolute;left:0;right:0;border-top:1px solid rgba(30,24,56,.06)}
+.ctt .hl.h{border-top-color:rgba(30,24,56,.12)}
+.ctt .now{position:absolute;left:0;right:0;border-top:2px solid #D64545;z-index:3}
+.ctt .blk{position:absolute;border-radius:4px;padding:3px 4px;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:3px solid var(--c);text-align:left;color:var(--tx);line-height:1.25;font-size:11px}
+.ctt .blk:hover{z-index:4;box-shadow:0 4px 14px rgba(30,24,56,.18)}
+.ctt .blk.est{border-style:dashed;opacity:.8}
+.ctt .blk b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctt .blk .t{color:var(--mut);font-size:10.5px;white-space:nowrap}
+.ctt .blk .hw{display:inline-block;margin-top:2px;font-size:10px;padding:0 4px;border-radius:3px;background:#fff;border:1px solid var(--ln)}
+.ctt .blk .hw.ok{color:#2E9E5B;border-color:#2E9E5B}
+.ctt .blk .hw.mid{color:#B7791F;border-color:#E2B53E}
+.ctt .blk .hw.no{color:#D64545;border-color:#E99}
+.ctt .nolist{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ctt .note{color:var(--mut);font-size:11.5px;margin:4px 0}
+.ctt .warn{background:#FFF6E0;border:1px solid #F0D27A;color:#7A5A00;border-radius:6px;padding:7px 10px;margin-bottom:8px;font-size:12px}
+.ctt table.tb{width:100%;border-collapse:collapse;background:#fff}
+.ctt table.tb th,.ctt table.tb td{border:1px solid var(--ln);padding:4px 6px;text-align:center;vertical-align:middle}
+.ctt table.tb th{background:#F4F2FA;font-weight:700;font-size:11.5px}
+.ctt table.tb td.l,.ctt table.tb th.l{text-align:left}
+.ctt .stc{display:inline-block;min-width:38px;padding:2px 5px;border-radius:4px;font-size:11px;font-weight:700}
+.ctt input[type=time]{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:2px 3px;width:88px}
+.ctt input.memo{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:3px 5px;width:100%}
+.ctt select{font:inherit;border:1px solid var(--ln);border-radius:6px;padding:4px 6px;background:#fff}
+.ctt-ov{position:fixed;inset:0;background:rgba(20,16,40,.42);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}
+.ctt-ov .md{background:#fff;border-radius:8px;width:min(980px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+.ctt-ov .mh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ln);border-top:4px solid var(--c)}
+.ctt-ov .mh h3{margin:0;font-size:15px}
+.ctt-ov .mh .sub{color:var(--mut);font-size:12px}
+.ctt-ov .mh .x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;color:var(--mut)}
+.ctt-ov .mt{display:flex;gap:0;border-bottom:1px solid var(--ln);padding:0 10px}
+.ctt-ov .mt button{border:0;background:none;padding:8px 12px;color:var(--mut);border-bottom:2px solid transparent}
+.ctt-ov .mt button.on{color:var(--m);border-bottom-color:var(--m);font-weight:700}
+.ctt-ov .mb{padding:12px 14px;max-height:70vh;overflow:auto}
+.ctt-ov .hwbox{border:1px solid var(--ln);border-radius:6px;margin-bottom:12px;overflow:hidden}
+.ctt-ov .hwbox .hh{background:#F7F6FB;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctt-ov .hwbox .hh b{font-size:12.5px}
+.ctt-ov .cell{border:1px solid var(--ln);background:#fff;border-radius:4px;min-width:46px;padding:3px 4px;font-size:11px;color:#aaa}
+.ctt-ov .cell.o{background:#E6F5EC;color:#2E9E5B;border-color:#2E9E5B;font-weight:700}
+.ctt-ov .cell.p{background:#FFF3D6;color:#B7791F;border-color:#E2B53E;font-weight:700}
+.ctt-ov .cell.x{background:#FDECEC;color:#D64545;border-color:#E99;font-weight:700}
+.ctt-ov tr.dirty td{background:#FFFBEA}
+.ctt-ov .ft{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--ln);background:#FAFAFD}
+.ctt-ov .ft .msg{color:var(--mut);font-size:12px}
+.ctt-ov .pg{border:1px solid var(--ln);border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.ctt-ov .pg .k{color:var(--mut);display:inline-block;min-width:64px}
+`;
+
+export async function mountTimetable(el, opts = {}) {
+  if (!el) return;
+  if (!document.getElementById('ctt-css')) { const st = document.createElement('style'); st.id = 'ctt-css'; st.textContent = CSS_TEXT; document.head.appendChild(st); }
+  el.classList.add('ctt');
+  el.innerHTML = '<div class="note">시간표를 불러오는 중…</div>';
+  const app = getApp();
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  const user = auth.currentUser || await new Promise((res) => { const un = onAuthStateChanged(auth, (u) => { un(); res(u); }); });
+  if (!user) { el.innerHTML = '<div class="warn">로그인이 필요합니다.</div>'; return; }
+
+  // ── 누가 보는지 ──
+  const me = { uid: user.uid, role: opts.role || '', name: '', branch: '' };
+  try {
+    const a = await getDoc(doc(db, 'admins', user.uid));
+    if (a.exists() && (!me.role || me.role === 'admin')) { me.role = 'admin'; me.name = a.data().name || user.email || '관리부'; }
+  } catch (e) {}
+  if (me.role !== 'admin') {
+    try {
+      const t = await getDoc(doc(db, 'teachers', user.uid));
+      if (t.exists()) { const x = t.data(); me.name = x.name || ''; me.branch = x.branch || ''; if (!me.role) me.role = x.role === 'ta' ? 'ta' : 'teacher'; }
+    } catch (e) {}
+  }
+  if (!['admin', 'teacher', 'ta'].includes(me.role)) { el.innerHTML = '<div class="warn">관리부 · 선생님 · 조교 계정만 볼 수 있습니다.</div>'; return; }
+
+  const S = {
+    view: 'time', branch: '', teacher: '', grade: '', week: mondayOf(ymd(new Date())),
+    students: [], teachers: {}, classes: [], times: {}, tt: [], logs: [], status: {}, selfChk: new Set(), progress: [],
+    noRules: [], statusTeacher: '',
+  };
+  try { const b = localStorage.getItem('ctt_branch'); if (b !== null) S.branch = b; } catch (e) {}
+  if (me.role === 'ta' && (me.branch === '평촌관' || me.branch === '산본관')) S.branch = me.branch;
+  if (me.role === 'teacher') S.branch = '';
+
+  const soft = async (p, tag) => { try { return await p; } catch (e) { console.warn('[시간표]', tag, e.message); S.noRules.push(tag); return null; } };
+
+  async function loadBase() {
+    const [ss, ts, ct, tt] = await Promise.all([
+      soft(getDocs(collection(db, 'students')), '학생'),
+      soft(getDocs(collection(db, 'teachers')), '선생님'),
+      soft(getDocs(collection(db, 'classTimes')), '수업 시간'),
+      soft(getDocs(collection(db, 'timetables')), '예전 시간표'),
+    ]);
+    S.students = []; ss && ss.forEach((d) => { const x = d.data(); if (x.status === '퇴원' || x.withdrawn || x.retired) return; S.students.push({ id: d.id, ...x }); });
+    S.teachers = {}; ts && ts.forEach((d) => { S.teachers[d.id] = { uid: d.id, ...d.data() }; });
+    S.times = {}; ct && ct.forEach((d) => { S.times[d.id] = { id: d.id, ...d.data() }; });
+    S.tt = []; tt && tt.forEach((d) => S.tt.push(d.data()));
+    buildClasses();
+  }
+  async function loadWeekData() {
+    const from = addDays(S.week, -28), to = addDays(S.week, 7);
+    const [lg, st, sc, pr] = await Promise.all([
+      soft(getDocs(query(collection(db, 'homeworkLogs'), where('date', '>=', from))), '숙제'),
+      soft(getDocs(query(collection(db, 'hwStatus'), where('classDate', '>=', addDays(S.week, -7)))), '숙제 확인'),
+      soft(getDocs(query(collection(db, 'homeworkChecks'), where('date', '>=', from))), '학생 체크'),
+      soft(getDocs(query(collection(db, 'progressReports'), where('submittedAt', '>=', Timestamp.fromDate(parseYmd(addDays(S.week, -70)))))), '반별 진도'),
+    ]);
+    S.logs = []; lg && lg.forEach((d) => { const x = d.data(); if (x.date && x.date <= to) S.logs.push({ id: d.id, ...x }); });
+    S.status = {}; st && st.forEach((d) => { S.status[d.id] = d.data(); });
+    S.selfChk = new Set(); sc && sc.forEach((d) => { const x = d.data(); if (x.done) S.selfChk.add(stId(x.logId, x.studentId)); });
+    S.progress = []; pr && pr.forEach((d) => S.progress.push({ id: d.id, ...d.data() }));
+    S.progress.sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
+  }
+
+  // ── 학생 명단 → 반 목록 ──
+  function tName(uid, fallback) { const t = S.teachers[uid]; return (t && t.name) || fallback || '(담당 미정)'; }
+  function buildClasses() {
+    const map = new Map();
+    S.students.forEach((s) => {
+      const raw = clsName(s.classGroup);
+      if (!raw) return;
+      const tutoring = /과외/.test(raw);
+      const cls = tutoring ? `과외 · ${s.name}` : raw;
+      const branch = s.branch || '';
+      const uid = s.teacherUid || '';
+      const key = ctId(branch, uid, cls);
+      if (!map.has(key)) map.set(key, { id: key, branch, teacherUid: uid, teacherName: tName(uid, s.teacherName), cls, tutoring, students: [], days: [] });
+      const c = map.get(key);
+      c.students.push(s);
+      daysOf(s).forEach((d) => { if (!c.days.includes(d)) c.days.push(d); });
+    });
+    // 학생은 없어도 시간을 정해 둔 반은 그대로 (전반 직후 등)
+    Object.values(S.times).forEach((t) => {
+      if (map.has(t.id) || !t.classGroup) return;
+      map.set(t.id, { id: t.id, branch: t.branch || '', teacherUid: t.teacherUid || '', teacherName: tName(t.teacherUid, t.teacherName), cls: t.classGroup, tutoring: /과외/.test(t.classGroup), students: [], days: Object.keys(t.times || {}), orphan: true });
+    });
+    const tNames = [...new Set([...map.values()].map((c) => c.teacherName))].sort((a, b) => a.localeCompare(b, 'ko'));
+    S.colors = {}; tNames.forEach((n, i) => { S.colors[n] = PALETTE[i % PALETTE.length]; });
+    S.classes = [...map.values()].map((c) => {
+      c.days.sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b));
+      c.grade = gradeOfCls(c.cls, c.students);
+      c.color = S.colors[c.teacherName] || '#5B3FA6';
+      const saved = S.times[c.id];
+      c.hidden = !!(saved && saved.hidden);
+      c.times = {}; c.est = {};
+      c.days.forEach((d) => {
+        const v = saved && saved.times && saved.times[d];
+        if (v && toMin(v.s) != null && toMin(v.e) != null) c.times[d] = { s: v.s, e: v.e };
+        else { const g = estimate(c, d); if (g) c.est[d] = g; }
+      });
+      return c;
+    }).sort((a, b) => a.branch.localeCompare(b.branch) || a.teacherName.localeCompare(b.teacherName, 'ko') || clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko'));
+  }
+  // 예전 선생님 시간표(학년별 블록)로 수업 시간 추정
+  function estimate(c, day) {
+    if (c.tutoring) return null;
+    const group = c.days.some((d) => ['월', '수', '금'].includes(d)) ? '월수금' : '화목';
+    const g = c.grade === '초등' ? '초등' : c.grade;
+    const t = S.tt.find((x) => x.scheduleType !== 'vacation' && x.dayGroup === group && tNorm(x.teacherName) === tNorm(c.teacherName));
+    if (!t) return null;
+    const b = (t.blocks || []).find((x) => x.type === 'class' && x.grade === g && (day === '토' ? x.day === '토' : !x.day));
+    return b && b.start && b.end ? { s: b.start, e: b.end } : null;
+  }
+
+  // ── 보는 사람 · 선택에 맞는 반 ──
+  function scope() {
+    return S.classes.filter((c) => {
+      if (me.role === 'teacher' && c.teacherUid !== me.uid) return false;
+      if (me.role === 'ta' && (me.branch === '평촌관' || me.branch === '산본관') && c.branch !== me.branch) return false;
+      if (S.branch && c.branch !== S.branch) return false;
+      return true;
+    });
+  }
+  const slotOf = (c, day) => c.times[day] || c.est[day] || null;
+  const weekDates = () => WEEK.map((d, i) => addDays(S.week, i));
+
+  // ── 그 날 수업 기준 숙제 (바로 전 수업에 낸 숙제 + 그 날이 기한인 숙제) ──
+  const logsOfCls = (c) => S.logs.filter((l) => !l.absent && l.teacherUid === c.teacherUid && clsNorm(l.classGroup) === clsNorm(c.cls));
+  function dueLogs(c, date) {
+    const ls = logsOfCls(c).filter((l) => l.date < date);
+    const prev = ls.reduce((m, l) => (l.date > m ? l.date : m), '');
+    return ls.filter((l) => l.date === prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  const attending = (c, date) => { const d = dowOf(date); return c.students.filter((s) => daysOf(s).includes(d)); };
+  function checkStat(c, date) {
+    if (c.tutoring) return null;
+    const logs = dueLogs(c, date); if (!logs.length) return null;
+    const att = new Set(attending(c, date).map((s) => s.id));
+    let total = 0, done = 0;
+    logs.forEach((l) => (l.studentIds || []).forEach((sid) => { if (!att.has(sid)) return; total++; if (S.status[stId(l.id, sid)]) done++; }));
+    return total ? { total, done } : null;
+  }
+
+  // ═══ 그리기 ═══
+  function render() {
+    const today = ymd(new Date());
+    const list = scope();
+    const visible = list.filter((c) => !c.hidden);
+    const todayCls = visible.filter((c) => c.days.includes(dowOf(today)) && today >= S.week && today <= addDays(S.week, 6));
+    let chkT = 0, chkD = 0; todayCls.forEach((c) => { const r = checkStat(c, today); if (r) { chkT++; if (r.done >= r.total) chkD++; } });
+    const unset = visible.filter((c) => c.days.some((d) => !c.times[d]));
+    const canBranch = me.role === 'admin' || (me.role === 'ta' && !(me.branch === '평촌관' || me.branch === '산본관'));
+    const views = [['time', '시간대별']].concat(me.role === 'teacher' ? [] : [['teacher', '선생님별']]).concat([['grade', '학년별'], ['status', '숙제 현황']]).concat(me.role === 'admin' ? [['set', '수업 시간 설정']] : []);
+    el.innerHTML = `
+      ${S.noRules.length ? `<div class="warn">일부 자료를 불러오지 못했습니다 (${esc([...new Set(S.noRules)].join(' · '))}). 파이어베이스 규칙을 올렸는지 확인해 주세요.</div>` : ''}
+      <div class="bar">
+        ${canBranch ? `<div class="seg" data-g="branch">${[['', '전체'], ['평촌관', '평촌관'], ['산본관', '산본관']].map(([v, t]) => `<button data-v="${v}" class="${S.branch === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : (me.role === 'ta' ? `<span class="chip">${esc(me.branch)}</span>` : '')}
+        <div class="seg" data-g="view">${views.map(([v, t]) => `<button data-v="${v}" class="${S.view === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+        ${S.view === 'set' ? '' : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb">${mdw(S.week)} ~ ${mdw(addDays(S.week, 6))}</span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
+      </div>
+      ${S.view === 'set' ? '' : `<div class="kpis">
+        <span class="kpi">반<b>${visible.length}</b></span>
+        <span class="kpi">학생<b>${new Set(visible.flatMap((c) => c.students.map((s) => s.id))).size}</b></span>
+        <span class="kpi">오늘 수업 반<b>${todayCls.length}</b></span>
+        <span class="kpi ${chkT && chkD < chkT ? 'bad' : ''}">오늘 숙제 확인 끝난 반<b>${chkD}/${chkT}</b></span>
+        ${unset.length ? `<span class="kpi bad">수업 시간 미정 반<b>${unset.length}</b></span>` : ''}
+      </div>`}
+      <div class="body"></div>`;
+    const body = el.querySelector('.body');
+    if (S.view === 'time') renderTime(body, visible);
+    else if (S.view === 'teacher') renderTeacher(body, visible);
+    else if (S.view === 'grade') renderGrade(body, visible);
+    else if (S.view === 'status') renderStatus(body, list);
+    else if (S.view === 'set') renderSet(body, list);
+    el.querySelectorAll('.seg[data-g] button').forEach((b) => b.onclick = () => {
+      const g = b.parentElement.dataset.g;
+      if (g === 'branch') { S.branch = b.dataset.v; try { localStorage.setItem('ctt_branch', S.branch); } catch (e) {} S.teacher = ''; S.statusTeacher = ''; }
+      if (g === 'view') S.view = b.dataset.v;
+      render();
+    });
+    el.querySelectorAll('[data-wk]').forEach((b) => b.onclick = async () => {
+      const n = +b.dataset.wk;
+      S.week = n ? addDays(S.week, 7 * n) : mondayOf(ymd(new Date()));
+      body.innerHTML = '<div class="note">불러오는 중…</div>';
+      await loadWeekData(); render();
+    });
+  }
+
+  function chipsHtml(items, cur, attr) {
+    return `<div class="chips">${items.map(([v, t, c]) => `<button class="chip ${cur === v ? 'on' : ''}" ${attr}="${esc(v)}" style="--c:${c || 'var(--m)'}">${c ? '<i></i>' : ''}${esc(t)}</button>`).join('')}</div>`;
+  }
+  function renderTime(body, cls) {
+    const ts = [...new Set(cls.map((c) => c.teacherName))];
+    const teach = me.role === 'teacher' ? '' : chipsHtml([['', '전체 선생님']].concat(ts.map((t) => [t, t, S.colors[t]])), S.teacher, 'data-t');
+    const shown = S.teacher ? cls.filter((c) => c.teacherName === S.teacher) : cls;
+    body.innerHTML = teach + '<div class="gslot"></div>' + noTimeHtml(shown);
+    grid(body.querySelector('.gslot'), shown, me.role !== 'teacher' && !S.teacher);
+    body.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teacher = b.dataset.t; render(); });
+    bindNoTime(body);
+  }
+  function renderTeacher(body, cls) {
+    const ts = [...new Set(cls.map((c) => c.teacherName))];
+    body.innerHTML = ts.map((t, i) => { const cs = cls.filter((c) => c.teacherName === t); return `<div class="sec"><h4 style="--c:${S.colors[t]}"><i></i>${esc(t)} <small>${esc([...new Set(cs.map((c) => c.branch))].join(' · '))} · 반 ${cs.length} · 학생 ${new Set(cs.flatMap((c) => c.students.map((s) => s.id))).size}명</small></h4><div class="gslot" data-i="${i}"></div>${noTimeHtml(cs)}</div>`; }).join('') || '<div class="note">반이 없습니다.</div>';
+    ts.forEach((t, i) => grid(body.querySelector(`.gslot[data-i="${i}"]`), cls.filter((c) => c.teacherName === t), false));
+    bindNoTime(body);
+  }
+  function renderGrade(body, cls) {
+    const gs = GRADES.filter((g) => cls.some((c) => c.grade === g));
+    const chips = chipsHtml([['', '전체 학년']].concat(gs.map((g) => [g, g])), S.grade, 'data-gr');
+    const show = S.grade ? [S.grade] : gs;
+    body.innerHTML = chips + show.map((g, i) => { const cs = cls.filter((c) => c.grade === g); return `<div class="sec"><h4>${esc(g)} <small>반 ${cs.length} · 학생 ${new Set(cs.flatMap((c) => c.students.map((s) => s.id))).size}명</small></h4><div class="gslot" data-i="${i}"></div>${noTimeHtml(cs)}</div>`; }).join('');
+    show.forEach((g, i) => grid(body.querySelector(`.gslot[data-i="${i}"]`), cls.filter((c) => c.grade === g), true));
+    body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { S.grade = b.dataset.gr; render(); });
+    bindNoTime(body);
+  }
+  // 시간이 하나도 없는 반 (설정 · 추정 모두 없음) → 눌러서 열 수 있게 아래에 따로
+  function noTimeHtml(cls) {
+    const nt = cls.filter((c) => c.days.length && c.days.every((d) => !slotOf(c, d)));
+    if (!nt.length) return '';
+    return `<div class="note" style="margin-top:6px;">수업 시간이 정해지지 않은 반${me.role === 'admin' ? ' — 「수업 시간 설정」에서 정하면 시간표에 들어갑니다' : ''}</div><div class="nolist">${nt.map((c) => `<button class="chip" style="--c:${c.color}" data-open="${esc(c.id)}"><i></i>${esc(c.cls)} <span style="color:var(--mut)">${esc(c.teacherName)} · ${esc(c.days.join(''))} · ${c.students.length}명</span></button>`).join('')}</div>`;
+  }
+  function bindNoTime(body) {
+    body.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
+      const c = S.classes.find((x) => x.id === b.dataset.open); if (!c) return;
+      const dates = weekDates(); const today = ymd(new Date());
+      const d = c.days.map((w) => dates[WEEK.indexOf(w)]).find((x) => x === today) || c.days.map((w) => dates[WEEK.indexOf(w)]).filter((x) => x <= today).pop() || dates[WEEK.indexOf(c.days[0])] || today;
+      openClass(c, d);
+    });
+  }
+
+  // 주간 격자 (시간 × 요일)
+  function grid(host, cls, showTeacher) {
+    if (!host) return;
+    const dates = weekDates();
+    const items = [];
+    cls.forEach((c) => c.days.forEach((d) => { const t = slotOf(c, d); if (!t) return; const s = toMin(t.s), e = toMin(t.e); if (s == null || e == null || e <= s) return; items.push({ c, d, s, e, est: !c.times[d] }); }));
+    if (!items.length) { host.innerHTML = '<div class="note">이번 주에 시간이 정해진 수업이 없습니다.</div>'; return; }
+    const days = WEEK.filter((d) => d !== '일' || items.some((x) => x.d === '일'));
+    let lo = Math.floor(Math.min(...items.map((x) => x.s)) / 60) * 60, hi = Math.ceil(Math.max(...items.map((x) => x.e)) / 60) * 60;
+    const PX = 0.9, TOP = 8, H = (hi - lo) * PX + TOP * 2;
+    const today = ymd(new Date());
+    let lines = ''; for (let m = lo; m <= hi; m += 30) lines += `<div class="hl ${m % 60 ? '' : 'h'}" style="top:${(m - lo) * PX + TOP}px"></div>`;
+    let labels = ''; for (let m = lo; m <= hi; m += 60) labels += `<span style="top:${(m - lo) * PX + TOP}px">${m / 60}:00</span>`;
+    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    const cols = days.map((d) => {
+      const date = dates[WEEK.indexOf(d)];
+      const its = items.filter((x) => x.d === d).sort((a, b) => a.s - b.s || b.e - a.e);
+      // 겹치는 수업은 나란히
+      const lanes = []; its.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
+      its.forEach((x) => { const grp = its.filter((y) => y.s < x.e && y.e > x.s); x.n = Math.max(...grp.map((y) => y.lane)) + 1; });
+      const blocks = its.map((x) => {
+        const r = checkStat(x.c, date);
+        const hw = r ? `<span class="hw ${r.done >= r.total ? 'ok' : r.done ? 'mid' : 'no'}">숙제 ${r.done}/${r.total}</span>` : '';
+        const n = attending(x.c, date).length;
+        return `<button class="blk ${x.est ? 'est' : ''}" data-c="${esc(x.c.id)}" data-d="${date}" title="${esc(`${x.c.cls} · ${x.c.teacherName} · ${fromMin(x.s)}~${fromMin(x.e)}${x.est ? ' (추정 시간)' : ''}`)}"
+          style="--c:${x.c.color};top:${(x.s - lo) * PX + TOP + 1}px;height:${Math.max((x.e - x.s) * PX - 2, 18)}px;left:calc(${(100 / x.n) * x.lane}% + 2px);width:calc(${100 / x.n}% - 4px)">
+          <b>${esc(x.c.cls)}</b>${showTeacher ? `<span class="t">${esc(x.c.teacherName)}</span><br>` : ''}<span class="t">${fromMin(x.s)}~${fromMin(x.e)} · ${n}명${x.est ? ' · 추정' : ''}</span>${hw ? '<br>' + hw : ''}</button>`;
+      }).join('');
+      const isT = date === today;
+      return `<div class="dcol ${isT ? 'today' : ''}" style="height:${H}px">${lines}${isT && nowM >= lo && nowM <= hi ? `<div class="now" style="top:${(nowM - lo) * PX + TOP}px"></div>` : ''}${blocks}</div>`;
+    }).join('');
+    host.innerHTML = `<div class="gwrap"><div class="grid" style="grid-template-columns:46px repeat(${days.length},1fr)">
+      <div class="gh"></div>${days.map((d) => { const dt = dates[WEEK.indexOf(d)]; return `<div class="gh ${dt === today ? 'today' : ''}">${d}<small>${md(dt)}</small></div>`; }).join('')}
+      <div class="tcol" style="height:${H}px">${labels}</div>${cols}</div></div>`;
+    host.querySelectorAll('.blk').forEach((b) => b.onclick = () => { const c = S.classes.find((x) => x.id === b.dataset.c); if (c) openClass(c, b.dataset.d); });
+  }
+
+  // ═══ 반 상세 (숙제 확인 · 반별 진도 · 학생) ═══
+  function openClass(c, date, tab) {
+    const ov = document.createElement('div'); ov.className = 'ctt-ov ctt';
+    const t = slotOf(c, dowOf(date));
+    const canCheck = !c.tutoring && (me.role === 'admin' || me.role === 'ta' || c.teacherUid === me.uid);
+    let cur = tab || 'hw';
+    const state = {};     // 학생·숙제별 체크 (stId → { items:[s], memo, dirty })
+    ov.innerHTML = `<div class="md" style="--c:${c.color}">
+      <div class="mh" style="--c:${c.color}"><div><h3>${esc(c.cls)} <span class="sub">${esc(c.teacherName)} · ${esc(c.branch)}</span></h3>
+        <div class="sub">${mdw(date)} 수업 ${t ? `${t.s}~${t.e}${c.times[dowOf(date)] ? '' : ' (추정)'}` : '(시간 미정)'} · 등원 ${esc(c.days.join(''))} · 오늘 ${attending(c, date).length}명 / 전체 ${c.students.length}명</div></div>
+        <button class="btn sm" data-dd="-1" title="이 반 이전 수업">◀</button><button class="btn sm" data-dd="1" title="이 반 다음 수업">▶</button>
+        <button class="x" title="닫기">×</button></div>
+      <div class="mt">${[['hw', '숙제 확인'], ['prog', '반별 진도'], ['stu', '학생 명단']].map(([v, l]) => `<button data-tab="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="mb"></div><div class="ft" hidden></div></div>`;
+    document.body.appendChild(ov);
+    const mb = ov.querySelector('.mb'), ft = ov.querySelector('.ft');
+    const close = () => {
+      if (Object.values(state).some((x) => x.dirty) && !confirm('저장하지 않은 숙제 확인이 있습니다. 닫을까요?')) return;
+      ov.remove(); document.removeEventListener('keydown', onKey); render();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('.x').onclick = close;
+    ov.querySelectorAll('[data-dd]').forEach((b) => b.onclick = async () => {
+      if (Object.values(state).some((x) => x.dirty) && !confirm('저장하지 않은 숙제 확인이 있습니다. 넘어갈까요?')) return;
+      // 이 반의 이전/다음 수업일
+      let d = date; const step = +b.dataset.dd;
+      for (let i = 0; i < 14; i++) { d = addDays(d, step); if (c.days.includes(dowOf(d))) break; }
+      const wk = mondayOf(d);
+      if (wk !== S.week) { S.week = wk; await loadWeekData(); }
+      ov.remove(); document.removeEventListener('keydown', onKey); openClass(c, d, cur);
+    });
+    ov.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { cur = b.dataset.tab; ov.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+
+    function draw() {
+      ft.hidden = true;
+      if (cur === 'prog') return drawProg();
+      if (cur === 'stu') return drawStu();
+      drawHw();
+    }
+    function drawStu() {
+      const att = new Set(attending(c, date).map((s) => s.id));
+      mb.innerHTML = `<table class="tb"><tr><th>이름</th><th>학년</th><th>학교</th><th>등원 요일</th><th>${mdw(date)}</th></tr>${c.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => `<tr><td class="l">${esc(s.name)}</td><td>${esc(s.grade || '')}</td><td>${esc(s.school || '')}</td><td>${esc(daysOf(s).join(''))}</td><td>${att.has(s.id) ? '수업' : '<span style="color:var(--mut)">없음</span>'}</td></tr>`).join('')}</table>`;
+    }
+    function drawProg() {
+      const n = clsNorm(c.cls);
+      const ps = S.progress.filter((p) => p.teacherUid === c.teacherUid && (() => { const k = clsNorm(p.classname); return k && (k === n || k.includes(n) || n.includes(k)); })()).slice(0, 4);
+      const all = S.progress.filter((p) => p.teacherUid === c.teacherUid);
+      mb.innerHTML = ps.length ? ps.map((p, i) => `<div class="pg" ${i ? 'style="opacity:.75"' : ''}>
+          <div style="margin-bottom:4px;"><b>${esc(p.weekLabel || p.weekKey || '')}</b> <span style="color:var(--mut)">${esc(p.classname)}${i === 0 ? ' · 최근' : ''}</span></div>
+          <div><span class="k">교재</span>${esc(p.textbook || '-')}</div>
+          <div><span class="k">현 진도</span>${esc(p.curprogress || '-')}</div>
+          ${p.newprogress ? `<div><span class="k">새 진도</span>${esc(p.newprogress)}</div>` : ''}
+          ${p.repeatstep ? `<div><span class="k">반복 단계</span>${esc(p.repeatstep)}</div>` : ''}
+          ${p.classAchieveLabel ? `<div><span class="k">반 성취도</span>${esc(p.classAchieveLabel)}</div>` : ''}</div>`).join('')
+        : `<div class="note">최근 10주 안에 이 반 이름으로 제출된 반별 진도가 없습니다.${all.length ? `<br>${esc(c.teacherName)} 선생님이 제출한 반 이름: ${esc([...new Set(all.map((p) => p.classname))].join(', '))}` : ''}</div>`;
+    }
+    function drawHw() {
+      if (c.tutoring) { mb.innerHTML = '<div class="note">과외 반은 숙제 입력 · 확인 대상이 아닙니다.</div>'; return; }
+      const logs = dueLogs(c, date);
+      const todays = logsOfCls(c).filter((l) => l.date === date);
+      const att = new Set(attending(c, date).map((s) => s.id));
+      const byId = Object.fromEntries(S.students.map((s) => [s.id, s]));
+      let html = '';
+      if (!logs.length) html += `<div class="note">${mdw(date)} 수업 전에 이 반에 입력된 숙제가 없습니다.</div>`;
+      logs.forEach((l) => {
+        const items = itemsOf(l);
+        const rows = (l.studentIds || []).filter((sid) => byId[sid]).sort((a, b) => (att.has(b) - att.has(a)) || byId[a].name.localeCompare(byId[b].name, 'ko'));
+        rows.forEach((sid) => {
+          const k = stId(l.id, sid);
+          if (!state[k]) { const old = S.status[k]; state[k] = { logId: l.id, sid, items: items.map((t, i) => (old && Array.isArray(old.items) && old.items[i] && old.items[i].s) || ''), memo: (old && old.memo) || '', dirty: false }; }
+        });
+        html += `<div class="hwbox"><div class="hh"><b>${mdw(l.date)} 숙제</b>${l.dueDate ? `<span style="color:var(--mut)">기한 ${mdw(l.dueDate)}</span>` : ''}<span style="color:var(--mut)">${esc(l.updatedBy || l.teacherName || '')}</span>
+            ${canCheck ? `<button class="btn sm" data-allo="${l.id}" style="margin-left:auto">오늘 온 학생 모두 완료</button>` : ''}</div>
+          <table class="tb"><tr><th class="l" style="width:110px">학생</th>${items.map((t, i) => `<th title="${esc(t)}">${esc(t.length > 22 ? t.slice(0, 21) + '…' : t)}${canCheck ? `<br><button class="btn sm" data-colo="${l.id}" data-i="${i}" style="margin-top:2px;font-weight:400">모두 완료</button>` : ''}</th>`).join('')}<th style="width:180px">메모</th><th style="width:90px">알림</th></tr>
+          ${rows.map((sid) => {
+            const k = stId(l.id, sid), st = state[k], old = S.status[k];
+            const here = att.has(sid);
+            return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''}" ${here ? '' : 'style="opacity:.55"'}>
+              <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}</td>
+              ${items.map((_, i) => { const v = st.items[i] || ''; return `<td>${canCheck ? `<button class="cell ${v}" data-i="${i}">${v ? ST[v].t : '확인'}</button>` : (v ? `<span class="stc" style="color:${ST[v].c};background:${ST[v].bg}">${ST[v].t}</span>` : '<span style="color:#bbb">-</span>')}</td>`; }).join('')}
+              <td>${canCheck ? `<input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 보일 한마디 (선택)" maxlength="80">` : esc(st.memo)}</td>
+              <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
+          }).join('')}</table></div>`;
+      });
+      if (todays.length) html += `<div class="hwbox"><div class="hh"><b>${mdw(date)} 오늘 낸 숙제</b><span style="color:var(--mut)">다음 수업 때 확인</span></div><div style="padding:8px 10px;">${todays.map((l) => `<div style="margin-bottom:4px;">${esc(itemsOf(l).join(' / '))} <span style="color:var(--mut)">· ${(l.studentNames || []).length}명</span></div>`).join('')}</div></div>`;
+      html += `<div class="note">칸을 누를 때마다 완료 → 미흡 → 안 함 → 비움 순서로 바뀝니다. 「저장」하면 학부모님 학원 앱으로 바로 알림이 갑니다 (카톡은 보내지 않음).</div>`;
+      mb.innerHTML = html;
+      if (!canCheck) return;
+      const itemsLen = Object.fromEntries(logs.map((l) => [l.id, itemsOf(l).length]));
+      const mark = (k) => { state[k].dirty = true; const tr = mb.querySelector(`tr[data-k="${CSS.escape(k)}"]`); if (tr) tr.classList.add('dirty'); updFt(); };
+      mb.querySelectorAll('tr[data-k]').forEach((tr) => {
+        const k = tr.dataset.k;
+        tr.querySelectorAll('.cell').forEach((b) => b.onclick = () => { const i = +b.dataset.i; const v = NEXT[state[k].items[i] || '']; state[k].items[i] = v; b.className = 'cell ' + v; b.textContent = v ? ST[v].t : '확인'; mark(k); });
+        const mi = tr.querySelector('input.memo'); if (mi) mi.oninput = () => { state[k].memo = mi.value; mark(k); };
+      });
+      mb.querySelectorAll('[data-allo]').forEach((b) => b.onclick = () => { const lid = b.dataset.allo; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items = Array.from({ length: itemsLen[lid] }, () => 'o'); st.dirty = true; } }); drawHw(); updFt(); });
+      mb.querySelectorAll('[data-colo]').forEach((b) => b.onclick = () => { const lid = b.dataset.colo, i = +b.dataset.i; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items[i] = 'o'; st.dirty = true; } }); drawHw(); updFt(); });
+      updFt();
+    }
+    function updFt() {
+      if (cur !== 'hw' || !canCheck) { ft.hidden = true; return; }
+      const n = Object.values(state).filter((x) => x.dirty).length;
+      ft.hidden = false;
+      ft.innerHTML = `<button class="btn pri" ${n ? '' : 'disabled'} data-save>저장하고 학부모 알림 (${n}명)</button><span class="msg">${n ? '바뀐 학생만 저장 · 알림됩니다.' : '바꾼 내용이 없습니다.'}</span>`;
+      const sb = ft.querySelector('[data-save]'); if (sb) sb.onclick = save;
+    }
+    async function save() {
+      const dirty = Object.entries(state).filter(([, x]) => x.dirty);
+      if (!dirty.length) return;
+      const empty = dirty.filter(([, x]) => !x.items.some(Boolean));
+      if (empty.length && !confirm(`${empty.length}명은 확인한 항목이 하나도 없습니다. 이 학생들은 빼고 저장할까요?`)) return;
+      const btn = ft.querySelector('[data-save]'); btn.disabled = true; btn.textContent = '저장 중…';
+      let ok = 0, fail = 0;
+      for (const [k, x] of dirty) {
+        if (!x.items.some(Boolean)) continue;
+        const l = S.logs.find((y) => y.id === x.logId); const s = S.students.find((y) => y.id === x.sid);
+        const items = itemsOf(l).map((t, i) => ({ t, s: x.items[i] || '' }));
+        const data = {
+          logId: x.logId, studentId: x.sid, studentName: s ? s.name : '', teacherUid: c.teacherUid, teacherName: c.teacherName,
+          classGroup: c.cls, branch: c.branch, hwDate: l.date, classDate: date, items,
+          done: items.filter((i) => i.s === 'o').length, part: items.filter((i) => i.s === 'p').length, none: items.filter((i) => i.s === 'x').length, total: items.length,
+          memo: String(x.memo || '').trim().slice(0, 80), checkedBy: me.name + (me.role === 'teacher' && !/T$/.test(me.name) ? ' 선생님' : me.role === 'ta' ? ' 조교' : me.role === 'admin' ? ' (관리부)' : ''), checkedByUid: me.uid, checkedRole: me.role,
+          updatedAt: serverTimestamp(), notifyAt: Date.now(),
+        };
+        try { await setDoc(doc(db, 'hwStatus', k), data); S.status[k] = { ...data, pushRes: '' }; x.dirty = false; ok++; }
+        catch (e) { console.warn('[숙제 확인 저장]', k, e.message); fail++; }
+      }
+      drawHw();
+      ft.querySelector('.msg').textContent = fail ? `${ok}명 저장 · ${fail}명 실패 (권한 · 규칙 확인)` : `${ok}명 저장했습니다. 학부모님 앱으로 알림이 갑니다.`;
+    }
+    draw();
+  }
+
+  // ═══ 숙제 현황 (선생님별 담당 학생 × 요일) ═══
+  function renderStatus(body, list) {
+    const ts = [...new Set(list.filter((c) => !c.tutoring).map((c) => c.teacherUid))].map((u) => ({ uid: u, name: tName(u) })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    if (me.role === 'teacher') S.statusTeacher = me.uid;
+    if (!S.statusTeacher || !ts.some((t) => t.uid === S.statusTeacher)) S.statusTeacher = ts[0] ? ts[0].uid : '';
+    const dates = weekDates();
+    const days = WEEK.filter((d) => d !== '일' || list.some((c) => c.days.includes('일')));
+    const cls = list.filter((c) => !c.tutoring && c.teacherUid === S.statusTeacher && c.students.length);
+    const today = ymd(new Date());
+    let sum = { o: 0, t: 0, miss: 0 };
+    const rows = cls.map((c) => {
+      const studs = c.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      return `<tr><th class="l" colspan="${days.length + 1}" style="background:#FAF9FD">${esc(c.cls)} <span style="font-weight:400;color:var(--mut)">${esc(c.days.join(''))} · ${studs.length}명</span></th></tr>` + studs.map((s) => `<tr><td class="l">${esc(s.name)}</td>${days.map((d) => {
+        const date = dates[WEEK.indexOf(d)];
+        if (!daysOf(s).includes(d)) return '<td style="background:#FBFBFD"></td>';
+        const logs = dueLogs(c, date).filter((l) => (l.studentIds || []).includes(s.id));
+        if (!logs.length) return '<td style="color:#ccc" title="이 날 확인할 숙제 없음">·</td>';
+        const sts = logs.map((l) => S.status[stId(l.id, s.id)]).filter(Boolean);
+        if (!sts.length) { if (date <= today) sum.miss++; return `<td><button class="btn sm" data-oc="${esc(c.id)}" data-d="${date}" style="color:${date <= today ? '#D64545' : 'var(--mut)'}">${date <= today ? '미확인' : '예정'}</button></td>`; }
+        const o = sts.reduce((a, x) => a + (x.done || 0), 0), t = sts.reduce((a, x) => a + (x.total || 0), 0), x = sts.reduce((a, y) => a + (y.none || 0), 0);
+        sum.o += o; sum.t += t;
+        const k = o >= t ? 'o' : x === t ? 'x' : 'p';
+        return `<td><button class="stc" data-oc="${esc(c.id)}" data-d="${date}" style="border:0;color:${ST[k].c};background:${ST[k].bg}" title="${esc(sts.map((y) => y.items.map((i) => `${i.t}: ${i.s ? ST[i.s].t : '-'}`).join('\n')).join('\n'))}">${o}/${t}</button></td>`;
+      }).join('')}</tr>`).join('');
+    }).join('');
+    body.innerHTML = `${me.role === 'teacher' ? '' : `<div class="bar"><select data-st>${ts.map((t) => `<option value="${esc(t.uid)}" ${t.uid === S.statusTeacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`}
+      <div class="kpis"><span class="kpi">이번 주 완료 항목<b>${sum.o}/${sum.t}</b></span><span class="kpi ${sum.miss ? 'bad' : ''}">확인 안 한 학생 (지난 수업 포함)<b>${sum.miss}</b></span></div>
+      ${cls.length ? `<div class="gwrap"><table class="tb" style="min-width:640px"><tr><th class="l" style="width:120px">학생</th>${days.map((d) => { const dt = dates[WEEK.indexOf(d)]; return `<th ${dt === today ? 'style="background:var(--m);color:#fff"' : ''}>${d} ${md(dt)}</th>`; }).join('')}</tr>${rows}</table></div>` : '<div class="note">담당 반이 없습니다.</div>'}
+      <div class="note">칸의 숫자는 완료 항목 / 전체 항목입니다. 누르면 그 날 반 숙제 확인 화면이 열립니다.</div>`;
+    const sel = body.querySelector('[data-st]'); if (sel) sel.onchange = () => { S.statusTeacher = sel.value; render(); };
+    body.querySelectorAll('[data-oc]').forEach((b) => b.onclick = () => { const c = S.classes.find((x) => x.id === b.dataset.oc); if (c) openClass(c, b.dataset.d, 'hw'); });
+  }
+
+  // ═══ 수업 시간 설정 (관리부) ═══
+  function renderSet(body, list) {
+    const ts = [...new Set(list.map((c) => c.teacherName))];
+    const draft = {};
+    body.innerHTML = `<div class="note" style="margin-bottom:8px;">반 목록은 학생 명단(관 · 담당 선생님 · 반 · 등원 요일)에서 자동으로 만들어집니다. 요일별 수업 시간을 넣고 저장하세요. 점선으로 채워진 시간은 예전 선생님 시간표로 추정한 값이라 저장해야 확정됩니다.</div>` +
+      ts.map((t) => {
+        const cs = list.filter((c) => c.teacherName === t);
+        return `<div class="sec"><h4 style="--c:${S.colors[t]}"><i></i>${esc(t)} <small>${esc([...new Set(cs.map((c) => c.branch))].join(' · '))}</small></h4>
+          <div class="gwrap"><table class="tb" style="min-width:720px"><tr><th class="l" style="width:150px">반</th><th style="width:60px">관</th><th style="width:50px">인원</th><th class="l">요일별 수업 시간</th><th style="width:70px">숨김</th><th style="width:120px"></th></tr>
+          ${cs.map((c) => `<tr data-id="${esc(c.id)}"><td class="l"><b>${esc(c.cls)}</b>${c.orphan ? '<br><small style="color:#D64545">학생 없음</small>' : ''}</td><td>${esc(c.branch)}</td><td>${c.students.length}</td>
+            <td class="l">${c.days.length ? c.days.map((d) => { const v = c.times[d] || c.est[d] || {}; const est = !c.times[d] && c.est[d]; return `<span style="display:inline-flex;align-items:center;gap:3px;margin:2px 10px 2px 0;${est ? 'opacity:.7' : ''}"><b style="width:16px">${d}</b><input type="time" data-d="${d}" data-k="s" value="${esc(v.s || '')}" ${est ? 'style="border-style:dashed"' : ''}>~<input type="time" data-d="${d}" data-k="e" value="${esc(v.e || '')}" ${est ? 'style="border-style:dashed"' : ''}></span>`; }).join('') : '<span style="color:var(--mut)">등원 요일이 입력된 학생이 없습니다</span>'}</td>
+            <td><input type="checkbox" data-hide ${c.hidden ? 'checked' : ''}></td>
+            <td>${c.days.length > 1 ? '<button class="btn sm" data-same>첫 요일 시간 복사</button> ' : ''}<button class="btn sm pri" data-save>저장</button><div class="msg" style="font-size:11px;color:var(--mut)"></div></td></tr>`).join('')}
+          </table></div></div>`;
+      }).join('');
+    body.querySelectorAll('tr[data-id]').forEach((tr) => {
+      const c = S.classes.find((x) => x.id === tr.dataset.id);
+      const msg = tr.querySelector('.msg');
+      const sameB = tr.querySelector('[data-same]');
+      if (sameB) sameB.onclick = () => {
+        const s0 = tr.querySelector('input[data-k="s"]').value, e0 = tr.querySelector('input[data-k="e"]').value;
+        // 토요일은 보통 시간이 달라서 평일끼리만 복사
+        tr.querySelectorAll('input[type=time]').forEach((i) => { if (i.dataset.d === '토' && c.days.some((d) => d !== '토')) return; i.value = i.dataset.k === 's' ? s0 : e0; i.style.borderStyle = ''; });
+        msg.textContent = '평일에 복사했습니다 (토요일 제외). 저장을 눌러 주세요.';
+      };
+      tr.querySelectorAll('input[type=time]').forEach((i) => i.oninput = () => { i.style.borderStyle = ''; });
+      tr.querySelector('[data-save]').onclick = async () => {
+        const times = {}; let bad = '';
+        c.days.forEach((d) => {
+          const s = tr.querySelector(`input[data-d="${d}"][data-k="s"]`).value, e = tr.querySelector(`input[data-d="${d}"][data-k="e"]`).value;
+          if (!s && !e) return;
+          if (!s || !e || toMin(e) <= toMin(s)) { bad = d; return; }
+          times[d] = { s, e };
+        });
+        if (bad) { msg.style.color = '#D64545'; msg.textContent = `${bad}요일 시간을 확인해 주세요.`; return; }
+        const hidden = tr.querySelector('[data-hide]').checked;
+        try {
+          await setDoc(doc(db, 'classTimes', c.id), { branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden, updatedAt: serverTimestamp(), updatedBy: me.name });
+          S.times[c.id] = { id: c.id, branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden };
+          buildClasses();
+          msg.style.color = '#2E9E5B'; msg.textContent = '저장했습니다.';
+        } catch (e) { msg.style.color = '#D64545'; msg.textContent = '저장 실패: ' + e.message; }
+      };
+    });
+  }
+
+  await loadBase();
+  await loadWeekData();
+  render();
+  return { reload: async () => { S.noRules = []; await loadBase(); await loadWeekData(); render(); } };
+}

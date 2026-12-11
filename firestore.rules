@@ -658,6 +658,25 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || (isTeacher() && resource.data.uploaderUid == request.auth.uid);
     }
 
+    // ── classTimes/{관__선생님uid__반} (2026.12.11): 반별 수업 시간 — 관리부만 정함, 선생님·조교·관리자 읽기 ──
+    match /classTimes/{docId} {
+      allow read: if isTeacher() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ── hwStatus/{숙제id}_{학생uid} (2026.12.11): 숙제 항목별 확인(완료·미흡·안 함) — 관리부·조교·담당 선생님이 저장
+    //   저장하면 서버(notifyHwStatus)가 학부모 앱으로 알림. 읽기는 선생님·관리자·자기 아이 학부모·학생 본인 ──
+    match /hwStatus/{docId} {
+      allow read: if isTeacher() || isAdmin()
+        || (isParent() && resource.data.studentId == parentChildId())
+        || (isStudent() && resource.data.studentId == request.auth.uid);
+      allow create, update: if (isAdmin() || isTA() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid))
+        && docId == request.resource.data.logId + '_' + request.resource.data.studentId
+        && request.resource.data.items is list && request.resource.data.items.size() <= 30
+        && request.resource.data.checkedByUid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     // ── homeworkChecks/{숙제id}_{학생uid}: 학생 앱에서 누르는 숙제 완료 체크 → 선생님(숙제 입력 목록)·학부모(숙제 탭)에 표시
     // 학생 본인만 쓰기, 읽기는 본인·자기 아이 학부모·선생님·관리자 ──
     match /homeworkChecks/{docId} {
