@@ -11,7 +11,9 @@ let attCurrentDate = new Date();
 let attStatus = {};   // { studentId: 'present'|'absent'|'none' } — (2026.12.11) 처음엔 해당없음, 출결 패드 등원 기록이 있으면 출석
 window.attCheckins = { date: '', set: new Set() };   // 그날 등원 기록(출결 패드 · 얼굴 · 앱 코드 · 수동)이 있는 학생
 // 결석 사유 고르기 (2026.12.11)
-const ATT_REASONS = ['개인사유', '병결', '타시험 대비', '시험종료'];
+//   병결 / 타시험 대비 / 시험종료 / 개인사유(작성 — 저장은 「개인사유(내용)」)
+const ATT_REASONS = ['병결', '타시험 대비', '시험종료'];
+const attEtcTextOf = (cur) => { const v = String(cur || '').trim(); if (!v || ATT_REASONS.includes(v) || v === '개인사유' || v === '기타') return ''; const m = /^개인사유\((.*)\)$/.exec(v); return m ? m[1] : v; };
 let attReasons = {};  // 결석 사유 { 'YYYY-MM-DD': { studentId: '사유' } } — 날짜를 옮겨도 입력한 사유가 남음
 window.attTouched = new Set();   // 이 화면에서 직접 바꾼 학생 (저장본보다 화면이 최신)
 
@@ -158,18 +160,18 @@ window.setAttReason = function(uid, val) {
   updateAttSummary();
   attAutoSave(uid);
 };
-// 사유 고르기 — 개인사유 / 병결 / 타시험 대비 / 시험종료 / 기타(직접 작성)
+// 사유 고르기 — 병결 / 타시험 대비 / 시험종료 / 개인사유(직접 작성)
 window.attPickReason = function(uid, val) {
   const etc = document.getElementById('att-reason-etc-' + uid);
-  if (val === '기타') {
+  if (val === '개인사유') {
     if (etc) { etc.style.display = ''; etc.focus({ preventScroll: true }); }
-    setAttReason(uid, etc && etc.value.trim() ? etc.value.trim() : '기타');
+    attEtcReason(uid, etc ? etc.value : '');
   } else {
     if (etc) etc.style.display = 'none';
     setAttReason(uid, val);
   }
 };
-window.attEtcReason = function(uid, val) { setAttReason(uid, String(val || '').trim() || '기타'); };
+window.attEtcReason = function(uid, val) { const t = String(val || '').trim(); setAttReason(uid, t ? `개인사유(${t})` : '개인사유'); };
 
 // 출결 체크 아래 「결석 사유」 칸 — 결석(빨간색)인 학생만 나옴
 window.renderAttReasons = function() {
@@ -202,15 +204,15 @@ window.renderAttReasons = function() {
         ${a
           ? `<div style="font-size:12.5px;color:#1E1838;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fff;color:#C8541F;border:1px solid #F0B9A0;margin-right:6px;">${a.source === 'phone' ? '전화 접수' : '학부모 사유서'}</span><b>${attEsc(a.reason || '')}</b>${a.detail ? ' — ' + attEsc(a.detail) : ''}${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:6px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인해 주세요<button type="button" onclick="absVerify('${a.id}')" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 완료</button></div>` : (a.source !== 'phone' ? '<span style="font-size:11px;color:#2E9E5B;font-weight:700;margin-left:6px;">✓ 관리부 확인</span>' : '')}</div>`
           : ''}
-          ${(() => { const cur = String(rm[s.id] || '').trim(); const isEtc = !!cur && !ATT_REASONS.includes(cur); const etcText = isEtc && cur !== '기타' ? cur : '';
+          ${(() => { const cur = String(rm[s.id] || '').trim(); const isEtc = !!cur && !ATT_REASONS.includes(cur); const etcText = attEtcTextOf(cur);
             return `<div style="display:flex;gap:6px;flex-wrap:wrap;">
             <select id="att-reason-${s.id}" onchange="attPickReason('${s.id}', this.value)"
               style="padding:8px 10px;border:1px solid rgba(30,24,56,0.18);border-radius:8px;font-size:13px;font-family:inherit;background:#fff;color:#1E1838;">
               <option value="" ${cur ? '' : 'selected'}>사유 선택</option>
               ${ATT_REASONS.map((r) => `<option ${cur === r ? 'selected' : ''}>${r}</option>`).join('')}
-              <option value="기타" ${isEtc ? 'selected' : ''}>기타(작성)</option>
+              <option value="개인사유" ${isEtc ? 'selected' : ''}>개인사유(작성)</option>
             </select>
-            <input id="att-reason-etc-${s.id}" type="text" value="${attEsc(etcText)}" placeholder="기타 사유 작성" maxlength="200"
+            <input id="att-reason-etc-${s.id}" type="text" value="${attEsc(etcText)}" placeholder="개인사유 내용 작성" maxlength="200"
               oninput="attEtcReason('${s.id}', this.value)"
               style="${isEtc ? '' : 'display:none;'}flex:1;min-width:160px;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(30,24,56,0.18);border-radius:8px;font-size:13px;font-family:inherit;background:#fff;color:#1E1838;outline:none;">
             </div>`; })()}
