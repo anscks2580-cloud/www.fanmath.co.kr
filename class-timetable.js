@@ -9,7 +9,7 @@
    수업 시간  : classTimes/{관__선생님uid__반}  { branch, teacherUid, teacherName, classGroup, times:{ 월:{s,e}, ... }, hidden }
                 (아직 안 정한 반은 예전 선생님 시간표 timetables 의 학년 시간으로 추정해서 점선으로 보여 줌)
    숙제       : homeworkLogs (선생님 · 관리부가 입력한 숙제) — 그 날 수업 기준 바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제
-   숙제 확인  : hwStatus/{숙제id}_{학생uid}  { items:[{t,s}] s: o 완료 · p 미흡 · x 안 함 } → 저장하면 학부모 앱 알림(서버 notifyHwStatus)
+   숙제 확인  : hwStatus/{숙제id}_{학생uid}  { items:[{t,s,r,rt}] s: o 완료 · p 부분완료(r 이유: 일부 미완료 · 풀이과정 없음 · 기타 — rt 기타 이유) · x 미완료 } → 저장하면 학부모 앱 알림(서버 notifyHwStatus)
    반별 진도  : progressReports (선생님 반별 진도 제출분, 반 이름으로 연결)
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -19,8 +19,10 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, T
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
 const PALETTE = ['#5B3FA6', '#D9A400', '#2F7FD6', '#2E9E5B', '#D64545', '#0E9384', '#D97B1A', '#8E44AD', '#C2185B', '#5D6D7E', '#7A8B00', '#00838F'];
-const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '미흡', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '안 함', c: '#D64545', bg: '#FDECEC' } };
-const NEXT = { '': 'o', o: 'p', p: 'x', x: '' };
+const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '부분완료', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '미완료', c: '#D64545', bg: '#FDECEC' } };
+// 부분완료 이유 (기타는 직접 적음)
+const REASONS = ['일부 미완료', '풀이과정 없음', '기타'];
+const reasonText = (it) => (it && it.s === 'p' && it.r) ? (it.r === '기타' ? (it.rt || '기타') : it.r) : '';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const p2 = (n) => String(n).padStart(2, '0');
@@ -143,7 +145,8 @@ const CSS_TEXT = `
 .ctt-ov .hwbox{border:1px solid var(--ln);border-radius:6px;margin-bottom:12px;overflow:hidden}
 .ctt-ov .hwbox .hh{background:#F7F6FB;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ctt-ov .hwbox .hh b{font-size:12.5px}
-.ctt-ov .cell{border:1px solid var(--ln);background:#fff;border-radius:4px;min-width:46px;padding:3px 4px;font-size:11px;color:#aaa}
+.ctt-ov .cell{border:1px solid var(--ln);background:#fff;border-radius:4px;padding:3px 6px;font-size:11px;color:#999;white-space:nowrap}
+.ctt-ov input.rt{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:3px 5px;width:100%;display:block}
 .ctt-ov .cell.o{background:#E6F5EC;color:#2E9E5B;border-color:#2E9E5B;font-weight:700}
 .ctt-ov .cell.p{background:#FFF3D6;color:#B7791F;border-color:#E2B53E;font-weight:700}
 .ctt-ov .cell.x{background:#FDECEC;color:#D64545;border-color:#E99;font-weight:700}
@@ -430,7 +433,23 @@ export async function mountTimetable(el, opts = {}) {
     const t = slotOf(c, dowOf(date));
     const canCheck = !c.tutoring && (me.role === 'admin' || me.role === 'ta' || c.teacherUid === me.uid);
     let cur = tab || 'hw';
-    const state = {};     // 학생·숙제별 체크 (stId → { items:[s], memo, dirty })
+    const state = {};     // 학생·숙제별 체크 (stId → { items:[s], r:[이유], rt:[기타 이유], memo, dirty })
+    // 칸 하나: 완료 · 부분완료 · 미완료 버튼 + 부분완료면 이유 선택 (기타는 직접 입력)
+    function cellHtml(st, i) {
+      const v = st.items[i] || '';
+      if (!canCheck) {
+        if (!v) return '<span style="color:#bbb">-</span>';
+        const rs = reasonText({ s: v, r: st.r[i], rt: st.rt[i] });
+        return `<span class="stc" style="color:${ST[v].c};background:${ST[v].bg}">${ST[v].t}</span>${rs ? `<div style="font-size:10.5px;color:var(--mut);margin-top:2px;">${esc(rs)}</div>` : ''}`;
+      }
+      const btns = ['o', 'p', 'x'].map((k) => `<button class="cell ${v === k ? k : ''}" data-set="${k}" data-i="${i}">${ST[k].t}</button>`).join('');
+      let extra = '';
+      if (v === 'p') {
+        const r = st.r[i] || '';
+        extra = `<div style="margin-top:4px;"><select class="rs" data-i="${i}" style="font-size:11px;padding:2px 4px;${r ? '' : 'border-color:#E2B53E;background:#FFFBEA;'}"><option value="">이유 선택</option>${REASONS.map((x, n) => `<option value="${x}" ${r === x ? 'selected' : ''}>${n + 1}. ${x}</option>`).join('')}</select>${r === '기타' ? `<input class="rt" data-i="${i}" value="${esc(st.rt[i] || '')}" placeholder="이유를 적어 주세요" maxlength="40" style="margin-top:3px;font-size:11px;${st.rt[i] ? '' : 'border-color:#E2B53E;background:#FFFBEA;'}">` : ''}</div>`;
+      }
+      return `<div style="display:inline-flex;gap:2px;">${btns}</div>${extra}`;
+    }
     ov.innerHTML = `<div class="md" style="--c:${c.color}">
       <div class="mh" style="--c:${c.color}"><div><h3>${esc(c.cls)} <span class="sub">${esc(c.teacherName)} · ${esc(c.branch)}</span></h3>
         <div class="sub">${mdw(date)} 수업 ${t ? `${t.s}~${t.e}${c.times[dowOf(date)] ? '' : ' (추정)'}` : '(시간 미정)'} · 등원 ${esc(c.days.join(''))} · 오늘 ${attending(c, date).length}명 / 전체 ${c.students.length}명</div></div>
@@ -495,7 +514,7 @@ export async function mountTimetable(el, opts = {}) {
         const rows = (l.studentIds || []).filter((sid) => byId[sid]).sort((a, b) => (att.has(b) - att.has(a)) || byId[a].name.localeCompare(byId[b].name, 'ko'));
         rows.forEach((sid) => {
           const k = stId(l.id, sid);
-          if (!state[k]) { const old = S.status[k]; state[k] = { logId: l.id, sid, items: items.map((t, i) => (old && Array.isArray(old.items) && old.items[i] && old.items[i].s) || ''), memo: (old && old.memo) || '', dirty: false }; }
+          if (!state[k]) { const old = S.status[k]; const oi = (i) => (old && Array.isArray(old.items) && old.items[i]) || {}; state[k] = { logId: l.id, sid, items: items.map((t, i) => oi(i).s || ''), r: items.map((t, i) => oi(i).r || ''), rt: items.map((t, i) => oi(i).rt || ''), memo: (old && old.memo) || '', dirty: false }; }
         });
         html += `<div class="hwbox"><div class="hh"><b>${mdw(l.date)} 숙제</b>${l.dueDate ? `<span style="color:var(--mut)">기한 ${mdw(l.dueDate)}</span>` : ''}<span style="color:var(--mut)">${esc(l.updatedBy || l.teacherName || '')}</span>
             ${canCheck ? `<button class="btn sm" data-allo="${l.id}" style="margin-left:auto">오늘 온 학생 모두 완료</button>` : ''}</div>
@@ -505,24 +524,27 @@ export async function mountTimetable(el, opts = {}) {
             const here = att.has(sid);
             return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''}" ${here ? '' : 'style="opacity:.55"'}>
               <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}</td>
-              ${items.map((_, i) => { const v = st.items[i] || ''; return `<td>${canCheck ? `<button class="cell ${v}" data-i="${i}">${v ? ST[v].t : '확인'}</button>` : (v ? `<span class="stc" style="color:${ST[v].c};background:${ST[v].bg}">${ST[v].t}</span>` : '<span style="color:#bbb">-</span>')}</td>`; }).join('')}
+              ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
               <td>${canCheck ? `<input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 보일 한마디 (선택)" maxlength="80">` : esc(st.memo)}</td>
               <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
           }).join('')}</table></div>`;
       });
       if (todays.length) html += `<div class="hwbox"><div class="hh"><b>${mdw(date)} 오늘 낸 숙제</b><span style="color:var(--mut)">다음 수업 때 확인</span></div><div style="padding:8px 10px;">${todays.map((l) => `<div style="margin-bottom:4px;">${esc(itemsOf(l).join(' / '))} <span style="color:var(--mut)">· ${(l.studentNames || []).length}명</span></div>`).join('')}</div></div>`;
-      html += `<div class="note">칸을 누를 때마다 완료 → 미흡 → 안 함 → 비움 순서로 바뀝니다. 「저장」하면 학부모님 학원 앱으로 바로 알림이 갑니다 (카톡은 보내지 않음).</div>`;
+      html += `<div class="note">항목마다 완료 · 부분완료 · 미완료 중 하나를 누르세요 (다시 누르면 취소). 부분완료는 이유를 골라야 하고, 기타는 이유를 적어야 합니다. 「저장」하면 학부모님 학원 앱으로 바로 알림이 갑니다 (카톡은 보내지 않음).</div>`;
       mb.innerHTML = html;
       if (!canCheck) return;
       const itemsLen = Object.fromEntries(logs.map((l) => [l.id, itemsOf(l).length]));
       const mark = (k) => { state[k].dirty = true; const tr = mb.querySelector(`tr[data-k="${CSS.escape(k)}"]`); if (tr) tr.classList.add('dirty'); updFt(); };
       mb.querySelectorAll('tr[data-k]').forEach((tr) => {
         const k = tr.dataset.k;
-        tr.querySelectorAll('.cell').forEach((b) => b.onclick = () => { const i = +b.dataset.i; const v = NEXT[state[k].items[i] || '']; state[k].items[i] = v; b.className = 'cell ' + v; b.textContent = v ? ST[v].t : '확인'; mark(k); });
+        const redraw = (i) => { const td = tr.querySelector(`td[data-ci="${i}"]`); if (td) td.innerHTML = cellHtml(state[k], i); };
+        tr.addEventListener('click', (e) => { const b = e.target.closest('button[data-set]'); if (!b) return; const i = +b.dataset.i; const v = b.dataset.set; state[k].items[i] = state[k].items[i] === v ? '' : v; if (v !== 'p') { state[k].r[i] = ''; state[k].rt[i] = ''; } redraw(i); mark(k); if (v === 'p' && state[k].items[i] === 'p') { const sel = tr.querySelector(`td[data-ci="${i}"] select.rs`); if (sel) sel.focus(); } });
+        tr.addEventListener('change', (e) => { const sel = e.target.closest('select.rs'); if (!sel) return; const i = +sel.dataset.i; state[k].r[i] = sel.value; if (sel.value !== '기타') state[k].rt[i] = ''; redraw(i); mark(k); if (sel.value === '기타') { const t = tr.querySelector(`td[data-ci="${i}"] input.rt`); if (t) t.focus(); } });
+        tr.addEventListener('input', (e) => { const t = e.target.closest('input.rt'); if (!t) return; state[k].rt[t.dataset.i] = t.value; mark(k); });
         const mi = tr.querySelector('input.memo'); if (mi) mi.oninput = () => { state[k].memo = mi.value; mark(k); };
       });
-      mb.querySelectorAll('[data-allo]').forEach((b) => b.onclick = () => { const lid = b.dataset.allo; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items = Array.from({ length: itemsLen[lid] }, () => 'o'); st.dirty = true; } }); drawHw(); updFt(); });
-      mb.querySelectorAll('[data-colo]').forEach((b) => b.onclick = () => { const lid = b.dataset.colo, i = +b.dataset.i; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items[i] = 'o'; st.dirty = true; } }); drawHw(); updFt(); });
+      mb.querySelectorAll('[data-allo]').forEach((b) => b.onclick = () => { const lid = b.dataset.allo; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items = Array.from({ length: itemsLen[lid] }, () => 'o'); st.r = st.items.map(() => ''); st.rt = st.items.map(() => ''); st.dirty = true; } }); drawHw(); updFt(); });
+      mb.querySelectorAll('[data-colo]').forEach((b) => b.onclick = () => { const lid = b.dataset.colo, i = +b.dataset.i; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items[i] = 'o'; st.r[i] = ''; st.rt[i] = ''; st.dirty = true; } }); drawHw(); updFt(); });
       updFt();
     }
     function updFt() {
@@ -535,6 +557,9 @@ export async function mountTimetable(el, opts = {}) {
     async function save() {
       const dirty = Object.entries(state).filter(([, x]) => x.dirty);
       if (!dirty.length) return;
+      const byIdN = Object.fromEntries(S.students.map((y) => [y.id, y.name]));
+      const noReason = dirty.filter(([, x]) => x.items.some((v, i) => v === 'p' && (!x.r[i] || (x.r[i] === '기타' && !String(x.rt[i] || '').trim()))));
+      if (noReason.length) { alert(`부분완료 이유를 골라 주세요${noReason.some(([, x]) => x.r.includes('기타')) ? ' (기타는 이유를 적어야 합니다)' : ''}.\n${noReason.map(([, x]) => byIdN[x.sid] || '').join(', ')}`); return; }
       const empty = dirty.filter(([, x]) => !x.items.some(Boolean));
       if (empty.length && !confirm(`${empty.length}명은 확인한 항목이 하나도 없습니다. 이 학생들은 빼고 저장할까요?`)) return;
       const btn = ft.querySelector('[data-save]'); btn.disabled = true; btn.textContent = '저장 중…';
@@ -542,7 +567,7 @@ export async function mountTimetable(el, opts = {}) {
       for (const [k, x] of dirty) {
         if (!x.items.some(Boolean)) continue;
         const l = S.logs.find((y) => y.id === x.logId); const s = S.students.find((y) => y.id === x.sid);
-        const items = itemsOf(l).map((t, i) => ({ t, s: x.items[i] || '' }));
+        const items = itemsOf(l).map((t, i) => { const st = x.items[i] || ''; const r = st === 'p' ? (x.r[i] || '') : ''; return { t, s: st, r, rt: r === '기타' ? String(x.rt[i] || '').trim().slice(0, 40) : '' }; });
         const data = {
           logId: x.logId, studentId: x.sid, studentName: s ? s.name : '', teacherUid: c.teacherUid, teacherName: c.teacherName,
           classGroup: c.cls, branch: c.branch, hwDate: l.date, classDate: date, items,
@@ -581,7 +606,7 @@ export async function mountTimetable(el, opts = {}) {
         const o = sts.reduce((a, x) => a + (x.done || 0), 0), t = sts.reduce((a, x) => a + (x.total || 0), 0), x = sts.reduce((a, y) => a + (y.none || 0), 0);
         sum.o += o; sum.t += t;
         const k = o >= t ? 'o' : x === t ? 'x' : 'p';
-        return `<td><button class="stc" data-oc="${esc(c.id)}" data-d="${date}" style="border:0;color:${ST[k].c};background:${ST[k].bg}" title="${esc(sts.map((y) => y.items.map((i) => `${i.t}: ${i.s ? ST[i.s].t : '-'}`).join('\n')).join('\n'))}">${o}/${t}</button></td>`;
+        return `<td><button class="stc" data-oc="${esc(c.id)}" data-d="${date}" style="border:0;color:${ST[k].c};background:${ST[k].bg}" title="${esc(sts.map((y) => y.items.map((i) => `${i.t}: ${i.s ? ST[i.s].t + (reasonText(i) ? ' (' + reasonText(i) + ')' : '') : '-'}`).join('\n')).join('\n'))}">${o}/${t}</button></td>`;
       }).join('')}</tr>`).join('');
     }).join('');
     body.innerHTML = `${me.role === 'teacher' ? '' : `<div class="bar"><select data-st>${ts.map((t) => `<option value="${esc(t.uid)}" ${t.uid === S.statusTeacher ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>`}
