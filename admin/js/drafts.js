@@ -104,12 +104,13 @@ function getAttData() {
   const filtered = studentsCache.filter(s =>
     (s.days||[]).includes(DAY_NAMES[dow]) && (!branchFilter || s.branch === branchFilter)
   );
-  const statusSnapshot = {};
-  filtered.forEach(s => { statusSnapshot[s.id] = attStatus[s.id] || 'none'; });
+  const statusSnapshot = {}, touched = {};
+  filtered.forEach(s => { statusSnapshot[s.id] = attStatus[s.id] || 'none'; if (window.attTouched && window.attTouched.has(s.id)) touched[s.id] = true; });
   return {
     date:   toLocalDateStr(attCurrentDate),
     branch: branchFilter,
     status: statusSnapshot,
+    touched,   // (2026.12.11) 직접 바꾼 학생 — 다시 열 때 이 학생들의 출석만 그대로 씀
     reasons: Object.assign({}, attReasons[toLocalDateStr(attCurrentDate)] || {}),
   };
 }
@@ -123,7 +124,7 @@ function setAttData(d) {
     const sel = document.getElementById('attBranchFilter');
     if (sel) sel.value = d.branch;
   }
-  if (d.status) Object.assign(attStatus, d.status);
+  if (d.status) Object.entries(d.status).forEach(([uid, st]) => { if (st === 'present' && !(d.touched && d.touched[uid])) return; attStatus[uid] = st; });   // 예전 저장본의 일괄 「출석」은 무시 (2026.12.11)
   if (d.reasons) attReasons[toLocalDateStr(attCurrentDate)] = Object.assign(attReasons[toLocalDateStr(attCurrentDate)] || {}, d.reasons);
   renderAttendance();
 }

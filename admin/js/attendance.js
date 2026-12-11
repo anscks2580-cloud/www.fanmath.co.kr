@@ -28,7 +28,7 @@ function attAutoSave(uid, statusOnly) {
     if (!s || !s.branch) return;
     const date = toLocalDateStr(attCurrentDate);
     try {
-      const data = { date, branch: s.branch, status: { [uid]: attStatus[uid] || 'none' }, savedAt: new Date().toISOString() };
+      const data = { date, branch: s.branch, status: { [uid]: attStatus[uid] || 'none' }, touched: { [uid]: true }, savedAt: new Date().toISOString() };   // touched = 관리부가 직접 바꾼 학생 (2026.12.11)
       if (!statusOnly) data.reasons = { [uid]: (attReasons[date] || {})[uid] || '' };   // 사유서 자동 결석 저장 때는 입력해 둔 사유를 건드리지 않음
       await setDoc(doc(db, 'dailyDrafts', `att_${s.branch}_${date}`), data, { merge: true });
       const el = document.getElementById('att-draft-status');
@@ -50,6 +50,8 @@ async function attLoadSaved(dateKey) {
       const d = sn.data();
       Object.entries(d.status || {}).forEach(([uid, st]) => {
         if (window.attTouched.has(uid) || absMap[uid]) return;
+        // (2026.12.11) 예전 저장본은 안 건드린 학생도 전부 「출석」으로 저장돼 있음 → 관리부가 직접 바꾼 학생(touched)의 출석만 믿음
+        if (st === 'present' && !(d.touched && d.touched[uid])) return;
         if (attStatus[uid] !== st) { attStatus[uid] = st; changed = true; }
       });
       Object.entries(d.reasons || {}).forEach(([uid, r]) => {
