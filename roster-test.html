@@ -91,8 +91,32 @@
   .saved{font-size:calc(14.5px*var(--fs));color:#2F8F5B;margin-left:4px}
   .admsum{font-size:calc(15.5px*var(--fs));color:#4A4268;line-height:1.6;margin-bottom:calc(4px*var(--sp))}
   .admsum b{color:#5B3FA6;font-weight:400}
+  /* 기본 정보 입력 폼 (아카 배치) */
+  .form{display:grid;grid-template-columns:auto 1fr auto 1fr auto 1fr;gap:calc(3px*var(--sp)) calc(6px*var(--sp));align-items:center;margin-bottom:calc(6px*var(--sp))}
+  .form label.k{text-align:right;color:#2E2650;white-space:nowrap}
+  .form input[type=text],.form input[type=date],.form select{width:100%;min-width:0}
+  .form .w3{grid-column:span 3}.form .w5{grid-column:span 5}
+  .form .rd{display:flex;gap:calc(10px*var(--sp));align-items:center}
+  .form .rd label{display:flex;align-items:center;gap:3px;cursor:pointer}
+  .form input:disabled,.form select:disabled{background:#F1EFF5;color:#6B6489}
+  .form input.ro{background:#F5F3FA}
+  .form input.hp{background:#FFFBD6}
+  .mrow{display:flex;gap:calc(6px*var(--sp));margin-bottom:calc(6px*var(--sp))}
+  .mrow .memo{flex:1;margin:0}
+  .mrow .memo textarea{height:calc(120px*var(--fs))}
+  .side{display:grid;grid-template-columns:1fr 1fr;gap:calc(3px*var(--sp));align-content:start;width:calc(190px*var(--fs))}
+  .side .btn{padding:calc(8px*var(--sp)) 0;font-weight:700}
+  .side .full{grid-column:1/3}
+  .stat{display:flex;align-items:center;gap:calc(6px*var(--sp));margin-bottom:calc(5px*var(--sp));min-height:26px}
+  .stat .mode{font-size:calc(14px*var(--fs));padding:1px 8px;border:1px solid #D5CBF0;color:#5B3FA6;background:#F5F2FC}
+  .stat .mode.new{color:#2F8F5B;border-color:#B5DEC6;background:#EEF8F2}
+  .stat .sp{flex:1}
+  .assign{grid-column:1/4;display:flex;flex-direction:row;align-items:center;gap:calc(8px*var(--sp));padding:calc(5px*var(--sp)) calc(8px*var(--sp));flex-wrap:wrap}
+  .assign .lb{background:#5B3FA6;color:#fff;padding:2px 10px}
+  .assign .cur{flex:1;min-width:200px;color:#4A4268}
+  .assign .cur b{color:#1E1838}
   /* 오른쪽 */
-  .right{display:grid;grid-template-columns:1fr 1fr calc(170px*var(--fs));grid-template-rows:auto minmax(120px,1fr);gap:calc(4px*var(--sp));min-height:0}
+  .right{display:grid;grid-template-columns:1fr 1fr calc(170px*var(--fs));grid-template-rows:auto minmax(120px,1fr) auto;gap:calc(4px*var(--sp));min-height:0}
   .r-type .list,.r-teacher .list{overflow:visible;flex:none}
   .r-type .list{columns:2;column-gap:0}
   .r-type .item{break-inside:avoid}
@@ -196,13 +220,44 @@
       </section>
       <section class="pane">
         <div class="hd">기본 정보</div>
-        <div class="info" id="info"><div class="empty">왼쪽에서 검색하거나<br>오른쪽 반 목록에서 학생을 누르면 기본 정보가 나옵니다.</div></div>
+        <div class="info">
+          <div class="stat"><span class="big" id="fTitle" style="font-size:calc(19px*var(--fs));font-weight:700"></span><span id="fTags"></span><span class="sp"></span><span class="mode" id="fMode">대기</span></div>
+          <div class="form" id="form">
+            <label class="k">성명</label><input type="text" id="f_name">
+            <label class="k">성별</label><div class="rd"><label><input type="radio" name="f_gender" value="남">남</label><label><input type="radio" name="f_gender" value="여">여</label></div>
+            <label class="k">관</label><select id="f_branch"><option value="">선택</option><option>평촌관</option><option>산본관</option></select>
+            <label class="k">HP부모</label><input type="text" id="f_parentPhone" inputmode="tel">
+            <label class="k">HP학생</label><input type="text" id="f_phone" inputmode="tel">
+            <label class="k">상담일</label><input type="date" id="f_consultDate">
+            <label class="k">보호자</label><input type="text" id="f_guardian" placeholder="어머니 · 아버지 등">
+            <label class="k">생년월일</label><input type="date" id="f_birth">
+            <label class="k">동기</label><select id="f_motive"></select>
+            <label class="k">학교</label><input type="text" id="f_school">
+            <label class="k">학년</label><select id="f_grade"></select>
+            <label class="k">희망학교</label><input type="text" id="f_hope">
+            <label class="k">주소</label><input type="text" id="f_address" class="w5">
+            <label class="k">학생상태</label><input type="text" id="f_status" class="ro" readonly>
+            <label class="k">수강반</label><input type="text" id="f_class" class="ro" readonly>
+            <label class="k">담당</label><input type="text" id="f_teacher" class="ro" readonly>
+          </div>
+          <div class="mrow">
+            <div class="memo"><span class="lb">메모</span><textarea id="memoBox" placeholder="학생별 간단한 메모 (관리부만 보입니다)"></textarea></div>
+            <div class="side">
+              <button class="btn" id="bPrep">입력준비</button><button class="btn p" id="bInput">입력</button>
+              <button class="btn" id="bEdit">수정</button><button class="btn d" id="bDel">삭제</button>
+              <button class="btn y full" id="btnAdm">입학자료</button>
+              <span class="hint full" id="fInfo"></span>
+            </div>
+          </div>
+          <div id="extra"></div>
+        </div>
       </section>
       <section class="right">
         <div class="pane r-type"><div class="hd">반형태별 반목록</div><div class="list" id="typeList"></div></div>
         <div class="pane r-teacher"><div class="hd">담당별 반목록</div><div class="list" id="teacherList"></div></div>
         <div class="pane r-class"><div class="hd gray" id="classHd">반목록</div><div class="list" id="classList"></div></div>
         <div class="pane r-member"><div class="hd gray" id="memberHd">반별 수강원생</div><div class="list" id="memberList"></div><div class="cnt" id="memberCnt"></div></div>
+        <div class="pane assign"><span class="lb">배정</span><span class="cur" id="asCur">학생과 반을 고르세요</span><span>입학일</span><input type="date" id="asDate"><button class="btn p" id="bAdmit">입학</button></div>
       </section>
     </div>
   </div>
@@ -265,10 +320,13 @@
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+const FB = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" };
+const app = initializeApp(FB);
 const auth = getAuth(app), db = getFirestore(app);
+// 학생·학부모 로그인 계정을 만들 때 쓰는 보조 연결 (관리부 로그인은 그대로 유지)
+const auth2 = getAuth(initializeApp(FB, 'roster-secondary'));
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -284,6 +342,8 @@ const levelOf = (g) => { const s = String(g || ''); if (s.startsWith('초')) ret
 const gradeNo = (g) => (String(g || '').match(/\d/) || [''])[0];
 const STAGE_LABEL = { form_completed: '신청서 저장 · 설문 전', parent_survey_completed: '학부모 설문 완료', consultation_completed: '상담 준비 완료', new: '신규 접수' };
 const SKIP_NAMES = ['reviewer', '심사용'];
+const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
+const MOTIVES = ['부모님 권유', '지인 소개', '형제 재원', '블로그', '인스타그램', '현수막 · 전단', '설명회', '검색', '기타'];
 const DEF_CFG = {
   types: ['입학시험', '레벨테스트', '재시험'],
   subjects: ['수학', '학교내신'],
@@ -295,6 +355,7 @@ let PEOPLE = [], NOTES = {};   // NOTES: { 문서ID: data } — rosterNotes
 let branch = '';
 try { const b = localStorage.getItem('swc_roster_branch'); if (b !== null) branch = b; } catch (e) {}
 const sel = { group: null, teacher: null, cls: null, person: null };
+let MODE = 'idle';   // idle(빈 화면) · new(입력준비) · view(학생 선택)
 
 /* 글씨 크기 · 간격 조절 (이 컴퓨터에 기억) */
 const VIEW = { fs: 100, sp: 100 };
@@ -312,9 +373,9 @@ document.querySelectorAll('.ctl button[data-c]').forEach((b) => b.onclick = () =
 $('ctlReset').onclick = () => { VIEW.fs = 100; VIEW.sp = 100; applyView(); };
 applyView();
 
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1800); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200); }
 
-/* ── 창 (끌기 · 최소화 · 최대화 · 닫기) ── */
+/* ── 창 (입학자료 창 끌기 · 최대화 · 닫기) ── */
 function placeWin(w, W, H) {
   const vw = innerWidth, vh = innerHeight - 40;
   const ww = Math.min(W, vw - 20), wh = Math.min(H, vh - 20);
@@ -334,7 +395,6 @@ document.querySelectorAll('[data-drag]').forEach((bar) => {
   bar.querySelectorAll('.wbtn').forEach((b) => b.onclick = () => {
     const a = b.dataset.act;
     if (a === 'max') { w.classList.remove('min'); w.classList.toggle('max'); }
-    if (a === 'min') { w.classList.remove('max'); w.classList.toggle('min'); }
     if (a === 'close') { if (w.id === 'admWin') closeAdm(); else location.href = '/admin.html'; }
   });
 });
@@ -350,9 +410,12 @@ onAuthStateChanged(auth, async (u) => {
   try { await load(); } catch (e) { $('gate').textContent = '불러오기 실패: ' + e.message; return; }
   $('gate').style.display = 'none';
   $('mainWin').style.display = 'flex';
-  bind(); renderAll();
+  bind(); renderAll(); setIdle();
 });
 
+/* ── 데이터 불러오기 ──
+   재원·퇴원생: students / 상담생: 홈페이지 상담 신청서(consultForms) + 여기서 직접 입력한 학생(rosterNotes m_)
+   메모·입학자료·추가 정보(성별·생년월일·보호자·동기·주소·희망학교): rosterNotes */
 async function load() {
   const [st, cs, nt, cf] = await Promise.all([
     getDocs(collection(db, 'students')), getDocs(collection(db, 'consultForms')),
@@ -365,14 +428,13 @@ async function load() {
     const s = d.data();
     if (SKIP_NAMES.includes(String(s.name || '').trim())) return;
     students.push({
-      key: 's:' + d.id, kind: s.status === '퇴원' ? 'out' : 'in', id: d.id,
+      key: 's:' + d.id, kind: s.status === '퇴원' ? 'out' : 'in', id: d.id, raw: s,
       name: s.name || '', branch: brOf(s.branch) || '', grade: s.grade || '', school: s.school || '',
-      phone: s.phone || '', parentPhone: s.parentPhone || '', classGroup: s.classGroup || '', teacherName: s.teacherName || '',
-      days: Array.isArray(s.days) ? s.days.join('') : (s.days || ''), createdAt: s.createdAt || '', leaveDate: s.leaveDate || '',
+      phone: s.phone || '', parentPhone: s.parentPhone || '', classGroup: s.classGroup || '', teacherName: s.teacherName || '', teacherUid: s.teacherUid || '',
+      days: Array.isArray(s.days) ? s.days : [], createdAt: s.createdAt || '', leaveDate: s.leaveDate || '',
       consults: []
     });
   });
-  // 상담 신청서: 같은 학생(이름 + 학부모 또는 학생 번호 일치)이 명단에 있으면 그 학생에게 붙이고, 없으면 상담생으로
   const consultOnly = new Map();
   cs.forEach((d) => {
     const c = { id: d.id, ...d.data() };
@@ -381,26 +443,37 @@ async function load() {
     const hit = students.find((s) => nm(s.name) === n && ((pp && (digits(s.parentPhone) === pp || digits(s.phone) === pp)) || (sp && digits(s.phone) === sp)));
     if (hit) { hit.consults.push(c); return; }
     const k = n + '|' + (pp || sp || d.id);
-    if (!consultOnly.has(k)) consultOnly.set(k, { kind: 'cs', name: c.studentName, branch: '', grade: '', school: '', level: '', phone: '', parentPhone: '', classGroup: '', teacherName: '', consults: [] });
+    if (!consultOnly.has(k)) consultOnly.set(k, { kind: 'cs', src: 'consult', name: c.studentName, consults: [] });
     consultOnly.get(k).consults.push(c);
   });
   const t = (c) => toDate(c.createdAt)?.getTime() || 0;
-  const all = [...students, ...consultOnly.values()];
-  all.forEach((p) => {
+  const csList = [...consultOnly.values()];
+  csList.forEach((p) => {
     p.consults.sort((a, b) => t(b) - t(a));
-    if (p.kind === 'cs') {
-      const last = p.consults[0], first = p.consults[p.consults.length - 1];
-      p.id = first.id; p.key = 'c:' + first.id;
-      p.consultDate = ymd(last.createdAt); p.level = last.level || ''; p.school = last.schoolGrade || ''; p.branch = brOf(last.branch);
-      p.phone = last.studentPhone || ''; p.parentPhone = last.parentPhone || '';
-    }
-    // 메모·입학자료 문서: 재원/퇴원생은 s_학생ID, 상담생은 c_첫 상담ID
-    p.noteId = p.kind === 'cs' ? 'c_' + p.id : 's_' + p.id;
-    // 아직 학생 문서에 저장된 게 없으면, 상담생일 때 써 둔 기록을 이어서 보여 줌 (저장하면 학생 문서로 옮겨짐)
-    p.noteFrom = NOTES[p.noteId] ? p.noteId : (p.consults.map((c) => 'c_' + c.id).find((id) => NOTES[id]) || null);
+    const last = p.consults[0], first = p.consults[p.consults.length - 1];
+    p.id = first.id; p.key = 'c:' + first.id;
+    Object.assign(p, { grade: '', school: last.schoolGrade || '', level: last.level || '', branch: brOf(last.branch), phone: last.studentPhone || '', parentPhone: last.parentPhone || '',
+      classGroup: '', teacherName: '', consultDate: ymd(last.createdAt), motive: [...(last.visitPath || []), last.visitPathEtc].filter(Boolean).join(', ') });
   });
-  all.filter((p) => p.kind === 'cs').forEach((p) => { p.sameName = students.some((s) => s.kind === 'in' && nm(s.name) === nm(p.name)); });
-  PEOPLE = all;
+  // 여기서 직접 입력한 상담생 (m_)
+  Object.entries(NOTES).forEach(([id, n]) => {
+    if (!id.startsWith('m_') || n.movedTo || n.hidden) return;
+    csList.push({ kind: 'cs', src: 'manual', id, key: 'm:' + id, name: n.name || n.info?.name || '', consults: [], grade: '', school: '', branch: '', phone: '', parentPhone: '', classGroup: '', teacherName: '', consultDate: '' });
+  });
+  const all = [...students, ...csList];
+  all.forEach((p) => {
+    p.noteId = p.kind === 'cs' ? (p.src === 'manual' ? p.id : 'c_' + p.id) : 's_' + p.id;
+    p.noteFrom = NOTES[p.noteId] ? p.noteId : (p.consults.map((c) => 'c_' + c.id).find((id) => NOTES[id]) || null);
+    // 상담생은 저장해 둔 정보(info)가 신청서 내용보다 우선
+    if (p.kind === 'cs') {
+      const i = noteOf(p).info || {};
+      ['name', 'branch', 'phone', 'parentPhone', 'school', 'grade', 'consultDate', 'motive'].forEach((k) => { if (i[k]) p[k] = i[k]; });
+      if (!p.level) p.level = levelOf(p.grade);
+    }
+  });
+  // 입학 처리되어 학생으로 옮겨졌거나 명단에서 지운 상담생은 빼기
+  PEOPLE = all.filter((p) => !(p.kind === 'cs' && p.noteFrom && (NOTES[p.noteFrom].movedTo || NOTES[p.noteFrom].hidden)));
+  PEOPLE.filter((p) => p.kind === 'cs').forEach((p) => { p.sameName = students.some((s) => s.kind === 'in' && nm(s.name) === nm(p.name)); });
 }
 const noteOf = (p) => (p && p.noteFrom && NOTES[p.noteFrom]) || {};
 const hasExam = (n) => n.exams && Object.keys(n.exams).length > 0;
@@ -411,7 +484,7 @@ const KIND_TAG = { in: '<span class="tag in">재원</span>', cs: '<span class="t
 const brTag = (b) => b ? `<span class="tag br${b === '산본관' ? ' sb' : ''}">${brShort(b)}</span>` : '';
 const markTags = (p) => { const n = noteOf(p); return (n.memo ? '<span class="tag m">메모</span>' : '') + (hasExam(n) || hasIv(n) ? '<span class="tag m">입학</span>' : ''); };
 const subLine = (p) => p.kind === 'cs'
-  ? [p.school || p.level, '상담 ' + (p.consultDate || '')].filter(Boolean).join(' · ')
+  ? [p.grade || p.school || p.level, '상담 ' + (p.consultDate || '')].filter(Boolean).join(' · ')
   : [p.grade, p.classGroup || '반 미배정', p.teacherName ? p.teacherName + 'T' : ''].filter(Boolean).join(' · ');
 
 function bind() {
@@ -421,30 +494,44 @@ function bind() {
   });
   $('q').oninput = renderSearch;
   ['fIn', 'fCs', 'fOut'].forEach((id) => $(id).onchange = renderSearch);
-  $('btnReload').onclick = async () => { $('btnReload').disabled = true; try { await load(); renderAll(); if (sel.person) showPerson(sel.person); toast('새로 불러왔습니다'); } catch (e) { alert('불러오기 실패: ' + e.message); } $('btnReload').disabled = false; };
+  $('btnReload').onclick = () => reload('새로 불러왔습니다');
   $('btnQuery').onclick = () => openAdm(null, 'query');
-  addEventListener('resize', () => { [$('admWin')].forEach((w) => { if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; }); });
+  $('f_grade').innerHTML = '<option value="">선택</option>' + GRADES.map((g) => `<option>${g}</option>`).join('');
+  $('f_motive').innerHTML = '<option value="">선택</option>' + MOTIVES.map((g) => `<option>${g}</option>`).join('');
+  $('bPrep').onclick = prepNew;
+  $('bInput').onclick = inputNew;
+  $('bEdit').onclick = editSave;
+  $('bDel').onclick = delPerson;
+  $('btnAdm').onclick = () => { const p = cur(); if (p) openAdm(p, 'input'); };
+  $('bAdmit').onclick = admit;
+  $('asDate').value = today();
+  addEventListener('resize', () => { const w = $('admWin'); if (w.offsetLeft + 80 > innerWidth) w.style.left = Math.max(0, innerWidth - w.offsetWidth - 10) + 'px'; });
   bindAdm();
+}
+async function reload(msg) {
+  $('btnReload').disabled = true;
+  try { await load(); renderAll(); if (sel.person && PEOPLE.some((p) => p.key === sel.person)) showPerson(sel.person); else setIdle(); if (msg) toast(msg); }
+  catch (e) { alert('불러오기 실패: ' + e.message); }
+  $('btnReload').disabled = false;
 }
 function renderAll() {
   document.querySelectorAll('#brSeg button').forEach((b) => b.classList.toggle('on', b.dataset.b === branch));
-  renderSearch(); renderGroups(); renderClasses(); renderMembers();
+  renderSearch(); renderGroups(); renderClasses(); renderMembers(); renderAssign();
 }
+const cur = () => PEOPLE.find((x) => x.key === sel.person) || null;
 
-/* ── 왼쪽 검색 ── */
+/* ── 왼쪽 검색 (검색어를 넣어야 나옴) ── */
 function renderSearch() {
   const q = $('q').value.trim().toLowerCase(), qd = digits(q);
   if (!q) { $('searchList').innerHTML = '<div class="empty">이름 · 전화번호 · 학교로<br>검색하세요.</div>'; $('searchCnt').textContent = ''; return; }
   const allow = { in: $('fIn').checked, cs: $('fCs').checked, out: $('fOut').checked };
   const order = { in: 0, cs: 1, out: 2 };
   const list = PEOPLE.filter((p) => allow[p.kind] && inBranch(p)).filter((p) => {
-    if (!q) return true;
     if (nm(p.name).toLowerCase().includes(nm(q))) return true;
     if (String(p.school || '').toLowerCase().includes(q)) return true;
     return qd.length >= 3 && (digits(p.phone).includes(qd) || digits(p.parentPhone).includes(qd));
   }).sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name, 'ko'));
-  const shown = list;
-  $('searchList').innerHTML = shown.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}</div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
+  $('searchList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}</div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
   $('searchCnt').textContent = `${list.length}명`;
   $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
 }
@@ -470,9 +557,10 @@ function teachersOf() {
 function renderGroups() {
   $('typeList').innerHTML = groupsOf().map((g) => `<div class="item${sel.group === g ? ' on' : ''}" data-g="${esc(g)}"><span class="nm">${esc(g)}</span></div>`).join('');
   $('teacherList').innerHTML = teachersOf().map((t) => `<div class="item${sel.teacher === t ? ' on' : ''}" data-t="${esc(t)}"><span class="nm">${esc(t)}</span></div>`).join('');
-  $('typeList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.group = el.dataset.g; sel.teacher = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); });
-  $('teacherList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.teacher = el.dataset.t; sel.group = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); });
+  $('typeList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.group = el.dataset.g; sel.teacher = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); renderAssign(); });
+  $('teacherList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.teacher = el.dataset.t; sel.group = null; sel.cls = null; renderGroups(); renderClasses(); renderMembers(); renderAssign(); });
 }
+const isRealClassScope = () => !!sel.cls && sel.cls !== '*' && sel.cls !== '반 미배정' && !(sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생'));
 function scopePeople() {
   const P = PEOPLE.filter(inBranch);
   if (sel.teacher) return P.filter((p) => p.kind === 'in' && (p.teacherName || '담당 미배정') === sel.teacher);
@@ -482,7 +570,7 @@ function scopePeople() {
   return P.filter((p) => p.kind === 'in' && groupKey(p) === sel.group);
 }
 function classKeyOf(p) {
-  if (p.kind === 'cs') return (p.consultDate || '').slice(0, 7).replace('-', '년 ') + '월 상담' + (p.level ? ' · ' + p.level : '');
+  if (p.kind === 'cs') return (p.consultDate || '').slice(0, 7) ? (p.consultDate || '').slice(0, 7).replace('-', '년 ') + '월 상담' + (p.level ? ' · ' + p.level : '') : '상담일 없음';
   if (p.kind === 'out') return (p.leaveDate || '').slice(0, 7) ? (p.leaveDate || '').slice(0, 7).replace('-', '년 ') + '월 퇴원' : '퇴원일 없음';
   return p.classGroup || '반 미배정';
 }
@@ -498,21 +586,45 @@ function renderClasses() {
   if (!sel.group && !sel.teacher) { $('classList').innerHTML = '<div class="empty" style="padding:12px 6px;">위에서 반형태나<br>담당 선생님을 고르세요.</div>'; return; }
   $('classList').innerHTML = (list.length > 1 ? `<div class="item${sel.cls === '*' ? ' on' : ''}" data-c="*"><span class="nm">전체</span><span class="sub" style="text-align:right">${list.reduce((a, x) => a + x[1], 0)}</span></div>` : '') +
     list.map(([c, n]) => `<div class="item${sel.cls === c ? ' on' : ''}" data-c="${esc(c)}"><span class="nm">${esc(c)}</span><span class="sub" style="text-align:right">${n}</span></div>`).join('') || '<div class="empty">없음</div>';
-  $('classList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.cls = el.dataset.c; renderClasses(); renderMembers(); });
+  $('classList').querySelectorAll('.item').forEach((el) => el.onclick = () => { sel.cls = el.dataset.c; renderClasses(); renderMembers(); renderAssign(); });
 }
 function renderMembers() {
   if (!sel.cls) { $('memberHd').textContent = '반별 수강원생'; $('memberList').innerHTML = ''; $('memberCnt').textContent = ''; return; }
   const list = scopePeople().filter((p) => sel.cls === '*' || classKeyOf(p) === sel.cls).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   $('memberHd').textContent = sel.cls === '*' ? '전체 명단' : sel.cls;
-  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
+  $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${KIND_TAG[p.kind]}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.grade || p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
   $('memberCnt').textContent = list.length + '명';
   $('memberList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
+}
+
+/* ── 반 정보 (같은 반 재원생 기준: 관 · 담당 · 등원 요일 · 학년 · 같이 듣는 강의) ── */
+function classInfo() {
+  if (!isRealClassScope()) return null;
+  const peers = scopePeople().filter((p) => p.kind === 'in' && p.classGroup === sel.cls);
+  if (!peers.length) return null;
+  const top = (arr) => { const m = new Map(); arr.forEach((v) => { if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
+  const teacherUid = top(peers.map((p) => p.teacherUid));
+  const tp = peers.filter((p) => !teacherUid || p.teacherUid === teacherUid);
+  const daysKey = top(tp.map((p) => p.days.join(',')));
+  let common = null;
+  tp.forEach((p) => { const t = new Set(Array.isArray(p.raw.assignedTags) ? p.raw.assignedTags : []); common = common === null ? t : new Set([...common].filter((x) => t.has(x))); });
+  return {
+    classGroup: sel.cls, branch: top(tp.map((p) => p.branch)), teacherUid, teacherName: (tp.find((p) => p.teacherUid === teacherUid) || tp[0]).teacherName || '',
+    days: daysKey ? daysKey.split(',') : [], grade: top(tp.map((p) => p.grade)), tags: [...(common || [])], count: tp.length
+  };
+}
+function renderAssign() {
+  const p = cur(), c = classInfo();
+  const who = p ? `<b>${esc(p.name)}</b> (${p.kind === 'cs' ? '상담생' : p.kind === 'in' ? '재원생' : '퇴원생'})` : '학생 미선택';
+  const cls = c ? `<b>${esc(c.classGroup)}</b> · ${esc(brShort(c.branch))} · ${esc(c.teacherName ? c.teacherName + 'T' : '담당 없음')}${c.days.length ? ' · ' + esc(c.days.join('')) : ''} · ${c.count}명` : '반 미선택';
+  $('asCur').innerHTML = `${who} → ${cls}`;
+  $('bAdmit').disabled = !(p && p.kind === 'cs' && c);
 }
 
 /* ── 저장 (rosterNotes) ── */
 async function saveNote(p, patch) {
   const base = { ...noteOf(p) };
-  const data = { ...base, ...patch, name: p.name, branch: p.branch || '', kind: p.kind, personKey: p.key, updatedAt: serverTimestamp(), updatedBy: ME.name };
+  const data = { ...base, ...patch, name: (patch.info && patch.info.name) || p.name, branch: (patch.info && patch.info.branch) || p.branch || '', kind: p.kind, personKey: p.key, updatedAt: serverTimestamp(), updatedBy: ME.name };
   delete data.movedTo;
   await setDoc(doc(db, 'rosterNotes', p.noteId), data);
   if (p.noteFrom && p.noteFrom !== p.noteId) {   // 상담생 때 기록을 학생 문서로 옮겼다는 표시 (원본은 남겨 둠)
@@ -522,7 +634,103 @@ async function saveNote(p, patch) {
   p.noteFrom = p.noteId;
 }
 
-/* ── 가운데 기본 정보 ── */
+/* ── 가운데 입력 폼 ── */
+const F = ['name', 'branch', 'parentPhone', 'phone', 'consultDate', 'guardian', 'birth', 'motive', 'school', 'grade', 'hope', 'address'];
+const LOCK_ENROLLED = ['name', 'branch', 'parentPhone', 'phone', 'grade'];   // 재원·퇴원생은 관리자 페이지 학생 관리에서 바꿈 (로그인 계정과 연결된 정보)
+function setSelect(id, v) {
+  const s = $(id);
+  if (v && ![...s.options].some((o) => o.value === v)) s.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
+  s.value = v || '';
+}
+function writeForm(o) {
+  F.forEach((k) => { const el = $('f_' + k); if (el.tagName === 'SELECT') setSelect('f_' + k, o[k] || ''); else el.value = o[k] || ''; });
+  document.querySelectorAll('input[name="f_gender"]').forEach((r) => r.checked = r.value === (o.gender || ''));
+  $('f_status').value = o.status || ''; $('f_class').value = o.classGroup || ''; $('f_teacher').value = o.teacher || '';
+  $('memoBox').value = o.memo || '';
+}
+function readForm() {
+  const o = {};
+  F.forEach((k) => { o[k] = String($('f_' + k).value || '').trim(); });
+  o.name = o.name.replace(/\s+/g, '');
+  o.phone = digits(o.phone); o.parentPhone = digits(o.parentPhone);
+  o.gender = (document.querySelector('input[name="f_gender"]:checked') || {}).value || '';
+  return o;
+}
+function lockForm(all, enrolled) {
+  F.forEach((k) => { $('f_' + k).disabled = all || (enrolled && LOCK_ENROLLED.includes(k)); });
+  document.querySelectorAll('input[name="f_gender"]').forEach((r) => r.disabled = all);
+  $('memoBox').disabled = all;
+}
+function setButtons(m, p) {
+  $('bInput').disabled = m !== 'new';
+  $('bEdit').disabled = m !== 'view';
+  $('bDel').disabled = m !== 'view' || (p && p.kind !== 'cs');
+  $('btnAdm').disabled = m !== 'view';
+}
+function markSel() { document.querySelectorAll('.item[data-k]').forEach((el) => el.classList.toggle('on', el.dataset.k === sel.person)); }
+function setIdle() {
+  MODE = 'idle'; sel.person = null; markSel();
+  writeForm({}); lockForm(true, false); setButtons('idle');
+  $('fTitle').textContent = ''; $('fTags').innerHTML = ''; $('fMode').textContent = '대기'; $('fMode').className = 'mode';
+  $('fInfo').textContent = ''; $('extra').innerHTML = ''; renderAssign();
+}
+function prepNew() {
+  MODE = 'new'; sel.person = null; markSel();
+  writeForm({ consultDate: today(), branch: branch, status: '상담생 (신규)' }); lockForm(false, false); setButtons('new');
+  $('fTitle').textContent = '새 학생 입력'; $('fTags').innerHTML = ''; $('fMode').textContent = '입력준비'; $('fMode').className = 'mode new';
+  $('fInfo').textContent = '작성 후 「입력」을 누르면 상담생으로 저장됩니다.'; $('extra').innerHTML = ''; renderAssign();
+  $('f_name').focus();
+}
+function checkForm(o) {
+  if (!o.name) return '성명을 입력해 주세요.';
+  if (!o.branch) return '관(평촌관 · 산본관)을 선택해 주세요.';
+  if (!o.parentPhone && !o.phone) return 'HP부모나 HP학생 중 하나는 입력해 주세요.';
+  if (o.parentPhone && !/^01[0-9]{8,9}$/.test(o.parentPhone)) return 'HP부모 번호를 확인해 주세요.';
+  if (o.phone && !/^01[0-9]{8,9}$/.test(o.phone)) return 'HP학생 번호를 확인해 주세요.';
+  return '';
+}
+async function inputNew() {
+  const o = readForm(), err = checkForm(o);
+  if (err) { alert(err); return; }
+  const dup = PEOPLE.find((p) => nm(p.name) === o.name && ((o.parentPhone && digits(p.parentPhone) === o.parentPhone) || (o.phone && digits(p.phone) === o.phone)));
+  if (dup && !confirm(`같은 이름·번호의 학생이 이미 있습니다 (${dup.kind === 'cs' ? '상담생' : dup.kind === 'in' ? '재원생' : '퇴원생'}).\n그래도 새로 입력할까요?`)) { showPerson(dup.key); return; }
+  const memo = $('memoBox').value.trim();
+  const id = 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  $('bInput').disabled = true;
+  try {
+    await setDoc(doc(db, 'rosterNotes', id), { name: o.name, branch: o.branch, kind: 'cs', personKey: 'm:' + id, info: o, memo, memoAt: memo ? new Date().toISOString() : '', memoBy: memo ? ME.name : '',
+      createdAt: serverTimestamp(), createdBy: ME.name, updatedAt: serverTimestamp(), updatedBy: ME.name });
+    await load(); renderAll(); showPerson('m:' + id); toast(o.name + ' 학생을 입력했습니다');
+  } catch (e) { alert('저장 실패: ' + e.message); $('bInput').disabled = false; }
+}
+async function editSave() {
+  const p = cur(); if (!p) return;
+  const o = readForm();
+  if (p.kind === 'cs') { const err = checkForm(o); if (err) { alert(err); return; } }
+  const memo = $('memoBox').value.trim();
+  const old = noteOf(p);
+  const patch = { info: o, memo };
+  if (memo !== (old.memo || '')) { patch.memoAt = new Date().toISOString(); patch.memoBy = ME.name; }
+  $('bEdit').disabled = true;
+  try {
+    await saveNote(p, patch);
+    if (p.kind !== 'cs' && o.school !== (p.raw.school || '')) await updateDoc(doc(db, 'students', p.id), { school: o.school });
+    const key = p.key; await load(); renderAll(); showPerson(key); toast('수정했습니다');
+  } catch (e) { alert('저장 실패: ' + e.message); $('bEdit').disabled = false; }
+}
+async function delPerson() {
+  const p = cur(); if (!p || p.kind !== 'cs') return;
+  if (p.src === 'manual') {
+    if (!confirm(`${p.name} 학생을 명단에서 삭제할까요?\n메모 · 입학자료도 함께 지워지고 되돌릴 수 없습니다.`)) return;
+    try { await deleteDoc(doc(db, 'rosterNotes', p.id)); } catch (e) { alert('삭제 실패: ' + e.message); return; }
+  } else {
+    if (!confirm(`${p.name} 학생을 이 명단에서 뺄까요?\n홈페이지 상담 신청서는 관리자 페이지 상담 관리에 그대로 남습니다.`)) return;
+    try { await saveNote(p, { hidden: true }); } catch (e) { alert('삭제 실패: ' + e.message); return; }
+  }
+  await load(); renderAll(); setIdle(); toast('삭제했습니다');
+}
+
+/* ── 학생 선택 → 폼에 채우기 ── */
 const cell = (v) => v ? `<td title="${esc(v)}">${esc(v)}</td>` : '<td class="e">-</td>';
 const row2 = (a, av, b, bv) => `<tr><th>${a}</th>${cell(av)}<th>${b}</th>${cell(bv)}</tr>`;
 const progressOf = (c) => c.level === '고등' ? [(c.highSubjects || []).join(', '), c.highLevel].filter(Boolean).join(' · ') : [c.progressGrade, c.progressSemester, c.progressUnit].filter(Boolean).join(' ');
@@ -530,7 +738,7 @@ const examsOf = (c) => { const ex = c.examScores || {}; return ['round1', 'round
 function consultBlock(c, i, total) {
   const path = [...(c.visitPath || []), c.visitPathEtc].filter(Boolean).join(', ');
   const stage = c.stage ? (STAGE_LABEL[c.stage] || c.stage) : (STAGE_LABEL[c.status] || c.status || '');
-  return `<div class="sec">상담 신청서${total > 1 ? ` ${total - i}` : ''}<span>접수 ${esc(ymd(c.createdAt) || '-')}</span></div>
+  return `<div class="sec">홈페이지 상담 신청서${total > 1 ? ` ${total - i}` : ''}<span>접수 ${esc(ymd(c.createdAt) || '-')}</span></div>
   <table class="f">
     ${row2('상담 장소', brOf(c.branch) || c.branch, '과정', c.level ? c.level + '부' : '')}
     ${row2('학교 / 학년', c.schoolGrade, '진행 단계', stage)}
@@ -545,49 +753,94 @@ function admSummary(p) {
   const ex = Object.entries(n.exams || {}).sort((a, b) => String(b[1].date || '').localeCompare(String(a[1].date || '')));
   const lines = ex.map(([type, e]) => `<div><b>${esc(type)}</b> ${esc(e.date || '')} · ${Object.entries(e.scores || {}).filter(([, v]) => v && v.score !== '').map(([s, v]) => esc(s) + ' ' + esc(v.score)).join(' · ') || '점수 없음'}</div>`);
   if (hasIv(n)) lines.push(`<div><b>입학 면담</b> ${Object.values(n.interview).filter((v) => String(v || '').trim()).length}개 항목 작성</div>`);
-  return lines.length ? `<div class="admsum">${lines.join('')}</div>` : '<div class="admsum" style="color:#B5B0C7">입학자료 없음</div>';
+  return lines.length ? `<div class="admsum">${lines.join('')}</div>` : '<div class="admsum" style="color:#B5B0C7">입학자료 없음 — 위 「입학자료」에서 입력</div>';
 }
 function showPerson(key) {
   const p = PEOPLE.find((x) => x.key === key); if (!p) return;
-  sel.person = key;
-  document.querySelectorAll('.item[data-k]').forEach((el) => el.classList.toggle('on', el.dataset.k === key));
-  const n = noteOf(p);
-  let h = `<div class="ttl"><span class="big">${esc(p.name)}</span>${KIND_TAG[p.kind]}${brTag(p.branch)}<span class="sp"></span><button class="btn y" id="btnAdm">입학자료</button></div>`;
-  if (p.kind === 'cs') {
-    h += `<div class="note">홈페이지 상담 신청서로 들어온 학생입니다. 아직 학원 명단(재원생)에는 없습니다.</div>`;
-    if (p.sameName) h += `<div class="note warn">같은 이름의 재원생이 있습니다. 전화번호가 달라 자동으로 연결하지 않았습니다 — 같은 학생인지 확인해 주세요.</div>`;
-    h += `<table class="f">
-      ${row2('성명', p.name, '관', p.branch)}
-      ${row2('학교 / 학년', p.school, '과정', p.level ? p.level + '부' : '')}
-      ${row2('HP 학생', phoneFmt(p.phone), 'HP 부모', phoneFmt(p.parentPhone))}
-      ${row2('최근 상담', p.consultDate, '상담 횟수', p.consults.length + '회')}
-    </table>`;
-  } else {
-    h += `<table class="f">
-      ${row2('성명', p.name, '학생 상태', p.kind === 'out' ? '퇴원' : '재학생')}
-      ${row2('HP 학생', phoneFmt(p.phone), 'HP 부모', phoneFmt(p.parentPhone))}
-      ${row2('관', p.branch, '학년', p.grade)}
-      ${row2('학교', p.school, '등원 요일', p.days)}
-      ${row2('수강반', p.classGroup, '담당', p.teacherName ? p.teacherName + 'T' : '')}
-      ${row2('등록일', ymd(p.createdAt), p.kind === 'out' ? '퇴원일' : '상담 신청', p.kind === 'out' ? p.leaveDate : (p.consults.length ? p.consults.length + '회' : '없음'))}
-    </table>`;
+  MODE = 'view'; sel.person = key; markSel();
+  const n = noteOf(p), i = n.info || {};
+  const enrolled = p.kind !== 'cs';
+  const o = enrolled
+    ? { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school || i.school || '',
+        consultDate: i.consultDate || (p.consults[0] ? ymd(p.consults[p.consults.length - 1].createdAt) : ''), motive: i.motive || (p.consults[0] ? [...(p.consults[0].visitPath || [])].join(', ') : ''),
+        status: p.kind === 'out' ? '퇴원' + (p.leaveDate ? ' (' + p.leaveDate + ')' : '') : '재학생', classGroup: p.classGroup, teacher: p.teacherName ? p.teacherName + 'T' : '', memo: n.memo }
+    : { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school, consultDate: p.consultDate, motive: p.motive || i.motive,
+        status: p.src === 'manual' ? '상담생 (직접 입력)' : '상담생 (홈페이지 신청)', classGroup: '', teacher: '', memo: n.memo };
+  ['phone', 'parentPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
+  writeForm(o); lockForm(false, enrolled); setButtons('view', p);
+  $('fTitle').textContent = p.name; $('fTags').innerHTML = KIND_TAG[p.kind] + brTag(p.branch) + (p.sameName ? '<span class="tag cs">동명 재원생 있음</span>' : '');
+  $('fMode').textContent = '조회 · 수정'; $('fMode').className = 'mode';
+  $('fInfo').textContent = enrolled ? '성명 · 관 · 학년 · 전화번호는 관리자 페이지 학생 관리에서 바꿉니다.' : (n.updatedBy ? '마지막 저장 ' + ymd(n.updatedAt) + ' · ' + n.updatedBy : '');
+  let h = `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
+  if (p.sameName) h += `<div class="note warn">같은 이름의 재원생이 있습니다. 전화번호가 달라 자동으로 연결하지 않았습니다 — 같은 학생인지 확인해 주세요.</div>`;
+  if (p.consults.length) h += p.consults.map((c, i2) => consultBlock(c, i2, p.consults.length)).join('');
+  $('extra').innerHTML = h;
+  renderAssign();
+}
+
+/* ── 입학 처리: 상담생 + 반 선택 → 학생 계정 만들고 그 반에 넣기 ── */
+const P_SUFFIX = ['.p', '.2.p', '.3.p', '.4.p'];
+async function linkParent(stu, phone) {
+  for (const suf of P_SUFFIX) {
+    const em = `${stu.name}${suf}@songmath.kr`;
+    let uid = '';
+    try { uid = (await createUserWithEmailAndPassword(auth2, em, phone)).user.uid; await signOut(auth2); }
+    catch (e) {
+      if (e.code !== 'auth/email-already-in-use') throw e;
+      try { uid = (await signInWithEmailAndPassword(auth2, em, phone)).user.uid; await signOut(auth2); } catch (e2) { uid = ''; }
+      if (!uid) continue;   // 다른 번호로 쓰는 같은 이름 학부모 계정 → 다음 주소
+      const pd = await getDoc(doc(db, 'parents', uid));
+      const other = pd.exists() ? String(pd.data().studentId || '') : '';
+      if (other && other !== stu.id && PEOPLE.some((x) => x.kind === 'in' && x.id === other)) throw new Error(`같은 이름(${stu.name}) 재원생의 학부모 번호와 똑같습니다. 학부모 번호를 확인해 주세요.`);
+    }
+    await setDoc(doc(db, 'parents', uid), { studentId: stu.id, studentName: stu.name, phone, email: em, createdAt: new Date().toISOString() });
+    await updateDoc(doc(db, 'students', stu.id), { parentPhone: phone, parentUid: uid, parentEmail: em });
+    return em;
   }
-  h += `<div class="memo"><span class="lb">메모</span><textarea id="memoBox" placeholder="학생별 간단한 메모 (관리부만 보입니다)">${esc(n.memo || '')}</textarea></div>
-    <div class="btns" style="justify-content:flex-end;align-items:center"><span class="hint" id="memoInfo">${n.memoAt ? '마지막 저장 ' + esc(ymd(n.memoAt)) + (n.memoBy ? ' · ' + esc(n.memoBy) : '') : ''}</span><button class="btn p" id="btnMemo">메모 저장</button></div>`;
-  h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
-  if (p.consults.length) h += p.consults.map((c, i) => consultBlock(c, i, p.consults.length)).join('');
-  else if (p.kind !== 'cs') h += `<div class="note">홈페이지 상담 신청 기록이 없는 학생입니다. (예전 등록 학생이거나 번호가 달라 연결되지 않은 경우)</div>`;
-  $('info').innerHTML = h; $('info').scrollTop = 0;
-  $('btnAdm').onclick = () => openAdm(p, 'input');
-  $('btnMemo').onclick = async () => {
-    const b = $('btnMemo'); b.disabled = true;
-    try {
-      const memo = $('memoBox').value.trim();
-      await saveNote(p, { memo, memoAt: new Date().toISOString(), memoBy: ME.name });
-      $('memoInfo').textContent = '마지막 저장 ' + today() + ' · ' + ME.name; toast('메모를 저장했습니다'); renderMembers();
-    } catch (e) { alert('저장 실패: ' + e.message); }
-    b.disabled = false;
-  };
+  throw new Error('같은 이름의 학부모 계정이 이미 여러 개 있습니다. 관리자 페이지 학생 관리에서 학부모 번호를 다시 저장해 주세요.');
+}
+async function admit() {
+  const p = cur(), c = classInfo();
+  if (!p || p.kind !== 'cs' || !c) return;
+  const o = readForm();
+  const err = checkForm(o); if (err) { alert(err); return; }
+  if (!o.phone) { alert('HP학생이 비어 있습니다.\n학생 로그인 비밀번호가 학생 휴대폰 번호라서 꼭 필요합니다. 입력 후 다시 눌러 주세요.'); $('f_phone').focus(); return; }
+  const grade = o.grade || c.grade;
+  if (!grade) { alert('학년을 선택해 주세요.'); return; }
+  if (o.branch && o.branch !== c.branch && !confirm(`학생은 ${o.branch}인데 고른 반은 ${c.branch} 반입니다. 그래도 ${c.branch}으로 입학 처리할까요?`)) return;
+  if (o.grade && c.grade && o.grade !== c.grade && !confirm(`학생 학년(${o.grade})과 반 학년(${c.grade})이 다릅니다. 그래도 진행할까요?`)) return;
+  const date = $('asDate').value || today();
+  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: 같은 반 학생들이 듣는 강의 ${c.tags.length}개 자동 수강\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
+  $('bAdmit').disabled = true;
+  let uid = '';
+  try {
+    uid = (await createUserWithEmailAndPassword(auth2, o.name + '@songmath.kr', o.phone)).user.uid;
+    await signOut(auth2);
+  } catch (e) {
+    $('bAdmit').disabled = false;
+    if (e.code === 'auth/email-already-in-use') { alert(`「${o.name}」 이름의 로그인 계정이 이미 있습니다 (재원생 · 퇴원생 · 예전 계정 · 동명이인).\n이 경우는 관리자 페이지 › 학생 직접 등록에서 처리해 주세요. (퇴원생 복귀 · 예전 계정 살리기를 거기서 확인합니다)`); return; }
+    alert('학생 계정을 만들지 못했습니다: ' + e.message); return;
+  }
+  try {
+    await setDoc(doc(db, 'students', uid), {
+      name: o.name, phone: o.phone, grade, branch: c.branch, school: o.school || '', assignedTags: c.tags,
+      teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, classGroup: c.classGroup,
+      createdAt: new Date().toISOString(), admitDate: date, admitBy: ME.name, admitVia: 'roster'
+    });
+    let pNote = '';
+    if (o.parentPhone) { try { await linkParent({ id: uid, name: o.name }, o.parentPhone); pNote = ' · 학부모 계정 생성'; } catch (e) { pNote = ' · 학부모 계정 실패: ' + e.message; } }
+    // 메모 · 입학자료 · 추가 정보를 학생 쪽으로 옮김 (상담생 기록에는 옮겼다는 표시)
+    const n = noteOf(p);
+    await setDoc(doc(db, 'rosterNotes', 's_' + uid), { ...n, info: { ...o, grade, branch: c.branch }, memo: $('memoBox').value.trim(), name: o.name, branch: c.branch, kind: 'in', personKey: 's:' + uid,
+      admitFrom: p.noteFrom || p.noteId, admitDate: date, updatedAt: serverTimestamp(), updatedBy: ME.name });
+    await setDoc(doc(db, 'rosterNotes', p.noteFrom || p.noteId), { ...(n || {}), name: p.name, kind: 'cs', movedTo: 's_' + uid, movedAt: new Date().toISOString() });
+    await load(); renderAll(); showPerson('s:' + uid);
+    if (pNote.includes('실패')) alert(o.name + ' 학생은 입학 처리됐습니다.\n' + pNote.replace(' · ', ''));
+    toast(`${o.name} 학생 입학 완료 — ${c.classGroup}${pNote}`);
+  } catch (e) {
+    alert('학생 계정은 만들어졌지만 정보 저장 중 오류가 났습니다: ' + e.message + '\n관리자 페이지 학생 관리에서 확인해 주세요.');
+    await reload();
+  }
 }
 
 /* ── 입학자료 창 ── */
