@@ -2345,6 +2345,15 @@ async function saveAssign(){
   try{
   for(const own of asgOwners(stus0)){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
+  // (2026.12.12) 추가 출제: 같은 날·같은 학습지·같은 반·같은 종류로 이미 낸 출제가 있으면 새로 만들지 않고 그 출제에 학생만 더함 → 목록에 한 줄로
+  const prev=!w.sourceResultId&&w.id?TESTS.find(x=>asgKey(x)===asgKey({worksheetId:w.id,title:w.title,date,mode,teacherUid:own.uid,classGroup:cls,kind:''})):null;
+  if(prev){ const have=new Set(RESULTS.filter(r=>r.testId===prev.id).map(r=>r.studentId)); const add=stus.filter(s=>!have.has(s.id));
+    if(add.length){ const testId=prev.id, sessionId=prev.sessionId||`${own.uid}_${Date.now()}`;
+      await FB.writeResults(add.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
+      if(mode==='hw') try{ await FB.createTasks(add.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past'}:{}), ...(LBL?{labels:LBL}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:'' } }))); }
+      catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
+      const br=[...new Set(String(prev.branch||'').split(', ').concat(add.map(s=>s.branch)).filter(Boolean))].join(', '); if(br!==(prev.branch||'')) try{ await FB.updateTest(testId,{branch:br}); }catch(e){ console.warn(e); } }
+    continue; }
   const sessionId=`${own.uid}_${Date.now()}`;
   const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id||'', date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
     items:w.items.map(it=>({n:it.n,type:it.type||'',unit:it.unitName||'',diff:it.diff||'',kind:it.kind||''})), itemsParsed:true, itemsSource:w.px?'pastExam':'worksheet', problemIds:w.problemIds||[], answers:w.items.map(it=>it.answer), ...PXF,
@@ -2396,7 +2405,7 @@ async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 �
   if(made){ renderWS(); renderAsg(); toast(`오답 시험지 ${made}개를 자동으로 만들었어요 (학습지 목록 맨 위)`); }
 }
 // 출제한 시험지 보기 / 내려받기 — 출제 때 쓴 학습지(디자인 그대로). 학습지를 지웠으면 출제 기록의 문제로 다시 그림
-function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrint(id,dl)); return; }
+function showTestPrint(id,dl){ id=String(id).split(',')[0]; if(REMOTE&&!DB.length){ whenCore(()=>showTestPrint(id,dl)); return; }
   const t=TESTS.find(x=>x.id===id); if(!t) return;
   if(t.pxPath){ if(window.LB&&LB.openPath) LB.openPath({ path:t.pxPath, title:`${t.title} · ${shortDate(t.date)} 출제`, dl }); return; }   // 기출문제 PDF로 낸 시험
   const w=WS.find(x=>x.id&&x.id===t.worksheetId)||{ title:t.title, problemIds:t.problemIds||[], opts:{ title:t.title, author:t.teacherName||'' }, createdAtStr:t.date };
@@ -2404,6 +2413,8 @@ function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrin
   needProbs(w.problemIds,async()=>{
     PVWS=[w]; $('pv_title').textContent=`${t.title} · ${shortDate(t.date)} 출제`; $('pv_assign').style.display='none';
     $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),pvHTML(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
+// 출제 묶음 기준 (2026.12.12): 같은 날·같은 학습지·같은 반·같은 종류(숙제/수업 테스트/교재)·같은 선생님
+const asgKey=t=>[t.date,t.worksheetId||('t:'+t.title),t.mode||'',t.kind||'',t.teacherUid||'',t.classGroup||''].join('|');
 function renderAsg(){
   if(!ME){ $('asgrows').innerHTML=''; $('asgnote').textContent='로그인하면 출제한 학습지가 보여요.'; return; }
   const who=$('asgWho');
@@ -2419,13 +2430,15 @@ function renderAsg(){
   const fullOf=(t,clsIds)=>clsIds.length>1&&clsIds.every(id=>RESULTS.some(r=>r.testId===t.id&&r.studentId===id));
   const dates=[...new Set(list.map(t=>t.date))];
   if(!ASG_OPEN) ASG_OPEN=new Set(dates.slice(0,1));   // 처음엔 가장 최근 날짜만 펼침
-  const rowOf=(t)=>{ const rsAll=RESULTS.filter(r=>r.testId===t.id); const rs=rsAll.filter(r=>ids.has(r.studentId));
+  // 같은 출제가 여러 번 나뉘어 저장돼 있으면 한 줄로 (rowOf는 묶음의 첫 출제를 받음)
+  const GRP=new Map(); list.forEach(t=>{ const k=asgKey(t); const g=GRP.get(k); g?g.push(t):GRP.set(k,[t]); });
+  const rowOf=(t)=>{ const gs=GRP.get(asgKey(t))||[t]; const gid=new Set(gs.map(x=>x.id)); const rs=RESULTS.filter(r=>gid.has(r.testId)&&ids.has(r.studentId));
     let scope;
     if(LSEL.type==='cls'){ scope=rs.length===ids.size&&ids.size>1?'<span class="scope all">반 전체</span>':`<span class="scope part">개별 ${rs.length}/${ids.size}명</span>`; }
-    else { const st=STUDENTS.find(x=>x.id===LSEL.id); const c=st?STUDENTS.filter(x=>clsOf(x)===clsOf(st)).map(x=>x.id):[]; scope=fullOf(t,c)?'<span class="scope all">반 전체 출제</span>':'<span class="scope part">개별 출제</span>'; }
+    else { const st=STUDENTS.find(x=>x.id===LSEL.id); const c=st?STUDENTS.filter(x=>clsOf(x)===clsOf(st)).map(x=>x.id):[]; scope=gs.some(x=>fullOf(x,c))||(c.length>1&&c.every(id=>RESULTS.some(r=>gid.has(r.testId)&&r.studentId===id)))?'<span class="scope all">반 전체 출제</span>':'<span class="scope part">개별 출제</span>'; }
     const names=rs.map(r=>r.studentName).slice(0,3).join(', ')+(rs.length>3?` 외 ${rs.length-3}명`:'');
-    return asgRow(t,rs,names,scope); };
-  $('asgrows').innerHTML=dates.map(d=>{ const ts=list.filter(t=>t.date===d); const op=ASG_OPEN.has(d);
+    return asgRow({...t,id:gs.map(x=>x.id).join(',')},rs,names,scope); };
+  $('asgrows').innerHTML=dates.map(d=>{ const ts=list.filter(t=>t.date===d&&GRP.get(asgKey(t))[0]===t); const op=ASG_OPEN.has(d);
     return `<tr class="dgh" onclick="asgTogDate('${d}')"><td colspan="4"><span class="arr">${op?'▾':'▸'}</span> ${shortDate(d)} <small>${ts.length}개</small></td></tr>`+(op?ts.map(rowOf).join(''):''); }).join('');
   $('asgnote').textContent=list.length?'':(LSEL.type==='cls'?'이 기간에 이 반이 받은 학습지가 없어요.':'이 기간에 이 학생이 받은 학습지가 없어요.');
 }
@@ -2447,13 +2460,14 @@ function asgRow(t,rs,names,scope){
     <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button><button class="ib del" title="출제 취소" onclick="delTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
 }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
-async function delTest(id){ const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>r.testId===id); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
+async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>idl.includes(r.testId)); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
-  try{ await FB.deleteTest(id); try{ await FB.deleteTasks(id); }catch(e){ console.warn(e); } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
+  try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // --- 채점
 let G=null; // {test, rows:[{res, wrong:Set, absent}]}
 function openGrade(testId){
-  const t=TESTS.find(x=>x.id===testId); const rs=RESULTS.filter(r=>r.testId===testId).sort((a,b)=>(a.classGroup+a.studentName).localeCompare(b.classGroup+b.studentName,'ko'));
+  const idl=String(testId).split(','); testId=idl[0];
+  const t=TESTS.find(x=>x.id===testId); const rs=RESULTS.filter(r=>idl.includes(r.testId)).sort((a,b)=>(a.classGroup+a.studentName).localeCompare(b.classGroup+b.studentName,'ko'));
   G={test:t,rows:rs.map(r=>({res:r,wrong:new Set(r.wrong||[]),absent:!!r.absent,graded:!!r.graded,review:new Set(r.needReview||[]),sa:r.studentAnswers||[]}))};
   $('g_title').textContent=t.title; $('g_sub').textContent=`${t.date} · ${t.questionCount}문제 · ${rs.length}명`;
   renderGrade._y=0; renderGrade._x=0; gSel=0; $('gprev').style.display='none'; renderGrade(); $('grade').classList.add('on');
