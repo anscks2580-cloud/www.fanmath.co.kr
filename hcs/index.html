@@ -1329,7 +1329,8 @@ function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) r
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
-window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
+// (2026.12.12) 본문에 조립제법 표가 글로 들어 있는데 같은 조립제법이 그림으로도 붙어 있으면 두 번 나옴 → 그림은 빼고 글(조립제법 틀)만 보여 줌. 뺀 그림은 figSyn에 둠
+window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ if(q.figure&&typeof q.figure==='string'&&bodyHasSyn(q.body)){ q.figSyn=q.figure; q.figure=''; } const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
 function loadFile(f){ if(LOADED.has(f)) return Promise.resolve(); if(LOADING[f]) return LOADING[f];
   if(REMOTE) return LOADING[f]=FB.getText(f).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); toast('불러오기 실패: '+f); });
   return LOADING[f]=new Promise(res=>{ const sc=document.createElement('script'); sc.src='데이터/'+f; sc.onload=()=>{LOADED.add(f);res();}; sc.onerror=()=>{toast('불러오기 실패: '+f);res();}; document.head.appendChild(sc); }); }
@@ -1404,10 +1405,15 @@ window.toast=toast;
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 const shortDate=s=>s?s.slice(2).replace(/-/g,'.'):'';
 // 표 한 덩어리(| a | b | 줄들) → HTML. 조립제법 모양이면 칸 선 없이 조립제법 틀(나누는 수 옆 세로선 + 합 줄 위 가로선)로 그림 (2026.12.12)
+const tblCells=rows=>rows.map(r=>r.trim()).filter(r=>!/^\|?\s*:?-{2,}/.test(r)).map(r=>r.split('|').filter((c,i,a)=>i>0&&i<a.length-1).map(c=>c.trim()));
+// 조립제법 모양인지: 줄 수가 홀수(3줄 이상), 첫 줄 맨 앞에 나누는 수, 짝수째 줄은 앞 두 칸이 비어 있음
+function synRows(R){ const B=R.filter(r=>r.some(c=>c)), n=B.length?B[0].length:0;   // 빈 머리 줄은 뺌
+  return B.length>=3&&B.length%2===1&&n>=3&&B.every(r=>r.length===n)&&!!B[0][0]&&B.every((r,i)=>i%2===0||(!r[0]&&!r[1]))&&B.every(r=>r.every(c=>!c||c.length<=40&&/\$|□|\(.\)/.test(c)))?B:null; }
+// 본문에 조립제법 표가 글로 들어 있는 문제인지 (상자 안 포함)
+function bodyHasSyn(b){ if(!b||b.indexOf('|')<0) return false; let tb=[], hit=false; const ft=()=>{ if(tb.length&&synRows(tblCells(tb))) hit=true; tb=[]; };
+  String(b).split('\n').forEach(l=>{ l=l.replace(/^\s*>\s?/,''); if(l.trim().startsWith('|')) tb.push(l); else ft(); }); ft(); return hit; }
 function tblHTML(rows,cls){
-  const R=rows.map(r=>r.trim()).filter(r=>!/^\|?\s*:?-{2,}/.test(r)).map(r=>r.split('|').filter((c,i,a)=>i>0&&i<a.length-1).map(c=>c.trim()));
-  const B=R.filter(r=>r.some(c=>c)), n=B.length?B[0].length:0;   // 빈 머리 줄은 뺌
-  const syn=B.length>=3&&B.length%2===1&&n>=3&&B.every(r=>r.length===n)&&!!B[0][0]&&B.every((r,i)=>i%2===0||(!r[0]&&!r[1]))&&B.every(r=>r.every(c=>!c||c.length<=40&&/\$|□|\(.\)/.test(c)));
+  const R=tblCells(rows), B=synRows(R), syn=!!B;
   if(syn) return '<table class="syn">'+B.map((r,i)=>`<tr${i&&i%2===0?' class="sm"':''}>`+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>';
   return `<table${cls?` class="${cls}"`:''}>`+R.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>';
 }
