@@ -125,6 +125,9 @@ export function judgeAnswer(correct, given) {
   const strip = (t) => t.replace(/[가-힣]/g, '').replace(/^[a-z]=/, '');
   const a2 = strip(a), b2 = strip(b);
   if (a2 && b2 && /\d/.test(a2) && (a2 === b2 || parts(a2) === parts(b2))) return true;
+  // (2026.12.12) 단위를 뗀 정답·학생 답이 둘 다 수이기만 하면 값으로 비교해 확정 — 「49개」 ↔ 「999」는 선생님 확인 없이 오답
+  const nums = (t) => t.split(',').filter(Boolean).map((x) => numVal(x));
+  if (/^[-\d.,/]+$/.test(a2) && /^[-\d.,/]+$/.test(b2)) { const A2 = nums(a2), B2 = nums(b2); if (A2.every((v) => !isNaN(v)) && B2.every((v) => !isNaN(v))) return same(A2.map((v) => String(Math.round(v * 1e9) / 1e9)), B2.map((v) => String(Math.round(v * 1e9) / 1e9))); }
   return null;
 }
 const same = (x, y) => x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');

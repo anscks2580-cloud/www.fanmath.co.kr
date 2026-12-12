@@ -165,6 +165,7 @@ table.qt .mv{cursor:pointer;color:#aab0b8;padding:0 4px}table.qt .mv:hover{color
 .qcard .meta{width:52px;flex:none;display:flex;flex-direction:column;gap:6px;align-items:center}
 .qcard .qtext{flex:1;font-size:16px;line-height:1.8;word-break:keep-all;min-width:0}
 .qcard .fig{max-width:180px;align-self:flex-start}
+.cf{font-family:'D2Coding','Consolas',monospace;white-space:pre;font-size:.9em;line-height:1.45;margin:4px 0}
 .btbl{border-collapse:collapse;margin:6px 0;font-size:.95em}.btbl td{border:1px solid #999;padding:2px 8px;text-align:center}
 /* 조립제법: 칸 선 없이 ㄴ자 — 나누는 수 옆 세로선(맨 아래 합 줄 옆에는 없음) + 합 줄 위 가로선 (2026.12.12) */
 table.syn{border-collapse:collapse;margin:6px 0 6px 6px;font-size:.95em}table.syn td{border:none!important;padding:2px 9px!important;text-align:right;white-space:nowrap}
@@ -1399,7 +1400,7 @@ function longAns(a){ const t=String(a||'').trim(); if(!t||/^풀이\s*참조$/.te
   if(/\(\s*2\s*\)|②.*③/.test(t)&&pl.length>12) return true;
   return pl.length>24; }
 const ansK=p=>longAns(p.answer)?'풀이 참조':aK(p.answer);
-const solSrc=p=>{ const sol=String(p.solution||''); if(!longAns(p.answer)) return sol; return sol.replace(/\s+$/,'')+'\n**답** '+String(p.answer).replace(/\n+/g,' '); };
+const solSrc=p=>{ const sol=String(p.solution||''); if(!longAns(p.answer)) return sol; const a=String(p.answer); if(/^\s*\|/m.test(a)) return sol.replace(/\s+$/,'')+'\n**답**\n'+a.replace(/\n{2,}/g,'\n'); return sol.replace(/\s+$/,'')+'\n**답** '+a.replace(/\n+/g,' '); };
 const solK=p=>kHTML('s4:'+p.id,dispBreak(eqBreak(solHTML(esc(solSrc(p))),28,['+','-'])));
 // 해설의 긴 식: 「=」 바로 뒤에서만 줄을 바꿀 수 있게 식을 나눔 (+, − 같은 곳에서는 끊지 않음). 짧은 식은 그대로 한 덩어리
 // 긴 가운데 줄 수식($$…$$): 칸에 맞춰 글자를 아주 작게 줄이는 대신, 같은 크기로 + − = 자리에서 다음 줄로 넘김
@@ -1431,7 +1432,7 @@ function eqBreak(h,minLen,ops){
 // 빈칸 상자 (가)(나)…: 글자를 작게, 앞뒤에 조금 띄워 괄호·부등호에 붙지 않게
 function texFix(h){ return h.replace(/\\boxed\{\s*\\text\{\s*\(([가-힣]{1,2})\)\s*\}\s*\}/g,'\\,\\boxed{\\scriptsize\\text{($1)}}\\,').replace(/\\boxed\{\s*\(([가-힣]{1,2})\)\s*\}/g,'\\,\\boxed{\\scriptsize\\text{($1)}}\\,'); }
 let BYID=new Map(), KIDS=new Map(); const byId=id=>BYID.get(id); const kidsOf=id=>KIDS.get(id)||[];
-function km(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false}); }
+function km(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,macros:{'\\overparen':'\\overgroup'}}); }
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1900);}
 window.toast=toast;
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -1450,7 +1451,9 @@ function tblHTML(rows,cls){
   return `<table${cls?` class="${cls}"`:''}>`+R.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>';
 }
 function solHTML(s){
-  let lines=(s||'').split('\n'),out=[],tbl=[];
+  // (2026-12-12 품질검사) ``` 로 감싼 글(조립제법 등을 글자로 맞춰 쓴 것)은 고정폭 글꼴로 줄 그대로 보여 줌
+  s=String(s||'').replace(/```[a-z]*\n?([\s\S]*?)```/g,(m,b)=>'<div class="cf">'+b.replace(/^\n+|\n+$/g,'').split('\n').join('<br>')+'</div>');
+  let lines=s.split('\n'),out=[],tbl=[];
   // 채점 기준표(채점 요소·배점)는 해설지에 넣지 않음, 그 앞의 「채점 기준」 제목 줄도 뺌
   const flush=()=>{if(tbl.length&&/채점|배점/.test(tbl[0])){ tbl=[]; while(out.length&&/^\s*((\*\*)?\s*[\[(]?\s*채점\s*기준\s*[\])]?\s*(\*\*)?\s*:?)?\s*$/.test(out[out.length-1])) out.pop(); return; }
     if(tbl.length){out.push(tblHTML(tbl));tbl=[];}};
@@ -1464,9 +1467,9 @@ function bodyHTML(b){
   const lines=esc(b).split('\n'); let out='',box=[],tbl=[];
   const flush=()=>{ if(box.length){
       // 박스 첫 줄이 「증명」「보기」 같은 제목이면 박스 윗선 가운데에 「| 증명 |」으로 얹음
-      const m=box[0].replace(/<\/?b>/g,'').match(/^\s*(?:\*\*)?\s*(?:&lt;|〈|<|\[|\(|【|｜|\|)?\s*(증명|보기|풀이|조건|과정|자료|규칙)\s*(?:&gt;|〉|>|\]|\)|】|｜|\|)?\s*(?:\*\*)?\s*:?\s*$/);
+      const m=box[0].replace(/<\/?b>/g,'').match(/^\s*(?:\*\*)?\s*(?:&lt;|〈|<|\[|\(|【|｜|\|)?\s*(증\s?명|보\s?기|풀\s?이|조\s?건|과\s?정|자\s?료|규\s?칙)\s*(?:&gt;|〉|>|\]|\)|】|｜|\|)?\s*(?:\*\*)?\s*:?\s*$/);
       // 제목이 없어도 ㄱ. ㄴ. ㄷ. 으로 시작하는 합답형 상자는 「보기」를 윗선 가운데에 (2026.12.10)
-      const ttl=m?m[1]:(box.filter(x=>/^\s*[ㄱ-ㅎ]\s*[.．]/.test(x)).length>=2?'보기':''); const lines=m?box.slice(1):box;
+      const ttl=m?m[1].replace(/\s/g,''):(box.filter(x=>/^\s*[ㄱ-ㅎ]\s*[.．]/.test(x)).length>=2?'보기':''); const lines=m?box.slice(1):box;
       out+=`<div class="qbox${ttl?' tbox':''}">${ttl?`<div class="qbt"><span>|&nbsp; ${ttl} &nbsp;|</span></div>`:''}`+boxIn(lines)+'</div>'; box=[]; } if(tbl.length){ out+=tblHTML(tbl,'btbl'); tbl=[]; } };
   // 상자 안의 표(조립제법 등)도 표로 그림 — 예전에는 | | | 글자가 그대로 보였음 (2026.12.12)
   function boxIn(ls){ const ps=[]; let tb=[]; const ft=()=>{ if(tb.length){ ps.push({t:tblHTML(tb,'btbl')}); tb=[]; } };
@@ -1577,7 +1580,7 @@ function wsTchFill(){ const sel=$('wsTch'); if(!sel) return; const on=SEEALL(); 
 document.querySelectorAll('#v_ws .listhead .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#v_ws .listhead .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');wsGrade=c.dataset.g;renderWS();});
 function wsSummary(w){ const lv=w.levelDist?LV.filter(l=>w.levelDist[l]).map(l=>l+w.levelDist[l]).join('·'):w.level||''; return `${w.count}문제 | ${lv} | ${esc(w.range||'')}`; }
 // 이 학습지를 이미 받은 학생들 (내가 출제한 것 기준 · 오답 시험지/다시 출제는 빼고)
-function wsAssigned(w){ if(!w||(!w.id&&!w.px)) return []; const m=new Map(); RESULTS.forEach(r=>{ if((w.px?r.pxPath===w.px.path:r.worksheetId===w.id)&&!r.retakeOf){ const o=m.get(r.studentId)||{id:r.studentId,name:r.studentName||'',cls:r.classGroup||'',modes:new Set()}; o.modes.add(r.mode==='class'?'class':'hw'); m.set(r.studentId,o); } }); return [...m.values()]; }
+function wsAssigned(w){ if(!w||(!w.id&&!w.px)) return []; const m=new Map(); RESULTS.forEach(r=>{ if(w.px?r.pxPath===w.px.path:r.worksheetId===w.id){   /* (2026-12-12) 오답 학습지도 출제하면 「출제됨」으로 — 예전엔 retakeOf 때문에 계속 「출제하기」로 떠서 두 번 낼 수 있었음 */ const o=m.get(r.studentId)||{id:r.studentId,name:r.studentName||'',cls:r.classGroup||'',modes:new Set()}; o.modes.add(r.mode==='class'?'class':'hw'); m.set(r.studentId,o); } }); return [...m.values()]; }
 // 「고1-3A 출제됨」(반 전체가 받았으면 반 이름) / 「송문찬 외 1명 출제됨」
 function wsAsgText(list){ if(!list.length) return null;
   const byCls=new Map(); list.forEach(x=>{ const k=x.cls||'(반 미배정)'; (byCls.get(k)||byCls.set(k,[]).get(k)).push(x); });
@@ -1833,6 +1836,7 @@ function resetRatio(){ RATIO=JSON.parse(JSON.stringify(RATIO_DEFAULT)); openRati
 async function saveRatio(){ const r={}; let bad=false; LV.forEach(sel=>{ r[sel]=LV.map((l,i)=>+document.querySelector(`#ratioTbl input[data-s="${sel}"][data-i="${i}"]`).value||0); if(r[sel].reduce((a,b)=>a+b,0)!==100) bad=true; }); if(bad){ toast('각 줄의 합이 100이어야 해요'); return; }
   RATIO=r; localStorage.setItem('wsDiffRatio',JSON.stringify(r)); if(ME&&ME.role==='teacher'){ try{ await FB.saveTeacherSetting(ME.uid,{wsDiffRatio:r}); }catch(e){ console.warn(e); } } $('m_ratio').classList.remove('on'); drawRatioBar(); updateSum(); toast('난이도 비율을 저장했어요'); }
 // --- 문제 뽑기: 난이도 비율 → 유형 균등 → (무작위)
+const sameDG=(a,b)=>!!(a.dg&&a.dg===(b.dg||b.id))||!!(b.dg&&b.dg===a.id); // 같은 문제 묶음인지 (2026-12-12)
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pickProblems(force){
   const all=pool(), n=Math.min(all.length,+$('cnt').value||0); if(!n){ SEL=[]; return; }
@@ -1849,6 +1853,8 @@ function sortSel(out){ const lvIdx=p=>LV.indexOf(p.parent?(p.variant==='1'?level
   return out.sort((a,b)=>ord(a)-ord(b)||a.unit.localeCompare(b.unit,'ko',{numeric:true})||mfOf(a).localeCompare(mfOf(b),'ko')||lvIdx(a)-lvIdx(b)); }
 function pickFrom(po,n){ if(!n||!po.length) return [];
   const ratio=RATIO[levelSel()]||[0,100,0,0], even=$('o_even').checked, rnd=$('o_shuffle').checked;
+  // (2026-12-12) 교재만 다르고 똑같은 문제(dg 묶음)는 한 번만 — 무작위면 묶음 중 아무거나, 아니면 교재 순 첫 문제
+  { const seen=new Set(), src=rnd?shuffle(po.slice()):po; po=src.filter(p=>{ const g=p.dg||p.id; if(seen.has(g)) return false; seen.add(g); return true; }); }
   const byLv={}; LV.forEach(l=>byLv[l]=[]); po.forEach(p=>{ const l=p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p); (byLv[l]||byLv['중']).push(p); });
   LV.forEach(l=>{ if(rnd) shuffle(byLv[l]); else byLv[l].sort((a,b)=>a.book.localeCompare(b.book,'ko')||String(a.num).localeCompare(String(b.num),'ko',{numeric:true})); });
   // 목표 수(비율) → 부족하면 이웃 난이도에서 채움
@@ -1925,7 +1931,7 @@ function renderS2Left(){
     const p=byId(curQ);
     if(!p){ $('s2body').innerHTML='<div class="empty-note">오른쪽 문제 카드를 누르면<br>그 문제의 변형 문제와 유사 문제가 여기에 떠요.</div>'; return; }
     const base=p.parent?byId(p.parent):p;
-    const fam=kidsOf(base.id); const sim=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id);
+    const fam=kidsOf(base.id); const sim=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id&&!sameDG(x,base));
     const idx=SEL.indexOf(p.id)+1;
     $('s2body').innerHTML=`<div class="twinlist"><div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><b style="font-size:17px">${idx}번 변형 · 유사문제</b><span style="color:var(--sub);font-size:14px">문제를 교체하거나, 추가할 수 있어요.</span></div>
       ${p.parent?`<div class="tcard" style="border-color:var(--p3)"><div class="qh"><b>원본</b>${esc(base.type)}<div class="acts"><span onclick="replaceQ('${p.id}','${base.id}')">⇄ 원본으로 교체</span><span class="${SEL.includes(base.id)?'added':''}" onclick="addQ('${base.id}')">${SEL.includes(base.id)?'✓ 추가됨':'＋ 추가'}</span></div></div><div class="qb"><div class="meta"><span class="badge-lv">${lvOfSel(base)}</span></div><div style="flex:1">${qK(base)}</div></div></div>`:''}
@@ -2185,8 +2191,11 @@ function fitMath(root){
     const disp=k.parentElement&&k.parentElement.classList.contains('katex-display');
     const need=disp?(k.querySelector('.katex-html')||k).scrollWidth*(k.getBoundingClientRect().width/(k.offsetWidth||1)):k.getBoundingClientRect().width;   // 수식은 끊지 않으므로 통째 너비로 잼 (가운데 줄 수식은 안쪽 실제 너비)
     const ratio=need?avail/need:1;
-    if(need&&ratio<1) todo.push([k,(Math.max(.6,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em']); });
+    if(need&&ratio<1) todo.push([k,(Math.max(.5,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em']); });
   todo.forEach(([k,fs])=>{ k.style.fontSize=fs; });
+  // 표가 칸보다 넓으면 표 글자를 줄여 칸 안에 맞춤 (2026-12-12 품질검사: 제곱근표·표준정규분포표 등이 칸 밖으로 나갔음)
+  const tb=[...root.querySelectorAll('.sheet .q table, .sheet .sol table')].map(t=>{ const box=t.closest('.qbox,.txt,.sqt,.sbt,.tsol')||t.parentElement; const avail=box?box.getBoundingClientRect().width:0, need=t.getBoundingClientRect().width; return [t,avail,need]; }).filter(([t,a,n])=>a&&n>a+1);
+  tb.forEach(([t,a,n])=>{ const r=Math.max(.55,a/n*0.97); t.style.fontSize=(r*0.95).toFixed(3)+'em'; t.querySelectorAll('td').forEach(td=>{ td.style.padding='1px 4px'; }); });
 }
 function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
@@ -2414,7 +2423,7 @@ async function loadAssignments(){ if(!ME) return;
   renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
 // 오답 시험지에 넣을 문제: 틀린 문제마다 변형(없으면 같은 주제유형의 다른 문제) 1개 + 유사 1개
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
-  const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id));
+  const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
   const pick=fam[0]||shuffle(sim)[0]||base; out.push(pick.id); const more=shuffle(sim.filter(x=>x.id!==pick.id))[0]; if(more) out.push(more.id); }); return [...new Set(out)]; }
 // 제출·채점이 끝난 학생(오답 있음, 주관식 확인 끝)의 오답 시험지를 자동으로 만들어 학습지 목록에 넣음 — 출제 여부는 선생님이 결정
 let autoWsBusy=false;
@@ -2508,7 +2517,7 @@ function closeGrade(){ $('grade').classList.remove('on'); G=null; }
 function fmtStuAns(a,k){ a=String(a||''); if(!a) return '답 없음'; return k==='o'?a.split('').map(c=>'①②③④⑤'[+c-1]||c).join(' '):a; }
 // 주관식: 학생이 적은 답이 정답 표기와 달라 자동 판정을 못 한 것 → 선생님이 정답/오답을 눌러 확정
 function renderReview(){ const el=$('grv'); if(!el) return; const ans=G.test.answers||[]; const items=[];
-  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc(tLabels(G.test)[n-1]||n+'번')}</span> 학생 답 <b class="sa">${esc(r.sa[n-1]||'')}</b> · 정답 <b class="ca">${esc(plain(ans[n-1]||''))}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
+  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc(tLabels(G.test)[n-1]||n+'번')}</span> 학생 답 <b class="sa">${esc(r.sa[n-1]||'')}</b> · 정답 <b class="ca">${aK(ans[n-1]||'')}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
   el.style.display=items.length?'block':'none'; el.innerHTML=items.length?`<div class="rvh">주관식 확인 필요 ${items.length}건 — 학생이 앱에 적은 답이 정답 표기와 달라 자동으로 판정하지 못했어요. 정답/오답을 누른 뒤 저장하면 오답 시험지가 만들어져요.</div>`+items.join(''):''; }
 function rvSet(ri,n,ok){ const r=G.rows[ri]; r.review.delete(n); ok?r.wrong.delete(n):r.wrong.add(n); r.graded=true; renderGrade(); }
 function renderGrade(){
@@ -2556,7 +2565,7 @@ function makeWrongSheet(){
   needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],()=>{
     const out=[];
     ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
-      const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id));
+      const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
       const pick=fam[0]||shuffle(sim)[0]||base; out.push(pick.id); const more=shuffle(sim.filter(x=>x.id!==pick.id))[0]; if(more) out.push(more.id); });
     SEL=[...new Set(out)]; curSubject=subjectOf((byId(SEL[0])||{}).unit)||curSubject; curSubs=[curSubject]; curLvl=lvlOf(curSubject);
     closeGrade(); $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2);
@@ -2900,7 +2909,7 @@ function bkWrongSum(){ [['bw_from',BW.from],['bw_to',BW.to]].forEach(([id,i])=>{
 // 오답 ps를 총 N문제로: 오답마다 변형(없으면 같은 유형의 시중교재 → 학원교재 문제)을 고르게 나눠 뽑음
 const bkPool=new Map();
 function bkCands(p){ let c=bkPool.get(p.id); if(c) return c; const pre=p.unit.split('-')[0]; const fam=kidsOf(p.id).filter(x=>x.variant==='similar'||x.variant==='1');
-  const sim=DB.filter(x=>!x.parent&&x.id!==p.id&&x.unit.startsWith(pre)&&sameKind(x,p)); c={fam,mk:sim.filter(x=>x.source!=='학원교재'),fan:sim.filter(x=>x.source==='학원교재')}; bkPool.set(p.id,c); return c; }
+  const sim=DB.filter(x=>!x.parent&&x.id!==p.id&&x.unit.startsWith(pre)&&sameKind(x,p)&&!sameDG(x,p)); c={fam,mk:sim.filter(x=>x.source!=='학원교재'),fan:sim.filter(x=>x.source==='학원교재')}; bkPool.set(p.id,c); return c; }
 function bkVariants(ps,N){ let order=ps; if(N<ps.length){ const pick=new Set(shuffle(ps.slice()).slice(0,N)); order=ps.filter(p=>pick.has(p)); }
   const k=order.length; const quota=order.map((p,i)=>Math.floor(N/k)+(i<N%k?1:0)); const used=new Set(ps.map(p=>p.id));
   const pools=order.map(p=>{ const c=bkCands(p); return [...shuffle(c.fam.slice()),...shuffle(c.mk.slice()),...shuffle(c.fan.slice())]; }); const out=order.map(()=>[]); let short=0;
