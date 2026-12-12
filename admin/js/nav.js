@@ -60,6 +60,11 @@
       { id: 'teachers',  label: '선생님 관리', desc: '선생님 · 조교 계정', keywords: ['선생님', '강사', '조교', '교사', '선생님계정', '강사계정', 'teacher'] },
       { id: 'adminmgmt', label: '관리자 계정', desc: '관리자 계정 · 역할 · 비밀번호', keywords: ['관리자', '관리자계정', '비밀번호', '비번', '암호', '계정', '권한', '설정', '역할', 'admin'] },
     ] },
+    // 조교 관리 (2026.12.12) — 원장 계정 2개만 (다른 계정에는 그룹째 안 보임)
+    { id: 'tamgmt', label: '조교 관리', icon: '', items: [
+      { id: 'taatt', bundle: '조교 관리', tab: '출근부',   label: '조교 출근부',   emails: ['smc1823@nate.com', 'dncksfly@naver.com'], desc: '출결 패드 조교 출근 · 퇴근 기록 · 시간 고치기 · 빠진 날 추가 (평촌관 · 산본관)', keywords: ['조교', '출근', '퇴근', '출근부', '출퇴근', '근무', '근무일지', '클리닉'] },
+      { id: 'tapay', bundle: '조교 관리', tab: '월급 정산', label: '조교 월급 정산', emails: ['smc1823@nate.com', 'dncksfly@naver.com'], desc: '15분 단위 · 조교별 시급 · 급여 · 소득세 3.3% · 실지급액 · 엑셀', keywords: ['조교', '월급', '급여', '정산', '시급', '소득세', '3.3', '실지급', '인건비'] },
+    ] },
   ];
 
   // 묶음 메뉴 (2026.12.05) — 같은 그룹에서 bundle 이 같은 메뉴는 사이드바에 한 줄로 합치고,
@@ -109,7 +114,7 @@
   const btnById = {}, groupElById = {};
 
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function isVisible(groupId) { return groupId === 'home' || !visibleGroups || visibleGroups.includes(groupId); }
+  function isVisible(groupId) { return groupId === 'home' || groupId === 'tamgmt' || !visibleGroups || visibleGroups.includes(groupId); }   // 조교 관리는 계정(emails)으로만 가림
   // 특정 계정에만 보이는 메뉴 (emails)
   function itemAllowed(m) { if (!m || !Array.isArray(m.emails)) return true; const e = String((window.currentAdmin || {}).email || '').toLowerCase(); return m.emails.includes(e); }
 
@@ -143,7 +148,7 @@
       const ents = entriesOf(g);
       wrap.className = 'ad-group' + (ents.length === 1 ? ' single' : '');
       wrap.dataset.group = g.id;
-      wrap.hidden = !isVisible(g.id);
+      wrap.hidden = !isVisible(g.id) || !ents.length;   // 볼 수 있는 메뉴가 하나도 없는 그룹은 숨김 (조교 관리 등)
       const head = document.createElement('button');
       head.type = 'button'; head.className = 'ad-group-btn';
       head.innerHTML = (g.icon ? '<span class="ic">' + g.icon + '</span>' : '') + '<span class="lb">' + esc(g.label) + '</span>' +
