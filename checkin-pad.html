@@ -158,7 +158,7 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
     <div class="clock"><div class="d" id="cDate"></div><div class="t" id="cTime"></div></div>
   </div>
   <div class="ask">
-    <div class="q">출결번호를 입력해 주세요</div>
+    <div class="q">번호 4자리를 누르고 「입력」을 눌러 주세요</div>
     <div class="slots" id="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
     <div class="err" id="err"></div>
   </div>
@@ -288,8 +288,7 @@ function press(k) {
   if (k === 'del') { code = code.slice(0, -1); setErr(''); clearTimeout(autoT); }
   else if (k === 'go') { clearTimeout(autoT); submit(); return; }
   else if (/^\d$/.test(k) && code.length < 4) {
-    code += k; setErr('');
-    if (code.length === 4) { clearTimeout(autoT); autoT = setTimeout(() => { if (code.length === 4) submit(); }, 120); }   // 4자리 다 누르면 바로 체크
+    code += k; setErr('');   // (2026.12.12) 4자리를 눌러도 바로 체크하지 않음 — 「입력」을 눌러야 이름 확인 화면이 뜸
   }
   drawSlots();
 }
@@ -322,6 +321,7 @@ document.addEventListener('pointercancel', (e) => keyUp(e, false));
 $('pad').addEventListener('click', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
 document.addEventListener('keydown', (e) => {
   if ($('panel').classList.contains('on')) return;
+  if (confirmYes && e.key === 'Enter') { e.preventDefault(); confirmYes(); return; }   // 이름 확인 중 엔터 = 맞아요
   if (/^\d$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('del');
   else if (e.key === 'Enter') press('go');
@@ -330,9 +330,9 @@ document.addEventListener('keydown', (e) => {
 
 // ── 결과 팝업 ──
 let popTimer = null;
-function closePop() { clearTimeout(popTimer); $('pop').classList.remove('on'); $('pop').innerHTML = ''; }
+function closePop() { clearTimeout(popTimer); confirmYes = null; $('pop').classList.remove('on'); $('pop').innerHTML = ''; }
 function showPop(html, cls, ms) {
-  clearTimeout(popTimer);
+  clearTimeout(popTimer); confirmYes = null;
   popLockUntil = /\bpick\b/.test(cls || '') ? 0 : Date.now() + POP_LOCK_MS;
   $('pop').innerHTML = `<div class="card ${cls || ''}">${html}</div>`;
   $('pop').classList.toggle('pass', !/\bpick\b/.test(cls || ''));
@@ -353,7 +353,7 @@ async function submit() {
     say('등록된 번호가 없습니다');
     return;
   }
-  if (list.length === 1) { await checkMany([list[0]]); return; }
+  if (list.length === 1) { confirmOne(list[0]); return; }
   // 같은 번호 학생이 여럿 (형제·자매)
   showPop(`<div class="msg">누구인가요?</div><div class="sub" style="color:var(--muted);">같은 번호로 등록된 학생이 ${list.length}명이에요</div>
     <div class="pick-list">
@@ -366,6 +366,27 @@ async function submit() {
     const i = b.dataset.i;
     if (i === 'x') { closePop(); return; }
     checkMany(i === 'all' ? list : [list[+i]]);
+  };
+}
+
+// (2026.12.12) 이름 확인 — 번호를 잘못 눌러 다른 학생이 체크되는 일 방지
+let confirmYes = null;
+function confirmOne(s) {
+  const info = s.isStaff ? '조교' : [s.branch && s.branch !== kiosk.branch ? s.branch : '', s.grade, s.classGroup].filter(Boolean).join(' · ');
+  showPop(`<div class="nm" style="color:var(--p1);">${esc(s.name)} ${s.isStaff ? '조교' : '학생'}</div>
+    ${info && !s.isStaff ? `<div class="sub" style="color:var(--muted);opacity:1;margin-top:6px;">${esc(info)}</div>` : ''}
+    <div class="msg">맞나요?</div>
+    <div class="pick-list">
+      <button class="all" data-i="y">네, 맞아요</button>
+      <button class="cancel" data-i="n">아니에요 (다시 입력)</button>
+    </div>`, 'pick confirm', 10000);
+  say(`${s.name} ${s.isStaff ? '조교' : '학생'} 맞나요?`);
+  let done = false;
+  confirmYes = () => { if (done) return; done = true; confirmYes = null; checkMany([s]); };
+  $('pop').querySelector('.pick-list').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i === 'y') confirmYes && confirmYes();
+    else { confirmYes = null; closePop(); setErr('번호를 다시 입력해 주세요.'); }
   };
 }
 
