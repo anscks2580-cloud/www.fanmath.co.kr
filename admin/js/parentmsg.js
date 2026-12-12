@@ -55,13 +55,20 @@ const PM_TPL = {
   monthly: '안녕하세요, 송우찬 수학학원입니다.\n\n#{학생} 학생의 한 달 동안 열심히 공부한 결과를 담은 월말 보고서를 보내드립니다.\n(아래 주소에서 학부모 페이지에 로그인해 확인해 주세요!)\nhttps://www.fanmath.co.kr/parent.html\n\n간혹 휴대폰 기종에 따라 보고서가 열리지 않는 경우가 있습니다. 그럴 땐 말씀해 주시면 이미지 파일로 재전송해 드리겠습니다.\n\n보고서를 보시고 아이의 학습 상태에 대해 상담이 필요하시면 언제든 연락 주세요.\n\n이번 달도 믿고 맡겨주셔서 감사합니다.\n더 노력하는 송우찬 수학학원이 되겠습니다.',
   in:      '《송우찬수학학원》\n#{학생} 학생 등원 안내\n#{시간} 학원에 도착했습니다.\n\n☎ #{연락처}',
   out:     '《송우찬수학학원》\n#{학생} 학생 하원 안내\n#{시간} 학원에서 출발했습니다.\n\n☎ #{연락처}',
+  // (2026.12.12) 범용 안내 5종 — 서버 messaging.js 와 같은 글
+  notice:  '[송우찬수학학원 #{관}] 안내 말씀드립니다.\n\n#{학생} 학부모님, 안녕하세요.\n#{내용}\n\n문의: #{연락처}',
+  change:  '[송우찬수학학원 #{관}] 수업 일정 변경 안내\n\n#{학생} 학생의 수업 일정이 아래와 같이 변경되었습니다.\n- 변경 전: #{변경전}\n- 변경 후: #{변경후}\n- 사유: #{사유}\n\n문의: #{연락처}',
+  makeup:  '[송우찬수학학원 #{관}] 보강 안내\n\n#{학생} 학생의 보강 일정을 안내드립니다.\n- 일시: #{일시}\n- 내용: #{내용}\n\n참석이 어려우시면 학원으로 연락 부탁드립니다.\n문의: #{연락처}',
+  consult: '[송우찬수학학원 #{관}] 상담 일정 안내\n\n#{학생} 학부모님, 요청하신 상담 일정을 안내드립니다.\n- 일시: #{일시}\n- 방법: #{방법}\n\n일정 변경이 필요하시면 학원으로 연락 부탁드립니다.\n문의: #{연락처}',
+  confirm: '[송우찬수학학원 #{관}] 확인 요청드립니다.\n\n#{학생} 학부모님, 아래 내용 확인 부탁드립니다.\n#{내용}\n\n회신 기한: #{기한}\n문의: #{연락처}',
 };
-const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', clinic: '토요클리닉 안내', weekly: '주간성취도 안내', monthly: '월말보고서 안내', in: '등원 안내', out: '하원 안내' };
+const PM_GENERAL = ['notice', 'change', 'makeup', 'consult', 'confirm'];   // (2026.12.12) 범용 안내 — 날짜 · 자동 채우기 없이 노란 칸에 직접 씀
+const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', clinic: '토요클리닉 안내', weekly: '주간성취도 안내', monthly: '월말보고서 안내', in: '등원 안내', out: '하원 안내', notice: '학원 안내', change: '수업 일정 변경 안내', makeup: '보강 안내', consult: '상담 일정 안내', confirm: '확인 요청' };
 const PM_DEFAULT_PRICE = { kakao: 13, sms: 18, lms: 45, app: 0 };  // 건당 원가(부가세 별도) 기본값 — 연동 설정에서 바꿈
 const pmPrice = (ch) => { const p = pmCfg.prices || {}; const v = Number(p[ch]); return p[ch] !== '' && p[ch] != null && Number.isFinite(v) ? v : (PM_DEFAULT_PRICE[ch] || 0); };
 // 기록 한 줄의 원가 (보낸 시점에 저장된 cost 가 있으면 그것, 예전 기록은 수단 × 지금 단가)
 const pmCostOf = (x) => (x.ok === false ? 0 : (typeof x.cost === 'number' ? x.cost : (x.count || 1) * pmPrice(x.channel)));
-const PM_KIND_NAME = { hw: '숙제', att: '출결', clinic: '토요클리닉', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자' };
+const PM_KIND_NAME = { hw: '숙제', att: '출결', clinic: '토요클리닉', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자', notice: '학원 안내', change: '일정 변경', makeup: '보강', consult: '상담 일정', confirm: '확인 요청' };
 const PM_CH_NAME = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자', app: '앱 알림' };
 
 const pmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -221,11 +228,12 @@ async function pmRenderStatus() {
 //   왼쪽: 받는 사람 고르기 (반 · 선생님 · 학년 · 이름 검색, 「결과 누적」이 켜져 있으면 계속 쌓임)
 //   오른쪽: 휴대폰 모양 화면 — 카톡은 알림톡 말풍선의 노란 칸에 직접 쓰고, 문자는 문자 입력창에 직접 씀
 // ══════════════════════════════════════════════════════════
-const PM_TPL_ORDER = ['hw', 'att', 'weekly', 'monthly', 'clinic', 'in', 'out'];
-const PM_TPL_SHORT = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', clinic: '토요클리닉', in: '등원', out: '하원' };
+const PM_TPL_ORDER = ['hw', 'att', 'weekly', 'monthly', 'clinic', 'in', 'out', 'notice', 'change', 'makeup', 'consult', 'confirm'];
+const PM_TPL_SHORT = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', clinic: '토요클리닉', in: '등원', out: '하원', notice: '학원 안내', change: '일정 변경', makeup: '보강', consult: '상담 일정', confirm: '확인 요청' };
 const PM_FIXED = ['학생', '관', '연락처'];             // 학생마다 자동으로 들어가는 칸
 const PM_AUTOABLE = { hw: 1, att: 1, weekly: 1, monthly: 1, clinic: 1 };   // 「학생별 내용 자동 채우기」가 되는 종류
-const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 2주차', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용' };
+const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 2주차', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용', 변경전: '예: 12월 15일(월) 18:00', 변경후: '예: 12월 16일(화) 18:00', 사유: '변경 사유', 일시: '예: 12월 20일(토) 14:00', 방법: '예: 학원 방문 · 전화', 기한: '예: 12월 18일(목)까지' };
+const PM_PH_BY = { notice: { 내용: '안내할 내용' }, makeup: { 내용: '보강 내용' }, confirm: { 내용: '확인할 내용' } };
 const pmVarsOf = (t) => [...new Set((PM_TPL[t].match(/#\{([^}]+)\}/g) || []).map((x) => x.slice(2, -1)))];
 // (2026.12.11) 주간성취도 · 월말보고서는 초 · 중등만 — 고등부 · N수 · 과외반은 받는 사람 목록 · 검색 · 반별 · 선생님별에서 아예 안 보임
 const pmReportTpl = () => pmTpl === 'weekly' || pmTpl === 'monthly';
@@ -715,7 +723,7 @@ function pmRenderKakaoPhone() {
     const k = m[1];
     if (PM_FIXED.includes(k)) return `<span class="pmv pmv-fix" title="학생마다 자동으로 들어가요">${pmEsc(v[k] || '-')}</span>`;
     if (autoKeys.has(k)) return `<span class="pmv pmv-auto" title="불러온 자료 — 학생마다 달라요">${pmEsc(v[k])}</span>`;
-    return `<span class="pmv pmv-ed" contenteditable="plaintext-only" spellcheck="false" data-k="${pmEsc(k)}" data-ph="${pmEsc(PM_PH[k] || k)}" oninput="pmEdVar(this)">${pmEsc((pmCommon[pmTpl] || {})[k] || '')}</span>`;
+    return `<span class="pmv pmv-ed" contenteditable="plaintext-only" spellcheck="false" data-k="${pmEsc(k)}" data-ph="${pmEsc((PM_PH_BY[pmTpl] || {})[k] || PM_PH[k] || k)}" oninput="pmEdVar(this)">${pmEsc((pmCommon[pmTpl] || {})[k] || '')}</span>`;
   }).join('');
   const plan = pmPlan(); const nGo = plan.filter((p) => p.ch !== 'skip').length;
   el.innerHTML = `<div class="pm-phone"><div class="pm-scr pm-k">
@@ -895,7 +903,7 @@ window.pmSendKakao = function () {
 };
 window.pmDoSendKakao = async function () {
   if (pmSending || !pmSendGuard()) return;
-  const key = pmKey(pmTpl);
+  const key = PM_GENERAL.includes(pmTpl) ? `${pmKey(pmTpl)}-${Date.now()}` : pmKey(pmTpl);
   const au = pmAutoNow();
   pmSending = true; pmRenderCompose();
   try {
