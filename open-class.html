@@ -241,12 +241,18 @@ function buildTelegramMessage(d) {
   ].join('\n');
 }
 async function sendTelegram(d) {
-  const res = await fetch('https://api.telegram.org/bot' + TELEGRAM_BOT_TOKEN + '/sendMessage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: buildTelegramMessage(d) })
-  });
-  if (!res.ok) throw new Error('Telegram ' + res.status);
+  const text = buildTelegramMessage(d);
+  // (2026.12.12) 텔레그램과 함께 관리부 앱 알림 — 둘 중 하나만 가도 접수된 것으로 봄
+  const [tg, ap] = await Promise.allSettled([
+    fetch('https://api.telegram.org/bot' + TELEGRAM_BOT_TOKEN + '/sendMessage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text })
+    }).then((res) => { if (!res.ok) throw new Error('Telegram ' + res.status); }),
+    import('./office-alert.js?v=20261212').then((m) => m.sendOfficeAlert('openclass', text)),
+  ]);
+  if (ap.status === 'rejected') console.error('관리부 앱 알림 실패:', ap.reason);
+  if (tg.status === 'rejected' && ap.status === 'rejected') throw tg.reason;
 }
 
 const form = document.getElementById('openClassForm');
