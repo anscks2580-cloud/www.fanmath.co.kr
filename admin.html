@@ -1938,22 +1938,13 @@
   <!-- 숙제 입력 (관리부): 날짜별 담당 › 반 › 학생 › 내용 → 학부모 페이지 "숙제" 탭 -->
   <!-- ══ 학부모 발송 (카톡 · 문자 · 앱 알림) — admin/js/parentmsg.js ══ -->
   <div class="tab-panel" id="tab-parentmsg">
+    <!-- (2026.12.12) 보내기를 맨 위로 · 상태와 카톡 못 받은 분은 반반 · 받는 방법은 「앱 설치 현황」으로 · 등원하원 자동 알림 · 연동 설정은 화면에서 뺌(설정값은 그대로) -->
     <div class="card">
-      <h3>학부모 발송 — 카톡</h3>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
-        알림은 <b style="color:#2E9E5B;">학원 앱</b>이 기본이에요. 숙제 · 월말보고서 · 공지 · 선생님 답글은 <b>앱으로만</b> 가요(앱을 깔아야 받아요).
-        <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>은 <b>등원 · 하원</b>(앱이 없거나 앱 알림이 안 간 학부모님께 자동)과, 여기서 직접 보내는 출결 · 토요클리닉 · 주간성취도 안내에만 써요. 토요클리닉 · 주간성취도는 선생님이 입력한 내용을 학생마다 자동으로 불러와요(주간성취도는 앱 쓰는 분은 입력될 때 이미 앱으로 받아서 카톡을 건너뛰어요).
-        카톡은 학생 정보에 등록된 번호로만 가고, 앱 알림을 꺼 둔 분께는 카톡을 보내지 않아요.
-      </div>
+      <h3>보내기</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="notice-target-btn active" data-pmbr="평촌관" onclick="pmSetBranch('평촌관')" style="color:#5B3FA6;">평촌관</button>
         <button type="button" class="notice-target-btn" data-pmbr="산본관" onclick="pmSetBranch('산본관')" style="color:#C99A0A;">산본관</button>
       </div>
-      <div id="pmStatus" style="background:rgba(30,24,56,0.03);border-radius:10px;padding:12px 14px;"></div>
-    </div>
-
-    <div class="card">
-      <h3>보내기</h3>
       <div class="pm-grid">
         <!-- 왼쪽: 휴대폰 화면 (카톡) -->
         <div>
@@ -2016,53 +2007,35 @@
       </div>
     </div>
 
-    <div class="card">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-bottom:16px;align-items:start;">
+    <div class="card" style="margin:0;min-width:0;">
+      <h3>학부모 발송 — 카톡</h3>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
+        알림은 <b style="color:#2E9E5B;">학원 앱</b>이 기본이에요. 숙제 · 월말보고서 · 공지 · 선생님 답글은 <b>앱으로만</b> 가요(앱을 깔아야 받아요).
+        <b style="color:#3A1D1D;background:#FEE500;padding:0 4px;border-radius:4px;">카톡</b>은 <b>등원 · 하원</b>(앱이 없거나 앱 알림이 안 간 학부모님께 자동)과, 여기서 직접 보내는 출결 · 토요클리닉 · 주간성취도 안내에만 써요. 토요클리닉 · 주간성취도는 선생님이 입력한 내용을 학생마다 자동으로 불러와요(주간성취도는 앱 쓰는 분은 입력될 때 이미 앱으로 받아서 카톡을 건너뛰어요).
+        카톡은 학생 정보에 등록된 번호로만 가고, 앱 알림을 꺼 둔 분께는 카톡을 보내지 않아요.
+      </div>
+      <div id="pmStatus" style="background:rgba(30,24,56,0.03);border-radius:10px;padding:12px 14px;"></div>
+    </div>
+    <div class="card" style="margin:0;min-width:0;">
       <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">카톡 못 받은 분 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 최근 2주 솔라피 발송 결과 기준</span>
         <span style="margin-left:auto;display:flex;gap:10px;align-items:center;font-size:12.5px;font-weight:500;">
           <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);"><input type="checkbox" id="pmFailsAll" onchange="pmRenderFails()"> 처리한 것도 보기</label>
           <button type="button" class="pm-b" onclick="pmLoadFails(true)">↻ 다시 확인</button></span></h3>
       <div id="pmFails"></div>
     </div>
-
-    <div class="card">
-      <h3>등원 · 하원 자동 알림</h3>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:10px;line-height:1.6;">
-        학생이 출결 코드를 넣거나 관리부가 수동으로 등원·하원을 누르면 학부모 앱으로 바로 알림이 가요(학부모 두 분이 다 깔았으면 두 분 모두).
-        <b>앱이 없거나 앱 알림이 안 간 학부모님</b>께는 등록된 번호로 <b>카톡</b>이 가요 — 이 카톡은 아래를 켜 두어야 나가요. 앱 알림을 꺼 둔 분께는 보내지 않아요.
-      </div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13.5px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;"><input type="checkbox" id="pmAutoAtt"> 자동 알림 켜기</label>
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#5B3FA6;"><input type="checkbox" id="pmAutoBr-평촌관" checked> 평촌관</label>
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#C99A0A;"><input type="checkbox" id="pmAutoBr-산본관" checked> 산본관</label>
-        <button class="btn btn-primary btn-sm" onclick="pmSaveAuto()">저장</button>
-      </div>
-      <div id="pmAutoMsg" class="msg"></div>
     </div>
 
     <div class="card">
-      <h3>☎️ 받는 방법 설정 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 알림을 아예 받지 않을 학생만 「보내지 않음」</span></h3>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-        <input type="text" id="pmRouteSearch" placeholder="학생 이름 검색" oninput="pmRenderRouteList()" style="padding:8px 12px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);">
-        <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pmRouteOdd" onchange="pmRenderRouteList()"> 알림이 안 가는 학생만</label>
-      </div>
-      <div id="pmRouteList"></div>
-      <div id="pmRouteMsg" class="msg"></div>
-    </div>
-
-    <div class="card">
-      <h3>이번 달 발송 기록</h3>
-      <div id="pmLogs" style="max-height:360px;overflow-y:auto;"></div>
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">이번 달 발송 기록 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 선택한 관 · 눌러서 보낸 내용 보기</span>
+        <button type="button" id="pmLogsBtn" class="btn btn-sm btn-primary" style="margin-left:auto;" onclick="pmLogsToggle()">조회</button></h3>
+      <div id="pmLogs" style="max-height:360px;overflow-y:auto;display:none;"></div>
     </div>
 
     <div class="card">
       <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">월별 정산 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 관별 · 종류별 · 수단별 건수와 비용</span>
         <input type="month" id="pmSettleMonth" onchange="pmLoadSettle()" style="margin-left:auto;padding:6px 10px;border:1px solid rgba(30,24,56,0.15);border-radius:8px;font-family:inherit;font-size:13px;background:#fff;color:var(--off-white);"></h3>
       <div id="pmSettle"></div>
-    </div>
-
-    <div class="card">
-      <h3>카톡 · 문자 연동 설정 <span style="font-size:12px;font-weight:500;color:var(--muted);">— 원장 계정 전용 · 솔라피</span></h3>
-      <div id="pmCfgBox"></div>
     </div>
   </div>
 
@@ -3198,7 +3171,7 @@
 <script defer src="admin/js/absences.js?v=20261211a"></script>
 <script defer src="admin/js/absentsync.js?v=20261211a"></script>
 <script defer src="admin/js/checkinout.js?v=20261211b"></script>
-<script defer src="admin/js/parentmsg.js?v=1797010000q"></script>
+<script defer src="admin/js/parentmsg.js?v=1797020000q"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=20261211c"></script>
@@ -3228,8 +3201,8 @@
 <script defer src="admin/js/deleterequests.js?v=1794900000"></script>
 <script defer src="admin/js/examorig-notice.js?v=1796432400"></script>
 <script defer src="admin/js/pwissue.js?v=1795270000"></script>
-<script defer src="app-status-board.js?v=1796530000"></script>
-<script defer>window.initAppStatusTab = function () { const box = document.getElementById('appStatusBoard'); if (box && window.SWCAppBoard) SWCAppBoard.mount(box, { db, collection, getDocs }); };</script>
+<script defer src="app-status-board.js?v=1797020000"></script>
+<script defer>window.initAppStatusTab = function () { const box = document.getElementById('appStatusBoard'); if (box && window.SWCAppBoard) SWCAppBoard.mount(box, { db, collection, getDocs, doc, updateDoc }); };</script>
 <script defer src="admin/js/signups.js?v=20261207a"></script>
 <script defer src="admin/js/varreq.js?v=1796371200"></script>
 <script defer src="admin/js/tapay.js?v=20261212b"></script>

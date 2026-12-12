@@ -9,7 +9,10 @@
        · 학부모 알림: parents/{uid}.fcmToken (빈 값 '' = 본인이 끔)
        · 선생님 · 관리부 · 조교 알림: appStatus/{uid}.pushOn (휴대폰 알림 허용 여부)
    - 평촌관 · 산본관 구분, 「공통」 계정은 양쪽에 모두 보임
-   - 사용: SWCAppBoard.mount(상자, { db, collection, getDocs, branch })
+   - (2026.12.12) 「학부모 알림 받는 방법」 묶음 추가 — 예전 학부모 발송 탭의 「받는 방법 설정」을 여기로 합침
+       학생마다 학부모 알림이 앱으로 가는지 · 카톡으로 가는지 · 안 가는지 (학부모 발송 parentmsg.js 의 pmRoute 와 같은 기준)
+       updateDoc · doc 을 넘기면 「보내지 않음」으로 바꿀 수 있음 (students.msgMode)
+   - 사용: SWCAppBoard.mount(상자, { db, collection, getDocs, branch, doc, updateDoc })
    ═══════════════════════════════════════════════════════════ */
 (function () {
   const CSS = `
@@ -48,6 +51,8 @@
 .asb-chip.warn { color:#C26A0F; background:rgba(217,123,26,0.1); }
 .asb-chip.bad { color:#D64545; background:rgba(214,69,69,0.08); }
 .asb-chip.mute { color:#8A84A0; background:rgba(30,24,56,0.05); }
+.asb-chip.kk { color:#3A1D1D; background:#FEE500; }
+.asb-sel { padding:5px 8px; border-radius:7px; border:1px solid rgba(30,24,56,0.14); font-size:12px; font-family:inherit; background:#fff; color:inherit; }
 .asb-note { font-size:11.5px; color:#8A84A0; line-height:1.7; margin-top:12px; }
 .asb-empty { color:#8A84A0; font-size:13px; padding:14px 2px; }
 @media (max-width:640px) {
@@ -62,6 +67,7 @@
     ['ta', '조교'],
     ['student', '학생'],
     ['parent', '학부모'],
+    ['route', '학부모 알림 받는 방법'],
   ];
   const GL = Object.fromEntries(GROUPS);
   const GRADE_ORD = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
@@ -83,6 +89,7 @@
     return (a && a.platform) || '';
   };
   // 휴대폰 알림 상태: on 켜짐 / off 꺼짐(본인이 끄거나 허용 안 함) / none 아직 안 켬
+  const fmtPhone = (d) => (d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d);
   const tokenState = (v) => (v ? 'on' : v === '' ? 'off' : 'none');
   const pushOnState = (v) => (v === true ? 'on' : v === false ? 'off' : 'none');
 
@@ -137,11 +144,36 @@
         sub: [s.grade, s.classGroup].filter(Boolean).join(' · '), push: tokenState(p.fcmToken), ins: install(d.id) });
     });
     const noParent = Object.values(stu).filter((s) => !hasParent.has(s.id));
+    // (2026.12.12) 학생마다 학부모 알림 받는 방법 — 앱 → 카톡 순서, 앱 알림을 꺼 둔 분은 카톡으로 돌리지 않음
+    const par = {}; pa.forEach((d) => { par[d.id] = d.data(); });
+    const hasTok = (x) => !!(x && ((typeof x.fcmToken === 'string' && x.fcmToken) || (Array.isArray(x.fcmTokens) && x.fcmTokens.some(Boolean))));
+    const digits = (v) => String(v || '').replace(/[^0-9]/g, '');
+    Object.values(stu).forEach((s) => {
+      const ids = new Set([s.parentUid, ...(Array.isArray(s.parentUids) ? s.parentUids : [])].filter(Boolean));
+      const mine = Object.keys(par).filter((id) => ids.has(id) || par[id].studentId === s.id).map((id) => par[id]);
+      const phone = digits(s.parentPhone);
+      let r;
+      if ((s.msgMode || 'auto') === 'none') r = { ch: 'skip', why: '보내지 않음' };
+      else if ((typeof s.parentFcmToken === 'string' && s.parentFcmToken) || mine.some(hasTok)) r = { ch: 'app' };
+      else if (mine.some((x) => x.fcmToken === '')) r = { ch: 'skip', why: '앱 알림 꺼 둠' };
+      else r = phone.length >= 10 ? { ch: 'kakao' } : { ch: 'skip', why: '학부모 번호 없음' };
+      people.push({ uid: 'r_' + s.id, sid: s.id, g: 'route', name: (s.name || '') + ' 학부모', branch: normBranch(s.branch), grade: s.grade || '',
+        sub: [s.grade, s.classGroup, phone ? fmtPhone(phone) : ''].filter(Boolean).join(' · '), route: r, mode: s.msgMode || 'auto',
+        push: r.ch === 'app' ? 'on' : 'none', ins: { kind: r.ch === 'app' ? 'native' : 'none' } });
+    });
     B.data = { people, noParent, at: new Date() };
   }
 
   function inBranch(p) { return !B.branch || p.branch === B.branch || p.branch === '공통'; }
   function matchFilter(p) {
+    if (p.g === 'route') {
+      if (B.filter === 'kakao') return p.route.ch === 'kakao';
+      if (B.filter === 'none') return p.route.ch === 'skip';
+      if (B.filter === 'noapp' || B.filter === 'nopush') return p.route.ch !== 'app';
+      if (B.filter === 'pwa') return false;
+      return true;
+    }
+    if (B.filter === 'kakao' || B.filter === 'none') return false;
     if (B.filter === 'noapp') return p.ins.kind !== 'native';
     if (B.filter === 'nopush') return p.push !== 'on';
     if (B.filter === 'pwa') return p.ins.kind === 'pwa';
@@ -159,6 +191,18 @@
     if (p.push === 'off') return '<span class="asb-chip warn">알림 꺼짐</span>';
     return '<span class="asb-chip mute">알림 안 켬</span>';
   }
+  function routeChip(p) {
+    const r = p.route;
+    if (r.ch === 'app') return '<span class="asb-chip ok">앱 알림으로 받음</span>';
+    if (r.ch === 'kakao') return '<span class="asb-chip kk">카톡으로 받음</span>';
+    return `<span class="asb-chip bad">안 받음 · ${esc(r.why || '')}</span>`;
+  }
+  function routeSel(p) {
+    if (!(B.F && B.F.updateDoc && B.F.doc)) return '';
+    return `<select class="asb-sel" onchange="SWCAppBoard.setMode('${p.sid}', this.value)">
+      <option value="auto" ${p.mode !== 'none' ? 'selected' : ''}>자동 (앱 → 카톡)</option>
+      <option value="none" ${p.mode === 'none' ? 'selected' : ''}>보내지 않음</option></select>`;
+  }
   const brTag = (b) => `<span class="asb-br ${b === '산본관' ? 'sb' : b === '공통' ? 'cm' : ''}">${esc(b)}</span>`;
 
   function render() {
@@ -171,6 +215,14 @@
       if (!list.length) return '';
       const nApp = list.filter((p) => p.ins.kind === 'native').length;
       const nPush = list.filter((p) => p.push === 'on').length;
+      if (g === 'route') {
+        const nK = list.filter((p) => p.route.ch === 'kakao').length;
+        return `<div class="asb-card ${B.group === g ? 'on' : ''}" onclick="SWCAppBoard.set('group','${B.group === g ? 'all' : g}')">
+        <div class="h">${esc(label)}<span>${list.length}명</span></div>
+        <div class="l">앱<div class="asb-meter"><i style="width:${pct(nApp, list.length)}%"></i></div><b>${nApp} / ${list.length}</b></div>
+        <div class="l">카톡<div class="asb-meter"><i class="y" style="width:${pct(nK, list.length)}%"></i></div><b>${nK} / ${list.length}</b></div>
+      </div>`;
+      }
       return `<div class="asb-card ${B.group === g ? 'on' : ''}" onclick="SWCAppBoard.set('group','${B.group === g ? 'all' : g}')">
         <div class="h">${esc(label)}<span>${list.length}명</span></div>
         <div class="l">앱<div class="asb-meter"><i style="width:${pct(nApp, list.length)}%"></i></div><b>${nApp} / ${list.length}</b></div>
@@ -178,9 +230,9 @@
       </div>`;
     }).join('');
 
-    const shown = all.filter((p) => (B.group === 'all' || p.g === B.group) && matchFilter(p) && matchQ(p));
+    const shown = all.filter((p) => (B.group === 'all' ? p.g !== 'route' : p.g === B.group) && matchFilter(p) && matchQ(p));
     const pill = (k, v, label, n) => `<button type="button" class="asb-pill ${B[k] === v ? 'on' : ''}" onclick="SWCAppBoard.set('${k}','${v}')">${label}${n != null ? `<b>${n}</b>` : ''}</button>`;
-    const base = all.filter((p) => B.group === 'all' || p.g === B.group);
+    const base = all.filter((p) => (B.group === 'all' ? p.g !== 'route' : p.g === B.group));
     const cnt = (f) => base.filter(f).length;
 
     let rows = '';
@@ -192,8 +244,8 @@
         const at = p.ins.at;
         return `<div class="asb-row">
           <div class="nm">${brTag(p.branch)}<b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</div>
-          <div class="ck">${insChip(p.ins)}${pushChip(p)}</div>
-          <div class="ls">${at ? '최근 접속 ' + esc(when(at)) : ''}</div>
+          <div class="ck">${p.g === 'route' ? routeChip(p) + routeSel(p) : insChip(p.ins) + pushChip(p)}</div>
+          <div class="ls">${p.g !== 'route' && at ? '최근 접속 ' + esc(when(at)) : ''}</div>
         </div>`;
       }).join('');
     });
@@ -215,7 +267,7 @@
         ${pill('group', 'all', '모두')}${GROUPS.map(([g, l]) => pill('group', g, l)).join('')}
       </div>
       <div class="asb-bar">
-        ${pill('filter', 'all', '전체', base.length)}${pill('filter', 'noapp', '앱 미설치', cnt((p) => p.ins.kind !== 'native'))}${pill('filter', 'nopush', '알림 안 켬', cnt((p) => p.push !== 'on'))}${pill('filter', 'pwa', '예전 바로가기만', cnt((p) => p.ins.kind === 'pwa'))}
+        ${pill('filter', 'all', '전체', base.length)}${pill('filter', 'noapp', '앱 미설치', cnt((p) => p.ins.kind !== 'native'))}${pill('filter', 'nopush', '알림 안 켬', cnt((p) => p.push !== 'on'))}${pill('filter', 'pwa', '예전 바로가기만', cnt((p) => p.g !== 'route' && p.ins.kind === 'pwa'))}${B.group === 'route' ? pill('filter', 'kakao', '카톡으로 받음', cnt((p) => p.route.ch === 'kakao')) + pill('filter', 'none', '알림 안 감', cnt((p) => p.route.ch === 'skip')) : ''}
         <input class="asb-q" id="asbQ" placeholder="이름 · 학년 · 반 검색" value="${esc(B.q)}" oninput="SWCAppBoard.search(this.value)">
       </div>
       <div id="asbRows">${rows}</div>
@@ -223,6 +275,7 @@
       <div class="asb-note">
         · <b>앱 설치</b>: 앱스토어 · 플레이스토어 정식 앱으로 로그인했거나 앱을 연 사람 (앱을 열 때마다 최근 접속이 바뀌어요)<br>
         · <b>홈 화면 바로가기</b>: 예전 방식(홈 화면에 추가한 아이콘)으로만 들어온 사람 → 정식 앱으로 바꾸도록 안내해 주세요<br>
+        · <b>학부모 알림 받는 방법</b>: 학부모 앱 알림이 켜져 있으면 앱으로, 앱이 없으면 학생 정보의 학부모 번호로 카톡이 가요. 앱 알림을 꺼 둔 분께는 카톡도 보내지 않아요. 숙제 · 월말보고서 · 공지는 카톡 없이 앱으로만 가요<br>
         · <b>알림</b>: 학생 · 학부모는 앱에서 「알림 켜기」를 누른 경우, 선생님 · 관리부 · 조교는 휴대폰에서 알림을 허용한 경우 켜짐으로 나와요<br>
         · 불러온 시각 ${esc(when(B.data.at))}
       </div>
@@ -247,14 +300,20 @@
       if (B.data) render(); else reload();
     },
     reload,
-    set(k, v) { B[k] = v; render(); },
+    set(k, v) { B[k] = v; if (k === 'group' && v !== 'route' && (B.filter === 'kakao' || B.filter === 'none')) B.filter = 'all'; render(); },
+    async setMode(sid, mode) {
+      try {
+        await B.F.updateDoc(B.F.doc(B.F.db, 'students', sid), { msgMode: mode, msgPhone: '' });
+        await reload();
+      } catch (e) { alert('저장하지 못했어요: ' + (e.message || e)); }
+    },
     search(v) {
       B.q = v; clearTimeout(qTimer);
       qTimer = setTimeout(() => { render(); const q = document.getElementById('asbQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250);
     },
     async copy() {
       if (!B.data) return;
-      const list = B.data.people.filter((p) => inBranch(p) && (B.group === 'all' || p.g === B.group) && matchFilter(p) && matchQ(p));
+      const list = B.data.people.filter((p) => inBranch(p) && (B.group === 'all' ? p.g !== 'route' : p.g === B.group) && matchFilter(p) && matchQ(p));
       const txt = list.map((p) => `${p.branch} ${p.name}${p.sub ? ' (' + p.sub + ')' : ''}`).join('\n');
       try { await navigator.clipboard.writeText(txt); alert(`${list.length}명 명단을 복사했어요.`); }
       catch (e) { prompt('아래 명단을 복사해 주세요', txt); }

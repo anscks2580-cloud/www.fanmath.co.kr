@@ -1005,7 +1005,9 @@ function pmRenderSettings() {
   const a = document.getElementById('pmAutoAtt'); if (a) a.checked = !!pmCfg.autoAttendance;
   const ab = pmCfg.autoBranches || [];
   ['평촌관', '산본관'].forEach((b) => { const c = document.getElementById('pmAutoBr-' + b); if (c) c.checked = !ab.length || ab.includes(b); });
-  const box = document.getElementById('pmCfgBox'); if (!box) return;
+  const box = document.getElementById('pmCfgBox');
+  // (2026.12.12) 연동 설정 칸은 화면에서 뺌 — 탭을 열 때 카카오 템플릿 승인 상태만 조용히 확인해서 아이디를 저장
+  if (!box) { if (pmSecretSet && pmCfg.pfId) pmKakaoLoad().catch(() => {}); return; }
   if (!pmIsMaster()) { box.innerHTML = '<div style="font-size:13px;color:var(--muted);">연동 설정은 원장 계정에서만 볼 수 있어요.</div>'; return; }
   const t = pmCfg.templates || {};
   const fb = pmCfg.fromByBranch || {};
@@ -1200,8 +1202,17 @@ window.pmSaveAuto = async function () {
 };
 
 // ══ 발송 기록 (선택한 관) ══
+// (2026.12.12) 「조회」를 눌렀을 때만 불러옴
+let pmLogsOpen = false;
+window.pmLogsToggle = function () {
+  pmLogsOpen = !pmLogsOpen;
+  const el = document.getElementById('pmLogs'), b = document.getElementById('pmLogsBtn');
+  if (el) el.style.display = pmLogsOpen ? '' : 'none';
+  if (b) b.textContent = pmLogsOpen ? '닫기' : '조회';
+  if (pmLogsOpen) { if (el) el.innerHTML = '<div style="color:var(--muted);font-size:12.5px;">불러오는 중…</div>'; pmLoadLogs(); }
+};
 async function pmLoadLogs() {
-  const el = document.getElementById('pmLogs'); if (!el) return;
+  const el = document.getElementById('pmLogs'); if (!el || !pmLogsOpen) return;
   try {
     const qs = await getDocs(query(collection(db, 'msgLogs'), where('month', '==', pmToday().slice(0, 7))));
     const rows = []; qs.forEach((d) => { const x = d.data(); if (x.branch === pmBranch && x.sentAt) rows.push(x); });
