@@ -330,7 +330,7 @@ async function submit() {
   // 같은 번호 학생이 여럿 (형제·자매)
   showPop(`<div class="msg">누구인가요?</div><div class="sub" style="color:var(--muted);">같은 번호로 등록된 학생이 ${list.length}명이에요</div>
     <div class="pick-list">
-      ${list.map((s, i) => `<button data-i="${i}">${esc(s.name)}<small>${esc(s.isStaff ? '조교' : [s.grade, s.classGroup].filter(Boolean).join(' · '))}</small></button>`).join('')}
+      ${list.map((s, i) => `<button data-i="${i}">${esc(s.name)}<small>${esc(s.isStaff ? '조교' : [s.branch !== kiosk.branch ? s.branch : '', s.grade, s.classGroup].filter(Boolean).join(' · '))}</small></button>`).join('')}
       ${list.some((s) => s.isStaff) ? '' : '<button class="all" data-i="all">모두 체크</button>'}
       <button class="cancel" data-i="x">취소</button>
     </div>`, 'pick', 20000);
@@ -498,17 +498,23 @@ onAuthStateChanged(auth, async (user) => {
   unsubs.push(onSnapshot(doc(db, 'settings', 'faceKiosk'), (d) => {
     const v = d.exists() ? Number(d.data().minOutMinutes) : NaN; minOut = v > 0 ? v : 30;
   }, () => {}));
-  // 이 관 학생 명단 (실시간) → 학생 번호 · 학부모 번호 뒷자리 둘 다로 묶기 (2026.12.11 — 둘 중 아무거나 입력)
-  unsubs.push(onSnapshot(query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
+  // 학생 명단 (실시간) → 학생 번호 · 학부모 번호 뒷자리 둘 다로 묶기 (2026.12.11 — 둘 중 아무거나 입력)
+  //   (2026.12.12) 평촌관 · 산본관 학생 모두 — 다른 관 학생이 이 관에서 찍는 경우도 있어서. 같은 번호면 이 관 학생이 먼저
+  //   규칙이 아직 예전이면(다른 관 못 읽음) 이 관 학생만으로 돌아감
+  const subStudents = (allBranches) => onSnapshot(allBranches ? collection(db, 'students') : query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
     const m = {};
     snap.forEach((d) => {
       const s = d.data(); if (s.status === '퇴원') return;
       const keys = new Set([s.phone, s.parentPhone, s.parentPhone2].map(digits).filter((p) => p.length >= 4).map((p) => p.slice(-4)));
       keys.forEach((key) => { (m[key] = m[key] || []).push({ uid: d.id, ...s }); });
     });
-    Object.values(m).forEach((arr) => arr.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')));
+    Object.values(m).forEach((arr) => arr.sort((a, b) => ((a.branch === kiosk.branch) ? 0 : 1) - ((b.branch === kiosk.branch) ? 0 : 1) || String(a.name).localeCompare(String(b.name), 'ko')));
     stuBy = m; mergeBy();
-  }, (e) => { setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e); }));
+  }, (e) => {
+    if (allBranches && e && e.code === 'permission-denied') { console.warn('[학생 명단] 다른 관 읽기 권한 없음 → 이 관만'); unsubs.push(subStudents(false)); return; }
+    setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e);
+  });
+  unsubs.push(subStudents(true));
   // 조교 출퇴근 번호 (이 관 + 공통)
   unsubs.push(onSnapshot(query(collection(db, 'padStaff'), where('branch', 'in', [kiosk.branch, '공통'])), (snap) => {
     const m = {};
@@ -520,7 +526,8 @@ onAuthStateChanged(auth, async (user) => {
     const today = todayKST();
     if (cacheDate === today) return;
     cacheDate = today; todayAtt = {}; todayStaff = {}; attReady = false; staffReady = false;
-    unsubs.push(onSnapshot(query(collection(db, 'attendance'), where('branch', '==', kiosk.branch), where('date', '==', today)), (snap) => {
+    // (2026.12.12) 평촌관 · 산본관 오늘 출결 모두 — 권한이 없으면(예전 규칙) 미리 받지 않고 찍을 때마다 확인
+    unsubs.push(onSnapshot(query(collection(db, 'attendance'), where('date', '==', today)), (snap) => {
       if (cacheDate !== today) return;
       const m = {}; snap.forEach((d) => { const x = d.data(); if (x.uid) m[x.uid] = x; });
       Object.entries(todayAtt).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });   // 방금 누른 것 (아직 서버 반영 전)
