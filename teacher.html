@@ -1506,7 +1506,7 @@ select option:disabled { color:#6B6489; }
   </div>
 
   <!-- ══ 탭: 전임강사 매뉴얼 ══ -->
-  <!-- ══ 시험 점수 입력 (담당 학생 · 2026년 2학기 기말고사) ══ -->
+  <!-- ══ 시험 점수 입력 (담당 학생 · 시험 선택, 기본 2026년 2학기 기말고사) ══ -->
   <div class="tab-panel" id="tab-examscore">
     <div class="card">
       <div class="card-title" style="justify-content:space-between;">
@@ -7323,7 +7323,9 @@ const meReady = new Promise((resolve) => {
 // 시험 점수 입력 — 이번 시험: 2026년 2학기 기말고사
 //   다음 시험 때는 아래 EXAM만 바꾸면 됨 (예: { key: '2027-1-mid', name: '2027년 1학기 중간고사' })
 // ══════════════════════════════════════
-const EXAM = { key: '2026-2-final', name: '2026년 2학기 기말고사' };
+// (2026.12.12) 시험 선택 — 2026년 2학기 기말고사 외에 중간고사·지난 학기 시험도 입력·조회 (관리자 페이지 시험 목록과 같음)
+const ES_EXAMS = (() => { const o = []; for (let y = 2027; y >= 2025; y--) for (let s = 2; s >= 1; s--) { o.push({ key: `${y}-${s}-final`, name: `${y}년 ${s}학기 기말고사` }); o.push({ key: `${y}-${s}-mid`, name: `${y}년 ${s}학기 중간고사` }); } return o; })();
+let EXAM = { key: '2026-2-final', name: '2026년 2학기 기말고사' };
 let esStudents = [];        // 내 담당 학생 (초등 제외)
 let esSaved = {};           // studentId -> 저장된 문서
 let esDraft = {};           // studentId -> { status, score } 입력 중(아직 저장 안 함)
@@ -7333,8 +7335,16 @@ const isTarget = (s) => !String(s?.grade || '').trim().startsWith('초') && s.st
 const esIsDone = (sid) => !!esSaved[sid];
 const esDocId = (sid) => `${EXAM.key}_${sid}`;
 
+function esDrawExam() {
+  $('esExamName').innerHTML = `<select onchange="esPickExam(this.value)" style="font:inherit;font-size:16px;font-weight:800;color:inherit;padding:5px 8px;border:1px solid var(--border-soft);border-radius:8px;background:#fff;">${ES_EXAMS.map((e) => `<option value="${e.key}"${e.key === EXAM.key ? ' selected' : ''}>${e.name}</option>`).join('')}</select>`;
+}
+window.esPickExam = function (k) {
+  if (Object.keys(esDraft).length && !confirm('저장하지 않은 점수가 있습니다. 다른 시험으로 바꾸면 사라집니다. 계속할까요?')) { esDrawExam(); return; }
+  EXAM = ES_EXAMS.find((e) => e.key === k) || EXAM;
+  esInit(true);
+};
 window.esInit = async function (force = false) {
-  $('esExamName').textContent = EXAM.name;
+  esDrawExam();
   if (esLoaded && !force) { esRender(); return; }
   $('esList').innerHTML = '<div class="px-empty">불러오는 중...</div>';
   await meReady;
@@ -7389,6 +7399,7 @@ function esRowHtml(s) {
   const r = esSaved[s.id];
   let when = '';
   if (r && r.updatedAt) { const d = new Date(r.updatedAt); if (!isNaN(d)) when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 저장`; }
+  if (when && r.enteredBy === '관리부') when += ' · 관리부 입력';
   const savedTxt = r ? (r.status === '응시' ? `${r.score}점` : r.status) : '';
   const sub = [s.grade, s.school, s.classGroup].filter(Boolean).map(esc).join(' · ') || '학년·학교 정보 없음';
   return `<div class="es-row ${dirty ? 'dirty' : done ? 'done' : 'todo'}" data-sid="${esc(s.id)}">
@@ -7469,6 +7480,7 @@ async function esWrite(sid) {
     classGroup: s.classGroup || '', branch: s.branch || '평촌관',
     teacherUid: me.uid, teacherName: me.name,
     status: v.status, score: v.score,
+    enteredBy: '선생님', enteredByName: me.name,
     updatedAt: new Date().toISOString(),
   };
   await setDoc(doc(db, 'examScores', esDocId(sid)), data);

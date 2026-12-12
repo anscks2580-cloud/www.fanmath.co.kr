@@ -72,14 +72,16 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 @media (orientation:landscape) and (min-width:700px){ .ask{display:flex;flex-direction:column;justify-content:center;} }
 
 /* ── 번호판 ── */
-.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));overflow:hidden;gap:1px;background:var(--p-line);
-  padding-bottom:var(--safe-b);min-height:0;}
-.key{background:#fff;border:0;font-family:inherit;font-size:clamp(36px,min(11vmin,7.5vh),110px);min-height:0;font-weight:600;color:var(--p2);cursor:pointer;
-  display:flex;align-items:center;justify-content:center;touch-action:none;}
-.key:active,.key.pressed{background:var(--p-soft);}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));overflow:hidden;
+  /* (2026.12.12) 칸 사이에 간격을 둬서 경계를 잘못 스쳐도 다른 숫자가 눌리지 않게 — 간격 부분은 터치해도 입력 안 됨 */
+  gap:clamp(8px,1.6vmin,16px);padding:clamp(8px,1.6vmin,16px);padding-bottom:calc(clamp(8px,1.6vmin,16px) + var(--safe-b));background:#EFEAFB;min-height:0;}
+.key{background:#fff;border:0;border-radius:18px;box-shadow:0 2px 0 rgba(42,30,85,.10);font-family:inherit;font-size:clamp(36px,min(11vmin,7.5vh),110px);min-height:0;font-weight:600;color:var(--p2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:transform .06s,background .06s;}
+.key.pressed{background:var(--p-soft);transform:scale(.96);}
 .key.fn{font-size:clamp(22px,min(5.5vmin,3.8vh),52px);font-weight:800;color:var(--p1);background:#FAF8FF;}
 .key.go{background:linear-gradient(135deg,var(--p3),var(--p2));color:#fff;font-size:clamp(24px,min(6vmin,4.2vh),56px);font-weight:800;}
-.key.go:active,.key.go.pressed{filter:brightness(.92);}
+.key.go.pressed{filter:brightness(.9);transform:scale(.96);}
 .key.go[disabled]{opacity:.55;}
 
 /* ── 결과 팝업 ── */
@@ -272,9 +274,14 @@ function drawSlots() {
 }
 function setErr(t) { $('err').textContent = t || ''; if (t) { const s = $('slots'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); } }
 let autoT = null;
+// (2026.12.12) 결과가 뜬 뒤 1.5초 동안은 번호판·팝업을 눌러도 무시 — 메시지가 바로 사라져 다시 누르는 일 방지
+const POP_SHOW_MS = 3000, POP_MULTI_MS = 4000, POP_LOCK_MS = 1500;
+let popLockUntil = 0;
+const popLocked = () => $('pop').classList.contains('on') && Date.now() < popLockUntil;
 function press(k) {
   if (!kiosk) return;
   if (busy && k !== 'del') return;
+  if (popLocked()) return;
   keepAwake();
   // 결과 팝업이 떠 있어도 번호를 누르면 바로 닫고 새로 입력 (이름 고르기 팝업은 그대로)
   if ($('pop').classList.contains('on') && $('pop').classList.contains('pass')) closePop();
@@ -286,13 +293,32 @@ function press(k) {
   }
   drawSlots();
 }
-// (2026.12.11) 손가락이 닿는 순간 바로 입력 (click 은 터치 기기에서 늦고, 빨리 누르면 빠지는 경우가 있었음)
+// (2026.12.12) 손가락이 닿으면 눌린 표시만, 같은 숫자 위에서 손가락을 뗄 때 입력
+//   · 스치거나 다른 칸으로 밀고 나가면 입력 안 됨 → 큰 키오스크에서 너무 예민하게 눌리던 문제 보완
+//   · 손가락마다 따로 처리해서 빨리 연달아 눌러도 빠지지 않음 (click 은 쓰지 않음 — 터치 기기에서 늦음)
+//   · 같은 칸이 0.15초 안에 두 번 들어오면 한 번으로 침 (튕김 방지)
+const downs = new Map();   // pointerId -> 눌린 버튼
+let lastKey = '', lastAt = 0;
+function keyUp(e, fire) {
+  const b = downs.get(e.pointerId); if (!b) return;
+  downs.delete(e.pointerId);
+  if (![...downs.values()].includes(b)) b.classList.remove('pressed');
+  if (!fire) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el || el.closest('.key') !== b) return;
+  const k = b.dataset.k, now = Date.now();
+  if (k === lastKey && now - lastAt < 150) return;
+  lastKey = k; lastAt = now;
+  press(k);
+}
 $('pad').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('.key'); if (!b) return;
   e.preventDefault();
-  b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 120);
-  press(b.dataset.k);
+  downs.set(e.pointerId, b);
+  b.classList.add('pressed');
 });
+document.addEventListener('pointerup', (e) => keyUp(e, true));
+document.addEventListener('pointercancel', (e) => keyUp(e, false));
 $('pad').addEventListener('click', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
 document.addEventListener('keydown', (e) => {
   if ($('panel').classList.contains('on')) return;
@@ -307,12 +333,13 @@ let popTimer = null;
 function closePop() { clearTimeout(popTimer); $('pop').classList.remove('on'); $('pop').innerHTML = ''; }
 function showPop(html, cls, ms) {
   clearTimeout(popTimer);
+  popLockUntil = /\bpick\b/.test(cls || '') ? 0 : Date.now() + POP_LOCK_MS;
   $('pop').innerHTML = `<div class="card ${cls || ''}">${html}</div>`;
   $('pop').classList.toggle('pass', !/\bpick\b/.test(cls || ''));
   $('pop').classList.add('on');
   if (ms) popTimer = setTimeout(closePop, ms);
 }
-$('pop').addEventListener('click', (e) => { if (e.target.id === 'pop' || !e.target.closest('.pick')) closePop(); });
+$('pop').addEventListener('click', (e) => { if (popLocked()) return; if (e.target.id === 'pop' || !e.target.closest('.pick')) closePop(); });
 
 // ── 체크 ──
 async function submit() {
@@ -431,11 +458,11 @@ async function checkMany(students) {
   })[r.kind];
   if (results.length === 1) {
     const r = results[0], L = LOOK[r.kind];
-    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} ${r.staff ? '조교' : '학생'}</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : 2600);
+    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} ${r.staff ? '조교' : '학생'}</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : POP_SHOW_MS);
     say(`${r.name} ${r.staff ? '조교' : '학생'} ${L.voice}`);
   } else {
     const main = results.find((r) => r.kind === 'error') ? 'err' : (results.every((r) => r.kind === 'out') ? 'out' : '');
-    showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div></div>`).join('')}`, main, 3600);
+    showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div></div>`).join('')}`, main, POP_MULTI_MS);
     say(results.map((r) => `${r.name} ${LOOK[r.kind].voice}`).join('. '));
   }
   try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
