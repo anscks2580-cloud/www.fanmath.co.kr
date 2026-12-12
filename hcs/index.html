@@ -1332,6 +1332,14 @@ function loadFile(f){ if(LOADED.has(f)) return Promise.resolve(); if(LOADING[f])
   return LOADING[f]=new Promise(res=>{ const sc=document.createElement('script'); sc.src='데이터/'+f; sc.onload=()=>{LOADED.add(f);res();}; sc.onerror=()=>{toast('불러오기 실패: '+f);res();}; document.head.appendChild(sc); }); }
 function needUnits(codes,cb,quiet){ const fs=[...new Set(codes.flatMap(c=>FILES[c]||[]))].filter(f=>!LOADED.has(f));
   if(!fs.length){ cb&&cb(); return; } if(!quiet) busy(true); Promise.all(fs.map(loadFile)).then(()=>{ if(!quiet) busy(false); cb&&cb(); }); }
+// (2026.12.12 속도) 저장된 학습지를 보기만 할 때(미리보기·인쇄·PDF·채점)는 그 문제가 든 교재 파일만 받음 — 단원의 모든 교재 파일을 받지 않음.
+// 어느 파일인지는 색인의 BOOKDIR_(교재 이름 → 폴더)로 찾고, 못 찾거나 받고도 본문이 안 온 문제는 예전처럼 단원 전체를 받음.
+function fileOf(p){ if(!p||!p.unit) return null; let b=p, n=0; while(b&&b.parent&&n++<5) b=byId(b.parent); const dir=b&&(window.BOOKDIR_||{})[b.book]; if(!dir) return null; const f=dir+'/'+p.unit+'.js'; return (FILES[p.unit]||[]).includes(f)?f:null; }
+function needProbs(ids,cb,quiet){ const ps=[...new Set(ids)].map(byId).filter(p=>p&&!p._full&&p.unit); const fs=new Set(), us=new Set();
+  ps.forEach(p=>{ const f=fileOf(p); if(f) fs.add(f); else us.add(p.unit); });
+  const rest=()=>{ const miss=[...new Set(ps.filter(p=>!p._full&&(FILES[p.unit]||[]).some(f=>!LOADED.has(f))).map(p=>p.unit))]; if(miss.length) needUnits(miss,cb,quiet); else cb&&cb(); };
+  const list=[...fs].filter(f=>!LOADED.has(f)); if(!list.length) return rest();
+  if(!quiet) busy(true); Promise.all(list.map(loadFile)).then(()=>{ if(!quiet) busy(false); rest(); }); }
 // 미리 받기: 체크하는 순간 뒤에서 단원 파일을 받아 둠 → 「다음 단계」가 바로 넘어감
 function prefetch(codes){ needUnits(codes,null,true); }
 let busyN=0; function busy(on){ busyN=Math.max(0,busyN+(on?1:-1)); const b=document.getElementById('busy'); if(b) b.classList.toggle('on',busyN>0); }
@@ -1550,8 +1558,7 @@ function wsBarAct(a){ const ix=wsSelIdx(); if(!ix.length) return;
   else if(a==='print') wsDownload(ix);
   else if(a==='del') wsDelMany(ix); }
 function wsDownload(ix){ if(REMOTE&&!DB.length){ whenCore(()=>wsDownload(ix)); return; } const ws=ix.map(i=>WS[i]);
-  const units=[...new Set(ws.flatMap(w=>w.problemIds.map(id=>(byId(id)||{}).unit)).filter(Boolean))];
-  needUnits(units,async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(pvHTML).join(''));
+  needProbs(ws.flatMap(w=>w.problemIds),async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(pvHTML).join(''));
     if(ws.length===1){ $('pv_assign').style.display=''; $('pv_assign').onclick=()=>openAssign(ix[0]); } else $('pv_assign').style.display='none';
     if(ok) setTimeout(()=>window.print(),300); }); }
 // ── 학습지 PDF 바로 다운로드 (인쇄 창 없이) — 문제지·빠른정답·정답해설·교사용을 골라 하나의 PDF 또는 따로 ──
@@ -1594,8 +1601,7 @@ async function doDown(){
   const one=document.querySelector('input[name="dl_one"]:checked').value==='1';
   if(REMOTE&&!DB.length){ $('dl_msg').textContent='문제 자료를 불러오는 중이에요…'; whenCore(()=>doDown()); return; }
   $('dl_go').disabled=true;
-  const units=[...new Set(DLWS.flatMap(w=>w.problemIds.map(id=>(byId(id)||{}).unit)).filter(Boolean))];
-  needUnits(units,async()=>{
+  needProbs(DLWS.flatMap(w=>w.problemIds),async()=>{
     try{
       $('dl_msg').textContent='PDF를 만드는 중이에요… (쪽이 많으면 조금 걸려요)';
       await dlLibs(); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
@@ -1643,7 +1649,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
     $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher; $('f_frame').value=o.frame==='weekly'?'weekly':'basic';
     $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2); toast(copy?'복제한 학습지를 고쳐요 — 저장할 때 새 이름으로 저장돼요':'학습지를 고쳐요');
   }); }
-function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),pvHTML(w)); }); }
+function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needProbs(ids,()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),pvHTML(w)); }); }
 async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w&&!wsMine(w)){ toast('다른 선생님 학습지는 지울 수 없어요'); return; } if(!w||!confirm(`「${w.title}」 학습지를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return; if(w.id){ try{ await FB.deleteWorksheet(w.id); }catch(e){ toast('삭제 실패: '+e.message); return; } } WS.splice(i,1); renderWS(); wsCachePut(); toast('삭제했어요'); }
 
 // =================== 마법사 ===================
@@ -2109,11 +2115,15 @@ function fitFigs(root){
     i.style.width=mm.toFixed(1)+'mm'; i.style.maxWidth='100%'; }); }
 function fitMath(root){
   // 보기: 수식을 한 줄로 폈을 때 칸에 안 들어가면 칸 수를 줄임 (보기 안에서 수식이 여러 줄로 쪼개지지 않게)
-  root.querySelectorAll('.sheet .choices').forEach(c=>{ c.classList.add('measure');
-    const wide=()=>[...c.children].some(d=>d.scrollWidth>d.clientWidth+1);
-    if(wide()){ c.style.gridTemplateColumns='repeat(2,1fr)'; if(wide()) c.style.gridTemplateColumns='1fr'; }
-    [...c.children].forEach(d=>{ d.style.whiteSpace=d.scrollWidth>d.clientWidth+1?'normal':'nowrap'; });
-    c.classList.remove('measure'); });
+  // (2026.12.12 속도) 재기와 고치기를 번갈아 하면 그때마다 시험지 전체 배치를 다시 계산함 → 한꺼번에 재고, 한꺼번에 고침 (결과는 같음)
+  const cs=[...root.querySelectorAll('.sheet .choices')];
+  const wide=c=>[...c.children].some(d=>d.scrollWidth>d.clientWidth+1);
+  cs.forEach(c=>c.classList.add('measure'));
+  const w1=cs.filter(wide); w1.forEach(c=>{ c.style.gridTemplateColumns='repeat(2,1fr)'; });
+  const w2=w1.filter(wide); w2.forEach(c=>{ c.style.gridTemplateColumns='1fr'; });
+  const ws=cs.map(c=>[...c.children].map(d=>d.scrollWidth>d.clientWidth+1));
+  cs.forEach((c,i)=>{ [...c.children].forEach((d,j)=>{ d.style.whiteSpace=ws[i][j]?'normal':'nowrap'; }); c.classList.remove('measure'); });
+  const todo=[];
   root.querySelectorAll('.sheet .q .katex, .sheet .sol .katex, .sheet .keylist .katex').forEach(k=>{ if(k.parentElement&&k.parentElement.closest('.katex')) return;
     const box=k.closest('.choices>div')||k.closest('.qbox,.tans,.tsol,.txt,.sqt,.sbt,.av,.ki span')||k.parentElement; if(!box) return;
     let avail=box.getBoundingClientRect().width; if(!avail) return;
@@ -2121,7 +2131,8 @@ function fitMath(root){
     const disp=k.parentElement&&k.parentElement.classList.contains('katex-display');
     const need=disp?(k.querySelector('.katex-html')||k).scrollWidth*(k.getBoundingClientRect().width/(k.offsetWidth||1)):k.getBoundingClientRect().width;   // 수식은 끊지 않으므로 통째 너비로 잼 (가운데 줄 수식은 안쪽 실제 너비)
     const ratio=need?avail/need:1;
-    if(need&&ratio<1) k.style.fontSize=(Math.max(.6,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em'; });
+    if(need&&ratio<1) todo.push([k,(Math.max(.6,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em']); });
+  todo.forEach(([k,fs])=>{ k.style.fontSize=fs; });
 }
 function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
@@ -2133,6 +2144,8 @@ function paginateDoc(doc){
     const sec=raw.dataset.sec||'q';
     const box=raw.querySelector(':scope > .cols, :scope > .keylist'); if(!box){ raw.classList.add('pgd'); pages.push({el:raw,sec}); return; }
     const items=[...box.children];
+    // (2026.12.12 속도) 문항을 먼저 전부 떼어 두고 한 장씩 채움 → 남은 문항 전체를 문항마다 다시 배치하지 않음
+    { const fr=document.createDocumentFragment(); items.forEach(it=>fr.appendChild(it)); }
     let first=true, cur=null;
     // 빠른정답 바로 다음에 해설: 빠른정답 마지막 장 아래쪽 남는 칸에 「정답 및 해설」 머리를 달고 이어서 채움
     let lastKey=pages.length&&pages[pages.length-1].sec==='key'?pages[pages.length-1]:null;
@@ -2366,7 +2379,7 @@ function showTestPrint(id,dl){ if(REMOTE&&!DB.length){ whenCore(()=>showTestPrin
   if(t.pxPath){ if(window.LB&&LB.openPath) LB.openPath({ path:t.pxPath, title:`${t.title} · ${shortDate(t.date)} 출제`, dl }); return; }   // 기출문제 PDF로 낸 시험
   const w=WS.find(x=>x.id&&x.id===t.worksheetId)||{ title:t.title, problemIds:t.problemIds||[], opts:{ title:t.title, author:t.teacherName||'' }, createdAtStr:t.date };
   if(!(w.problemIds||[]).length){ toast('이 시험지의 문제 정보가 없어요'); return; }
-  needUnits([...new Set(w.problemIds.map(pid=>(byId(pid)||{}).unit).filter(Boolean))],async()=>{
+  needProbs(w.problemIds,async()=>{
     PVWS=[w]; $('pv_title').textContent=`${t.title} · ${shortDate(t.date)} 출제`; $('pv_assign').style.display='none';
     $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),pvHTML(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
 function renderAsg(){
@@ -2457,7 +2470,7 @@ let gSel=0;
 function tLabels(t){ if(t.labels&&t.labels.length) return t.labels; const w=WS.find(x=>x.id&&x.id===t.worksheetId); return w&&(w.items||[]).some(it=>it.label)?w.items.map(it=>it.label||(it.n+'번')):[]; }
 function showGProb(n){ gSel=n; const id=(G.test.problemIds||[])[n-1]; const p=byId(id); if(!p){ gSel=0; return; } const el=$('gprev'); el.style.display='block'; el.className='card gprev';
   if(!p){ el.innerHTML='<div class="note">문제를 찾을 수 없어요.</div>'; renderGrade(); return; }
-  if(!p._full) return needUnits([p.unit],()=>showGProb(n));
+  if(!p._full&&(FILES[p.unit]||[]).some(f=>!LOADED.has(f))) return needProbs([id],()=>showGProb(n));
   el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="tag mf" style="font-size:14px;padding:4px 10px">${esc(tLabels(G.test)[n-1]||n+'번 문제')}</span><span class="note">${esc(mfOf(p))} · ${lvOfSel(p)}</span><button class="sm ghost" style="margin-left:auto" onclick="$('gprev').style.display='none';gSel=0;renderGrade()">✕</button></div><div class="qtext">${qText(p)}</div>${p.figure?`<img src="${p.figure}" style="max-width:100%;margin-top:8px">`:''}<div class="ans">정답 ${esc(p.answer)}</div>`;
   km(el); renderGrade(); }
 async function saveGrading(){
