@@ -66,7 +66,7 @@ async function start() {
     //   알림 기능 확인 자체가 안 되는 경우(unsupported)는 막지 않음
     if (perm !== 'prompt' && perm !== 'denied') return;
     if (!window.SWCPushNudge) {
-      await new Promise((res) => { const sc = document.createElement('script'); sc.src = '/push-nudge.js?v=1796620000'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+      await new Promise((res) => { const sc = document.createElement('script'); sc.src = '/push-nudge.js?v=1796700000'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
     }
     if (!window.SWCPushNudge) return;
     const recheck = async () => { const before = perm; try { perm = await N.permission(); } catch (e) {} if (perm !== before) await save(); };
