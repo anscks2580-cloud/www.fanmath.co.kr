@@ -1,10 +1,11 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   조교 관리 (2026.12.12) — 원장 계정 2개(smc1823@nate.com · dncksfly@naver.com)만
-   · 출근부  : 출결 패드로 찍은 조교 출근 · 퇴근 기록 (staffAttendance) — 월별 · 평촌관/산본관
+   조교 관리 (2026.12.12)
+   · 출근부  : 관리부 계정 모두 — 출결 패드로 찍은 조교 출근 · 퇴근 기록 (staffAttendance) — 월별 · 평촌관/산본관
                빠진 날 추가 · 시간 고치기(고친 시간은 따로 저장해 원래 패드 기록도 남김) · 삭제
-   · 월급 정산: 15분 단위 — 한 칸(15분) 안에서 14분을 채우면 15분으로 인정, 못 채우면 버림
-               예) 17:00 출근 → 20:14 퇴근 = 3시간 15분 / 20:16 퇴근 = 3시간 15분 / 20:13 퇴근 = 3시간
+   · 월급 정산: 원장 계정 2개(smc1823@nate.com · dncksfly@naver.com)만
+               15분 단위 반올림 — 15분 한 칸에서 8분 이상이면 15분으로 올리고, 7분 이하는 버림
+               예) 17:00 출근 → 20:07 퇴근 = 3시간 / 20:08 퇴근 = 3시간 15분 / 20:22 퇴근 = 3시간 15분 / 20:23 퇴근 = 3시간 30분
                급여 = 시급 × 인정 시간, 소득세 3.3% = (급여×3% 10원 미만 버림) + (급여×0.3% 10원 미만 버림)
                실지급액 = 급여 − 소득세  (학원 엑셀 「클리닉근무일지」와 같은 방식)
    · 시급   : 조교마다 따로 (taPay/{조교uid}.rate) — 저장 안 한 조교는 기본 시급
@@ -41,12 +42,12 @@
   function inSec(r) { if (r.adjIn) return hmToSec(r.adjIn); const a = tsToSec(r.createdAt); return a != null ? a : korToSec(r.inTime); }
   function outSec(r) { if (r.adjOut) return hmToSec(r.adjOut); if (!r.outTime && !r.outAt) return null; const a = tsToSec(r.outAt); return a != null ? a : korToSec(r.outTime); }
   const secToHM = (s) => (s == null ? '' : `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s % 3600 / 60))}`);
-  // 15분 단위: 한 칸에서 14분 이상이면 한 칸으로 인정
+  // 15분 단위 반올림 (분 단위로 자른 뒤 15분으로 나눠 반올림 — 8분 이상 올림)
   function calc(r) {
     const a = inSec(r), b = outSec(r);
     if (a == null || b == null || b <= a) return { a, b, mins: null, units: 0, hours: 0 };
     const mins = Math.floor((b - a) / 60);
-    const units = Math.floor(mins / 15) + (mins % 15 >= 14 ? 1 : 0);
+    const units = Math.round(mins / 15);
     return { a, b, mins, units, hours: units / 4 };
   }
   const hText = (h) => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); return mm ? `${hh}시간 ${mm}분` : `${hh}시간`; };
@@ -61,7 +62,7 @@
     const [pSnap, aSnap, rSnap] = await Promise.all([
       getDocs(collection(db, 'padStaff')),
       getDocs(query(collection(db, 'staffAttendance'), where('month', '==', st.month))),
-      getDocs(collection(db, 'taPay')),
+      isDirector() ? getDocs(collection(db, 'taPay')) : Promise.resolve(null),   // 시급은 원장 계정만
     ]);
     const staff = {};
     pSnap.forEach((d) => { const x = d.data() || {}; staff[d.id] = { uid: d.id, name: x.name || '', branch: x.branch || '', phone: x.phone || '' }; });
@@ -74,7 +75,7 @@
     st.recs.sort((x, y) => ko(x.date, y.date));
     st.staff = Object.values(staff).sort((x, y) => (BR_ORDER.indexOf(x.branch) + 1 || 9) - (BR_ORDER.indexOf(y.branch) + 1 || 9) || ko(x.name, y.name));
     st.rates = {};
-    rSnap.forEach((d) => { st.rates[d.id] = d.data() || {}; });
+    if (rSnap) rSnap.forEach((d) => { st.rates[d.id] = d.data() || {}; });
     st.loadedMonth = st.month;
   }
   const recsOf = (uid) => st.recs.filter((r) => r.uid === uid);
@@ -105,7 +106,7 @@
   window.taSetBranch = function (v, kind) { st.branch = v; draw(kind); };
   async function refresh(kind, force) {
     const box = document.getElementById(kind === 'pay' ? 'tap-pay' : 'tap-att'); if (!box) return;
-    if (!isDirector()) { box.innerHTML = '<div style="color:var(--muted);padding:10px;">원장 계정에서만 볼 수 있습니다.</div>'; return; }
+    if (kind === 'pay' && !isDirector()) { box.innerHTML = '<div style="color:var(--muted);padding:10px;">원장 계정에서만 볼 수 있습니다.</div>'; return; }
     if (st.loadedMonth !== st.month || force) box.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px;">불러오는 중...</div>';
     try { await load(force); } catch (e) {
       box.innerHTML = `<div style="color:#D64545;padding:10px;">불러오기 오류: ${esc(e.message)}${e.code === 'permission-denied' ? '<br><span style="font-size:12px;color:var(--muted);">파이어베이스 규칙(taPay)을 먼저 올려야 합니다 — 학원 홈페이지 폴더 _규칙배포\\규칙_올리기.bat</span>' : ''}</div>`;
@@ -165,7 +166,7 @@
       }).join('');
     box.innerHTML = headHtml('att') + `<div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:8px;">
       출결 패드에서 조교 번호로 찍은 출근 · 퇴근입니다. 시간을 고치면 원래 패드 기록은 그대로 남고 고친 시간으로 정산됩니다.
-      인정 시간은 15분 단위 — 15분 한 칸에서 14분을 채우면 15분으로 인정하고, 못 채우면 버립니다.</div>` + body;
+      인정 시간은 15분 단위 반올림 — 15분 한 칸에서 8분 이상이면 15분으로 올리고, 7분 이하는 버립니다.</div>` + body;
   }
   window.taEdit = function (id) { st.editing = id; drawAtt(); };
   window.taSaveEdit = async function (id) {
