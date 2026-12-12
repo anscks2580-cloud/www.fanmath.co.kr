@@ -1276,6 +1276,16 @@ window.SC = SC;
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 const idbGet = async (k) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('files').objectStore('files').get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }); };
 const idbPut = async (k, v) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('files', 'readwrite').objectStore('files').put(v, k); t.onsuccess = () => res(); t.onerror = () => rej(t.error); }); };
+// (2026-12-12) 원장·선생님을 겸하는 관리자(송문찬·송우찬·조현주)는 조교처럼 출제를 학생 담당 선생님 이름으로 저장 → 담당 선생님 HCS·포털에도 뜸
+//  이 세 계정은 예전에 본인 이름으로 낸 것(teacherUid)과 새로 낸 것(assignedByUid)을 함께 봄
+const DUAL_ADMIN = ['송문찬', '송우찬', '조현주'];
+window.isDualAdmin = (me) => !!me && me.role === 'admin' && DUAL_ADMIN.some((n) => String(me.name || '').replace(/\s/g, '').includes(n));
+async function byOwner(me, coll, extra) {
+  const fields = me.ta ? ['assignedByUid'] : window.isDualAdmin(me) ? ['teacherUid', 'assignedByUid'] : ['teacherUid'];
+  const m = new Map();
+  for (const f of fields) { const snap = await getDocs(query(collection(db, coll), where(f, '==', me.uid), ...extra)); snap.forEach((d) => m.set(d.id, { id: d.id, ...d.data() })); }
+  return [...m.values()];
+}
 window.FB = {
   // 호스팅 모드: 문제 데이터는 Storage worksheetDB/ 에서 로그인한 선생님·관리자만 내려받음
   // 같은 파일(md5 동일)은 브라우저 IndexedDB 캐시에서 바로 꺼내고, gzip으로 올라온 파일은 풀어서 돌려줌
@@ -1310,8 +1320,8 @@ window.FB = {
   async deleteWorksheet(id) { await deleteDoc(doc(db, 'worksheets', id)); },
   async updateWorksheet(id, data) { await updateDoc(doc(db, 'worksheets', id), { ...data, updatedAt: serverTimestamp() }); },
   async saveTeacherSetting(uid, patch) { await updateDoc(doc(db, 'teachers', uid), patch); },
-  async tests(me) { const snap = await getDocs(query(collection(db, 'dailyTests'), where(me.ta ? 'assignedByUid' : 'teacherUid', '==', me.uid), where('source', '==', 'worksheet'))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
-  async results(me) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where(me.ta ? 'assignedByUid' : 'teacherUid', '==', me.uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out.filter((r) => r.source === 'worksheet'); },
+  async tests(me) { return byOwner(me, 'dailyTests', [where('source', '==', 'worksheet')]); },
+  async results(me) { return (await byOwner(me, 'dailyTestResults', [])).filter((r) => r.source === 'worksheet'); },
   async createTest(data) { const r = await addDoc(collection(db, 'dailyTests'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   // 문항 이상 신고 (2026.12.12) — hcsReports. 새 신고가 들어오면 서버 함수 notifyOnHcsReport 가 원장 앱으로 알림
   async report(data) { const r = await addDoc(collection(db, 'hcsReports'), { ...data, createdAt: serverTimestamp() }); return r.id; },
@@ -1324,7 +1334,7 @@ window.FB = {
   async deleteResult(id) { await deleteDoc(doc(db, 'dailyTestResults', id)); },
   // 학생별 시험지(sheetTasks): 학생 앱 답안 제출 · 학부모 확인 · 선생님 숙제 연결 — 정답은 넣지 않음
   async createTasks(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'sheetTasks', id), { ...data, createdAt: serverTimestamp() })); await b.commit(); },
-  async tasks(me) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where(me.ta ? 'assignedByUid' : 'teacherUid', '==', me.uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async tasks(me) { return byOwner(me, 'sheetTasks', []); },
   async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
@@ -2328,7 +2338,7 @@ document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.
 // 출제 종류: 'hw' 숙제 / 'class' 수업 테스트(당일 학원에서 풀고 끝 — 학생 앱·숙제 목록에 안 뜸). 둘 다 학부모에게 결과는 안 보임, 월말보고서에는 둘 다 들어감
 let assignMode=null;
 // 출제 기록의 주인: 선생님·관리자는 본인. 조교는 선생님이 깜빡한 숙제를 대신 내는 것이라 학생 담당 선생님 이름으로 나눠 저장 (2026.12.10)
-function asgOwners(stus){ if(!(ME&&ME.ta)) return [{uid:ME.uid,name:ME.name,stus,by:{}}]; const m=new Map(); stus.forEach(s=>{ const u=s.teacherUid||ME.uid; const o=m.get(u)||{uid:u,name:s.teacherUid?(s.teacherName||''):ME.name,stus:[],by:{assignedByUid:ME.uid,assignedByName:ME.name}}; o.stus.push(s); m.set(u,o); }); return [...m.values()]; }
+function asgOwners(stus){ if(!(ME&&(ME.ta||(window.isDualAdmin&&isDualAdmin(ME))))) return [{uid:ME.uid,name:ME.name,stus,by:{}}]; const m=new Map(); stus.forEach(s=>{ const u=s.teacherUid||ME.uid; const o=m.get(u)||{uid:u,name:s.teacherUid?(s.teacherName||''):ME.name,stus:[],by:{assignedByUid:ME.uid,assignedByName:ME.name}}; o.stus.push(s); m.set(u,o); }); return [...m.values()]; }
 function setAssignMode(m){ assignMode=m; document.querySelectorAll('#m_assign .amode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); const d=$('a_dueBox'); if(d) d.style.display=m==='class'?'none':''; const g=document.querySelector('#m_assign .mf button.pri'); if(g) g.textContent=m==='class'?'수업 테스트로 출제':m==='hw'?'숙제로 출제':'출제하기'; }
 
 // ═══ 기출문제 PDF 출제 (2026.12.11) — 문제 데이터로 바꾸지 않고, 시험지마다 정답만 한 번 넣으면 학생 앱 답 제출·자동 채점 ═══
