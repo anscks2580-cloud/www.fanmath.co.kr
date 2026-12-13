@@ -586,7 +586,7 @@ document.querySelectorAll('[data-drag]').forEach((bar) => {
 /* 수납(수강료 · 미납 · 납입)은 테스트 중 — 아래 계정으로 로그인했을 때만 화면에 보임.
    다른 관리자에게는 수납 칸 · 수납 안내 문구가 전혀 나오지 않음 (입학 · 전반 · 퇴원 때 수납 테스트 자료는 뒤에서 그대로 맞춰 둠).
    모두에게 열 때는 BILL_ADMINS 를 비우고 BILL_ON 을 true 로 */
-const BILL_ADMINS = ['smc1823@nate.com'];
+const BILL_ADMINS = ['smc1823@nate.com', 'dncksfly@naver.com'];
 let BILL_ON = false;
 const billTxt = (t) => BILL_ON ? t : '';
 onAuthStateChanged(auth, async (u) => {
@@ -1343,8 +1343,8 @@ async function initBill() {
     Object.assign(window, { getDoc, setDoc, addDoc, deleteDoc, httpsCallable, functionsInstance: fns, showToast: toast, adminOpenMenu: () => {} });
     if (!(await addScript('/bill-mode.js?v=' + Date.now()))) throw new Error('bill-mode.js');
     if (!(await loadBillLeave())) throw new Error('billing-leave.js');
-    if (!(await addScript('/admin/js/bill-calc.js?v=20261214a'))) throw new Error('bill-calc.js');
-    if (!(await addScript('/admin/js/billing.js?v=20261214a'))) throw new Error('billing.js');
+    if (!(await addScript('/admin/js/bill-calc.js?v=20261214b'))) throw new Error('bill-calc.js');
+    if (!(await addScript('/admin/js/billing.js?v=20261214b'))) throw new Error('billing.js');
     await window.BL.api.load();
     BILL = window.BL.api;
     if (sel.person) renderBill();
@@ -1748,8 +1748,10 @@ async function billAfterTransfer(hpId, oldClass, c, date) {
     await BILL.saveStudent(s, { enrollments: list });
     await BILL.autoGenerate();
     const s2 = BILL.byHomepageId(hpId) || s;
-    const split = paidNow.map((ch) => { const sp = window.BLC.splitCharge(ch, s2, BILL.classById, BILL.S.settings); return sp.segs.length > 1 ? `\n· 이미 낸 ${ch.title} ${BILL.won(sp.paid)}원 → ` + sp.segs.map((g) => `${g.teacherName || '담임 없음'} ${g.count}${sp.unit} ${BILL.won(g.amount)}원`).join(' / ') : ''; }).join('');
-    if (split) setTimeout(() => alert(`전반 전에 낸 수강료를 선생님별 수업 횟수로 나눴습니다.${split}\n\n「반 · 수강료 설정 › 선생님 정산」에서 확인하고 횟수를 고칠 수 있습니다.`), 200);
+    // 선생님이 바뀐 전반만: 이미 낸 수강료의 선생님별 횟수를 사람이 확인 · 수정 (선생님이 같으면 나눌 것이 없어 묻지 않음)
+    const todo = paidNow.filter((ch) => window.BLC.splitCharge(ch, s2, BILL.classById, BILL.S.settings).teachers > 1);
+    const next = () => { const ch = todo.shift(); if (ch) BILL.confirmSplit(ch, next); };
+    if (todo.length) setTimeout(next, 300);
     return ` · 수납 수강반도 변경 (수강료 ${BILL.won(enrNet(ne2))}원)`;
   } catch (e) { console.error(e); return ' · 수납 연동 실패: ' + e.message; }
 }

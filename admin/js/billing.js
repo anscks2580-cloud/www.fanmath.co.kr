@@ -2104,7 +2104,7 @@
     };
     const html = () => {
       const agg = {};
-      rows.forEach((x) => { const a = agg[x.key] || (agg[x.key] = { branch: x.key.split('|')[0], name: x.key.split('|')[1], stu: new Set(), cnt: 0, amt: 0, moved: 0 }); a.stu.add(x.c.bsId); a.cnt += x.g.count; a.amt += x.g.amount; if (x.sp.segs.length > 1) a.moved++; });
+      rows.forEach((x) => { const a = agg[x.key] || (agg[x.key] = { branch: x.key.split('|')[0], name: x.key.split('|')[1], stu: new Set(), cnt: 0, amt: 0, moved: 0, todo: 0 }); a.stu.add(x.c.bsId); a.cnt += x.g.count; a.amt += x.g.amount; if (x.sp.teachers > 1) { a.moved++; if (!x.c.splitConfirmed) a.todo++; } });
       const keys = Object.keys(agg).sort((a, b) => sortKo(a, b));
       const sec = (br) => {
         const ks = keys.filter((k) => agg[k].branch === br); if (!ks.length) return '';
@@ -2112,8 +2112,8 @@
         const body = ks.map((k) => { const a = agg[k]; const tp = payOf(a.name); const ratio = tp.type === '비율'; const give = ratio ? Math.round(a.amt * (Number(tp.pct) || 0) / 100) : 0; tA += a.amt; tP += give;
           let det = '';
           if (open === k) det = '<tr class="bl-det"><td colspan="7"><table class="bl-t"><thead><tr><th>학생</th><th>반</th><th>기간</th><th class="r">수업</th><th class="r">낸 수강료</th><th class="r">배분액</th><th></th></tr></thead><tbody>' +
-            rows.filter((x) => x.key === k).sort((x, y) => sortKo(x.c.studentName, y.c.studentName)).map((x) => '<tr><td><b>' + esc(x.c.studentName) + '</b></td><td>' + esc(x.g.className) + '</td><td>' + shortD(x.g.from) + ' ~ ' + shortD(x.g.to) + '</td><td class="r">' + x.g.count + ' / ' + x.sp.total + x.sp.unit + (x.g.manual ? ' <small>(고침)</small>' : '') + '</td><td class="r">' + won(x.sp.paid) + '</td><td class="r"><b>' + won(x.g.amount) + '</b></td><td>' + (x.sp.segs.length > 1 ? '<button type="button" class="bl-mini" data-fix="' + esc(x.c.id) + '">횟수 고치기</button>' : '') + '</td></tr>').join('') + '</tbody></table></td></tr>';
-          return '<tr class="' + (open === k ? 'sel' : '') + '" data-open="' + esc(k) + '" style="cursor:pointer"><td><b>' + esc(a.name) + '</b>' + (a.moved ? ' <small style="color:#2F6FD6">전반 ' + a.moved + '건</small>' : '') + '</td>' +
+            rows.filter((x) => x.key === k).sort((x, y) => sortKo(x.c.studentName, y.c.studentName)).map((x) => '<tr><td><b>' + esc(x.c.studentName) + '</b></td><td>' + esc(x.g.className) + '</td><td>' + shortD(x.g.from) + ' ~ ' + shortD(x.g.to) + '</td><td class="r">' + x.g.count + ' / ' + x.sp.total + x.sp.unit + (x.sp.teachers > 1 ? (x.c.splitConfirmed ? ' <small>(확인됨)</small>' : ' <small style="color:var(--bl-red)">확인 필요</small>') : '') + '</td><td class="r">' + won(x.sp.paid) + '</td><td class="r"><b>' + won(x.g.amount) + '</b></td><td>' + (x.sp.teachers > 1 ? '<button type="button" class="bl-mini" data-fix="' + esc(x.c.id) + '">횟수 확인 · 고치기</button>' : '') + '</td></tr>').join('') + '</tbody></table></td></tr>';
+          return '<tr class="' + (open === k ? 'sel' : '') + '" data-open="' + esc(k) + '" style="cursor:pointer"><td><b>' + esc(a.name) + '</b>' + (a.moved ? ' <small style="color:#2F6FD6">전반 ' + a.moved + '건</small>' : '') + (a.todo ? ' <small style="color:var(--bl-red)">확인 필요 ' + a.todo + '</small>' : '') + '</td>' +
             '<td><select class="bl-in" data-tp="' + esc(a.name) + '" style="padding:3px 6px;">' + opts([{ v: '월급', l: '월급제' }, { v: '비율', l: '비율제' }], tp.type) + '</select></td>' +
             '<td><input class="bl-in num" data-pct="' + esc(a.name) + '" value="' + (ratio ? (tp.pct || '') : '') + '" style="width:64px;padding:3px 6px;"' + (ratio ? '' : ' disabled') + '> %</td>' +
             '<td class="r">' + a.stu.size + '</td><td class="r">' + a.cnt + '</td><td class="r">' + won(a.amt) + '</td><td class="r">' + (ratio ? '<b>' + won(give) + '</b>' : '<small>월급제</small>') + '</td></tr>' + det; }).join('');
@@ -2122,7 +2122,7 @@
       };
       const brs = [...new Set(keys.map((k) => agg[k].branch))];
       return '<div class="bl-bar" style="align-items:flex-end;"><label class="bl-f"><span>수강료 청구 월</span><input type="month" class="bl-in" data-k="m" value="' + m + '"></label>' +
-        '<div class="bl-note" style="flex:1;padding-bottom:8px;">그 달 수강료 가운데 <b>실제로 낸 금액</b>을 선생님별 수업 횟수대로 나눈 표입니다. 전반한 학생은 전반 전 · 뒤 선생님에게 수업한 횟수만큼 나뉩니다. 선생님 줄을 누르면 학생별 내역이 나옵니다.</div></div>' +
+        '<div class="bl-note" style="flex:1;padding-bottom:8px;">그 달 수강료 가운데 <b>실제로 낸 금액</b>을 선생님별 수업 횟수대로 나눈 표입니다. 전반으로 선생님이 바뀐 학생만 나뉩니다 — 횟수제는 실제 수업 횟수, 월정액은 주3회 12회 · 주2회 8회 기준. 「확인 필요」는 사람이 횟수를 확인하지 않은 건입니다. 선생님 줄을 누르면 학생별 내역이 나옵니다.</div></div>' +
         (keys.length ? ['평촌관', '산본관'].concat(brs.filter((b) => b !== '평촌관' && b !== '산본관')).map(sec).join('') : '<div class="bl-empty">이 달에 낸 수강료가 없습니다</div>');
     };
     await loadAll(); await build();
@@ -2141,18 +2141,25 @@
       } });
   };
   // 전반한 학생의 선생님별 수업 횟수를 직접 고침 (보강 · 결석 등으로 실제 횟수가 다를 때)
-  function fixSplit(c, after) {
+  function fixSplit(c, after, confirmMode) {
     const s = studentById(c.bsId) || { enrollments: [] };
     const auto = BLC.splitCharge({ ...c, splitManual: null }, s, classById, S.settings);
     const cur = BLC.splitCharge(c, s, classById, S.settings);
-    modal({ title: '수업 횟수 고치기 · ' + (c.studentName || ''), body:
-      '<div class="bl-note" style="margin-bottom:8px;">' + esc(c.title || '') + ' · 낸 금액 ' + won(cur.paid) + '원 · 기간 ' + cur.period.start + ' ~ ' + cur.period.end + '</div>' +
+    const rule = c.feeMode === 'session' ? '횟수제 — 실제 수업한 횟수대로 나눕니다.' : (auto.fixed ? '월정액 — 한 달을 ' + auto.fixed + '회(주 ' + (auto.fixed / 4) + '회 × 4)로 보고, 전반 전 선생님은 수업한 횟수 · 전반 뒤 선생님은 남은 횟수로 나눕니다.' : '수업 요일이 없는 반이 있어 날짜 수로 나눴습니다. 횟수를 직접 넣어 주세요.');
+    modal({ title: (confirmMode ? '선생님별 배분 확인 · ' : '수업 횟수 고치기 · ') + (c.studentName || ''), body:
+      (confirmMode ? '<div class="bl-box gold" style="margin-bottom:10px;">전반 전에 이미 낸 수강료입니다. 아래 횟수가 맞는지 확인하고, 다르면 고친 뒤 「확인 · 저장」을 눌러 주세요.</div>' : '') +
+      '<div class="bl-note" style="margin-bottom:8px;">' + esc(c.title || '') + ' · 낸 금액 ' + won(cur.paid) + '원 · 기간 ' + cur.period.start + ' ~ ' + cur.period.end + '<br>' + rule + '</div>' +
       cur.segs.map((g, i) => '<div class="row"><label class="bl-f"><span>' + esc(g.teacherName || '담임 없음') + ' · ' + esc(g.className) + ' (자동 계산 ' + ((auto.segs[i] || {}).count || 0) + auto.unit + ')</span><input class="bl-in num" data-e="' + esc(g.enrollId) + '" value="' + g.count + '"></label></div>').join('') +
-      '<div class="bl-note">넣은 횟수의 비율대로 낸 금액을 나눕니다.</div>',
-      buttons: [{ label: '취소' }, { label: '자동 계산으로 되돌리기', onClick: async () => { await updateDoc(doc(db, C.charges, c.id), { splitManual: null }); c.splitManual = null; if (S.charges.has(c.id)) S.charges.get(c.id).splitManual = null; after && after(); } },
-        { label: '저장', cls: 'btn-primary', onClick: async (r) => { const man = [...r.querySelectorAll('[data-e]')].map((el) => ({ enrollId: el.dataset.e, count: Math.max(0, num(el.value)) }));
+      '<div class="bl-note" data-k="prev" style="font-weight:700"></div>',
+      onOpen: (r) => { const ins = [...r.querySelectorAll('[data-e]')];
+        const show = () => { const n = ins.map((el) => Math.max(0, num(el.value))); const t = n.reduce((a, x) => a + x, 0); let left = cur.paid;
+          r.querySelector('[data-k=prev]').textContent = t ? cur.segs.map((g, i) => { const a = i === n.length - 1 ? left : Math.round(cur.paid * n[i] / t); left -= a; return (g.teacherName || '담임 없음') + ' ' + n[i] + '/' + t + ' → ' + won(a) + '원'; }).join('  ·  ') : ''; };
+        ins.forEach((el) => el.addEventListener('input', show)); show(); },
+      buttons: [{ label: confirmMode ? '나중에 확인' : '취소', onClick: () => { if (confirmMode && after) after(); } }, { label: '계산값으로 되돌리기', onClick: async () => { await updateDoc(doc(db, C.charges, c.id), { splitManual: null, splitConfirmed: false }); c.splitManual = null; c.splitConfirmed = false; if (S.charges.has(c.id)) Object.assign(S.charges.get(c.id), { splitManual: null, splitConfirmed: false }); after && after(); } },
+        { label: '확인 · 저장', cls: 'btn-primary', onClick: async (r) => { const man = [...r.querySelectorAll('[data-e]')].map((el) => ({ enrollId: el.dataset.e, count: Math.max(0, num(el.value)) }));
           if (!man.some((x) => x.count > 0)) { alert('횟수를 넣어 주세요'); return false; }
-          await updateDoc(doc(db, C.charges, c.id), { splitManual: man }); c.splitManual = man; if (S.charges.has(c.id)) S.charges.get(c.id).splitManual = man; after && after(); } }] });
+          const patch = { splitManual: man, splitConfirmed: true, splitConfirmedBy: who(), splitConfirmedAt: today() };
+          await updateDoc(doc(db, C.charges, c.id), patch); Object.assign(c, patch); if (S.charges.has(c.id)) Object.assign(S.charges.get(c.id), patch); after && after(); } }] });
   }
 
   async function chargesOfStudent(s) {
@@ -2178,8 +2185,8 @@
     sibs = (sibs || []).filter((x) => x && x.id !== s.id);
     if (!sibs.length) { alert('형제 · 자매로 묶인 학생이 없습니다.\n이월은 형제 · 자매로 묶인 학생끼리만 할 수 있습니다.'); return; }
     const mine = (await chargesOfStudent(s)).filter((c) => c.item === '수강료' && c.status !== '취소' && (c.paid || 0) > 0);
-    const calc = (asOf) => mine.map((c) => ({ c, r: BLC.remainOf(c, s, classById, S.settings, asOf) })).filter((x) => x.r.amount > 0);
-    const base = s.leaveDate || today();
+    const calc = (asOf) => mine.map((c) => ({ c, r: BLC.remainOf(c, s, classById, S.settings, asOf) })).filter((x) => x.r.total > 0 && asOf <= x.r.period.end);
+    const base = s.leaveDate || today(); let lines = [];
     modal({ title: '형제 이월 · ' + s.name, wide: true, body:
       '<div class="row"><label class="bl-f"><span>기준일 (마지막으로 수업한 날)</span><input type="date" class="bl-in" data-k="d" value="' + base + '"></label>' +
       '<label class="bl-f"><span>받는 형제 · 자매</span><select class="bl-in" data-k="to">' + opts(sibs.map((x) => ({ v: x.id, l: x.name + ' (' + (x.status || '') + ' · ' + classNames(x) + ')' })), sibs[0].id) + '</select></label></div>' +
@@ -2188,12 +2195,17 @@
       '<label class="bl-f"><span>메모 (선택)</span><input class="bl-in" data-k="memo" placeholder="예: 12/20 퇴원 · 잔여 4회분"></label></div>' +
       '<div class="bl-note" data-k="note"></div>',
       onOpen: (r) => {
-        const draw = () => { const L = calc(val(r, '[data-k=d]') || base); const sum = L.reduce((a, x) => a + x.r.amount, 0);
-          r.querySelector('[data-k=lines]').innerHTML = L.length ? '<table class="bl-t"><thead><tr><th>낸 수강료</th><th>기간</th><th class="r">낸 금액</th><th class="r">수업함</th><th class="r">남음</th><th class="r">잔여 금액</th></tr></thead><tbody>' +
-            L.map((x) => '<tr><td>' + esc(x.c.title || '') + '</td><td>' + shortD(x.r.period.start) + ' ~ ' + shortD(x.r.period.end) + '</td><td class="r">' + won(x.c.paid) + '</td><td class="r">' + x.r.used + ' / ' + x.r.total + x.r.unit + '</td><td class="r">' + x.r.remain + x.r.unit + '</td><td class="r"><b>' + won(x.r.amount) + '</b></td></tr>').join('') + '</tbody></table>'
+        const draw = () => { const L = lines = calc(val(r, '[data-k=d]') || base);
+          const inp = (k, i, v) => '<input class="bl-in num" data-' + k + '="' + i + '" value="' + v + '" style="width:52px;padding:3px 6px;">';
+          r.querySelector('[data-k=lines]').innerHTML = L.length ? '<table class="bl-t"><thead><tr><th>낸 수강료</th><th>방식</th><th>기간</th><th class="r">낸 금액</th><th class="r">수업함 / 전체</th><th class="r">남음</th><th class="r">잔여 금액</th></tr></thead><tbody>' +
+            L.map((x, i) => '<tr><td>' + esc(x.c.title || '') + '</td><td>' + (x.r.mode === 'session' ? '횟수제' : '월정액') + '</td><td>' + shortD(x.r.period.start) + ' ~ ' + shortD(x.r.period.end) + '</td><td class="r">' + won(x.c.paid) + '</td><td class="r">' + inp('u', i, x.r.used) + ' / ' + inp('t', i, x.r.total) + ' ' + x.r.unit + '</td><td class="r" data-rm="' + i + '"></td><td class="r" data-am="' + i + '"></td></tr>').join('') + '</tbody></table>'
             : '<div class="bl-empty">기준일 뒤로 남은 수업분이 없습니다 (금액을 직접 넣어 이월할 수는 있습니다)</div>';
-          r.querySelector('[data-k=a]').value = sum ? won(sum) : '';
-          r.querySelector('[data-k=note]').textContent = '잔여 금액 = 낸 금액 × 남은 횟수 ÷ 전체 횟수 (10원 미만 버림). 받는 형제의 미납 수강료가 있으면 오래된 것부터 채우고, 남는 금액은 「이월 잔액」으로 남습니다.'; };
+          const recalc = () => { let sum = 0; L.forEach((x, i) => { const t = Math.max(0, num(val(r, '[data-t="' + i + '"]'))), u = Math.min(t, Math.max(0, num(val(r, '[data-u="' + i + '"]'))));
+              x.r.total = t; x.r.used = u; x.r.remain = t - u; x.r.amount = BLC.remainAmount(x.c, t, u); sum += x.r.amount;
+              r.querySelector('[data-rm="' + i + '"]').textContent = x.r.remain + x.r.unit; r.querySelector('[data-am="' + i + '"]').innerHTML = '<b>' + won(x.r.amount) + '</b>'; });
+            r.querySelector('[data-k=a]').value = sum ? won(sum) : ''; };
+          r.querySelectorAll('[data-u],[data-t]').forEach((el) => el.addEventListener('input', recalc)); recalc();
+          r.querySelector('[data-k=note]').textContent = '횟수제는 그 달 실제 수업 횟수, 월정액은 한 달을 주3회 12회 · 주2회 8회로 봅니다. 수업한 횟수가 계산과 다르면 고쳐 주세요 (보강 · 결석 등). 잔여 금액 = 낸 금액 × 남은 횟수 ÷ 전체 횟수. 받는 형제의 미납 수강료가 있으면 오래된 것부터 채우고, 남는 금액은 「이월 잔액」으로 남습니다.'; };
         r.querySelector('[data-k=d]').onchange = draw;
         r.querySelector('[data-k=a]').addEventListener('blur', (e) => { if (e.target.value) e.target.value = won(num(e.target.value)); });
         draw();
@@ -2209,7 +2221,7 @@
         await addDoc(collection(db, C.payments), { bsId: s.id, studentName: s.name, branch: s.branch || '', kind: '환불', date: d, amount: -X, method: '이월', cardCompany: '', allocations: [],
           memo: '형제 이월 → ' + to.name + (memo ? ' · ' + memo : ''), carry: { toBsId: to.id, toName: to.name, asOf: val(r, '[data-k=d]') || base }, cash: { need: false, issued: false }, by: who(), createdAt: F.serverTimestamp(), canceled: false });
         // 어느 수강료에서 나간 돈인지 남김 → 선생님 정산에서 그만큼 빠짐 (잔여분이 계산된 수강료부터)
-        let left = X; const L = calc(val(r, '[data-k=d]') || base);
+        let left = X; const L = lines.filter((x) => x.r.amount > 0);
         const take = async (c, cap) => { const a = Math.min(left, cap); if (a <= 0) return; left -= a; await updateDoc(doc(db, C.charges, c.id), { carried: F.increment(a) }); c.carried = (Number(c.carried) || 0) + a; if (S.charges.has(c.id)) S.charges.get(c.id).carried = c.carried; };
         for (const x of L) await take(x.c, x.r.amount);
         for (const c of mine.slice().sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))) await take(c, BLC.netPaid(c));
@@ -2232,7 +2244,7 @@
     studentById, classById, byHomepageId: (hid) => S.students.find((x) => x.studentId === hid) || null,
     payModal, chargeModal, enrollModal, addCharge, payCharges, bizDefault, saveStudent, cancelPayment, cancelCharge, discountOf,
     autoGenerate: async () => autoGenerate(await fsx()),
-    holidays: (after) => BL.holidays(after), settle: (m) => BL.settle(m), carryModal, useCredit, chargesOfStudent, sortKo,
+    holidays: (after) => BL.holidays(after), settle: (m) => BL.settle(m), confirmSplit: (c, after) => fixSplit(c, after, true), carryModal, useCredit, chargesOfStudent, sortKo,
   };
 
   function rerenderAll() {

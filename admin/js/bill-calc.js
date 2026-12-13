@@ -69,6 +69,8 @@
     return out;
   }
 
+  // 월정액 한 달 수업 횟수: 주당 횟수 × 4 (주3회 → 12회, 주2회 → 8회)
+  const monthTotal = (days) => ((days && days.length) || 0) * 4;
   // 실제로 남아 있는 납입액 = 낸 금액 − 형제에게 이월해 준 금액
   const netPaid = (c) => Math.max(0, (Number(c.paid) || 0) - (Number(c.carried) || 0));
 
@@ -100,15 +102,29 @@
       g.dates = byDays ? [] : sessionDates(g.from, g.to, g.days, holidaySet(settings, g.branch));
       g.count = byDays ? calDays(g.from, g.to) : g.dates.length;
     });
+    // 월정액: 한 달 = 주당 수업 횟수 × 4회 (주3회 12회 · 주2회 8회). 앞 선생님은 실제 수업한 횟수, 마지막 선생님은 남은 횟수
+    let fixed = 0;
+    if (c.feeMode !== 'session' && !byDays && live.length) {
+      fixed = monthTotal(segs[0].days);
+      let left = fixed;
+      live.forEach((g, i) => { g.count = i === live.length - 1 ? left : Math.min(g.count, left); left -= g.count; });
+    }
     const man = Array.isArray(c.splitManual) ? c.splitManual : null;
     if (man) live.forEach((g) => { const m = man.find((x) => x.enrollId === g.enrollId); if (m) { g.count = Number(m.count) || 0; g.manual = true; } });
     const total = live.reduce((a, g) => a + g.count, 0);
+    const teachers = new Set(live.map((g) => g.teacherName || '')).size;
     const paid = netPaid(c);
     let left = paid;
     live.forEach((g, i) => { g.amount = total ? (i === live.length - 1 ? left : Math.round(paid * g.count / total)) : (i === 0 ? paid : 0); left -= g.amount; });
-    return { period, segs: live, total, byDays, paid, unit: byDays ? '일' : '회' };
+    return { period, segs: live, total, fixed, byDays, paid, teachers, unit: byDays ? '일' : '회' };
   }
 
+  // 잔여 금액 = 낸 금액 × 남은 횟수 ÷ 전체 횟수 (10원 미만 버림) − 이미 이월해 준 금액
+  function remainAmount(c, total, used) {
+    const paid = Number(c.paid) || 0; const remain = Math.max(0, total - used);
+    const a = total > 0 ? Math.floor(paid * remain / total / 10) * 10 : 0;
+    return Math.max(0, a - (Number(c.carried) || 0));
+  }
   /* 잔여 금액 (형제 이월 · 환불 계산용): 기준일(asOf) 뒤로 남은 수업 횟수만큼
      · 전체 횟수 = 그 기간에 그 반이 끝까지 수업했을 때의 횟수 (퇴원으로 끊긴 날짜는 무시)
      · 쓴 횟수   = 기준일까지 수업한 횟수 */
@@ -124,14 +140,15 @@
     const byDays = !days.length;
     const cnt = (a, b) => (byDays ? calDays(a, b) : sessionDates(a, b, days, hs).length);
     const start = c.feeMode === 'session' ? maxD(period.start, (chain[0] && chain[0].start) || period.start) : period.start;
-    const total = cnt(start, period.end);
-    const used = asOf < start ? 0 : cnt(start, minD(asOf, period.end));
+    let total = cnt(start, period.end);
+    let used = asOf < start ? 0 : cnt(start, minD(asOf, period.end));
+    // 월정액: 전체는 주당 횟수 × 4회로 고정 (주3회 12회 · 주2회 8회)
+    if (c.feeMode !== 'session' && !byDays) { total = monthTotal(days); used = Math.min(used, total); }
     const remain = Math.max(0, total - used);
-    const amount = total ? Math.floor(paid * remain / total / 10) * 10 : 0;
-    return { period, total, used, remain, amount: Math.max(0, amount - (Number(c.carried) || 0)), unit: byDays ? '일' : '회' };
+    return { period, total, used, remain, amount: remainAmount(c, total, used), unit: byDays ? '일' : '회', mode: c.feeMode === 'session' ? 'session' : 'month' };
   }
 
-  const api = { DOW, addDays, addMonths, ymOf, dueOf, lastDay, holidaySet, sessionDates, calDays, modeOf, sessionFeeOf, sessionMonth, chargePeriod, chainOf, splitCharge, remainOf, netPaid };
+  const api = { DOW, addDays, addMonths, ymOf, dueOf, lastDay, holidaySet, sessionDates, calDays, modeOf, sessionFeeOf, sessionMonth, chargePeriod, chainOf, splitCharge, remainOf, remainAmount, monthTotal, netPaid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BLC = api;
 })(typeof window !== 'undefined' ? window : globalThis);
