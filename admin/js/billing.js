@@ -296,7 +296,8 @@
         method: p.method, cardCompany: p.method === '카드' ? (p.cardCompany || '') : '', biz: p.biz || '', bizNo: (BIZ.find((x) => x.v === p.biz) || {}).no || '',
         ...(p.card ? { card: p.card } : {}),   // 카드기 결제: 할부 개월 · 승인번호 · 단말기 구분
         allocations: alloc, memo: p.memo || '',
-        cash: { need: !!p.cashNeed, issued: !!p.cashIssued, issuedDate: p.cashIssued ? (p.cashDate || p.date) : '', approvalNo: p.cashNo || '' },
+        cash: { need: !!p.cashNeed, issued: !!p.cashIssued, issuedDate: p.cashIssued ? (p.cashDate || p.date) : '', approvalNo: p.cashNo || '',
+          idNo: p.cashNeed ? (p.cashId || '') : '', purpose: p.cashNeed ? (p.cashPurpose || '') : '', ...(p.cashVia ? { via: p.cashVia } : {}), ...(p.cashTest ? { test: true } : {}) },
         by: who(), createdAt: F.serverTimestamp(), canceled: false,
       });
     });
@@ -339,6 +340,11 @@
     S.charges.set(c.id, { ...c, status: '취소', history: hist });
   }
 
+  // 현금영수증 발행기 — 실제 발급 연동 전이라 가상 발행 (국세청에 실제로 발행되지 않음)
+  //   실제 연동 때 issue 만 바꿈: → { ok: true, approvalNo } 또는 { ok: false, reason }
+  BL.cashIssuer = { test: true, name: '가상 발행 (테스트)',
+    issue: async () => ({ ok: true, approvalNo: 'T' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0') }) };
+
   // 납입 형태 — 큰 버튼으로 (색으로 바로 구분)
   const METHOD_UI = [
     { v: '카드', ic: '', sub: '학원 카드기', cls: 'card' },
@@ -364,8 +370,13 @@
       '<div data-k="cardwrap"><div class="bl-step sm">카드사</div><div class="bl-chips" data-k="card">' + cards.map((c) => '<button type="button" class="bl-chip" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' +
       '<div class="bl-step sm">사업자 (어느 사업자로 받았나요?)</div><div class="bl-chips" data-k="biz">' + BIZ.map((b) => '<button type="button" class="bl-chip" data-v="' + b.v + '" title="' + b.name + ' ' + b.no + '">' + b.v + '</button>').join('') + '</div>' +
       '<div class="bl-box gold" data-k="cashwrap"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">' +
-      '<label class="bl-chk"><input type="checkbox" data-k="cashNeed" checked> 현금영수증 발행 대상</label>' +
-      '<label class="bl-chk"><input type="checkbox" data-k="cashIssued"> 카드기에서 이미 발행함</label>' +
+      '<label class="bl-chk"><input type="checkbox" data-k="cashNeed" checked> 현금영수증 발행</label>' +
+      '<select class="bl-in" data-k="cashPurpose" style="width:auto"><option value="소득공제">소득공제 (개인 · 휴대폰 번호)</option><option value="지출증빙">지출증빙 (사업자번호)</option></select>' +
+      '<input class="bl-in" data-k="cashId" inputmode="numeric" style="width:180px" placeholder="발급받을 번호" value="' + esc(String(s.parentPhone || '').replace(/[^0-9]/g, '')) + '"></div>' +
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:8px;">' +
+      '<label class="bl-chk"><input type="radio" name="blCashHow" data-k="cashNow" checked> 저장하면서 바로 발행' + (BL.cashIssuer && BL.cashIssuer.test ? ' <b style="color:var(--bl-amber)">(테스트 — 실제 발행 아님)</b>' : '') + '</label>' +
+      '<label class="bl-chk"><input type="radio" name="blCashHow" data-k="cashLater"> 나중에 발행 (미발행으로 남김)</label>' +
+      '<label class="bl-chk"><input type="radio" name="blCashHow" data-k="cashIssued"> 카드기에서 이미 발행함</label>' +
       '<input class="bl-in w140" data-k="cashNo" placeholder="승인번호 (선택)"></div>' +
       '<div class="bl-note" style="margin-top:6px;">발행 대상인데 아직 발행 안 했으면 현금영수증 메뉴의 "미발행"에 남아요.</div></div>' +
       '<div class="bl-step">③ 금액 · 날짜</div>' +
@@ -381,6 +392,7 @@
         const amt = root.querySelector('[data-k=amount]');
         let touched = false, bizTouched = false;
         if (opt.amount) { amt.value = won(opt.amount); touched = true; }
+        if (opt.method) tiles.querySelectorAll('.bl-mtile').forEach((x) => x.classList.toggle('on', x.dataset.v === opt.method));
         const sel = () => [...root.querySelectorAll('[data-c]')].filter((x) => x.checked);
         const bizBox = root.querySelector('[data-k=biz]');
         const setBiz = (v) => bizBox.querySelectorAll('.bl-chip').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
@@ -406,7 +418,12 @@
         root.querySelectorAll('[data-c]').forEach((x) => x.addEventListener('change', () => { touched = false; sync(); }));
         amt.addEventListener('input', () => { touched = true; sync(); });
         amt.addEventListener('blur', () => { amt.value = won(num(amt.value)); });
+        const cashLock = () => { const on = chk(root, '[data-k=cashNeed]'); root.querySelectorAll('[data-k=cashPurpose],[data-k=cashId],[data-k=cashNow],[data-k=cashLater],[data-k=cashIssued],[data-k=cashNo]').forEach((x) => { x.disabled = !on; }); };
+        root.querySelector('[data-k=cashNeed]').addEventListener('change', cashLock);
+        tiles.addEventListener('click', () => setTimeout(cashLock, 0));
+        root.querySelector('[data-k=cashPurpose]').addEventListener('change', (e) => { root.querySelector('[data-k=cashId]').placeholder = e.target.value === '지출증빙' ? '사업자번호 10자리' : '휴대폰 번호'; });
         ok = root.closest('.bl-modal').querySelector('footer .btn-primary');
+        cashLock();
         sync();
       },
       buttons: [{ label: '취소' }, { label: '납입 처리', cls: 'btn-primary', onClick: async (root) => {
@@ -420,13 +437,27 @@
         const cashShown = !root.querySelector('[data-k=cashwrap]').hidden;
         const bizC = root.querySelector('[data-k=biz] .on');
         const p = { date: val(root, '[data-k=date]'), amount: val(root, '[data-k=amount]'), method, cardCompany: cardC ? cardC.dataset.v : '', biz: bizC ? bizC.dataset.v : '',
-          memo: val(root, '[data-k=memo]'), cashNeed: cashShown && chk(root, '[data-k=cashNeed]'), cashIssued: cashShown && chk(root, '[data-k=cashIssued]'), cashNo: val(root, '[data-k=cashNo]') };
+          memo: val(root, '[data-k=memo]'), cashNeed: cashShown && chk(root, '[data-k=cashNeed]'), cashIssued: cashShown && chk(root, '[data-k=cashNeed]') && chk(root, '[data-k=cashIssued]'), cashNo: val(root, '[data-k=cashNo]'),
+          cashId: val(root, '[data-k=cashId]').replace(/[^0-9]/g, ''), cashPurpose: val(root, '[data-k=cashPurpose]') };
+        const cashNow = p.cashNeed && !p.cashIssued && chk(root, '[data-k=cashNow]');
+        if (p.cashNeed && !p.cashIssued) {
+          // 번호 없이 발행: 국세청 지정 자진발급 번호(010-000-1234)
+          if (!p.cashId) { if (!confirm('발급받을 번호가 없어요.\n자진발급(010-000-1234)으로 ' + (cashNow ? '발행' : '남겨') + '둘까요?')) return false; p.cashId = '0100001234'; p.cashPurpose = '소득공제'; }
+          else if (p.cashPurpose === '지출증빙' ? p.cashId.length !== 10 : !/^01[0-9]{8,9}$/.test(p.cashId)) { alert(p.cashPurpose === '지출증빙' ? '사업자번호 10자리를 확인해 주세요' : '휴대폰 번호를 확인해 주세요'); return false; }
+        }
         if (!p.date) { alert('납입일을 넣어 주세요'); return false; }
         if (!num(p.amount)) { alert('받은 금액을 넣어 주세요'); return false; }
         if (num(p.amount) < sum && !confirm(won(num(p.amount)) + '원만 받고 남은 ' + won(sum - num(p.amount)) + '원은 미수로 남길까요?')) return false;
         if (num(p.amount) > sum && !confirm('받은 금액이 청구보다 ' + won(num(p.amount) - sum) + '원 많아요. 그대로 처리할까요?')) return false;
+        let cashMsg = '';
+        if (cashNow && BL.cashIssuer) {
+          // 현금영수증 발행 (지금은 가상 발행 — 실제 연동 때 BL.cashIssuer.issue 만 바꾸면 됨)
+          const r = await BL.cashIssuer.issue({ amount: num(p.amount), idNo: p.cashId, purpose: p.cashPurpose, biz: BIZ.find((x) => x.v === p.biz) || null, studentName: s.name, date: p.date });
+          if (r && r.ok) { p.cashIssued = true; p.cashNo = r.approvalNo || ''; p.cashVia = BL.cashIssuer.name; p.cashTest = !!BL.cashIssuer.test; cashMsg = ' · 현금영수증 ' + (BL.cashIssuer.test ? '테스트 ' : '') + '발행 (' + p.cashNo + ')'; }
+          else if (!confirm('현금영수증 발행에 실패했어요' + (r && r.reason ? ' (' + r.reason + ')' : '') + '.\n납입만 기록하고 현금영수증은 미발행으로 남길까요?')) return false;
+        }
         await payCharges(s, list, p);
-        toast(s.name + ' · ' + method + ' ' + won(num(p.amount)) + '원 납입 처리했어요');
+        toast(s.name + ' · ' + method + ' ' + won(num(p.amount)) + '원 납입 처리했어요' + cashMsg);
         after && after();
       } }] });
   }
