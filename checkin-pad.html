@@ -331,14 +331,18 @@ document.addEventListener('keydown', (e) => {
 // ── 결과 팝업 ──
 let popTimer = null;
 function closePop() { clearTimeout(popTimer); confirmYes = null; $('pop').classList.remove('on'); $('pop').innerHTML = ''; }
+let popShownAt = 0;
 function showPop(html, cls, ms) {
-  clearTimeout(popTimer); confirmYes = null;
+  clearTimeout(popTimer); confirmYes = null; popShownAt = Date.now();
   popLockUntil = /\bpick\b/.test(cls || '') ? 0 : Date.now() + POP_LOCK_MS;
   $('pop').innerHTML = `<div class="card ${cls || ''}">${html}</div>`;
   $('pop').classList.toggle('pass', !/\bpick\b/.test(cls || ''));
   $('pop').classList.add('on');
   if (ms) popTimer = setTimeout(closePop, ms);
 }
+// (2026.12.13) 「입력」을 누른 손가락이 떨어질 때 따라오는 터치(click)가 방금 뜬 확인창의 바깥 / 「아니에요」에 닿아
+//   창이 바로 닫히던 문제 — 창이 뜬 뒤 0.7초 동안 들어오는 터치는 무시
+$('pop').addEventListener('click', (e) => { if (Date.now() - popShownAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('pop').addEventListener('click', (e) => { if (popLocked()) return; if (e.target.id === 'pop' || !e.target.closest('.pick')) closePop(); });
 
 // ── 체크 ──
