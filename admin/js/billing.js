@@ -31,6 +31,9 @@
   window.BL_COLLECTIONS = C;
   const METHODS = ['현금', '카드', '계좌이체', '온라인결제', '결제선생', '기타'];
   const CASH_METHODS = ['현금', '계좌이체'];
+  // 사업자 (2026.12.13): 결제를 받는 사업자 — 평촌 · 산본 · 도서(교재). 납입 기록(billPayments.biz)에 남음
+  const BIZ = ['평촌', '산본', '도서'];
+  function bizDefault(s, list) { return list.length && list.every((c) => c.item === '교재비') ? '도서' : (branchShort(s.branch) === '산본' ? '산본' : '평촌'); }
   const ITEMS = ['수강료', '교재비', '기타'];
   const DEFAULT_SETTINGS = {
     autoStartMonth: '', genDay: 20, notifyDays: 4,
@@ -284,7 +287,7 @@
         const paid = (c.paid || 0) + last.amount; tx.update(sn.ref, { paid, status: statusOf(c.amount || 0, paid), lastPaidAt: p.date }); }
       tx.set(payRef, {
         bsId: s.id, studentName: s.name, branch: s.branch || '', kind: '납입', date: p.date, amount: total,
-        method: p.method, cardCompany: p.method === '카드' ? (p.cardCompany || '') : '',
+        method: p.method, cardCompany: p.method === '카드' ? (p.cardCompany || '') : '', biz: p.biz || '',
         allocations: alloc, memo: p.memo || '',
         cash: { need: !!p.cashNeed, issued: !!p.cashIssued, issuedDate: p.cashIssued ? (p.cashDate || p.date) : '', approvalNo: p.cashNo || '' },
         by: who(), createdAt: F.serverTimestamp(), canceled: false,
@@ -339,7 +342,9 @@
     { v: '기타', ic: '⋯', sub: '그 밖의 방법', cls: 'etc' },
   ];
   function methodBadge(m) { const x = METHOD_UI.find((y) => y.v === m); return '<span class="bl-mb ' + (x ? x.cls : 'etc') + '">' + (x ? x.ic + ' ' : '') + esc(m || '') + '</span>'; }
-  function payModal(s, charges, after, pre) {
+  // opt.amount: 받은 금액을 미리 넣음 (차액미수 — 일부만 받고 나머지는 미수로 남김)
+  function payModal(s, charges, after, pre, opt) {
+    opt = opt || {};
     const picked = new Set(pre || charges.map((c) => c.id));
     const cards = (S.settings.cardCompanies || []).filter((c) => c !== '기타');
     const body =
@@ -350,6 +355,7 @@
       '<div class="bl-step">② 어떻게 받았나요?</div>' +
       '<div class="bl-mtiles" data-k="method">' + METHOD_UI.map((m, i) => '<button type="button" class="bl-mtile ' + m.cls + (i === 0 ? ' on' : '') + '" data-v="' + m.v + '"><i>' + m.ic + '</i><b>' + m.v + '</b><small>' + m.sub + '</small></button>').join('') + '</div>' +
       '<div data-k="cardwrap"><div class="bl-step sm">카드사</div><div class="bl-chips" data-k="card">' + cards.map((c) => '<button type="button" class="bl-chip" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' +
+      '<div class="bl-step sm">사업자 (어느 사업자로 받았나요?)</div><div class="bl-chips" data-k="biz">' + BIZ.map((b) => '<button type="button" class="bl-chip" data-v="' + b + '">' + b + '</button>').join('') + '</div>' +
       '<div class="bl-box gold" data-k="cashwrap"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">' +
       '<label class="bl-chk"><input type="checkbox" data-k="cashNeed" checked> 현금영수증 발행 대상</label>' +
       '<label class="bl-chk"><input type="checkbox" data-k="cashIssued"> 카드기에서 이미 발행함</label>' +
@@ -366,20 +372,26 @@
       onOpen: (root) => {
         const tiles = root.querySelector('[data-k=method]');
         const amt = root.querySelector('[data-k=amount]');
-        let touched = false;
+        let touched = false, bizTouched = false;
+        if (opt.amount) { amt.value = won(opt.amount); touched = true; }
         const sel = () => [...root.querySelectorAll('[data-c]')].filter((x) => x.checked);
+        const bizBox = root.querySelector('[data-k=biz]');
+        const setBiz = (v) => bizBox.querySelectorAll('.bl-chip').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+        bizBox.addEventListener('click', (e) => { const b = e.target.closest('.bl-chip'); if (!b) return; bizTouched = true; setBiz(b.dataset.v); sync(); });
         const due = () => sel().reduce((a, x) => a + Number(x.dataset.r), 0);
         const method = () => tiles.querySelector('.on').dataset.v;
         const card = () => { const c = root.querySelector('[data-k=card] .on'); return c ? c.dataset.v : ''; };
         const sync = () => {
           const m = method(), d = due(), a = touched ? num(amt.value) : d;
           if (!touched) amt.value = won(d);
+          if (!bizTouched) { const ids = sel().map((x) => x.dataset.c); setBiz(bizDefault(s, charges.filter((c) => ids.includes(c.id)))); }
+          const bz = (bizBox.querySelector('.on') || {}).dataset; const bizNow = bz ? bz.v : '';
           root.querySelector('[data-k=cardwrap]').hidden = m !== '카드';
           root.querySelector('[data-k=cashwrap]').hidden = !CASH_METHODS.includes(m);
           const pn = root.querySelector('[data-k=partnote]');
           pn.innerHTML = a && a < d ? '<b style="color:var(--bl-amber)">분할 납입</b> — ' + won(a) + '원만 받고 남은 <b>' + won(d - a) + '원은 미수</b>로 남아요 (기한 빠른 청구부터 채움).' : (a > d ? '<b style="color:var(--bl-red)">받은 금액이 청구보다 ' + won(a - d) + '원 많아요</b>' : '');
           const x = METHOD_UI.find((y) => y.v === m);
-          root.querySelector('[data-k=sum]').innerHTML = '<span class="bl-mb ' + x.cls + '">' + x.ic + ' ' + m + (m === '카드' && card() ? ' · ' + esc(card()) : '') + '</span> <b>' + won(a) + '원</b> 받음' + (sel().length ? ' · 청구 ' + sel().length + '건' : '');
+          root.querySelector('[data-k=sum]').innerHTML = '<span class="bl-mb ' + x.cls + '">' + x.ic + ' ' + m + (m === '카드' && card() ? ' · ' + esc(card()) : '') + '</span> ' + (bizNow ? '<span class="bl-tag">사업자 ' + bizNow + '</span> ' : '') + '<b>' + won(a) + '원</b> 받음' + (sel().length ? ' · 청구 ' + sel().length + '건' : '');
           if (ok) ok.textContent = m + ' ' + won(a) + '원 납입 처리';
         };
         tiles.addEventListener('click', (e) => { const b = e.target.closest('.bl-mtile'); if (!b) return; tiles.querySelectorAll('.bl-mtile').forEach((x) => x.classList.toggle('on', x === b)); root.querySelector('[data-k=cashNeed]').checked = CASH_METHODS.includes(b.dataset.v); sync(); });
@@ -399,7 +411,8 @@
         if (method === '카드' && !cardC && !confirm('카드사를 안 골랐어요. 카드사 없이 처리할까요?')) return false;
         const sum = list.reduce((a, c) => a + remain(c), 0);
         const cashShown = !root.querySelector('[data-k=cashwrap]').hidden;
-        const p = { date: val(root, '[data-k=date]'), amount: val(root, '[data-k=amount]'), method, cardCompany: cardC ? cardC.dataset.v : '',
+        const bizC = root.querySelector('[data-k=biz] .on');
+        const p = { date: val(root, '[data-k=date]'), amount: val(root, '[data-k=amount]'), method, cardCompany: cardC ? cardC.dataset.v : '', biz: bizC ? bizC.dataset.v : '',
           memo: val(root, '[data-k=memo]'), cashNeed: cashShown && chk(root, '[data-k=cashNeed]'), cashIssued: cashShown && chk(root, '[data-k=cashIssued]'), cashNo: val(root, '[data-k=cashNo]') };
         if (!p.date) { alert('납입일을 넣어 주세요'); return false; }
         if (!num(p.amount)) { alert('받은 금액을 넣어 주세요'); return false; }
@@ -533,7 +546,7 @@
       list.map((p) => '<tr class="' + (p.canceled ? 'off' : '') + '">' +
         (showStudent ? '<td><button class="lnk" onclick="BL.openStudent(\'' + p.bsId + '\')">' + esc(p.studentName) + '</button> <small style="color:var(--muted)">' + branchShort(p.branch) + '</small></td>' : '') +
         '<td>' + dueCell(p) + '</td><td>' + shortD(p.date) + paidLate(p) + '</td><td>' + (p.kind === '환불' ? '<span class="bl-st unpaid">환불</span>' : p.canceled ? '<span class="bl-st cancel">취소</span>' : '납입') + '</td>' +
-        '<td class="r"><b>' + won(p.amount) + '</b></td><td>' + methodBadge(p.method) + (p.cardCompany ? ' <small>' + esc(p.cardCompany) + '</small>' : '') + onlineCell(p) + '</td>' +
+        '<td class="r"><b>' + won(p.amount) + '</b></td><td>' + methodBadge(p.method) + (p.cardCompany ? ' <small>' + esc(p.cardCompany) + '</small>' : '') + (p.biz ? ' <small class="bl-tag gray">' + esc(p.biz) + '</small>' : '') + onlineCell(p) + '</td>' +
         '<td class="wrap">' + esc((p.allocations || []).map((a) => a.title).join(', ') || p.memo || '') + '</td>' +
         '<td>' + cashCell(p) + '</td><td>' + esc(p.by || '') + '</td>' +
         (showStudent ? '' : '<td>' + (p.canceled ? '<small style="color:var(--muted)">' + esc(p.canceledBy || '') + ' 취소</small>' : '<button class="bl-mini red" onclick="BL.cancelPay(\'' + p.id + '\')">납입 취소</button>') + '</td>') +
@@ -1304,7 +1317,7 @@
     $('blMc').onchange = (e) => { u.moveCls = e.target.value; renderClasses(); };
   }
   BL.pickMove = (id) => { S.ui.classes.moveCls = id; renderClasses(); setTimeout(() => { const el = $('blMove'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); };
-  BL.editClass = (id) => {
+  BL.editClass = (id, after) => {
     const c = id ? classById(id) : null; const isNew = !c; const x = c || { branch: '평촌관', active: true };
     modal({ title: isNew ? '반 추가' : '반 수정 · ' + x.name, body:
       '<div class="row"><label class="bl-f"><span>관</span><select class="bl-in" data-k="b">' + opts(['평촌관', '산본관'], x.branch) + '</select></label>' +
@@ -1333,7 +1346,7 @@
           if (n) await batch.commit();
           if (n) toast('수강생 ' + n + '명 수강반 정보도 바꿨어요');
         }
-        renderClasses();
+        if (after) after(); else renderClasses();
       } }] });
   };
   BL.importClasses = async () => {
@@ -1905,6 +1918,16 @@
   }
 
   // ── 화면 다시 그리기 ──
+  // ── 학생 관리 화면(roster.html)에서 쓰는 공용 기능 (2026.12.13) ──
+  //    같은 수납 자료 · 같은 창(납입 처리 · 청구 추가 · 수강반 · 반)을 그대로 씀
+  BL.api = {
+    prefix: P, C, S, BIZ, modal, won, num, today, remain, activeEnrolls, statusOf, dueOf, addMonths, ymOf, addDays, uid,
+    load: () => loadAll(), reload: () => loadAll(true),
+    studentById, classById, byHomepageId: (hid) => S.students.find((x) => x.studentId === hid) || null,
+    payModal, chargeModal, enrollModal, addCharge, saveStudent, cancelPayment, cancelCharge,
+    autoGenerate: async () => autoGenerate(await fsx()),
+  };
+
   function rerenderAll() {
     const act = document.querySelector('.tab-panel.active');
     const id = act ? act.id : '';
