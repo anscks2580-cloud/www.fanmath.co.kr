@@ -305,12 +305,16 @@
     if (!isVisible(itemById[current].group)) openMenu('home', { force: true });
   }
   window.addEventListener('admin:profile', applyProfile);
+  // 이 파일이 늦게 받아져서 로그인 확인(admin:profile)이 먼저 끝나 버린 경우 → 지금 바로 메뉴를 그림 (왼쪽 메뉴가 「오늘」만 보이던 문제)
+  if (window.currentAdmin && window.currentAdmin.uid) applyProfile();
 
   // 로그인 확인 뒤 데이터까지 준비되면: 주소의 #메뉴로 이동 (새로고침해도 같은 메뉴 유지)
-  window.addEventListener('admin:ready', () => {
+  function onAdminReady() {
     const want = (location.hash || '').replace('#', '');
     if (want && want !== 'home' && itemById[want] && isVisible(itemById[want].group)) openMenu(want, { keepScroll: true });
-  });
+  }
+  window.addEventListener('admin:ready', onAdminReady);
+  if (window.__adminReady) onAdminReady();   // 이미 준비가 끝난 뒤에 이 파일이 실행된 경우
   // 업무 프로그램(메뉴판)에서 다른 메뉴를 누르면 주소의 #메뉴만 바뀜 → 그 메뉴 열기
   window.addEventListener('hashchange', () => {
     const want = (location.hash || '').replace('#', '') || 'home';

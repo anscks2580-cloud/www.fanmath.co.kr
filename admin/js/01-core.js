@@ -192,6 +192,7 @@ onAuthStateChanged(auth, async (user) => {
     setupExcelDrop();
     setupTeacherExcelDrop();
     // 기본 데이터 준비 끝 → 홈 대시보드(admin/js/home.js) · 주소의 #메뉴 열기(admin/js/nav.js)
+    window.__adminReady = true;
     window.dispatchEvent(new CustomEvent('admin:ready'));
   } catch(e) {
     console.error('관리자 확인 중 오류:', e);
