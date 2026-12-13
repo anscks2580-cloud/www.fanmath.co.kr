@@ -18,7 +18,7 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, T
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
-const PALETTE = ['#5B3FA6', '#D9A400', '#2F7FD6', '#2E9E5B', '#D64545', '#0E9384', '#D97B1A', '#8E44AD', '#C2185B', '#5D6D7E', '#7A8B00', '#00838F'];
+const PALETTE = ['#23807F', '#2F5F9E', '#6B7F2A', '#54266B', '#B38B45', '#B2533E', '#3E7C59', '#8F3F6B', '#55637F', '#8A5A2B', '#A0456E', '#3F5FA8'];   // 선생님 구분색 (학원 보라 · 금색에 맞춘 차분한 색, 같은 관 선생님끼리 겹치지 않게)
 const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '부분완료', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '미완료', c: '#D64545', bg: '#FDECEC' } };
 // 부분완료 이유 (기타는 직접 적음)
 const REASONS = ['일부 미완료', '풀이과정 없음', '기타'];
@@ -77,77 +77,104 @@ function itemsOf(log) {
 }
 
 const CSS_TEXT = `
-.ctt{--m:var(--ctt-main,#5B3FA6);--m2:var(--ctt-main2,#7B5CC9);--tx:#1E1838;--mut:#6B6489;--ln:rgba(30,24,56,.12);--bg:#fff;font-size:12.5px;color:var(--tx);font-family:inherit}
+.ctt{--m:var(--ctt-main,#54266B);--m2:var(--ctt-main2,#6E3A8A);--g:#B38B45;--tx:#26252B;--mut:#6F6B73;--ln:#E2DED7;--ln2:#CFC9BF;--bg2:#F6F4F0;--bg:#fff;font-size:12.5px;color:var(--tx);font-family:inherit;line-height:1.35}
 .ctt *{box-sizing:border-box}
 .ctt button{font:inherit;cursor:pointer;text-transform:none;letter-spacing:normal;margin:0;box-shadow:none;height:auto;line-height:1.35;width:auto}
 .ctt select{width:auto;height:auto;margin:0}
 .ctt input{margin:0;height:auto}
 .ctt table.tb{margin:0}
-.ctt .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
-.ctt .seg{display:inline-flex;border:1px solid var(--ln);border-radius:6px;overflow:hidden;background:#fff}
+.ctt .bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:6px}
+.ctt .seg{display:inline-flex;border:1px solid var(--ln2);border-radius:5px;overflow:hidden;background:#fff}
 .ctt .seg button{border:0;background:none;padding:5px 11px;color:var(--mut);border-right:1px solid var(--ln)}
 .ctt .seg button:last-child{border-right:0}
-.ctt .seg button.on{background:var(--m);color:#fff}
-.ctt .btn{border:1px solid var(--ln);background:#fff;border-radius:6px;padding:5px 10px;color:var(--tx)}
-.ctt .btn:hover{border-color:var(--m)}
+.ctt .seg button:hover{color:var(--m)}
+.ctt .seg button.on{background:var(--m);color:#fff;font-weight:700}
+.ctt .btn{border:1px solid var(--ln2);background:#fff;border-radius:5px;padding:5px 10px;color:var(--tx)}
+.ctt .btn:hover{border-color:var(--m);color:var(--m)}
 .ctt .btn.pri{background:var(--m);border-color:var(--m);color:#fff}
 .ctt .btn.sm{padding:3px 8px;font-size:11.5px}
 .ctt .wk{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
-.ctt .wk .lb{min-width:120px;text-align:center;color:var(--mut)}
-.ctt .kpis{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.ctt .kpi{border:1px solid var(--ln);background:#fff;border-radius:6px;padding:5px 10px;color:var(--mut)}
-.ctt .kpi b{color:var(--tx);font-size:14px;margin-left:4px}
-.ctt .kpi.bad b{color:#D64545}
-.ctt .chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
-.ctt .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ln);background:#fff;border-radius:5px;padding:3px 8px;font-size:11.5px;color:var(--tx)}
+.ctt .wk .lb{min-width:124px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}
+.ctt .wk .lb b{font-size:13.5px}
+.ctt .kpis{display:inline-flex;flex-wrap:wrap;align-items:center;border:1px solid var(--ln);border-radius:5px;background:var(--bg2);padding:0 2px}
+.ctt .kpi{padding:4px 9px;color:var(--mut);font-size:11.5px;border-right:1px solid var(--ln);white-space:nowrap}
+.ctt .kpi:last-child{border-right:0}
+.ctt .kpi b{color:var(--tx);font-size:13px;margin-left:4px;font-variant-numeric:tabular-nums}
+.ctt .kpi.bad b{color:#C0392B}
+.ctt .chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.ctt .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ln2);background:#fff;border-radius:4px;padding:2px 8px;font-size:11.5px;color:var(--tx)}
 .ctt .chip i{width:9px;height:9px;border-radius:2px;background:var(--c)}
+.ctt .chip span{color:var(--mut)}
+.ctt .chip:hover{border-color:var(--c,var(--m))}
 .ctt .chip.on{border-color:var(--c,var(--m));box-shadow:inset 0 0 0 1px var(--c,var(--m));font-weight:700}
 .ctt .sec{margin-bottom:14px}
-.ctt .sec h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px}
-.ctt .sec h4 i{width:10px;height:10px;border-radius:2px;background:var(--c)}
-.ctt .sec h4 small{color:var(--mut);font-weight:400}
-.ctt .gwrap{overflow-x:auto;border:1px solid var(--ln);background:#fff;border-radius:6px}
-.ctt .grid{display:grid;min-width:760px;position:relative}
-.ctt .gh{position:sticky;top:0;z-index:2;background:#F4F2FA;border-bottom:1px solid var(--ln);text-align:center;padding:5px 2px;font-weight:700}
-.ctt .gh.today{background:var(--m);color:#fff}
-.ctt .gh small{display:block;font-weight:400;font-size:10.5px;opacity:.8}
-.ctt .tcol{position:relative;border-right:1px solid var(--ln)}
-.ctt .tcol span{position:absolute;right:4px;transform:translateY(-50%);font-size:10.5px;color:var(--mut)}
-.ctt .dcol{position:relative;border-right:1px solid var(--ln)}
-.ctt .dcol:last-child{border-right:0}
-.ctt .dcol.today{background:rgba(245,197,24,.07)}
-.ctt .hl{position:absolute;left:0;right:0;border-top:1px solid rgba(30,24,56,.06)}
-.ctt .hl.h{border-top-color:rgba(30,24,56,.12)}
-.ctt .now{position:absolute;left:0;right:0;border-top:2px solid #D64545;z-index:3}
-.ctt .blk{position:absolute;border-radius:4px;padding:2px 5px;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:3px solid var(--c);text-align:left;color:var(--tx);line-height:1.25;font-size:11px}
-.ctt .blk:hover{z-index:4;box-shadow:0 4px 14px rgba(30,24,56,.18)}
-.ctt .blk.est{border-style:dashed;opacity:.8}
-.ctt .blk.cl{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 10%,#fff) 0 6px,#fff 6px 12px);border-left-style:dotted}
-.ctt .blk .kk{display:inline-block;font-size:9.5px;font-weight:400;padding:0 3px;margin-right:3px;border-radius:3px;background:color-mix(in srgb,var(--c) 75%,#fff);color:#fff;vertical-align:1px}
+.ctt .sec h4{margin:0 0 5px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.ctt .sec h4 i{width:10px;height:10px;border-radius:2px;background:var(--c,var(--m))}
+.ctt .sec h4 small{color:var(--mut);font-weight:400;font-size:11.5px}
+.ctt .bsec{margin-bottom:12px}
+.ctt .bh{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-weight:700;color:var(--m);padding:3px 0 4px;border-bottom:2px solid var(--m);margin-bottom:5px}
+.ctt .bh small{font-weight:400;font-size:11.5px;color:var(--mut)}
+.ctt .gwrap{overflow-x:auto;max-width:100%;padding-bottom:2px}
+.ctt .grow{display:inline-flex;align-items:flex-start;gap:10px}
+.ctt .grid{display:grid;flex:none;border:1px solid var(--ln2);background:#fff}
+.ctt .gc{position:sticky;left:0;z-index:5;background:var(--bg2);border-bottom:1px solid var(--ln);border-right:1px solid var(--ln2)}
+.ctt .gg{background:var(--bg2);border-bottom:1px solid var(--ln);border-left:2px solid var(--ln2);text-align:center;padding:3px 2px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;color:var(--tx)}
+.ctt .gc+.gg{border-left:0}
+.ctt .gg small{font-weight:400;font-size:10.5px;color:var(--mut);margin-left:5px;font-variant-numeric:tabular-nums}
+.ctt .gg.on{background:var(--m);color:#fff}
+.ctt .gg.on small{color:rgba(255,255,255,.85)}
+.ctt .gh{background:#fff;border-bottom:1px solid var(--ln2);border-left:1px solid var(--ln);box-shadow:inset 0 3px 0 var(--c);text-align:center;padding:5px 1px 2px;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;color:var(--tx)}
+.ctt .gh.g0{border-left:2px solid var(--ln2)}
+.ctt .gc+.gh{border-left:0}
+.ctt .tcol{position:sticky;left:0;z-index:5;background:#fff;border-right:1px solid var(--ln2)}
+.ctt .tcol span{position:absolute;right:4px;transform:translateY(-50%);font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ctt .dcol{position:relative;border-left:1px solid var(--ln);background:var(--bg2);overflow:hidden}
+.ctt .dcol.g0{border-left:2px solid var(--ln2)}
+.ctt .tcol+.dcol{border-left:0}
+.ctt .dcol.today{background:#F9F3E6}
+.ctt .dcol.none{background:repeating-linear-gradient(135deg,var(--bg2) 0 5px,#EFECE6 5px 10px)}
+.ctt .hl{position:absolute;left:0;right:0;border-top:1px dotted rgba(38,37,43,.10)}
+.ctt .hl.h{border-top:1px solid rgba(38,37,43,.16)}
+.ctt .now{position:absolute;left:0;right:0;border-top:2px solid #C0392B;z-index:3;pointer-events:none}
+.ctt .blk{position:absolute;padding:0;border:1px solid color-mix(in srgb,var(--c) 50%,#fff);border-left:3px solid var(--c);border-radius:3px;background:#fff;overflow:hidden;text-align:left;color:var(--tx);z-index:1}
+.ctt .blk:hover{z-index:4;box-shadow:0 3px 12px rgba(38,37,43,.28);border-color:var(--c)}
+.ctt .blk.est{border-style:dashed;border-left-style:solid;opacity:.85}
+.ctt .blk .z{position:absolute;left:0;right:0;padding:1px 2px 0 4px;overflow:hidden;line-height:1.2;background:color-mix(in srgb,var(--c) 15%,#fff)}
+.ctt .blk .z.cl{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,#fff) 0 4px,#fff 4px 8px)}
+.ctt .blk .z+.z{border-top:1px dashed color-mix(in srgb,var(--c) 55%,#fff)}
+.ctt .blk b{display:block;font-size:12.5px;font-weight:700;line-height:15px;color:#1F1E24;white-space:nowrap;overflow:hidden}
+.ctt .blk .t{display:block;font-size:10.5px;line-height:12.5px;color:#3F3D45;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.ctt .blk .t i{font-style:normal;color:var(--mut)}
+.ctt .blk .k{display:block;font-size:10px;line-height:12px;font-weight:700;color:color-mix(in srgb,var(--c) 80%,#000);white-space:nowrap}
+.ctt .blk .t .k{display:inline}
+.ctt .blk .hw{display:inline-block;margin:1px 0;font-size:10px;line-height:12px;padding:0 3px;border-radius:2px;background:#fff;border:1px solid var(--ln2);white-space:nowrap;letter-spacing:-.3px}
+.ctt .blk .hw.ok{color:#2A7F4B;border-color:#2A7F4B}
+.ctt .blk .hw.mid{color:#9A6A12;border-color:#D2A94A}
+.ctt .blk .hw.no{color:#C0392B;border-color:#DDA29B}
 .ctt .sd{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 0;border-bottom:1px dashed var(--ln)}
 .ctt .sd:last-child{border-bottom:0}
 .ctt .sd>b{width:18px}
-.ctt .sg{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--ln);border-radius:5px;padding:2px 4px;background:#FAFAFD}
-.ctt .sg.cl{background:#F3F0FA}
+.ctt .sg{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--ln);border-radius:4px;padding:2px 4px;background:#FBFAF8}
+.ctt .sg.cl{background:var(--bg2)}
 .ctt .sg select{font-size:11px;padding:1px 2px}
-.ctt .sg .del{border:0;background:none;color:#D64545;padding:0 3px}
-.ctt .blk b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ctt .blk .t{color:var(--mut);font-size:10.5px;white-space:nowrap}
-.ctt .blk .hw{display:inline-block;margin-top:2px;font-size:10px;padding:0 4px;border-radius:3px;background:#fff;border:1px solid var(--ln)}
-.ctt .blk .hw.ok{color:#2E9E5B;border-color:#2E9E5B}
-.ctt .blk .hw.mid{color:#B7791F;border-color:#E2B53E}
-.ctt .blk .hw.no{color:#D64545;border-color:#E99}
-.ctt .nolist{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ctt .sg .del{border:0;background:none;color:#C0392B;padding:0 3px}
+.ctt .nowrap{margin-top:6px;border:1px solid var(--ln);border-radius:4px;background:#fff;padding:5px 8px}
+.ctt .nt{font-size:11.5px;font-weight:700;color:#9A6A12;margin-bottom:4px}
+.ctt .nt span{font-weight:400;color:var(--mut);margin-left:6px}
+.ctt .nolist{display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center}
+.ctt .nolist+.nolist{margin-top:4px}
+.ctt .nolist .nb{font-size:11.5px;font-weight:700;color:var(--m);min-width:44px}
 .ctt .note{color:var(--mut);font-size:11.5px;margin:4px 0}
-.ctt .warn{background:#FFF6E0;border:1px solid #F0D27A;color:#7A5A00;border-radius:6px;padding:7px 10px;margin-bottom:8px;font-size:12px}
+.ctt .warn{background:#FBF3DF;border:1px solid #E3CB8F;color:#6E5210;border-radius:5px;padding:7px 10px;margin-bottom:8px;font-size:12px}
 .ctt table.tb{width:100%;border-collapse:collapse;background:#fff}
 .ctt table.tb th,.ctt table.tb td{border:1px solid var(--ln);padding:4px 6px;text-align:center;vertical-align:middle}
-.ctt table.tb th{background:#F4F2FA;font-weight:700;font-size:11.5px}
+.ctt table.tb th{background:var(--bg2);font-weight:700;font-size:11.5px}
 .ctt table.tb td.l,.ctt table.tb th.l{text-align:left}
 .ctt .stc{display:inline-block;min-width:38px;padding:2px 5px;border-radius:4px;font-size:11px;font-weight:700}
-.ctt input[type=time]{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:2px 3px;width:88px}
-.ctt input.memo{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:3px 5px;width:100%}
-.ctt select{font:inherit;border:1px solid var(--ln);border-radius:6px;padding:4px 6px;background:#fff}
+.ctt input[type=time]{font:inherit;border:1px solid var(--ln2);border-radius:4px;padding:2px 3px;width:88px}
+.ctt input.memo{font:inherit;border:1px solid var(--ln2);border-radius:4px;padding:3px 5px;width:100%}
+.ctt select{font:inherit;border:1px solid var(--ln2);border-radius:5px;padding:4px 6px;background:#fff}
+@media (max-width:700px){.ctt .wk{margin-left:0}.ctt .kpis{width:100%}}
 .ctt-ov{position:fixed;inset:0;background:rgba(20,16,40,.42);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}
 .ctt-ov .md{background:#fff;border-radius:8px;width:min(980px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
 .ctt-ov .mh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ln);border-top:4px solid var(--c)}
@@ -159,7 +186,7 @@ const CSS_TEXT = `
 .ctt-ov .mt button.on{color:var(--m);border-bottom-color:var(--m);font-weight:700}
 .ctt-ov .mb{padding:12px 14px;max-height:70vh;overflow:auto}
 .ctt-ov .hwbox{border:1px solid var(--ln);border-radius:6px;margin-bottom:12px;overflow:hidden}
-.ctt-ov .hwbox .hh{background:#F7F6FB;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctt-ov .hwbox .hh{background:var(--bg2);padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ctt-ov .hwbox .hh b{font-size:12.5px}
 .ctt-ov .cell{border:1px solid var(--ln);background:#fff;border-radius:4px;padding:3px 6px;font-size:11px;color:#999;white-space:nowrap}
 .ctt-ov input.rt{font:inherit;border:1px solid var(--ln);border-radius:4px;padding:3px 5px;width:100%;display:block}
@@ -167,7 +194,7 @@ const CSS_TEXT = `
 .ctt-ov .cell.p{background:#FFF3D6;color:#B7791F;border-color:#E2B53E;font-weight:700}
 .ctt-ov .cell.x{background:#FDECEC;color:#D64545;border-color:#E99;font-weight:700}
 .ctt-ov tr.dirty td{background:#FFFBEA}
-.ctt-ov .ft{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--ln);background:#FAFAFD}
+.ctt-ov .ft{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--ln);background:var(--bg2)}
 .ctt-ov .ft .msg{color:var(--mut);font-size:12px}
 .ctt-ov .pg{border:1px solid var(--ln);border-radius:6px;padding:8px 10px;margin-bottom:8px}
 .ctt-ov .pg .k{color:var(--mut);display:inline-block;min-width:64px}
@@ -336,15 +363,11 @@ export async function mountTimetable(el, opts = {}) {
       <div class="bar">
         ${canBranch ? `<div class="seg" data-g="branch">${[['', '전체'], ['평촌관', '평촌관'], ['산본관', '산본관']].map(([v, t]) => `<button data-v="${v}" class="${S.branch === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : (me.role === 'ta' ? `<span class="chip">${esc(me.branch)}</span>` : '')}
         <div class="seg" data-g="view">${views.map(([v, t]) => `<button data-v="${v}" class="${S.view === v ? 'on' : ''}">${t}</button>`).join('')}</div>
-        ${S.view === 'set' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb">${mdw(S.week)} ~ ${mdw(addDays(S.week, 6))}</span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
+        ${S.view === 'set' ? '' : `<div class="kpis">
+          <span class="kpi">반<b>${visible.length}</b></span><span class="kpi">학생<b>${stuCount(visible)}</b></span><span class="kpi">${isReal ? '오늘' : md(today)} 수업<b>${todayCls.length}반</b></span><span class="kpi ${chkT && chkD < chkT ? 'bad' : ''}">숙제 확인<b>${chkD}/${chkT}반</b></span>${unset.length ? `<span class="kpi bad">시간 미정<b>${unset.length}반</b></span>` : ''}
+        </div>`}
+        ${S.view === 'set' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb"><b style="color:var(--tx)">${md(S.week)}(월) ~ ${md(addDays(S.week, 6))}(일)</b></span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
       </div>
-      ${S.view === 'set' ? '' : `<div class="kpis">
-        <span class="kpi">반<b>${visible.length}</b></span>
-        <span class="kpi">학생<b>${new Set(visible.flatMap((c) => c.students.map((s) => s.id))).size}</b></span>
-        <span class="kpi">${isReal ? '오늘' : md(today)} 수업 반<b>${todayCls.length}</b></span>
-        <span class="kpi ${chkT && chkD < chkT ? 'bad' : ''}">${isReal ? '오늘' : md(today)} 숙제 확인 끝난 반<b>${chkD}/${chkT}</b></span>
-        ${unset.length ? `<span class="kpi bad">수업 시간 미정 반<b>${unset.length}</b></span>` : ''}
-      </div>`}
       <div class="body"></div>`;
     const body = el.querySelector('.body');
     if (S.view === 'day') renderDay(body, visible);
@@ -377,14 +400,27 @@ export async function mountTimetable(el, opts = {}) {
   function chipsHtml(items, cur, attr) {
     return `<div class="chips">${items.map(([v, t, c]) => `<button class="chip ${cur === v ? 'on' : ''}" ${attr}="${esc(v)}" style="--c:${c || 'var(--m)'}">${c ? '<i></i>' : ''}${esc(t)}</button>`).join('')}</div>`;
   }
-  // 일별 (기본 화면): 고른 날 하루 — 시간 × 선생님
+  const BR_ORDER = ['평촌관', '산본관'];
+  const brSort = (a, b) => { const i = BR_ORDER.indexOf(a), j = BR_ORDER.indexOf(b); return (i < 0 ? 9 : i) - (j < 0 ? 9 : j) || a.localeCompare(b, 'ko'); };
+  const stuCount = (cs) => new Set(cs.flatMap((c) => c.students.map((s) => s.id))).size;
+  // 일별 (기본 화면): 고른 날 하루 — 시간 × (관 › 선생님)
   function renderDay(body, cls) {
     const d = dowOf(S.day);
     const gs = GRADES.filter((g) => cls.some((c) => c.grade === g && c.days.includes(d)));
     const chips = gs.length > 1 ? chipsHtml([['', '전체 학년']].concat(gs.map((g) => [g, g])), S.grade, 'data-gr') : '';
     const shown = cls.filter((c) => c.days.includes(d) && (!S.grade || c.grade === S.grade));
-    body.innerHTML = chips + '<div class="gslot"></div>' + noTimeHtml(shown);
-    gridDay(body.querySelector('.gslot'), shown, S.day);
+    body.innerHTML = chips + '<div class="gslot"></div>' + noTimeHtml(shown, true);
+    const items = blockItems(shown, d);
+    const cols = [];
+    [...new Set(shown.map((c) => c.branch))].sort(brSort).forEach((b) => {
+      const bc = shown.filter((c) => c.branch === b);
+      const g = { key: b, head: b || '(관 미정)', sub: `반 ${bc.length} · ${stuCount(bc)}명` };
+      [...new Set(bc.map((c) => c.teacherName))].forEach((t) => {
+        const its = items.filter((x) => x.c.branch === b && x.c.teacherName === t);
+        if (its.length) cols.push({ g, head: t, color: S.colors[t], date: S.day, items: its });
+      });
+    });
+    drawPanels(body.querySelector('.gslot'), [{ cols }], { px: 1.5, lmax: 176, showGroup: me.role !== 'teacher', empty: `${mdw(S.day)}에 시간이 정해진 수업이 없습니다.` });
     body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { S.grade = b.dataset.gr; render(); });
     bindNoTime(body);
   }
@@ -392,31 +428,34 @@ export async function mountTimetable(el, opts = {}) {
     const ts = [...new Set(cls.map((c) => c.teacherName))];
     const teach = me.role === 'teacher' ? '' : chipsHtml([['', '전체 선생님']].concat(ts.map((t) => [t, t, S.colors[t]])), S.teacher, 'data-t');
     const shown = S.teacher ? cls.filter((c) => c.teacherName === S.teacher) : cls;
-    body.innerHTML = teach + '<div class="gslot"></div>' + noTimeHtml(shown);
-    grid(body.querySelector('.gslot'), shown, me.role !== 'teacher' && !S.teacher);
+    body.innerHTML = teach + '<div class="wslot"></div>';
+    weekByBranch(body.querySelector('.wslot'), shown, { hideHead: me.role === 'teacher' || !!S.teacher });
     body.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teacher = b.dataset.t; render(); });
     bindNoTime(body);
   }
   function renderTeacher(body, cls) {
-    const ts = [...new Set(cls.map((c) => c.teacherName))];
-    body.innerHTML = ts.map((t, i) => { const cs = cls.filter((c) => c.teacherName === t); return `<div class="sec"><h4 style="--c:${S.colors[t]}"><i></i>${esc(t)} <small>${esc([...new Set(cs.map((c) => c.branch))].join(' · '))} · 반 ${cs.length} · 학생 ${new Set(cs.flatMap((c) => c.students.map((s) => s.id))).size}명</small></h4><div class="gslot" data-i="${i}"></div>${noTimeHtml(cs)}</div>`; }).join('') || '<div class="note">반이 없습니다.</div>';
-    ts.forEach((t, i) => grid(body.querySelector(`.gslot[data-i="${i}"]`), cls.filter((c) => c.teacherName === t), false));
+    const ts = [...new Set(cls.map((c) => c.teacherName))].sort((a, b) => a.localeCompare(b, 'ko'));
+    body.innerHTML = ts.map((t, i) => { const cs = cls.filter((c) => c.teacherName === t); return `<div class="sec"><h4 style="--c:${S.colors[t]}"><i></i>${esc(t)} <small>${esc([...new Set(cs.map((c) => c.branch))].sort(brSort).join(' · '))} · 반 ${cs.length} · 학생 ${stuCount(cs)}명</small></h4><div class="wslot" data-i="${i}"></div></div>`; }).join('') || '<div class="note">반이 없습니다.</div>';
+    ts.forEach((t, i) => weekByBranch(body.querySelector(`.wslot[data-i="${i}"]`), cls.filter((c) => c.teacherName === t), { hideHead: true, lmax: 118 }));
     bindNoTime(body);
   }
   function renderGrade(body, cls) {
     const gs = GRADES.filter((g) => cls.some((c) => c.grade === g));
     const chips = chipsHtml([['', '전체 학년']].concat(gs.map((g) => [g, g])), S.grade, 'data-gr');
     const show = S.grade ? [S.grade] : gs;
-    body.innerHTML = chips + show.map((g, i) => { const cs = cls.filter((c) => c.grade === g); return `<div class="sec"><h4>${esc(g)} <small>반 ${cs.length} · 학생 ${new Set(cs.flatMap((c) => c.students.map((s) => s.id))).size}명</small></h4><div class="gslot" data-i="${i}"></div>${noTimeHtml(cs)}</div>`; }).join('');
-    show.forEach((g, i) => grid(body.querySelector(`.gslot[data-i="${i}"]`), cls.filter((c) => c.grade === g), true));
+    body.innerHTML = chips + show.map((g, i) => { const cs = cls.filter((c) => c.grade === g); return `<div class="sec"><h4>${esc(g)} <small>반 ${cs.length} · 학생 ${stuCount(cs)}명</small></h4><div class="wslot" data-i="${i}"></div></div>`; }).join('');
+    show.forEach((g, i) => weekByBranch(body.querySelector(`.wslot[data-i="${i}"]`), cls.filter((c) => c.grade === g), { lmax: 118 }));
     body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { S.grade = b.dataset.gr; render(); });
     bindNoTime(body);
   }
-  // 시간이 하나도 없는 반 (설정 · 추정 모두 없음) → 눌러서 열 수 있게 아래에 따로
-  function noTimeHtml(cls) {
+  // 시간이 하나도 없는 반 (설정 · 추정 모두 없음) → 눌러서 열 수 있게 시간표 아래에 관별로
+  function noTimeHtml(cls, byBranch) {
     const nt = cls.filter((c) => c.days.length && c.days.every((d) => !slotOf(c, d)));
     if (!nt.length) return '';
-    return `<div class="note" style="margin-top:6px;">수업 시간이 정해지지 않은 반${me.role === 'admin' ? ' — 「수업 시간 설정」에서 정하면 시간표에 들어갑니다' : ''}</div><div class="nolist">${nt.map((c) => `<button class="chip" style="--c:${c.color}" data-open="${esc(c.id)}"><i></i>${esc(c.cls)} <span style="color:var(--mut)">${esc(c.teacherName)} · ${esc(c.days.join(''))} · ${c.students.length}명</span></button>`).join('')}</div>`;
+    const chip = (c) => `<button class="chip" style="--c:${c.color}" data-open="${esc(c.id)}" title="${esc(`${c.cls} · ${c.teacherName} · ${c.branch} · 등원 ${c.days.join('')} · ${c.students.length}명`)}"><i></i><b>${esc(c.cls)}</b><span>${esc(c.teacherName)} · ${esc(c.days.join(''))} · ${c.students.length}명</span></button>`;
+    const brs = [...new Set(nt.map((c) => c.branch))].sort(brSort);
+    const rows = byBranch && brs.length > 1 ? brs.map((b) => `<div class="nolist"><span class="nb">${esc(b)}</span>${nt.filter((c) => c.branch === b).map(chip).join('')}</div>`).join('') : `<div class="nolist">${nt.map(chip).join('')}</div>`;
+    return `<div class="nowrap"><div class="nt">수업 시간 미정 ${nt.length}개 반${me.role === 'admin' ? ' <span>「수업 시간 설정」에서 시간을 넣으면 시간표에 들어갑니다</span>' : ''}</div>${rows}</div>`;
   }
   function bindNoTime(body) {
     body.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
@@ -428,68 +467,117 @@ export async function mountTimetable(el, opts = {}) {
     });
   }
 
-  // 반들의 수업 · 클리닉 칸 (요일마다 여러 칸)
-  function segItems(cls) {
+  // 한 반의 하루 칸들을 블록으로 — 맞닿은 수업 · 클리닉은 한 블록 안에서 구역으로 나눔 (겹쳐 보이는 칸 수를 줄임)
+  function blockItems(cls, onlyDay) {
     const items = [];
     cls.forEach((c) => c.days.forEach((d) => {
-      const segs = slotOf(c, d) || []; const est = !c.times[d];
-      const main = segs.find((g) => g.k === '수업') || segs[0];
-      segs.forEach((g) => { const s = toMin(g.s), e = toMin(g.e); if (s == null || e == null || e <= s) return; items.push({ c, d, s, e, k: g.k, est, main: g === main }); });
+      if (onlyDay && d !== onlyDay) return;
+      const segs = (slotOf(c, d) || []).map((g) => ({ s: toMin(g.s), e: toMin(g.e), k: g.k })).filter((g) => g.s != null && g.e != null && g.e > g.s).sort((a, b) => a.s - b.s);
+      const est = !c.times[d];
+      const mine = []; let cur = null;
+      segs.forEach((g) => { if (cur && g.s <= cur.e) { cur.segs.push(g); cur.e = Math.max(cur.e, g.e); } else { cur = { c, d, s: g.s, e: g.e, segs: [g], est }; mine.push(cur); } });
+      // 숙제 표시는 반 · 요일마다 한 번 (수업이 든 블록, 없으면 첫 블록)
+      const main = mine.find((x) => x.segs.some((g) => g.k === '수업')) || mine[0];
+      if (main) main.main = true;
+      items.push(...mine);
     }));
     return items;
   }
-  // 주간 격자 (시간 × 요일)
-  function grid(host, cls, showTeacher) {
+  // 주간: 관마다 따로 (평촌관 · 산본관이 섞이지 않게)
+  function weekByBranch(host, cls, o) {
     if (!host) return;
+    const brs = [...new Set(cls.map((c) => c.branch))].sort(brSort);
+    if (brs.length <= 1) { host.innerHTML = '<div class="gslot"></div>' + noTimeHtml(cls); weekPanels(host.querySelector('.gslot'), cls, o); return; }
+    host.innerHTML = brs.map((b, i) => { const cs = cls.filter((c) => c.branch === b); return `<div class="bsec"><div class="bh">${esc(b || '(관 미정)')}<small>반 ${cs.length} · 학생 ${stuCount(cs)}명</small></div><div class="gslot" data-b="${i}"></div>${noTimeHtml(cs)}</div>`; }).join('');
+    brs.forEach((b, i) => weekPanels(host.querySelector(`.gslot[data-b="${i}"]`), cls.filter((c) => c.branch === b), o));
+  }
+  // 주간 격자: 요일 › 선생님 › 반 블록. 평일과 주말은 시간대가 달라 따로 (빈 시간을 줄임)
+  function weekPanels(host, cls, o = {}) {
     const dates = weekDates(), today = ymd(new Date());
-    const items = segItems(cls);
-    const days = WEEK.filter((d) => d !== '일' || items.some((x) => x.d === '일'));
-    drawGrid(host, items, days.map((d) => { const dt = dates[WEEK.indexOf(d)]; return { head: d, sub: md(dt), date: dt, on: dt === today, match: (x) => x.d === d }; }), showTeacher, '이번 주에 시간이 정해진 수업이 없습니다.');
+    const items = blockItems(cls);
+    const tOrder = [...new Set(cls.map((c) => c.teacherName))];
+    const mk = (days) => {
+      const cols = [];
+      days.forEach((d) => {
+        const dt = dates[WEEK.indexOf(d)]; const di = items.filter((x) => x.d === d);
+        const g = { key: d, head: d, sub: md(dt), on: dt === today };
+        const ts = tOrder.filter((t) => di.some((x) => x.c.teacherName === t));
+        if (!ts.length) cols.push({ g, empty: true, date: dt, items: [] });
+        ts.forEach((t) => cols.push({ g, head: t, color: S.colors[t], date: dt, items: di.filter((x) => x.c.teacherName === t) }));
+      });
+      return { cols };
+    };
+    const we = ['토', '일'].filter((d) => items.some((x) => x.d === d));
+    drawPanels(host, [mk(['월', '화', '수', '목', '금'])].concat(we.length ? [mk(we)] : []), { px: 1.2, lmax: o.lmax || 132, hideHead: o.hideHead, showGroup: true, empty: '이번 주에 시간이 정해진 수업이 없습니다.' });
   }
-  // 하루 격자 (시간 × 선생님) — 관 · 선생님이 섞이지 않게 「선생님 · 관」 한 칸씩
-  function gridDay(host, cls, date) {
+  // 시간 글자: 넓으면 17:30–19:00 한 줄, 좁으면 두 줄
+  const hm = (n) => `${Math.floor(n / 60)}:${p2(n % 60)}`;
+  const timeHtml = (s, e, inner) => inner >= 64 ? `<span class="t">${hm(s)}–${hm(e)}</span>` : `<span class="t">${hm(s)}</span><span class="t">–${hm(e)}</span>`;
+  const timeLines = (inner) => (inner >= 64 ? 1 : 2);
+  const hmc = (n) => (n % 60 ? hm(n) : String(n / 60));   // 좁은 칸용 짧은 시간 (19:00 → 19)
+  const TC = 40, LMIN = 56, EMPTYW = 30;
+  // 격자 그리기 — panels:[{ cols:[{ g:{key,head,sub,on}, head, color, date, items[], empty }] }]
+  //   칸(레인) 넓이는 화면 넓이를 겹치는 칸 수로 나눠 정함 (LMIN ~ lmax). 좁으면 옆으로 넘김, 시간 칸은 왼쪽에 고정
+  function drawPanels(host, panels, o = {}) {
     if (!host) return;
-    const d = dowOf(date);
-    const items = segItems(cls).filter((x) => x.d === d);
-    const keys = []; items.forEach((x) => { const k = x.c.teacherName + '|' + x.c.branch; if (!keys.includes(k)) keys.push(k); });
-    keys.sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1]) || a.localeCompare(b, 'ko'));
-    const multiBranch = new Set(keys.map((k) => k.split('|')[1])).size > 1;
-    drawGrid(host, items, keys.map((k) => { const [t, b] = k.split('|'); return { head: t, sub: multiBranch ? b : '', color: S.colors[t], date, on: false, match: (x) => x.c.teacherName === t && x.c.branch === b }; }), false, `${mdw(date)}에 시간이 정해진 수업이 없습니다.`, 0);
-  }
-  function drawGrid(host, items, cols, showTeacher, emptyMsg, colMin) {
-    if (!items.length || !cols.length) { host.innerHTML = `<div class="note">${emptyMsg}</div>`; return; }
-    let lo = Math.floor(Math.min(...items.map((x) => x.s)) / 60) * 60, hi = Math.ceil(Math.max(...items.map((x) => x.e)) / 60) * 60;
-    const PX = 1.5, TOP = 8, H = (hi - lo) * PX + TOP * 2;   // 30분 칸에도 반 · 시간이 다 보이게 (1분 = 1.5px)
-    const LANE = 124;   // 칸 하나 넓이 — 겹치는 칸 수만큼만 넓혀 여백이 적게
-    const today = ymd(new Date());
-    let lines = ''; for (let m = lo; m <= hi; m += 30) lines += `<div class="hl ${m % 60 ? '' : 'h'}" style="top:${(m - lo) * PX + TOP}px"></div>`;
-    let labels = ''; for (let m = lo; m <= hi; m += 60) labels += `<span style="top:${(m - lo) * PX + TOP}px">${m / 60}:00</span>`;
-    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
-    cols.forEach((col) => {
-      const its = items.filter(col.match).sort((a, b) => a.s - b.s || b.e - a.e);
-      // 겹치는 칸은 나란히 — 칸 넓이는 고정, 열 넓이는 가장 많이 겹치는 만큼
-      const lanes = []; its.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
-      col.its = its; col.lanes = Math.max(1, lanes.length);
-      col.w = Math.max(col.lanes * LANE + 4, colMin || 0);
+    panels = panels.filter((p) => p.cols.some((c) => c.items.length));
+    if (!panels.length) { host.innerHTML = `<div class="note">${o.empty || '수업이 없습니다.'}</div>`; return; }
+    const PX = o.px || 1.2, PAD = 7;
+    let total = 0, fixed = 0;
+    panels.forEach((p) => {
+      p.cols.forEach((col) => {
+        col.items.sort((a, b) => a.s - b.s || b.e - a.e);
+        const lanes = []; col.items.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
+        col.lanes = lanes.length;
+        if (col.empty) fixed += EMPTYW; else total += col.lanes;
+        fixed += 1;
+      });
+      fixed += TC + 2;
+      const all = p.cols.flatMap((c) => c.items);
+      p.lo = Math.floor(Math.min(...all.map((x) => x.s)) / 60) * 60; p.hi = Math.ceil(Math.max(...all.map((x) => x.e)) / 60) * 60;
     });
-    const body = cols.map((col) => {
-      const date = col.date;
-      const its = col.its;
-      const blocks = its.map((x) => {
-        const r = x.main ? checkStat(x.c, date) : null;
-        const hw = r ? `<span class="hw ${r.done >= r.total ? 'ok' : r.done ? 'mid' : 'no'}">숙제 ${r.done}/${r.total}</span>` : '';
-        const n = attending(x.c, date).length;
-        const cl = x.k === '클리닉';
-        return `<button class="blk ${x.est ? 'est' : ''} ${cl ? 'cl' : ''}" data-c="${esc(x.c.id)}" data-d="${date}" title="${esc(`${x.c.cls} · ${x.c.teacherName} · ${x.k} ${fromMin(x.s)}~${fromMin(x.e)}${x.est ? ' (추정 시간)' : ''}`)}"
-          style="--c:${x.c.color};top:${(x.s - lo) * PX + TOP + 1}px;height:${Math.max((x.e - x.s) * PX - 2, 18)}px;left:${2 + x.lane * LANE}px;width:${LANE - 4}px">
-          <b>${cl ? '<span class="kk">클리닉</span>' : ''}${esc(x.c.cls)}</b>${showTeacher ? `<span class="t">${esc(x.c.teacherName)}</span><br>` : ''}<span class="t">${fromMin(x.s)}~${fromMin(x.e)} · ${n}명${x.est ? ' · 추정' : ''}</span>${hw ? '<br>' + hw : ''}</button>`;
+    fixed += (panels.length - 1) * 10 + 2;
+    const avail = (host.clientWidth || 1200) - fixed;
+    const W = Math.max(LMIN, Math.min(o.lmax || 132, Math.floor(avail / Math.max(total, 1))));
+    const inner = W - 2 - 4 - 6;   // 블록 안 글자 넓이 (칸 사이 2 · 테두리 4 · 안쪽 여백 6)
+    const today = ymd(new Date()), nowM = new Date().getHours() * 60 + new Date().getMinutes();
+
+    const zoneHtml = (x, g, last, n, date) => {
+      const zh = (g.e - g.s) * PX - (last ? 3 : 0); let room = zh - 3; const out = [];
+      const only = x.segs.every((y) => y.k === '클리닉');
+      const put = (h, html) => { if (room >= h) { out.push(html); room -= h; return true; } return false; };
+      if (g.k === '수업' || (only && g === x.segs[0])) {
+        put(15, `<b>${esc(x.c.cls)}</b>`) || out.push(`<b>${esc(x.c.cls)}</b>`);
+        if (g.k === '클리닉') put(12, '<span class="k">클리닉</span>');
+        const one = timeLines(inner) === 1, wide = one && inner >= 100;
+        const okT = put(one ? 13 : 25, wide ? `<span class="t">${hm(g.s)}–${hm(g.e)}<i> · ${n}명</i></span>` : timeHtml(g.s, g.e, inner));
+        if (x.main) { const r = checkStat(x.c, date); if (r) put(16, `<span class="hw ${r.done >= r.total ? 'ok' : r.done ? 'mid' : 'no'}">숙제 ${r.done}/${r.total}</span>`); }
+        if (!wide && okT) put(12, `<span class="t"><i>${n}명</i></span>`);
+      } else {
+        if (inner >= 104) put(13, `<span class="t"><span class="k">클리닉</span> ${hm(g.s)}–${hm(g.e)}</span>`);
+        else { put(12, '<span class="k">클리닉</span>'); if (timeLines(inner) === 1 || room >= 25) put(timeLines(inner) === 1 ? 13 : 25, timeHtml(g.s, g.e, inner)); else put(13, `<span class="t">${hmc(g.s)}–${hmc(g.e)}</span>`); }
+      }
+      return `<span class="z ${g.k === '클리닉' ? 'cl' : ''}" style="top:${(g.s - x.s) * PX}px;height:${zh}px">${out.join('')}</span>`;
+    };
+    const panelHtml = (p) => {
+      const H = (p.hi - p.lo) * PX + PAD * 2;
+      let lines = ''; for (let m = p.lo; m <= p.hi; m += 30) lines += `<div class="hl ${m % 60 ? '' : 'h'}" style="top:${(m - p.lo) * PX + PAD}px"></div>`;
+      let labels = ''; for (let m = p.lo; m <= p.hi; m += 60) labels += `<span style="top:${(m - p.lo) * PX + PAD}px">${m / 60}:00</span>`;
+      const w = (c) => (c.empty ? EMPTYW : c.lanes * W) + 1;
+      const runs = []; p.cols.forEach((c) => { const r = runs[runs.length - 1]; if (r && r.g.key === c.g.key) r.n++; else runs.push({ g: c.g, n: 1 }); c.g0 = !r || r.g.key !== c.g.key; });
+      const groupRow = o.showGroup === false ? '' : `<div class="gc"></div>${runs.map((r) => `<div class="gg ${r.g.on ? 'on' : ''}" style="grid-column:span ${r.n}">${esc(r.g.head)}${r.g.sub ? `<small>${esc(r.g.sub)}</small>` : ''}</div>`).join('')}`;
+      const headRow = o.hideHead ? '' : `<div class="gc"></div>${p.cols.map((c) => `<div class="gh ${c.g0 ? 'g0' : ''}" style="--c:${c.color || 'transparent'}" title="${esc(c.head || '')}">${c.empty ? '' : esc(c.head)}</div>`).join('')}`;
+      const body = p.cols.map((c) => {
+        const blocks = c.items.map((x) => {
+          const n = attending(x.c, c.date).length;
+          const tip = `${x.c.cls} · ${x.c.teacherName} · ${x.c.branch}\n${x.segs.map((g) => `${g.k} ${hm(g.s)}~${hm(g.e)}`).join('\n')}\n${n}명${x.est ? ' · 추정 시간 (저장 전)' : ''}`;
+          return `<button class="blk ${x.est ? 'est' : ''}" data-c="${esc(x.c.id)}" data-d="${c.date}" title="${esc(tip)}" style="--c:${x.c.color};top:${(x.s - p.lo) * PX + PAD}px;height:${(x.e - x.s) * PX - 1}px;left:${1 + x.lane * W}px;width:${W - 2}px">${x.segs.map((g, i) => zoneHtml(x, g, i === x.segs.length - 1, n, c.date)).join('')}</button>`;
+        }).join('');
+        return `<div class="dcol ${c.g0 ? 'g0' : ''} ${c.g.on ? 'today' : ''} ${c.empty ? 'none' : ''}" style="height:${H}px">${lines}${c.date === today && nowM >= p.lo && nowM <= p.hi ? `<div class="now" style="top:${(nowM - p.lo) * PX + PAD}px"></div>` : ''}${blocks}</div>`;
       }).join('');
-      const isT = date === today;
-      return `<div class="dcol ${col.on ? 'today' : ''}" style="height:${H}px">${lines}${isT && nowM >= lo && nowM <= hi ? `<div class="now" style="top:${(nowM - lo) * PX + TOP}px"></div>` : ''}${blocks}</div>`;
-    }).join('');
-    host.innerHTML = `<div class="gwrap" style="width:fit-content;max-width:100%"><div class="grid" style="grid-template-columns:46px ${cols.map((c) => c.w + 'px').join(' ')};width:max-content;min-width:0">
-      <div class="gh"></div>${cols.map((c) => `<div class="gh ${c.on ? 'today' : ''}" ${c.color ? `style="box-shadow:inset 0 3px 0 ${c.color}"` : ''}>${esc(c.head)}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</div>`).join('')}
-      <div class="tcol" style="height:${H}px">${labels}</div>${body}</div></div>`;
+      return `<div class="grid" style="grid-template-columns:${TC}px ${p.cols.map((c) => w(c) + 'px').join(' ')}">${groupRow}${headRow}<div class="tcol" style="height:${H}px">${labels}</div>${body}</div>`;
+    };
+    host.innerHTML = `<div class="gwrap"><div class="grow">${panels.map(panelHtml).join('')}</div></div>`;
     host.querySelectorAll('.blk').forEach((b) => b.onclick = () => { const c = S.classes.find((x) => x.id === b.dataset.c); if (c) openClass(c, b.dataset.d); });
   }
   // ═══ 반 상세 (숙제 확인 · 반별 진도 · 학생) ═══
@@ -661,9 +749,9 @@ export async function mountTimetable(el, opts = {}) {
     let sum = { o: 0, t: 0, miss: 0 };
     const rows = cls.map((c) => {
       const studs = c.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-      return `<tr><th class="l" colspan="${days.length + 1}" style="background:#FAF9FD">${esc(c.cls)} <span style="font-weight:400;color:var(--mut)">${esc(c.days.join(''))} · ${studs.length}명</span></th></tr>` + studs.map((s) => `<tr><td class="l">${esc(s.name)}</td>${days.map((d) => {
+      return `<tr><th class="l" colspan="${days.length + 1}" style="background:var(--bg2)">${esc(c.cls)} <span style="font-weight:400;color:var(--mut)">${esc(c.days.join(''))} · ${studs.length}명</span></th></tr>` + studs.map((s) => `<tr><td class="l">${esc(s.name)}</td>${days.map((d) => {
         const date = dates[WEEK.indexOf(d)];
-        if (!daysOf(s).includes(d) || !c.days.includes(d)) return '<td style="background:#FBFBFD"></td>';
+        if (!daysOf(s).includes(d) || !c.days.includes(d)) return '<td style="background:var(--bg2)"></td>';
         const logs = dueLogs(c, date).filter((l) => (l.studentIds || []).includes(s.id));
         if (!logs.length) return '<td style="color:#ccc" title="이 날 확인할 숙제 없음">·</td>';
         const sts = logs.map((l) => S.status[stId(l.id, s.id)]).filter(Boolean);
@@ -761,5 +849,7 @@ export async function mountTimetable(el, opts = {}) {
   await loadBase();
   await loadWeekData();
   render();
+  let rzT = 0, rzW = el.clientWidth;
+  window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!el.isConnected || el.clientWidth === rzW || !el.clientWidth) return; rzW = el.clientWidth; if (S.view !== 'set' && !document.querySelector('.ctt-ov')) render(); }, 200); });
   return { reload: async () => { S.noRules = []; await loadBase(); await loadWeekData(); render(); } };
 }
