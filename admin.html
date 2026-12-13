@@ -89,6 +89,7 @@
   <div class="admin-tabs" id="legacyTabs" hidden>
     <button class="admin-tab active" onclick="switchTab('home',this);initHomeTab()">오늘</button>
     <button class="admin-tab" onclick="switchTab('roster',this);initRosterTab()">학생 관리 (새 화면)</button>
+    <button class="admin-tab" onclick="switchTab('classes',this);initClassesTab()">반 · 수강료 설정</button>
     <button class="admin-tab" onclick="switchTab('students',this)">학생 관리</button>
     <button class="admin-tab" onclick="switchTab('newstudent',this)">학생 직접 등록</button>
     <button class="admin-tab" onclick="switchTab('excel',this)">엑셀 일괄 등록</button>
@@ -251,25 +252,30 @@
   </div>
   <!-- 학생 관리 새 화면 (2026.12.12) — roster.html 을 왼쪽 메뉴 오른쪽 영역에 꽉 채워서 보여 줌 (왼쪽 메뉴 · 위쪽 바는 그대로) -->
   <style>
-    #tab-roster.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
-    #tab-roster iframe { width:100%; height:100%; border:0; display:block; }
-    @media (max-width:1023px) { #tab-roster.active { left:8px; right:8px; bottom:8px; } }
+    #tab-roster.active, #tab-classes.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
+    #tab-roster iframe, #tab-classes iframe { width:100%; height:100%; border:0; display:block; }
+    @media (max-width:1023px) { #tab-roster.active, #tab-classes.active { left:8px; right:8px; bottom:8px; } }
   </style>
   <div class="tab-panel" id="tab-roster"><iframe id="rosterFrame" title="학생 관리"></iframe></div>
+  <!-- 반 · 수강료 설정 (2026.12.13) — 학생 관리와 따로 떨어진 화면 (roster.html?view=classes), 수납 테스트 중이라 지정 계정 메뉴에만 보임 -->
+  <div class="tab-panel" id="tab-classes"><iframe id="classesFrame" title="반 · 수강료 설정"></iframe></div>
   <script>
     // 왼쪽 메뉴 · 위쪽 바의 실제 크기를 재서 그 오른쪽 · 아래쪽에 딱 맞게 놓음 (메뉴를 가리거나 화면이 잘리지 않게)
     window.placeRosterTab = function () {
-      var p = document.getElementById('tab-roster'), side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
-      if (!p) return;
-      // 본문(.ad-main)은 글자 크기 설정에 따라 확대 · 축소(zoom)되므로, 그 영향을 받지 않게 화면을 본문 밖(body 바로 아래)으로 옮겨 둠
-      if (p.parentNode !== document.body) document.body.appendChild(p);
-      var sr = side ? side.getBoundingClientRect() : null;
-      var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
-      p.style.left = (sideOn ? Math.ceil(sr.right) + 16 : 8) + 'px';
-      p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
+      var side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
+      ['tab-roster', 'tab-classes'].forEach(function (id) {
+        var p = document.getElementById(id); if (!p) return;
+        // 본문(.ad-main)은 글자 크기 설정에 따라 확대 · 축소(zoom)되므로, 그 영향을 받지 않게 화면을 본문 밖(body 바로 아래)으로 옮겨 둠
+        if (p.parentNode !== document.body) document.body.appendChild(p);
+        var sr = side ? side.getBoundingClientRect() : null;
+        var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
+        p.style.left = (sideOn ? Math.ceil(sr.right) + 16 : 8) + 'px';
+        p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
+      });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261213d'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261213e'; setTimeout(window.placeRosterTab, 300); };
+    window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20261213e'; setTimeout(window.placeRosterTab, 300); };
   </script>
 
   <div class="tab-panel" id="tab-students">
@@ -3194,7 +3200,7 @@
 <script defer src="admin/js/vimeo-upload.js?v=1793190000"></script>
 <script defer src="admin/js/weeklyclear.js?v=1796300000"></script>
 <script defer src="admin/js/exammaterials.js?v=1792850000"></script>
-<script defer src="admin/js/nav.js?v=20261212d"></script>
+<script defer src="admin/js/nav.js?v=20261213a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>

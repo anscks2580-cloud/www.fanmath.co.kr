@@ -11,8 +11,13 @@
     { id: 'home', label: '오늘', icon: '', items: [
       { id: 'home', label: '오늘', desc: '할 일 · 제출 현황 · 상담 접수를 한눈에', keywords: ['홈', '대시보드', '오늘', '할일', '현황'] },
     ] },
-    { id: 'student', label: '학생', icon: '', items: [
+    // 원무 프로그램 (2026.12.13) — 아카 「전체처리」를 대신하는 학생 관리 · 수납을 따로 묶음. 이름은 아직 임시(「원무」) — label 한 곳만 바꾸면 됨
+    //   · 보이는 권한은 '학생' 묶음과 같음 (isVisible) · 반 · 수강료 설정은 수납 테스트 중이라 지정 계정에만
+    { id: 'aca', label: '원무', icon: '', items: [
       { id: 'roster', label: '학생 관리', desc: '입력 · 입학 · 전반 · 퇴원 · 복귀 · 정보 수정 · 메모 · 입학자료 · 강의 배정 (평촌관 · 산본관)', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '직접 등록', '입학', '전반', '퇴원', '복귀', '상담생', '계정', '학생계정', '명단', '삭제', '메모', '입학자료'] },
+      { id: 'classes', label: '반 · 수강료 설정', emails: ['smc1823@nate.com'], desc: '반 만들기 · 반별 한 달 수강료 · 담임 · 반형태 (평촌관 · 산본관) — 입학 처리 때 이 수강료로 첫 수강료 발생', keywords: ['반', '반만들기', '반 만들기', '수강료', '반설정', '반 수강료', '수납', '원비'] },
+    ] },
+    { id: 'student', label: '학생', icon: '', items: [
       { id: 'signups', label: '가입 승인',      desc: '홈페이지에서 직접 가입한 학생 · 학부모 승인 (평촌관 · 산본관)', keywords: ['가입', '회원가입', '가입승인', '승인', '신규', '신입생', '카카오', '네이버', '구글', '간편가입'] },
       { id: 'appstatus', label: '앱 설치 현황',   desc: '선생님 · 관리부 · 조교 · 학생 · 학부모 정식 앱 설치 · 알림 켜짐 확인 (평촌관 · 산본관)', keywords: ['앱', '앱설치', '앱 설치', '설치', '알림', '푸시', '알람', '앱스토어', '플레이스토어', '설치현황', '미설치'] },
     ] },
@@ -114,7 +119,7 @@
   const btnById = {}, groupElById = {};
 
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function isVisible(groupId) { return groupId === 'home' || groupId === 'tamgmt' || !visibleGroups || visibleGroups.includes(groupId); }   // 조교 관리는 계정(emails)으로만 가림
+  function isVisible(groupId) { if (groupId === 'aca') groupId = 'student'; return groupId === 'home' || groupId === 'tamgmt' || !visibleGroups || visibleGroups.includes(groupId); }   // 조교 관리는 계정(emails)으로만 가림
   // 특정 계정에만 보이는 메뉴 (emails)
   function itemAllowed(m) { if (!m || !Array.isArray(m.emails)) return true; const e = String((window.currentAdmin || {}).email || '').toLowerCase(); return m.emails.includes(e); }
 
@@ -151,7 +156,8 @@
       wrap.hidden = !isVisible(g.id) || !ents.length;   // 볼 수 있는 메뉴가 하나도 없는 그룹은 숨김 (조교 관리 등)
       const head = document.createElement('button');
       head.type = 'button'; head.className = 'ad-group-btn';
-      head.innerHTML = (g.icon ? '<span class="ic">' + g.icon + '</span>' : '') + '<span class="lb">' + esc(g.label) + '</span>' +
+      head.innerHTML = (g.icon ? '<span class="ic">' + g.icon + '</span>' : '') + '<span class="lb">' + esc(g.id === 'aca' && ents.length === 1 ? ents[0].label : g.label) + '</span>' +   // 원무: 메뉴가 하나뿐인 계정에는 그냥 「학생 관리」로 보임
+       
         (wrap.classList.contains('single') ? badgeHtml(ents[0] ? ents[0].ids.reduce((a, i) => a + (badges[i] || 0), 0) : 0) : '<span class="ct">' + ents.length + '</span><span class="ar">▶</span>');
       head.addEventListener('click', () => {
         if (wrap.classList.contains('single')) { if (ents[0]) openMenu(ents[0].id); return; }
@@ -272,7 +278,7 @@
   window.adminMenuLabel = (id) => { const m = itemById[id]; return m ? (groupById[m.group].label + ' › ' + m.label) : id; };
   window.adminMenuVisible = (id) => { const m = itemById[id]; return !!m && isVisible(m.group); };
   window.adminGroupVisible = (gid) => isVisible(gid);
-  window.adminGroupList = () => ADMIN_GROUPS.filter((g) => g.id !== 'home').map((g) => ({ id: g.id, label: g.label, icon: g.icon, items: g.items.map((m) => m.label) }));
+  window.adminGroupList = () => ADMIN_GROUPS.filter((g) => g.id !== 'home' && g.id !== 'aca').map((g) => ({ id: g.id, label: g.label, icon: g.icon, items: g.items.map((m) => m.label) }));
   window.adminRolePresets = () => ROLE_PRESETS;
   window.adminRoleLabel = (r) => ROLE_LABELS[r] || ROLE_LABELS.master;
 

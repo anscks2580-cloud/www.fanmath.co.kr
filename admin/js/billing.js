@@ -1005,13 +1005,22 @@
   }
 
   // 수강반
+  // 할인 입력 해석: 100 이하 = %(수강료 기준), 1,000 이상 = 원. 그 사이(101~999)는 받지 않음
+  function discountOf(raw, fee) {
+    const v = num(raw); if (!v || v < 0) return { amount: 0, pct: 0 };
+    if (v <= 100) return { amount: Math.round((fee || 0) * v / 100), pct: v };
+    if (v < 1000) return { amount: 0, pct: 0, err: '할인은 100 이하 숫자(%)나 1,000원 이상 금액으로 넣어 주세요. (예: 10 → 10%, 20000 → 20,000원)' };
+    if (v > (fee || 0)) return { amount: 0, pct: 0, err: '할인 금액이 수강료보다 큽니다.' };
+    return { amount: v, pct: 0 };
+  }
   function enrollModal(s, e, after) {
     const isNew = !e; e = e || { auto: true, start: today() };
     modal({ title: (isNew ? '수강반 추가 · ' : '수강반 수정 · ') + s.name, body:
       '<label class="bl-f"><span>반</span><select class="bl-in" data-k="cls">' + classOpts(e.classId, '반 선택') + '</select></label>' +
       '<div class="row three"><label class="bl-f"><span>수강료</span><input class="bl-in num" data-k="fee" value="' + (e.fee != null ? won(e.fee) : '') + '"></label>' +
-      '<label class="bl-f"><span>할인</span><input class="bl-in num" data-k="dc" value="' + (e.discount ? won(e.discount) : '') + '"></label>' +
-      '<label class="bl-f"><span>할인 사유</span><input class="bl-in" data-k="dr" value="' + esc(e.discountReason || '') + '" placeholder="예: 장기할인"></label></div>' +
+      '<label class="bl-f"><span>할인 (100 이하 = %, 1,000 이상 = 원)</span><input class="bl-in" style="text-align:right" data-k="dc" value="' + (e.discountPct ? e.discountPct + '%' : (e.discount ? won(e.discount) : '')) + '" placeholder="예: 10 또는 20,000"></label>' +
+      '<label class="bl-f"><span>할인 사유 (할인하면 꼭 입력)</span><input class="bl-in" data-k="dr" value="' + esc(e.discountReason || '') + '" placeholder="예: 장기할인"></label></div>' +
+      '<div class="bl-note" data-k="dcNote" style="margin:-4px 0 8px;font-weight:700"></div>' +
       '<div class="row"><label class="bl-f"><span>수강 시작일</span><input type="date" class="bl-in" data-k="st" value="' + esc(e.start || '') + '"></label>' +
       '<label class="bl-f"><span>수강 종료일 (비우면 수강 중)</span><input type="date" class="bl-in" data-k="en" value="' + esc(e.end || '') + '"></label></div>' +
       '<div class="row"><label class="bl-f"><span>이 반 매월 납입일 (비우면 학생 납입일 ' + (s.payDay || '-') + '일)</span><input class="bl-in num" data-k="pd" value="' + esc(e.payDay || '') + '" placeholder="1~31"></label></div>' +
@@ -1020,12 +1029,22 @@
         '<div class="bl-note" style="margin-top:6px;">중간에 들어온 학생처럼 이번 달 수강료를 바로 받아야 할 때 체크하세요. 같은 달은 자동 발생과 겹치지 않아요.</div></div>' : ''),
       onOpen: (r) => { const cls = r.querySelector('[data-k=cls]'); const fee = r.querySelector('[data-k=fee]');
         cls.onchange = () => { const c = classById(cls.value); if (c && (isNew || !fee.value)) fee.value = won(c.fee || 0); };
-        r.querySelectorAll('.num').forEach((x) => x.addEventListener('blur', () => { if (x.value) x.value = won(num(x.value)); })); },
+        r.querySelectorAll('.num').forEach((x) => x.addEventListener('blur', () => { if (x.value) x.value = won(num(x.value)); }));
+        // 할인: 100 이하 숫자는 %(수강료의 몇 %), 1,000 이상은 원 — 실제 깎이는 금액과 매달 청구액을 바로 보여 줌
+        const dc = r.querySelector('[data-k=dc]'), note = r.querySelector('[data-k=dcNote]');
+        const show = () => { const d = discountOf(dc.value, num(fee.value));
+          note.style.color = d.err ? '#D64545' : '';
+          note.textContent = d.err ? d.err : (d.amount ? '할인 ' + (d.pct ? d.pct + '% = ' : '') + won(d.amount) + '원 → 매달 청구 ' + won(num(fee.value) - d.amount) + '원' : ''); };
+        dc.addEventListener('blur', () => { const d = discountOf(dc.value, num(fee.value)); if (!d.err) dc.value = d.pct ? d.pct + '%' : (d.amount ? won(d.amount) : ''); show(); });
+        dc.addEventListener('input', show); fee.addEventListener('input', show); fee.addEventListener('blur', show); cls.addEventListener('change', show); show(); },
       buttons: [{ label: '취소' }, { label: isNew ? '추가' : '저장', cls: 'btn-primary', onClick: async (r) => {
         const c = classById(val(r, '[data-k=cls]'));
         if (!c) { alert('반을 골라 주세요'); return false; }
-        const ne = { id: e.id || uid(), classId: c.id, className: c.name, fee: num(val(r, '[data-k=fee]')), discount: num(val(r, '[data-k=dc]')),
-          discountReason: val(r, '[data-k=dr]'), start: val(r, '[data-k=st]'), end: val(r, '[data-k=en]'), auto: chk(r, '[data-k=auto]'),
+        const dd = discountOf(val(r, '[data-k=dc]'), num(val(r, '[data-k=fee]')));
+        if (dd.err) { alert(dd.err); r.querySelector('[data-k=dc]').focus(); return false; }
+        if (dd.amount > 0 && !val(r, '[data-k=dr]').trim()) { alert('할인 사유를 입력해 주세요.\n할인이 들어가면 사유가 있어야 저장됩니다.'); r.querySelector('[data-k=dr]').focus(); return false; }
+        const ne = { id: e.id || uid(), classId: c.id, className: c.name, fee: num(val(r, '[data-k=fee]')), discount: dd.amount, discountPct: dd.pct || null,
+          discountReason: dd.amount > 0 ? val(r, '[data-k=dr]').trim() : '', start: val(r, '[data-k=st]'), end: val(r, '[data-k=en]'), auto: chk(r, '[data-k=auto]'),
           payDay: Math.max(0, Math.min(31, num(val(r, '[data-k=pd]')))) || null };
         const list = (s.enrollments || []).filter((x) => x.id !== ne.id).concat([ne]);
         await saveStudent(s, { enrollments: list });
@@ -1378,7 +1397,7 @@
           const F = await fsx(); const batch = F.writeBatch(db); let n = 0;
           S.students.forEach((s) => {
             let ch = false;
-            const list = (s.enrollments || []).map((e) => { if (e.classId !== c.id) return e; const ne = { ...e, className: d.name }; if (apply && !e.end) ne.fee = d.fee; if (ne.className !== e.className || ne.fee !== e.fee) ch = true; return ne; });
+            const list = (s.enrollments || []).map((e) => { if (e.classId !== c.id) return e; const ne = { ...e, className: d.name }; if (apply && !e.end) { ne.fee = d.fee; if (e.discountPct) ne.discount = Math.round(d.fee * e.discountPct / 100); } if (ne.className !== e.className || ne.fee !== e.fee) ch = true; return ne; });
             if (ch) { batch.update(doc(db, C.students, s.id), { enrollments: list }); s.enrollments = list; n++; }
           });
           if (n) await batch.commit();
@@ -1962,7 +1981,7 @@
     prefix: P, C, S, BIZ, modal, won, num, today, remain, activeEnrolls, statusOf, dueOf, addMonths, ymOf, addDays, uid,
     load: () => loadAll(), reload: () => loadAll(true),
     studentById, classById, byHomepageId: (hid) => S.students.find((x) => x.studentId === hid) || null,
-    payModal, chargeModal, enrollModal, addCharge, payCharges, bizDefault, saveStudent, cancelPayment, cancelCharge,
+    payModal, chargeModal, enrollModal, addCharge, payCharges, bizDefault, saveStudent, cancelPayment, cancelCharge, discountOf,
     autoGenerate: async () => autoGenerate(await fsx()),
   };
 
