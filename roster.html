@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>학생 관리 | 송우찬수학학원</title>
 <meta name="robots" content="noindex,nofollow">
-<link rel="stylesheet" href="/admin/billing.css?v=20261213">
+<link rel="stylesheet" href="/admin/billing.css?v=20261214a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   *{box-sizing:border-box}
@@ -1343,7 +1343,8 @@ async function initBill() {
     Object.assign(window, { getDoc, setDoc, addDoc, deleteDoc, httpsCallable, functionsInstance: fns, showToast: toast, adminOpenMenu: () => {} });
     if (!(await addScript('/bill-mode.js?v=' + Date.now()))) throw new Error('bill-mode.js');
     if (!(await loadBillLeave())) throw new Error('billing-leave.js');
-    if (!(await addScript('/admin/js/billing.js?v=20261213e'))) throw new Error('billing.js');
+    if (!(await addScript('/admin/js/bill-calc.js?v=20261214a'))) throw new Error('bill-calc.js');
+    if (!(await addScript('/admin/js/billing.js?v=20261214a'))) throw new Error('billing.js');
     await window.BL.api.load();
     BILL = window.BL.api;
     if (sel.person) renderBill();
@@ -1357,6 +1358,12 @@ function nextDue(pd) {
   const t = today(); if (!pd) return t;
   let d = BILL.dueOf(BILL.ymOf(t), pd); if (d <= t) d = BILL.dueOf(BILL.addMonths(BILL.ymOf(t), 1), pd); return d;
 }
+// 횟수제 수강반인지 · 수강반의 한 달 금액 (횟수제는 이번 달 수업 횟수 × 회당 금액)
+const enrSes = (e) => window.BLC.modeOf(e, BILL.classById(e.classId)) === 'session';
+function enrMonth(e) { const c = BILL.classById(e.classId); return window.BLC.sessionMonth(e, c, BILL.ymOf(today()), BILL.S.settings, c && c.branch); }
+const enrNet = (e) => enrSes(e) ? enrMonth(e).amount : (Number(e.fee) || 0) - (Number(e.discount) || 0);
+// 형제 · 자매로 묶인 수납 학생 (이월은 이 학생들끼리만)
+function sibBill(p) { return (Array.isArray(p.raw && p.raw.siblingIds) ? p.raw.siblingIds : []).map((id) => BILL.byHomepageId(id)).filter(Boolean); }
 async function renderBill() {
   const box = $('billBox'), p = cur(); if (!box || !p || p.kind === 'cs') return;
   if (!BILL) { box.innerHTML = '<div class="admsum" style="color:#8C86A3">수납 자료 불러오는 중...</div>'; return; }
@@ -1377,7 +1384,8 @@ async function renderBill() {
   const act = BILL.activeEnrolls(s);
   billData = { s, open, pays, charges, act };
   if (!act.some((e) => e.id === billEnr)) billEnr = act[0] ? act[0].id : null;
-  const monthly = act.reduce((a, e) => a + (Number(e.fee) || 0) - (Number(e.discount) || 0), 0);
+  const monthly = act.reduce((a, e) => a + enrNet(e), 0);
+  const sibs = sibBill(p), credit = Number(s.credit) || 0;
   const openSum = open.reduce((a, c) => a + BILL.remain(c), 0);
   const none = (t2) => `<div class="bpNone">${t2}</div>`;
   // 왼쪽 목록 (미납 내역 / 납입 이력 / 수강 이력) — 칸 너비 고정
@@ -1417,10 +1425,10 @@ async function renderBill() {
     </div>
     <div class="bpR">
       <div class="bpHd">수강반 ${mode}</div>
-      <div class="bpCls">${act.map((e) => `<div data-e="${esc(e.id)}" class="${e.id === billEnr ? 'on' : ''}"><span>${esc(e.className)}</span><b>${W((e.fee || 0) - (e.discount || 0))}</b></div>`).join('') || none('수강 중인 반이 없습니다.')}</div>
+      <div class="bpCls">${act.map((e) => `<div data-e="${esc(e.id)}" class="${e.id === billEnr ? 'on' : ''}"><span>${esc(e.className)}${enrSes(e) ? ' <small class="sub">횟수제</small>' : ''}</span><b>${W(enrNet(e))}</b></div>`).join('') || none('수강 중인 반이 없습니다.')}</div>
       <div class="bpSum"><span>수강료 합계</span><b>${W(monthly)}</b></div>
       <div class="bpKv"><i>납입일</i><span id="beDay"></span><i>수강료</i><span id="beFee"></span><i>할인</i><span id="beDis"></span><i>매달 청구</i><span id="beNet"></span></div>
-      <div class="bpAct"><button class="btn" data-b="gen" title="수강료 · 교재비 · 기타 청구를 발생시킵니다">수강료 발생</button><button class="btn" data-b="addenr">수강반 추가</button><button class="btn full" data-b="enr">금액 · 일자 · 할인 변경</button></div>
+      <div class="bpAct"><button class="btn" data-b="gen" title="수강료 · 교재비 · 기타 청구를 발생시킵니다">수강료 발생</button><button class="btn" data-b="addenr">수강반 추가</button><button class="btn full" data-b="enr">금액 · 일자 · 할인 변경</button>${sibs.length ? '<button class="btn full" data-b="carry" title="이미 낸 수강료 가운데 남은 수업분을 형제 · 자매에게 넘깁니다">형제 이월</button>' : ''}${credit > 0 ? `<button class="btn full p" data-b="credit" title="${esc(s.creditFrom || '')}">이월 잔액 ${W(credit)}원 · 미납에 쓰기</button>` : ''}</div>
     </div>
   </div>`;
   paintEnr();
@@ -1433,6 +1441,15 @@ function paintEnr() {
   const { s, act } = billData, e = act.find((x) => x.id === billEnr), W = BILL.won;
   document.querySelectorAll('#billBox .bpCls > div[data-e]').forEach((d) => d.classList.toggle('on', d.dataset.e === billEnr));
   const pd = e ? (e.payDay || s.payDay) : '';
+  const ses = e && enrSes(e), sm = ses ? enrMonth(e) : null, ecls = e ? BILL.classById(e.classId) : null;
+  if (ses) {
+    $('beDay').innerHTML = '매월 ' + (e.payDay || (ecls && ecls.sessionPayDay) || 1) + '일' + (e.auto === false ? ' <span class="sub">자동 꺼짐</span>' : '');
+    $('beFee').innerHTML = '회당 ' + W(sm.unit) + ' <span class="sub">× 이번 달 ' + sm.dates.length + '회</span>';
+    $('beDis').innerHTML = sm.discount ? (e.discountPct ? e.discountPct + '% · ' : '') + W(sm.discount) + (e.discountReason ? ' <span class="sub">' + esc(e.discountReason) + '</span>' : '') : '0';
+    $('beNet').innerHTML = '<b>' + W(sm.amount) + '</b>';
+    document.querySelectorAll('#billBox [data-b=enr]').forEach((b) => { b.disabled = false; });
+    return;
+  }
   $('beDay').innerHTML = !e ? '' : (pd ? '매월 ' + pd + '일' + (e.auto === false ? ' <span class="sub">자동 꺼짐</span>' : '') : '<span style="color:#D64545">납입일 없음</span>');
   $('beFee').textContent = e ? W(e.fee) : '';
   $('beDis').innerHTML = e && e.discount ? (e.discountPct ? e.discountPct + '% · ' : '') + W(e.discount) + (e.discountReason ? ' <span class="sub">' + esc(e.discountReason) + '</span>' : '') : (e ? '0' : '');
@@ -1458,7 +1475,9 @@ function bindBill(box, p, s) {
     const e = (k === 'gen' || k === 'enr') ? (s.enrollments || []).find((x) => x.id === billEnr) : null;
     const picked = [...box.querySelectorAll('.bk:checked')].map((x) => x.value);
     const open = billData ? billData.open : [];
-    if (k === 'gen') { if (e) BILL.chargeModal(s, after, { item: '수강료', classId: e.classId, amount: (e.fee || 0) - (e.discount || 0), dueDate: nextDue(e.payDay || s.payDay) }); else BILL.chargeModal(s, after); }
+    if (k === 'carry') { BILL.carryModal(s, sibBill(p), async () => { await billReload(); renderBill(); }); return; }
+    if (k === 'credit') { if (!open.length) { alert('미납 내역이 없습니다. 수강료가 발생한 뒤에 쓸 수 있습니다.'); return; } if (!confirm(`이월 잔액 ${BILL.won(s.credit)}원을 미납 내역에 쓸까요? (오래된 것부터)`)) return; try { const a = await BILL.useCredit(s, open); toast(`이월 잔액 ${BILL.won(a)}원을 미납에 썼습니다`); } catch (er) { alert('처리 실패: ' + er.message); } renderBill(); return; }
+    if (k === 'gen') { if (e) BILL.chargeModal(s, after, { item: '수강료', classId: e.classId, amount: enrNet(e), dueDate: nextDue(e.payDay || s.payDay) }); else BILL.chargeModal(s, after); }
     else if (k === 'enr' && e) { if (e.discount) alert('이미 할인된 학생입니다.\n주의해서 사용하세요.'); BILL.enrollModal(s, { ...e }, after); }
     else if (k === 'addenr') BILL.enrollModal(s, null, after);
     else if (k === 'payall') { if (!open.length) return; if (billCard) cardFlow(s, open, open.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after, null, { method: '현금' }); }
@@ -1670,13 +1689,14 @@ function renderClsView() {
   const sec = (br) => {
     const all = BILL.S.classes.filter((c) => c.branch === br && (clsOff || c.active !== false));
     const list = all.filter((c) => !q || [c.name, c.category, c.teacherName].join(' ').includes(q)).sort((a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'ko') || a.name.localeCompare(b.name, 'ko', { numeric: true }));
-    return `<section class="pane"><div class="hd${br === '산본관' ? ' sbh' : ''}">${br} <small>${list.length}개 반 · 수강생 ${list.reduce((a, c) => a + (cnt[c.id] || 0), 0)}명</small></div><div class="list"><table class="q bill big"><thead><tr><th>반형태</th><th>반명</th><th>담임</th><th>수강료 (한 달)</th><th>수강생</th><th></th></tr></thead><tbody>` +
-      (list.map((c) => `<tr class="rw${c.active === false ? ' cx' : ''}" data-c="${esc(c.id)}"><td class="sub">${esc(c.category || '')}</td><td><b>${esc(c.name)}</b></td><td class="c">${esc(c.teacherName || '')}</td><td class="r">${c.fee ? W(c.fee) : '<span style="color:#D64545">없음</span>'}</td><td class="r">${cnt[c.id] || 0}</td><td class="c"><button type="button" class="btn s" data-c="${esc(c.id)}">수정</button></td></tr>`).join('') || `<tr><td colspan="6" class="c" style="color:#8C86A3">${q ? '찾는 반이 없습니다.' : '등록된 반이 없습니다.'}</td></tr>`) + '</tbody></table></div></section>';
+    return `<section class="pane"><div class="hd${br === '산본관' ? ' sbh' : ''}">${br} <small>${list.length}개 반 · 수강생 ${list.reduce((a, c) => a + (cnt[c.id] || 0), 0)}명</small></div><div class="list"><table class="q bill big"><thead><tr><th>반형태</th><th>반명</th><th>담임</th><th>수업 요일</th><th>수강료</th><th>수강생</th><th></th></tr></thead><tbody>` +
+      (list.map((c) => `<tr class="rw${c.active === false ? ' cx' : ''}" data-c="${esc(c.id)}"><td class="sub">${esc(c.category || '')}</td><td><b>${esc(c.name)}</b></td><td class="c">${esc(c.teacherName || '')}</td><td class="c">${(c.days || []).length ? esc(c.days.join('')) : '<span class="sub">-</span>'}</td><td class="r">${c.feeMode === 'session' ? '<span class="sub">회당</span> ' + W(c.sessionFee) : (c.fee ? '<span class="sub">월</span> ' + W(c.fee) : '<span style="color:#D64545">없음</span>')}</td><td class="r">${cnt[c.id] || 0}</td><td class="c"><button type="button" class="btn s" data-c="${esc(c.id)}">수정</button></td></tr>`).join('') || `<tr><td colspan="7" class="c" style="color:#8C86A3">${q ? '찾는 반이 없습니다.' : '등록된 반이 없습니다.'}</td></tr>`) + '</tbody></table></div></section>';
   };
-  v.innerHTML = `<div class="clsbar"><button class="btn p" data-c="">+ 반 만들기</button><input type="text" id="clsQ" placeholder="반명 · 반형태 · 담임 검색" value="${esc(clsQ)}" autocomplete="off"><label><input type="checkbox" id="clsOff"${clsOff ? ' checked' : ''}>안 쓰는 반도 보기</label><span style="flex:1"></span>${BILL.prefix ? '<span class="tag cs">테스트 모드</span>' : ''}<span class="sub">반 이름은 학생 관리의 반 이름과 똑같이 넣습니다. 입학 처리하면 그 반 수강료로 첫 수강료가 발생하고 입학일의 날짜가 매월 납입일이 됩니다.</span></div><div class="clsgrid">${sec('평촌관')}${sec('산본관')}</div>`;
+  v.innerHTML = `<div class="clsbar"><button class="btn p" data-c="">+ 반 만들기</button><button class="btn" data-x="hol">휴일 지정</button><button class="btn" data-x="settle">선생님 정산</button><input type="text" id="clsQ" placeholder="반명 · 반형태 · 담임 검색" value="${esc(clsQ)}" autocomplete="off"><label><input type="checkbox" id="clsOff"${clsOff ? ' checked' : ''}>안 쓰는 반도 보기</label><span style="flex:1"></span>${BILL.prefix ? '<span class="tag cs">테스트 모드</span>' : ''}<span class="sub">반 이름은 학생 관리의 반 이름과 똑같이 넣습니다. 월정액 반은 입학일에 첫 수강료가 발생하고 그 날짜가 매월 납입일이 됩니다. 횟수제 반은 매달 수업 횟수(휴일 제외) × 회당 금액으로 발생합니다.</span></div><div class="clsgrid">${sec('평촌관')}${sec('산본관')}</div>`;
   $('clsQ').oninput = () => { clsQ = $('clsQ').value; const pos = $('clsQ').selectionStart; renderClsView(); $('clsQ').focus(); $('clsQ').setSelectionRange(pos, pos); };
   $('clsOff').onchange = () => { clsOff = $('clsOff').checked; renderClsView(); };
-  v.onclick = (ev) => { const b = ev.target.closest('[data-c]'); if (!b || ev.target.closest('input')) return; window.BL.editClass(b.dataset.c || null, () => renderClsView()); };
+  v.onclick = (ev) => { const x = ev.target.closest('[data-x]'); if (x) { if (x.dataset.x === 'hol') BILL.holidays(() => renderClsView()); else BILL.settle(); return; }
+    const b = ev.target.closest('[data-c]'); if (!b || ev.target.closest('input')) return; window.BL.editClass(b.dataset.c || null, () => renderClsView()); };
 }
 // 입학 처리 뒤: 수납 학생 연결 + 그 반 수강료로 첫 수강료 발생 + 입학일의 날짜를 매월 납입일로
 async function billAfterAdmit(hpId, c, date) {
@@ -1689,6 +1709,11 @@ async function billAfterAdmit(hpId, c, date) {
     const list = (s.enrollments || []).map((e) => (!e.end && cls && e.classId === cls.id) ? { ...e, start: date } : e);
     await BILL.saveStudent(s, { payDay: s.payDay || pd, joinDate: date, enrollments: list });
     const e = list.find((x) => !x.end && cls && x.classId === cls.id);
+    if (e && window.BLC.modeOf(e, cls) === 'session') {   // 횟수제 반: 입학일부터 이번 달 말까지 수업 횟수 × 회당 금액
+      await BILL.autoGenerate();
+      const r = window.BLC.sessionMonth(e, cls, BILL.ymOf(date), BILL.S.settings, cls.branch);
+      return r.dates.length ? `수납: 횟수제 — 이번 달 ${r.dates.length}회 × ${BILL.won(r.unit)}원 = ${BILL.won(r.amount)}원 발생` : '수납: 횟수제 — 이번 달 남은 수업이 없어 다음 달부터 발생합니다';
+    }
     const fee = e ? (Number(e.fee) || 0) - (Number(e.discount) || 0) : 0;
     if (!e || fee <= 0) return `수납: 「${c.classGroup}」 반 수강료가 아직 없어 수강료는 발생하지 않았습니다 (반 · 수강료 설정에서 넣은 뒤 「수강료 발생」)`;
     await BILL.addCharge(s, { id: 'auto_' + s.id + '_' + e.id + '_' + BILL.ymOf(date), item: '수강료', title: '(수강료) ' + cls.name, amount: fee, dueDate: date, classId: cls.id, className: cls.name, enrollId: e.id, note: '입학' });
@@ -1708,10 +1733,24 @@ async function billAfterTransfer(hpId, oldClass, c, date) {
     if (prev && prev.classId === cls.id) return '';
     const endDay = BILL.addDays(date, -1);
     const list = (s.enrollments || []).map((e) => (prev && e.id === prev.id) ? { ...e, end: endDay, endReason: '전반' } : e);
-    list.push({ id: BILL.uid(), classId: cls.id, className: cls.name, fee: cls.fee || 0, discount: prev ? (prev.discountPct ? Math.round((cls.fee || 0) * prev.discountPct / 100) : (prev.discount || 0)) : 0, discountPct: prev ? (prev.discountPct || null) : null, discountReason: prev ? (prev.discountReason || '') : '', start: date, end: '', auto: true, payDay: prev ? (prev.payDay || null) : null });
+    list.push({ id: BILL.uid(), fromEnrollId: prev ? prev.id : null, classId: cls.id, className: cls.name, fee: cls.fee || 0, discount: prev ? (prev.discountPct ? Math.round((cls.fee || 0) * prev.discountPct / 100) : (prev.discount || 0)) : 0, discountPct: prev ? (prev.discountPct || null) : null, discountReason: prev ? (prev.discountReason || '') : '', start: date, end: '', auto: true, payDay: prev ? (prev.payDay || null) : null });
+    /* 전반일에 걸리는 수강료 정리 (예전 반에서 발생한 것)
+       · 이미 낸 것: 그대로 두고, 그 달은 새 반에서 또 만들지 않음 → 낸 금액을 선생님별 수업 횟수대로 나눔 (선생님 정산)
+       · 전반일 뒤에 시작하는데 아직 안 낸 것: 취소 → 새 반 수강료로 다시 발생 */
+    const ne2 = list[list.length - 1], skip = [], paidNow = [];
+    if (prev) for (const ch of [...BILL.S.charges.values()].filter((x) => x.bsId === s.id && x.enrollId === prev.id && x.item === '수강료' && x.status !== '취소')) {
+      const per = window.BLC.chargePeriod(ch);
+      if (per.end < date) continue;
+      if ((ch.paid || 0) > 0) { skip.push(ch.month); if (per.start < date) paidNow.push(ch); }
+      else if (per.start >= date) await BILL.cancelCharge(ch, '전반 — 새 반 수강료로 다시 발생');
+    }
+    if (skip.length) ne2.skipMonths = [...new Set(skip)];
     await BILL.saveStudent(s, { enrollments: list });
     await BILL.autoGenerate();
-    const ne2 = list[list.length - 1]; return ` · 수납 수강반도 변경 (수강료 ${BILL.won((ne2.fee || 0) - (ne2.discount || 0))}원)`;
+    const s2 = BILL.byHomepageId(hpId) || s;
+    const split = paidNow.map((ch) => { const sp = window.BLC.splitCharge(ch, s2, BILL.classById, BILL.S.settings); return sp.segs.length > 1 ? `\n· 이미 낸 ${ch.title} ${BILL.won(sp.paid)}원 → ` + sp.segs.map((g) => `${g.teacherName || '담임 없음'} ${g.count}${sp.unit} ${BILL.won(g.amount)}원`).join(' / ') : ''; }).join('');
+    if (split) setTimeout(() => alert(`전반 전에 낸 수강료를 선생님별 수업 횟수로 나눴습니다.${split}\n\n「반 · 수강료 설정 › 선생님 정산」에서 확인하고 횟수를 고칠 수 있습니다.`), 200);
+    return ` · 수납 수강반도 변경 (수강료 ${BILL.won(enrNet(ne2))}원)`;
   } catch (e) { console.error(e); return ' · 수납 연동 실패: ' + e.message; }
 }
 
