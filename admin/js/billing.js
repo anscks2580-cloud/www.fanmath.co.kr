@@ -32,8 +32,14 @@
   const METHODS = ['현금', '카드', '계좌이체', '온라인결제', '결제선생', '기타'];
   const CASH_METHODS = ['현금', '계좌이체'];
   // 사업자 (2026.12.13): 결제를 받는 사업자 — 평촌 · 산본 · 도서(교재). 납입 기록(billPayments.biz)에 남음
-  const BIZ = ['평촌', '산본', '도서'];
-  function bizDefault(s, list) { return list.length && list.every((c) => c.item === '교재비') ? '도서' : (branchShort(s.branch) === '산본' ? '산본' : '평촌'); }
+  //   (아카 사업자 선택 창과 같은 네 곳 — v: 화면·기록에 남는 이름)
+  const BIZ = [
+    { v: '평촌 교습소', name: '평촌송우찬수학교습소', no: '1349285461' },
+    { v: '판수학', name: '주식회사 판수학', no: '8288601755' },
+    { v: '판수학 산본', name: '주식회사 판수학 산본', no: '8308501407' },
+    { v: '도서출판', name: '도서출판판수학', no: '4469501875' },
+  ];
+  function bizDefault(s, list) { return list.length && list.every((c) => c.item === '교재비') ? '도서출판' : (branchShort(s.branch) === '산본' ? '판수학 산본' : '평촌 교습소'); }
   const ITEMS = ['수강료', '교재비', '기타'];
   const DEFAULT_SETTINGS = {
     autoStartMonth: '', genDay: 20, notifyDays: 4,
@@ -287,7 +293,8 @@
         const paid = (c.paid || 0) + last.amount; tx.update(sn.ref, { paid, status: statusOf(c.amount || 0, paid), lastPaidAt: p.date }); }
       tx.set(payRef, {
         bsId: s.id, studentName: s.name, branch: s.branch || '', kind: '납입', date: p.date, amount: total,
-        method: p.method, cardCompany: p.method === '카드' ? (p.cardCompany || '') : '', biz: p.biz || '',
+        method: p.method, cardCompany: p.method === '카드' ? (p.cardCompany || '') : '', biz: p.biz || '', bizNo: (BIZ.find((x) => x.v === p.biz) || {}).no || '',
+        ...(p.card ? { card: p.card } : {}),   // 카드기 결제: 할부 개월 · 승인번호 · 단말기 구분
         allocations: alloc, memo: p.memo || '',
         cash: { need: !!p.cashNeed, issued: !!p.cashIssued, issuedDate: p.cashIssued ? (p.cashDate || p.date) : '', approvalNo: p.cashNo || '' },
         by: who(), createdAt: F.serverTimestamp(), canceled: false,
@@ -355,7 +362,7 @@
       '<div class="bl-step">② 어떻게 받았나요?</div>' +
       '<div class="bl-mtiles" data-k="method">' + METHOD_UI.map((m, i) => '<button type="button" class="bl-mtile ' + m.cls + (i === 0 ? ' on' : '') + '" data-v="' + m.v + '"><i>' + m.ic + '</i><b>' + m.v + '</b><small>' + m.sub + '</small></button>').join('') + '</div>' +
       '<div data-k="cardwrap"><div class="bl-step sm">카드사</div><div class="bl-chips" data-k="card">' + cards.map((c) => '<button type="button" class="bl-chip" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' +
-      '<div class="bl-step sm">사업자 (어느 사업자로 받았나요?)</div><div class="bl-chips" data-k="biz">' + BIZ.map((b) => '<button type="button" class="bl-chip" data-v="' + b + '">' + b + '</button>').join('') + '</div>' +
+      '<div class="bl-step sm">사업자 (어느 사업자로 받았나요?)</div><div class="bl-chips" data-k="biz">' + BIZ.map((b) => '<button type="button" class="bl-chip" data-v="' + b.v + '" title="' + b.name + ' ' + b.no + '">' + b.v + '</button>').join('') + '</div>' +
       '<div class="bl-box gold" data-k="cashwrap"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">' +
       '<label class="bl-chk"><input type="checkbox" data-k="cashNeed" checked> 현금영수증 발행 대상</label>' +
       '<label class="bl-chk"><input type="checkbox" data-k="cashIssued"> 카드기에서 이미 발행함</label>' +
@@ -1924,7 +1931,7 @@
     prefix: P, C, S, BIZ, modal, won, num, today, remain, activeEnrolls, statusOf, dueOf, addMonths, ymOf, addDays, uid,
     load: () => loadAll(), reload: () => loadAll(true),
     studentById, classById, byHomepageId: (hid) => S.students.find((x) => x.studentId === hid) || null,
-    payModal, chargeModal, enrollModal, addCharge, saveStudent, cancelPayment, cancelCharge,
+    payModal, chargeModal, enrollModal, addCharge, payCharges, bizDefault, saveStudent, cancelPayment, cancelCharge,
     autoGenerate: async () => autoGenerate(await fsx()),
   };
 

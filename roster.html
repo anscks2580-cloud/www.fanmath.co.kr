@@ -144,11 +144,24 @@
   .tabs.bt{margin-top:calc(6px*var(--sp))}
   .tabs.bt button{flex:0 0 auto;padding:calc(4px*var(--sp)) calc(14px*var(--sp))}
   .payrow{display:flex;align-items:center;gap:calc(12px*var(--sp));flex-wrap:wrap;padding:calc(6px*var(--sp)) calc(8px*var(--sp));background:#F5F3FA;border:1px solid #D8D2EA;margin-bottom:calc(6px*var(--sp))}
-  .payrow input{width:calc(120px*var(--fs));text-align:right}
+  .payrow input[type=text]{width:calc(120px*var(--fs));text-align:right}
   .info.st-bk #billBox{color:#fff}
   .bl-modal .btn{border-radius:8px;padding:8px 16px;font-size:13px}
   .bl-modal .btn-primary{background:linear-gradient(#7A5FC8,#5B3FA6);color:#fff;border-color:#4C3392}
   .bl-modal{font-size:14px}
+  .bizlist{border:1px solid #D8D2EA;background:#FFFDE8}
+  .bizlist label{display:flex;gap:12px;align-items:center;padding:8px 12px;cursor:pointer;border-bottom:1px solid #EFEAD0}
+  .bizlist label:has(input:checked){background:#5B3FA6;color:#fff}
+  .bizlist .no{font-variant-numeric:tabular-nums;min-width:100px}
+  .cf2{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;font-size:16px}
+  .term{display:flex;gap:14px}
+  .term .tl{flex:0 0 220px;display:flex;flex-direction:column;color:#fff}
+  .term .tl>div{flex:1;padding:14px;font-weight:700;font-size:16px}
+  .term .tl small{display:block;font-weight:400;font-size:13px;margin-top:6px;line-height:1.5}
+  .term .tl .ok{background:#1E7FD0}.term .tl .no{background:#D64545}
+  .term .tr{flex:1;display:grid;grid-template-columns:1fr;gap:4px;align-content:start}
+  .term .tr span{color:#6B6489;font-size:13px;margin-top:6px}
+  .term .tr b{background:#ECEBF0;padding:8px 10px;font-size:16px}
   .side .btn.n{font-weight:400;padding:calc(5px*var(--sp)) 0}
   .tcat{margin-bottom:calc(8px*var(--sp))}
   .tcat .tl{color:#5B3FA6;font-weight:700;margin-bottom:2px}
@@ -1233,14 +1246,14 @@ async function restore() {
 /* ── 수납 (2026.12.13) — 수납 프로그램(admin/js/billing.js)과 같은 자료 · 같은 창을 그대로 씀 ──
    · 수납 자료 모드(테스트/실제)는 bill-mode.js 한 곳에서 정함
    · 반 수강료 · 수강반(수강료 − 할인, 매월 납입일) · 청구(미납) · 납입 기록 · 사업자(평촌 · 산본 · 도서) */
-let BILL = null, billTab = 'open', billData = null;
+let BILL = null, billTab = 'open', billData = null, billCard = true;
 function addScript(src) { return new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); }); }
 async function initBill() {
   try {
     Object.assign(window, { getDoc, setDoc, addDoc, deleteDoc, httpsCallable, functionsInstance: fns, showToast: toast, adminOpenMenu: () => {} });
     if (!(await addScript('/bill-mode.js?v=' + Date.now()))) throw new Error('bill-mode.js');
     if (!(await loadBillLeave())) throw new Error('billing-leave.js');
-    if (!(await addScript('/admin/js/billing.js?v=20261213'))) throw new Error('billing.js');
+    if (!(await addScript('/admin/js/billing.js?v=20261213b'))) throw new Error('billing.js');
     await window.BL.api.load();
     BILL = window.BL.api;
     if (sel.person) renderBill();
@@ -1284,11 +1297,11 @@ async function renderBill() {
   if (billTab === 'open') {
     h += open.length ? `<table class="q bill"><thead><tr><th style="width:26px"><input type="checkbox" id="bkAll"></th><th>남은 금액</th><th>납입 기한</th><th>내역</th><th>메모</th></tr></thead><tbody>` +
       open.map((c) => `<tr><td><input type="checkbox" class="bk" value="${esc(c.id)}" data-r="${BILL.remain(c)}"></td><td class="r"><b>${W(BILL.remain(c))}</b>${(c.paid || 0) > 0 ? ' <span class="sub">/ ' + W(c.amount) + '</span>' : ''}</td><td${c.dueDate && c.dueDate < t ? ' style="color:#D64545"' : ''}>${esc(c.dueDate || '')}</td><td>${esc(c.title || '')}</td><td class="sub">${esc([c.unpaidReason, c.note].filter(Boolean).join(' · '))}</td></tr>`).join('') + `</tbody></table>
-      <div class="payrow"><span>미납 합계 <b>${W(openSum)}</b>원</span><span>대상 납입액 <b id="bkSum">0</b>원</span><span>실제 납입액 <input type="text" id="bkAmt" inputmode="numeric" placeholder="일부만 받을 때"></span><span style="flex:1"></span><button class="btn" data-b="paysel">선택처리</button><button class="btn" data-b="paypart">차액미수</button><button class="btn p" data-b="payall">모두처리</button></div>`
+      <div class="payrow"><span>미납 합계 <b>${W(openSum)}</b>원</span><span>대상 납입액 <b id="bkSum">0</b>원</span><span>실제 납입액 <input type="text" id="bkAmt" inputmode="numeric" placeholder="일부만 받을 때"></span><label style="display:flex;align-items:center;gap:3px;cursor:pointer;color:#D64545;font-weight:700"><input type="checkbox" id="bkCard"${billCard ? ' checked' : ''}>신용카드</label><span style="flex:1"></span><button class="btn" data-b="paysel">선택처리</button><button class="btn" data-b="paypart">차액미수</button><button class="btn p" data-b="payall">모두처리</button></div>`
       : '<div class="admsum" style="color:#8C86A3">미납 내역이 없습니다.</div>';
   } else if (billTab === 'pays') {
     h += pays.length ? `<table class="q bill"><thead><tr><th>내역</th><th>납입일</th><th>금액</th><th>형태</th><th>사업자</th><th>처리</th><th></th></tr></thead><tbody>` +
-      pays.map((x) => `<tr${x.canceled ? ' style="color:#B5B0C7;text-decoration:line-through"' : ''}><td>${esc((x.allocations || []).map((a) => a.title).join(', ') || x.memo || '')}</td><td>${esc(x.date || '')}</td><td class="r"><b>${x.kind === '환불' ? '−' : ''}${W(x.amount)}</b></td><td>${esc(x.method || '')}${x.cardCompany ? ' <span class="sub">' + esc(x.cardCompany) + '</span>' : ''}</td><td>${esc(x.biz || '')}</td><td class="sub">${esc(x.by || '')}</td><td class="r">${x.canceled ? '취소됨' : `<button class="btn s d" data-b="paycancel" data-id="${esc(x.id)}">납입 취소</button>`}</td></tr>`).join('') + '</tbody></table>'
+      pays.map((x) => `<tr${x.canceled ? ' style="color:#B5B0C7;text-decoration:line-through"' : ''}><td>${esc((x.allocations || []).map((a) => a.title).join(', ') || x.memo || '')}</td><td>${esc(x.date || '')}</td><td class="r"><b>${x.kind === '환불' ? '−' : ''}${W(x.amount)}</b></td><td>${esc(x.method || '')}${x.cardCompany ? ' <span class="sub">' + esc(x.cardCompany) + '</span>' : ''}${x.card ? ' <span class="sub">' + esc([x.card.installment ? '할부 ' + x.card.installment + '개월' : '일시불', x.card.approvalNo ? '승인 ' + x.card.approvalNo : '', x.card.test ? '테스트' : ''].filter(Boolean).join(' · ')) + '</span>' : ''}</td><td>${esc(x.biz || '')}</td><td class="sub">${esc(x.by || '')}</td><td class="r">${x.canceled ? '취소됨' : `<button class="btn s d" data-b="paycancel" data-id="${esc(x.id)}">납입 취소</button>`}</td></tr>`).join('') + '</tbody></table>'
       : '<div class="admsum" style="color:#8C86A3">납입 이력이 없습니다.</div>';
   } else {
     const list = (s.enrollments || []).slice().sort((a, b) => String(b.start || '').localeCompare(String(a.start || '')));
@@ -1305,6 +1318,7 @@ function bindBill(box, p, s) {
   box.querySelectorAll('.bt button').forEach((b) => b.onclick = () => { billTab = b.dataset.t; renderBill(); });
   box.querySelectorAll('.bk').forEach((x) => x.onchange = sum);
   if ($('bkAll')) $('bkAll').onchange = () => { box.querySelectorAll('.bk').forEach((x) => { x.checked = $('bkAll').checked; }); sum(); };
+  if ($('bkCard')) $('bkCard').onchange = () => { billCard = $('bkCard').checked; };
   if ($('bkAmt')) $('bkAmt').onblur = () => { const v = BILL.num($('bkAmt').value); $('bkAmt').value = v ? BILL.won(v) : ''; };
   box.onclick = async (ev) => {
     const b = ev.target.closest('button[data-b]'); if (!b || !BILL) return;
@@ -1318,8 +1332,8 @@ function bindBill(box, p, s) {
     else if (k === 'enr' && e) { if (e.discount) alert('이미 할인된 학생입니다.\n주의해서 사용하세요.'); BILL.enrollModal(s, { ...e }, after); }
     else if (k === 'addenr') BILL.enrollModal(s, null, after);
     else if (k === 'charge') BILL.chargeModal(s, after);
-    else if (k === 'payall') { if (open.length) BILL.payModal(s, open, after); }
-    else if (k === 'paysel') { if (!picked.length) { alert('받을 미납 내역을 체크해 주세요.'); return; } BILL.payModal(s, open, after, picked); }
+    else if (k === 'payall') { if (!open.length) return; if (billCard) cardFlow(s, open, open.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after); }
+    else if (k === 'paysel') { if (!picked.length) { alert('받을 미납 내역을 체크해 주세요.'); return; } const list = open.filter((c) => picked.includes(c.id)); if (billCard) cardFlow(s, list, list.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after, picked); }
     else if (k === 'paypart') {
       // 차액미수: 예정 금액보다 적게 받음 (일부 결제 · 카드 여러 장) → 받은 만큼만 납입 처리, 나머지는 미수로 남음
       const ids = picked.length ? picked : open.map((c) => c.id);
@@ -1327,7 +1341,7 @@ function bindBill(box, p, s) {
       const amt = BILL.num($('bkAmt') ? $('bkAmt').value : '');
       if (!amt) { alert('실제 납입액에 받은 금액을 넣어 주세요.'); $('bkAmt').focus(); return; }
       if (amt >= due) { alert(`실제 납입액(${BILL.won(amt)}원)이 대상 납입액(${BILL.won(due)}원)보다 적을 때 쓰는 기능입니다.\n전부 받았으면 「선택처리」나 「모두처리」를 누르세요.`); return; }
-      BILL.payModal(s, open, after, ids, { amount: amt });
+      if (billCard) cardFlow(s, open.filter((c) => ids.includes(c.id)), amt, after); else BILL.payModal(s, open, after, ids, { amount: amt });
     }
     else if (k === 'paycancel') {
       const x = (billData.pays || []).find((y) => y.id === b.dataset.id); if (!x) return;
@@ -1335,6 +1349,65 @@ function bindBill(box, p, s) {
       try { await BILL.cancelPayment(x); toast('납입을 취소했습니다'); renderBill(); } catch (er) { alert('취소 실패: ' + er.message); }
     }
   };
+}
+/* ── 신용카드 결제 (아카와 같은 순서): 사업자 선택 → 금액 · 일시불/할부 → 카드기 → 승인되면 납입 기록 ──
+   카드기 연결 전이라 지금은 「가상 카드기」가 대신 응답함 (실제 결제는 일어나지 않음).
+   나중에 실제 카드기 · PG를 붙일 때는 TERMINAL.request 만 바꾸면 됨 */
+const TERMINAL = {
+  test: true, name: '가상 카드기 (테스트)',
+  // → { ok: true, approvalNo, cardCompany } 또는 { ok: false, reason }
+  request(req) {
+    return new Promise((res) => {
+      let done = false; const fin = (r) => { if (done) return; done = true; res(r); };
+      const cards = (BILL.S.settings.cardCompanies || []).filter((c) => c !== '기타');
+      const m = BILL.modal({ title: '카드기 — ' + this.name,
+        body: `<div class="term"><div class="tl"><div class="ok">승인 처리<small>신용카드를 단말기 앞쪽에 밀어 넣어 주세요.</small></div><div class="no">취소 처리<small>단말기 왼쪽 아래의 지움 버튼을 눌러 주세요.</small></div></div>
+          <div class="tr"><span>처리내용</span><b>신용카드 승인</b><span>학원명</span><b>${esc(req.biz.name)}</b><span>사업자번호</span><b>${esc(req.biz.no)}</b><span>처리금액</span><b>${BILL.won(req.amount)} 원</b><span>결제방식</span><b>${req.installment ? '할부 ' + req.installment + '개월' : '일시불'}</b></div></div>
+          <div class="bl-box gold" style="margin-top:12px"><b>테스트 중 — 실제 카드 결제는 일어나지 않습니다.</b><div class="bl-note" style="margin-top:4px">카드기가 어떻게 응답했는지 아래에서 골라 주세요. 「카드 승인됨」을 누르면 실제 결제된 것처럼 납입 기록이 남습니다.</div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span>카드사</span><select class="bl-in" data-k="cc" style="width:160px">${cards.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div></div>`,
+        buttons: [
+          { label: '단말기 종료 버튼', onClick: () => { fin({ ok: false, reason: '(단말기 종료버튼)\n결제가 되지 않았습니다.' }); } },
+          { label: '승인 거절 (한도 초과 등)', onClick: () => { fin({ ok: false, reason: '카드 승인이 거절되었습니다.\n결제가 되지 않았습니다. 자세한 내용은 해당 카드사에 문의하세요.' }); } },
+          { label: '카드 승인됨', cls: 'btn-primary', onClick: (root) => { fin({ ok: true, approvalNo: 'T' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0'), cardCompany: root.querySelector('[data-k=cc]').value }); } },
+        ] });
+      // 창을 그냥 닫아도(×, 바깥 누름) 결제 안 된 것으로 끝냄
+      const iv = setInterval(() => { if (!document.body.contains(m.root)) { clearInterval(iv); fin({ ok: false, reason: '카드기 창을 닫아서 결제가 되지 않았습니다.' }); } }, 300);
+    });
+  }
+};
+function cardFlow(s, list, amount, after) {
+  if (!list.length || !amount) return;
+  const def = BILL.bizDefault(s, list);
+  // ① 사업자 선택
+  BILL.modal({ title: '사업자번호',
+    body: `<div class="bizlist">${BILL.BIZ.map((b) => `<label><input type="radio" name="cfBiz" value="${esc(b.v)}"${b.v === def ? ' checked' : ''}><span class="no">${esc(b.no)}</span><b>${esc(b.name)}</b></label>`).join('')}</div><div class="bl-note" style="margin-top:8px">${esc(s.name)} · ${list.length}건 · <b>${BILL.won(amount)}원</b></div>`,
+    buttons: [{ label: '취소' }, { label: '확인', cls: 'btn-primary', onClick: (root) => {
+      const biz = BILL.BIZ.find((b) => b.v === (root.querySelector('input[name=cfBiz]:checked') || {}).value); if (!biz) { alert('사업자를 골라 주세요.'); return false; }
+      setTimeout(() => cardStep2(s, list, amount, biz, after), 0);
+    } }] });
+}
+function cardStep2(s, list, amount, biz, after) {
+  // ② 금액 · 일시불/할부
+  const canInst = amount >= 50000;
+  BILL.modal({ title: '신용카드 승인처리',
+    body: `<div class="cf2"><span>처리금액 :</span><b>${BILL.won(amount)} 원</b><span>결제방식 :</span><div><label><input type="radio" name="cfInst" value="0" checked> 일시불</label> <label${canInst ? '' : ' style="color:#B5B0C7"'}><input type="radio" name="cfInst" value="1"${canInst ? '' : ' disabled'}> 할부</label> <select class="bl-in" data-k="mon" style="width:90px" disabled>${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => `<option value="${n}">${String(n).padStart(2, '0')}개월</option>`).join('')}</select></div><span>학생이름 :</span><b>${esc(s.name)}</b><span>사업자 :</span><b>${esc(biz.name)}</b></div>${canInst ? '' : '<div class="bl-note" style="margin-top:6px">할부는 5만 원 이상부터 됩니다.</div>'}`,
+    onOpen: (root) => { root.querySelectorAll('input[name=cfInst]').forEach((r) => r.onchange = () => { root.querySelector('[data-k=mon]').disabled = root.querySelector('input[name=cfInst]:checked').value !== '1'; }); },
+    buttons: [{ label: '닫 기' }, { label: '승인 처리', cls: 'btn-primary', onClick: (root) => {
+      const inst = root.querySelector('input[name=cfInst]:checked').value === '1' ? Number(root.querySelector('[data-k=mon]').value) : 0;
+      setTimeout(() => cardStep3(s, list, amount, biz, inst, after), 0);
+    } }] });
+}
+async function cardStep3(s, list, amount, biz, inst, after) {
+  // ③ 카드기 → 승인되면 납입 기록 (받은 금액이 적으면 기한 빠른 청구부터 채우고 나머지는 미수로 남음)
+  const r = await TERMINAL.request({ amount, installment: inst, biz, studentName: s.name });
+  if (!r.ok) { alert(r.reason); return; }
+  try {
+    await BILL.payCharges(s, list, { date: today(), amount, method: '카드', cardCompany: r.cardCompany || '', biz: biz.v, memo: TERMINAL.test ? '카드기 테스트' : '',
+      card: { installment: inst, approvalNo: r.approvalNo || '', terminal: TERMINAL.name, test: !!TERMINAL.test } });
+    const due = list.reduce((a, c) => a + BILL.remain(c), 0);
+    alert(`${TERMINAL.test ? '[테스트] ' : ''}카드 승인 완료\n\n${s.name} · ${biz.name}\n${BILL.won(amount)}원 · ${inst ? '할부 ' + inst + '개월' : '일시불'} · 승인번호 ${r.approvalNo}`);
+    after && after();
+  } catch (e) { alert((TERMINAL.test ? '' : '※ 카드는 승인됐는데 ') + '납입 기록 저장에 실패했습니다: ' + e.message); }
 }
 // 반 · 수강료 설정 (아카의 반만들기) — 평촌관 · 산본관 따로
 function classListModal() {
