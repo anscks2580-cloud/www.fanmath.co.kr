@@ -132,15 +132,16 @@ const CSS_TEXT = `
 .ctt .dcol.g0{border-left:2px solid var(--ln2)}
 .ctt .tcol+.dcol{border-left:0}
 .ctt .dcol.today{background:#F9F3E6}
-.ctt .dcol.none{background:repeating-linear-gradient(135deg,var(--bg2) 0 5px,#EFECE6 5px 10px)}
+.ctt .dcol.none{background:#ECE9E3}
 .ctt .hl{position:absolute;left:0;right:0;border-top:1px dotted rgba(38,37,43,.10)}
 .ctt .hl.h{border-top:1px solid rgba(38,37,43,.16)}
 .ctt .now{position:absolute;left:0;right:0;border-top:2px solid #C0392B;z-index:3;pointer-events:none}
 .ctt .blk{position:absolute;padding:0;border:1px solid color-mix(in srgb,var(--c) 50%,#fff);border-left:3px solid var(--c);border-radius:3px;background:#fff;overflow:hidden;text-align:left;color:var(--tx);z-index:1}
 .ctt .blk:hover{z-index:4;box-shadow:0 3px 12px rgba(38,37,43,.28);border-color:var(--c)}
 .ctt .blk.est{border-style:dashed;border-left-style:solid;opacity:.85}
-.ctt .blk .z{position:absolute;left:0;right:0;padding:1px 2px 0 4px;overflow:hidden;line-height:1.2;background:color-mix(in srgb,var(--c) 15%,#fff)}
-.ctt .blk .z.cl{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,#fff) 0 4px,#fff 4px 8px)}
+.ctt .blk .z{position:absolute;left:0;right:0;padding:1px 2px 0 4px;overflow:hidden;line-height:1.2;background:color-mix(in srgb,var(--c) 20%,#fff)}
+.ctt .blk .z.cl{background:#fff}
+.ctt .blk .nm{display:block;font-size:10.5px;line-height:12.5px;color:#3F3D45;white-space:normal;word-break:keep-all;overflow:hidden;margin-top:1px}
 .ctt .blk .z+.z{border-top:1px dashed color-mix(in srgb,var(--c) 55%,#fff)}
 .ctt .blk b{display:block;font-size:12.5px;font-weight:700;line-height:15px;color:#1F1E24;white-space:nowrap;overflow:hidden}
 .ctt .blk .t{display:block;font-size:10.5px;line-height:12.5px;color:#3F3D45;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
@@ -420,7 +421,7 @@ export async function mountTimetable(el, opts = {}) {
         if (its.length) cols.push({ g, head: t, color: S.colors[t], date: S.day, items: its });
       });
     });
-    drawPanels(body.querySelector('.gslot'), [{ cols }], { px: 1.5, lmax: 176, showGroup: me.role !== 'teacher', empty: `${mdw(S.day)}에 시간이 정해진 수업이 없습니다.` });
+    drawPanels(body.querySelector('.gslot'), [{ cols }], { px: 1.5, lmax: 176, names: true, showGroup: me.role !== 'teacher', empty: `${mdw(S.day)}에 시간이 정해진 수업이 없습니다.` });
     body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { S.grade = b.dataset.gr; render(); });
     bindNoTime(body);
   }
@@ -553,6 +554,7 @@ export async function mountTimetable(el, opts = {}) {
         const okT = put(one ? 13 : 25, wide ? `<span class="t">${hm(g.s)}–${hm(g.e)}<i> · ${n}명</i></span>` : timeHtml(g.s, g.e, inner));
         if (x.main) { const r = checkStat(x.c, date); if (r) put(16, `<span class="hw ${r.done >= r.total ? 'ok' : r.done ? 'mid' : 'no'}">숙제 ${r.done}/${r.total}</span>`); }
         if (!wide && okT) put(12, `<span class="t"><i>${n}명</i></span>`);
+        if (o.names && inner >= 100 && room >= 14) { const ln = Math.floor((room - 1) / 12.5); out.push(`<span class="nm" style="max-height:${ln * 12.5}px">${esc(attending(x.c, date).map((s) => s.name).sort((a, b) => a.localeCompare(b, 'ko')).join(' '))}</span>`); room = 0; }
       } else {
         if (inner >= 104) put(13, `<span class="t"><span class="k">클리닉</span> ${hm(g.s)}–${hm(g.e)}</span>`);
         else { put(12, '<span class="k">클리닉</span>'); if (timeLines(inner) === 1 || room >= 25) put(timeLines(inner) === 1 ? 13 : 25, timeHtml(g.s, g.e, inner)); else put(13, `<span class="t">${hmc(g.s)}–${hmc(g.e)}</span>`); }
@@ -570,7 +572,7 @@ export async function mountTimetable(el, opts = {}) {
       const body = p.cols.map((c) => {
         const blocks = c.items.map((x) => {
           const n = attending(x.c, c.date).length;
-          const tip = `${x.c.cls} · ${x.c.teacherName} · ${x.c.branch}\n${x.segs.map((g) => `${g.k} ${hm(g.s)}~${hm(g.e)}`).join('\n')}\n${n}명${x.est ? ' · 추정 시간 (저장 전)' : ''}`;
+          const tip = `${x.c.cls} · ${x.c.teacherName} · ${x.c.branch}\n${x.segs.map((g) => `${g.k} ${hm(g.s)}~${hm(g.e)}`).join('\n')}\n${n}명${x.est ? ' · 추정 시간 (저장 전)' : ''}${n ? '\n' + attending(x.c, c.date).map((s) => s.name).join(', ') : ''}`;
           return `<button class="blk ${x.est ? 'est' : ''}" data-c="${esc(x.c.id)}" data-d="${c.date}" title="${esc(tip)}" style="--c:${x.c.color};top:${(x.s - p.lo) * PX + PAD}px;height:${(x.e - x.s) * PX - 1}px;left:${1 + x.lane * W}px;width:${W - 2}px">${x.segs.map((g, i) => zoneHtml(x, g, i === x.segs.length - 1, n, c.date)).join('')}</button>`;
         }).join('');
         return `<div class="dcol ${c.g0 ? 'g0' : ''} ${c.g.on ? 'today' : ''} ${c.empty ? 'none' : ''}" style="height:${H}px">${lines}${c.date === today && nowM >= p.lo && nowM <= p.hi ? `<div class="now" style="top:${(nowM - p.lo) * PX + PAD}px"></div>` : ''}${blocks}</div>`;
@@ -605,7 +607,8 @@ export async function mountTimetable(el, opts = {}) {
     }
     ov.innerHTML = `<div class="md" style="--c:${c.color}">
       <div class="mh" style="--c:${c.color}"><div><h3>${esc(c.cls)} <span class="sub">${esc(c.teacherName)} · ${esc(c.branch)}</span></h3>
-        <div class="sub">${mdw(date)} 수업 ${t ? `${segText(t)}${c.times[dowOf(date)] ? '' : ' (추정)'}` : '(시간 미정)'} · 등원 ${esc(c.days.join(''))} · 오늘 ${attending(c, date).length}명 / 전체 ${c.students.length}명</div></div>
+        <div class="sub">${mdw(date)} 수업 ${t ? `${segText(t)}${c.times[dowOf(date)] ? '' : ' (추정)'}` : '(시간 미정)'} · 등원 ${esc(c.days.join(''))} · 오늘 ${attending(c, date).length}명 / 전체 ${c.students.length}명</div>
+        <div class="sub" style="margin-top:3px;line-height:1.5;color:var(--tx);">${(() => { const att = new Set(attending(c, date).map((s) => s.id)); return c.students.slice().sort((x, y) => (att.has(y.id) - att.has(x.id)) || x.name.localeCompare(y.name, 'ko')).map((s) => att.has(s.id) ? `<b style="font-weight:700;margin-right:7px;">${esc(s.name)}</b>` : `<span style="color:var(--mut);margin-right:7px;" title="이 날 수업 없음">${esc(s.name)}</span>`).join('') || '<span style="color:var(--mut)">학생 없음</span>'; })()}</div></div>
         <button class="btn sm" data-dd="-1" title="이 반 이전 수업">◀</button><button class="btn sm" data-dd="1" title="이 반 다음 수업">▶</button>
         <button class="x" title="닫기">×</button></div>
       <div class="mt">${[['hw', '숙제 확인'], ['prog', '반별 진도'], ['stu', '학생 명단']].map(([v, l]) => `<button data-tab="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>
