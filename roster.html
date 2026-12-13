@@ -136,16 +136,53 @@
   .side .btn{padding:calc(8px*var(--sp)) 0;font-weight:700}
   .side .full{grid-column:1/3}
   /* 수납 */
-  table.bill{margin-bottom:calc(5px*var(--sp))}
   table.bill td.r{text-align:right;white-space:nowrap}
+  table.bill td.c{text-align:center;white-space:nowrap}
   table.bill .sub{color:#7A7494;font-size:calc(13.5px*var(--fs))}
-  table.bill th{position:static}
+  table.bill.fx{table-layout:fixed}
+  table.bill.fx td,table.bill.fx th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:calc(3px*var(--sp)) calc(5px*var(--sp))}
+  table.bill.fx col.w0{width:calc(30px*var(--fs))}table.bill.fx col.w1{width:calc(78px*var(--fs))}table.bill.fx col.w2{width:calc(54px*var(--fs))}table.bill.fx col.w3{width:calc(98px*var(--fs))}
+  table.bill.fx tr.cx td{color:#B5B0C7;text-decoration:line-through}
+  table.bill.fx td .btn.s{padding:0 calc(6px*var(--sp))}
   .btn.s{font-size:calc(14px*var(--fs));padding:calc(2px*var(--sp)) calc(8px*var(--sp))}
-  .tabs.bt{margin-top:calc(6px*var(--sp))}
-  .tabs.bt button{flex:0 0 auto;padding:calc(4px*var(--sp)) calc(14px*var(--sp))}
-  .payrow{display:flex;align-items:center;gap:calc(12px*var(--sp));flex-wrap:wrap;padding:calc(6px*var(--sp)) calc(8px*var(--sp));background:#F5F3FA;border:1px solid #D8D2EA;margin-bottom:calc(6px*var(--sp))}
-  .payrow input[type=text]{width:calc(120px*var(--fs));text-align:right}
-  .info.st-bk #billBox{color:#fff}
+  /* 수납 판: 아카처럼 칸 비율 고정 (왼쪽 목록 + 납입 줄 / 오른쪽 수강반 · 수강료) */
+  #billBox{color:#1E1838;container-type:inline-size}
+  @container (max-width:640px){.bp{grid-template-columns:minmax(0,1fr) calc(204px*var(--fs)) !important}.bpAct .btn{font-size:calc(13px*var(--fs)) !important;letter-spacing:-.3px}.bpKv{grid-template-columns:calc(66px*var(--fs)) minmax(0,1fr) !important}.bpPay select{font-size:calc(14px*var(--fs)) !important;padding:0 !important}.bpPay i{font-size:calc(12.5px*var(--fs)) !important}}
+  .bp{display:grid;grid-template-columns:minmax(0,1fr) min(calc(252px*var(--fs)),40%);gap:calc(6px*var(--sp));height:calc(376px*var(--fs));margin-bottom:calc(8px*var(--sp))}
+  .bp.none{display:flex;height:auto;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid #B9AEDA;padding:calc(8px*var(--sp)) calc(10px*var(--sp))}
+  .bp.none .admsum{margin:0}
+  .bpL,.bpR{display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff;border:1px solid #B9AEDA}
+  .bpL .tabs.bt{margin:0;background:#ECE9F4;border-bottom:1px solid #B9AEDA;gap:0}
+  .bpL .tabs.bt button{flex:1;padding:calc(5px*var(--sp)) 0;border:0;border-right:1px solid #B9AEDA;margin:0;white-space:nowrap}
+  .bpL .tabs.bt button:last-child{border-right:0}
+  .bpL .tabs.bt button.on{background:#5B3FA6;color:#fff}
+  .bpList{flex:1;min-height:0;overflow:auto;background:#FBFAFE}
+  .bpList table.q th{position:sticky;top:0;z-index:1}
+  .bpList table.q td{background:#fff}
+  .bpNone{color:#8C86A3;text-align:center;padding:calc(18px*var(--sp)) 6px}
+  .bpPay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #B9AEDA}
+  .bpPay>div{display:flex;flex-direction:column;min-width:0;border-right:1px solid #D8D2EA}
+  .bpPay>div:last-child{border-right:0}
+  .bpPay i{font-style:normal;background:#5B3FA6;color:#fff;text-align:center;overflow:hidden;font-size:calc(13.5px*var(--fs));padding:calc(2px*var(--sp)) 0;white-space:nowrap}
+  .bpPay b,.bpPay input,.bpPay select{height:calc(32px*var(--fs));line-height:calc(32px*var(--fs));text-align:right;padding:0 calc(6px*var(--sp));font-size:calc(16px*var(--fs));border:0;width:100%;min-width:0;background:#F5F3FA;font-variant-numeric:tabular-nums}
+  .bpPay input{background:#FFFBD6;font-family:inherit;font-weight:700}
+  .bpPay input::placeholder{font-weight:400;font-size:calc(13px*var(--fs));color:#A9A3BE}
+  .bpPay select{background:#fff;font-family:inherit;text-align:left;color:#D64545;font-weight:700;padding:0 calc(4px*var(--sp))}
+  .bpBtn{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(4px*var(--sp));padding:calc(5px*var(--sp));border-top:1px solid #B9AEDA;background:#ECE9F4}
+  .bpBtn .btn{padding:calc(6px*var(--sp)) 0;font-weight:700}
+  .bpHd{background:#5B3FA6;color:#fff;text-align:center;padding:calc(5px*var(--sp)) 0;font-weight:700;display:flex;justify-content:center;align-items:center;gap:6px}
+  .bpCls{flex:1;min-height:0;overflow:auto;background:#FBFAFE}
+  .bpCls>div[data-e]{display:flex;justify-content:space-between;gap:8px;padding:calc(4px*var(--sp)) calc(8px*var(--sp));cursor:pointer;border-bottom:1px solid #EEEAF6;white-space:nowrap}
+  .bpCls>div[data-e] span{overflow:hidden;text-overflow:ellipsis}
+  .bpCls>div.on{background:#2F6FD6;color:#fff}
+  .bpSum{display:flex;justify-content:space-between;background:#8C86A3;color:#fff;padding:calc(4px*var(--sp)) calc(8px*var(--sp));font-weight:700}
+  .bpKv{display:grid;grid-template-columns:calc(78px*var(--fs)) minmax(0,1fr)}
+  .bpKv i{font-style:normal;background:#F1EFF5;color:#4A4268;padding:calc(3px*var(--sp)) calc(8px*var(--sp));border-bottom:1px solid #E1DCEE;border-right:1px solid #E1DCEE;white-space:nowrap}
+  .bpKv span{padding:calc(3px*var(--sp)) calc(8px*var(--sp));border-bottom:1px solid #E1DCEE;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bpKv .sub{color:#7A7494;font-size:calc(13.5px*var(--fs))}
+  .bpAct{display:grid;grid-template-columns:1fr 1fr;gap:calc(4px*var(--sp));padding:calc(5px*var(--sp));background:#ECE9F4}
+  .bpAct .btn{padding:calc(5px*var(--sp)) 0;font-size:calc(14.5px*var(--fs));white-space:nowrap}
+  .bpAct .full{grid-column:1/3}
   .bl-modal .btn{border-radius:8px;padding:8px 16px;font-size:13px}
   .bl-modal .btn-primary{background:linear-gradient(#7A5FC8,#5B3FA6);color:#fff;border-color:#4C3392}
   .bl-modal{font-size:14px}
@@ -502,12 +539,19 @@ document.querySelectorAll('[data-drag]').forEach((bar) => {
   });
 });
 
+/* 수납(수강료 · 미납 · 납입)은 테스트 중 — 아래 계정으로 로그인했을 때만 화면에 보임.
+   다른 관리자에게는 수납 칸 · 수납 안내 문구가 전혀 나오지 않음 (입학 · 전반 · 퇴원 때 수납 테스트 자료는 뒤에서 그대로 맞춰 둠).
+   모두에게 열 때는 BILL_ADMINS 를 비우고 BILL_ON 을 true 로 */
+const BILL_ADMINS = ['smc1823@nate.com'];
+let BILL_ON = false;
+const billTxt = (t) => BILL_ON ? t : '';
 onAuthStateChanged(auth, async (u) => {
   if (!u) { $('gate').innerHTML = '로그인이 필요합니다. <a href="/login.html">로그인하러 가기</a> 후 이 화면을 다시 열어 주세요. (관리부 계정)'; return; }
   try {
     const a = await getDoc(doc(db, 'admins', u.uid));
     if (!a.exists()) { $('gate').textContent = '관리부(관리자) 계정으로만 볼 수 있는 화면입니다.'; return; }
     ME = { uid: u.uid, name: a.data().name || u.email || '' };
+    BILL_ON = BILL_ADMINS.includes(String(u.email || '').toLowerCase());
     window.currentAdmin = { name: ME.name, email: u.email || '' };
     $('who').textContent = ME.name + ' 로그인';
   } catch (e) { $('gate').textContent = '권한 확인 실패: ' + e.message; return; }
@@ -1107,7 +1151,8 @@ function showPerson(key) {
   let h = '';
   if (p.black) h += `<div class="note bkn">블랙으로 지정된 학생입니다.${p.blackReason ? ' 사유: ' + esc(p.blackReason) : ''}${n.blackBy ? ' (' + esc(ymd(n.blackAt)) + ' · ' + esc(n.blackBy) + ')' : ''}</div>`;
   if (same.length) h += `<div class="note warn">같은 이름의 학생이 있습니다 — 번호 · 학년 · 반으로 구분하세요.<br>${same.map((x) => esc(whoLine(x))).join('<br>')}</div>`;
-  if (enrolled) h += `<div class="sec">수납<span>수강료 · 미납 · 납입</span></div><div id="billBox"></div>` + accountBlock(p);
+  if (enrolled && BILL_ON) h += `<div class="sec">수납<span>수강료 · 미납 · 납입</span></div><div id="billBox"></div>`;
+  if (enrolled) h += accountBlock(p);
   h += `<div class="sec">입학자료<span>입학시험 · 입학 면담</span></div>${admSummary(p)}`;
   if (p.consults.length) h += p.consults.map((c, i2) => consultBlock(c, i2, p.consults.length)).join('');
   $('extra').innerHTML = h;
@@ -1185,7 +1230,7 @@ async function admit() {
     await setDoc(doc(db, 'rosterNotes', 's_' + uid), data);
     await setDoc(doc(db, 'rosterNotes', p.noteFrom || p.noteId), { ...(n || {}), name: p.name, kind: 'cs', movedTo: 's_' + uid, movedAt: new Date().toISOString() });
     await load(); renderAll(); showPerson('s:' + uid);
-    const bNote = await billAfterAdmit(uid, c, date); renderBill();
+    const bNote = billTxt(await billAfterAdmit(uid, c, date)); renderBill();
     alert(`${o.name} 학생 입학 완료 — ${c.branch} ${c.classGroup}\n${bNote ? '\n' + bNote + '\n' : ''}\n학생 로그인: 아이디 ${o.name} · 비밀번호 ${acc.shown}${o.phone ? '' : ' (초기 비밀번호 — 첫 로그인 때 바꾸게 됩니다)'}${acc.reused ? '\n(명단에 없던 예전 로그인 계정을 살려서 썼습니다)' : ''}${pNote ? '\n' + pNote.replace(' · ', '') : ''}`);
   } catch (e) {
     alert('학생 계정은 만들어졌지만 정보 저장 중 오류가 났습니다: ' + e.message + '\n새로고침 후 확인해 주세요.');
@@ -1206,7 +1251,7 @@ async function transfer() {
     await updateDoc(doc(db, 'students', p.id), { classGroup: c.classGroup, teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, branch: c.branch, grade, assignedTags: tags });
     await addMove(p, p.noteFrom || p.noteId, { type: '전반', date, from: p.classGroup, to: c.classGroup });
     const key = p.key, oldClass = p.classGroup; await load(); renderAll(); showPerson(key);
-    const bNote = await billAfterTransfer(p.id, oldClass, c, date); renderBill();
+    const bNote = billTxt(await billAfterTransfer(p.id, oldClass, c, date)); renderBill();
     toast(`${p.name} 학생 전반 완료 — ${c.classGroup}${bNote}`);
   } catch (e) { alert('전반 실패: ' + e.message); $('bMove').disabled = false; }
 }
@@ -1214,7 +1259,7 @@ async function transfer() {
 async function withdraw() {
   const p = cur(); if (!p || p.kind !== 'in') return;
   const date = $('asDate').value || today();
-  if (!confirm(`${p.name} 학생을 ${date}에 퇴원 처리할까요?\n\n· 학생 · 학부모 로그인이 막히고 재원생 명단에서 빠집니다\n· 주간성취도 · 보고서 · 시청기록 · 숙제 · 출결 등 이전 기록은 모두 남습니다 (퇴원생에서 「복귀」 가능)\n· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n· 이미 발생한 수강료 · 미납 금액은 그대로 남습니다`)) return;
+  if (!confirm(`${p.name} 학생을 ${date}에 퇴원 처리할까요?\n\n· 학생 · 학부모 로그인이 막히고 재원생 명단에서 빠집니다\n· 주간성취도 · 보고서 · 시청기록 · 숙제 · 출결 등 이전 기록은 모두 남습니다 (퇴원생에서 「복귀」 가능)${billTxt('\n· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n· 이미 발생한 수강료 · 미납 금액은 그대로 남습니다')}`)) return;
   $('bOut').disabled = true;
   try { await httpsCallable(fns, 'withdrawStudent')({ uid: p.id, leaveDate: date }); }
   catch (e) { alert('퇴원 처리 실패: ' + e.message); $('bOut').disabled = false; return; }
@@ -1226,12 +1271,12 @@ async function withdraw() {
   try { await addMove(p, p.noteFrom || p.noteId, { type: '퇴원', date, from: p.classGroup, to: '' }); } catch (e) {}
   const key = p.key; await load(); renderAll(); showPerson(key);
   await billReload(); renderBill();
-  alert(`${p.name} 학생 퇴원 처리 완료 (기록 보존)${bill}`);
+  alert(`${p.name} 학생 퇴원 처리 완료 (기록 보존)${billTxt(bill)}`);
 }
 async function restore() {
   const p = cur(); if (!p || p.kind !== 'out') return;
   if (p.black) { alert('블랙으로 지정된 학생입니다. 복귀하려면 먼저 「블랙 해제」를 해 주세요.'); return; }
-  if (!confirm(`${p.name} 학생을 다시 재원으로 되돌릴까요?\n\n· 학생 · 학부모 로그인이 다시 열리고 예전 반(${p.classGroup || '반 없음'})으로 명단에 다시 보입니다\n· 수납 프로그램도 「재원」으로 바뀌고 퇴원 때 종료된 수강반이 다시 이어집니다\n· 반이 바뀌었으면 복귀 후 「전반」으로 옮겨 주세요`)) return;
+  if (!confirm(`${p.name} 학생을 다시 재원으로 되돌릴까요?\n\n· 학생 · 학부모 로그인이 다시 열리고 예전 반(${p.classGroup || '반 없음'})으로 명단에 다시 보입니다${billTxt('\n· 수납 프로그램도 「재원」으로 바뀌고 퇴원 때 종료된 수강반이 다시 이어집니다')}\n· 반이 바뀌었으면 복귀 후 「전반」으로 옮겨 주세요`)) return;
   $('bBack').disabled = true;
   try { await httpsCallable(fns, 'restoreStudent')({ uid: p.id }); }
   catch (e) { alert('복귀 처리 실패: ' + e.message); $('bBack').disabled = false; return; }
@@ -1240,13 +1285,13 @@ async function restore() {
   try { await addMove(p, p.noteFrom || p.noteId, { type: '복귀', date: today(), from: '', to: p.classGroup }); } catch (e) {}
   const key = p.key; await load(); renderAll(); showPerson(key);
   await billReload(); renderBill();
-  alert(`${p.name} 학생 복귀 완료${bill}`);
+  alert(`${p.name} 학생 복귀 완료${billTxt(bill)}`);
 }
 
 /* ── 수납 (2026.12.13) — 수납 프로그램(admin/js/billing.js)과 같은 자료 · 같은 창을 그대로 씀 ──
    · 수납 자료 모드(테스트/실제)는 bill-mode.js 한 곳에서 정함
    · 반 수강료 · 수강반(수강료 − 할인, 매월 납입일) · 청구(미납) · 납입 기록 · 사업자(평촌 · 산본 · 도서) */
-let BILL = null, billTab = 'open', billData = null, billCard = true;
+let BILL = null, billTab = 'open', billData = null, billCard = true, billEnr = null;
 function addScript(src) { return new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); }); }
 async function initBill() {
   try {
@@ -1269,11 +1314,11 @@ function nextDue(pd) {
 }
 async function renderBill() {
   const box = $('billBox'), p = cur(); if (!box || !p || p.kind === 'cs') return;
-  if (!BILL) { box.innerHTML = '<div class="admsum" style="color:#B5B0C7">수납 자료 불러오는 중...</div>'; return; }
+  if (!BILL) { box.innerHTML = '<div class="admsum" style="color:#8C86A3">수납 자료 불러오는 중...</div>'; return; }
   const s = billOf(p), W = BILL.won;
-  const mode = BILL.prefix ? '<span class="tag cs">수납 테스트 모드</span>' : '';
-  if (!s) { box.innerHTML = `<div class="admsum">${mode} 수납 학생으로 아직 연결되지 않았습니다. ${p.kind === 'out' ? '(퇴원생)' : '같은 이름의 수납 학생이 여럿이면 수납 프로그램 › 학생 수납에서 직접 연결해 주세요.'}</div><div class="btns"><button class="btn" data-b="classes">반 · 수강료 설정</button></div>`; bindBill(box, p, null); return; }
-  box.innerHTML = '<div class="admsum" style="color:#B5B0C7">불러오는 중...</div>';
+  const mode = BILL.prefix ? '<span class="tag cs">테스트 모드</span>' : '';
+  if (!s) { box.innerHTML = `<div class="bp none"><div class="admsum">${mode} 수납 학생으로 아직 연결되지 않았습니다. ${p.kind === 'out' ? '(퇴원생)' : '같은 이름의 수납 학생이 여럿이면 수납 프로그램 › 학생 수납에서 직접 연결해 주세요.'}</div><button class="btn" data-b="classes">반 · 수강료 설정</button></div>`; bindBill(box, p, null); return; }
+  if (!box.querySelector('.bp')) box.innerHTML = '<div class="admsum" style="color:#8C86A3">불러오는 중...</div>';
   let charges = [], pays = [];
   try {
     const [cs, ps] = await Promise.all([getDocs(query(collection(db, BILL.C.charges), where('bsId', '==', s.id))), getDocs(query(collection(db, BILL.C.payments), where('bsId', '==', s.id)))]);
@@ -1284,33 +1329,69 @@ async function renderBill() {
   const t = today();
   const open = charges.filter((c) => c.status !== '취소' && BILL.remain(c) > 0).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
   pays.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-  billData = { s, open, pays, charges };
   const act = BILL.activeEnrolls(s);
+  billData = { s, open, pays, charges, act };
+  if (!act.some((e) => e.id === billEnr)) billEnr = act[0] ? act[0].id : null;
   const monthly = act.reduce((a, e) => a + (Number(e.fee) || 0) - (Number(e.discount) || 0), 0);
   const openSum = open.reduce((a, c) => a + BILL.remain(c), 0);
-  // 수강반 (수강료 − 할인 = 매달 청구액 · 매월 납입일)
-  let h = `<table class="q bill"><thead><tr><th>수강반</th><th>수강료</th><th>할인</th><th>매달 청구</th><th>납입일</th><th></th></tr></thead><tbody>` +
-    (act.map((e) => { const pd = e.payDay || s.payDay; return `<tr><td><b>${esc(e.className)}</b></td><td class="r">${W(e.fee)}</td><td class="r">${e.discount ? W(e.discount) + (e.discountReason ? ' <span class="sub">' + esc(e.discountReason) + '</span>' : '') : ''}</td><td class="r"><b>${W((e.fee || 0) - (e.discount || 0))}</b></td><td>${pd ? '매월 ' + pd + '일' + (e.auto === false ? ' <span class="sub">자동 꺼짐</span>' : '') : '<span style="color:#D64545">납입일 없음</span>'}</td><td class="r"><button class="btn s" data-b="gen" data-e="${esc(e.id)}">수강료 발생</button> <button class="btn s" data-b="enr" data-e="${esc(e.id)}">금액 · 일자 · 할인 변경</button></td></tr>`; }).join('') || '<tr><td colspan="6" style="color:#8C86A3">수강 중인 반이 없습니다.</td></tr>') +
-    `</tbody></table>
-    <div class="btns" style="align-items:center">${mode}<span>수강료 합계 <b>${W(monthly)}</b>원</span><span style="flex:1"></span><button class="btn s" data-b="addenr">수강반 추가</button><button class="btn s" data-b="charge">청구 추가</button><button class="btn s" data-b="classes">반 · 수강료 설정</button></div>
-    <div class="tabs bt"><button data-t="open" class="${billTab === 'open' ? 'on' : ''}">미납 내역 ${open.length}</button><button data-t="pays" class="${billTab === 'pays' ? 'on' : ''}">납입 이력 ${pays.filter((x) => !x.canceled).length}</button><button data-t="enr" class="${billTab === 'enr' ? 'on' : ''}">수강 이력 ${(s.enrollments || []).length}</button></div>`;
+  const none = (t2) => `<div class="bpNone">${t2}</div>`;
+  // 왼쪽 목록 (미납 내역 / 납입 이력 / 수강 이력) — 칸 너비 고정
+  let list = '';
   if (billTab === 'open') {
-    h += open.length ? `<table class="q bill"><thead><tr><th style="width:26px"><input type="checkbox" id="bkAll"></th><th>남은 금액</th><th>납입 기한</th><th>내역</th><th>메모</th></tr></thead><tbody>` +
-      open.map((c) => `<tr><td><input type="checkbox" class="bk" value="${esc(c.id)}" data-r="${BILL.remain(c)}"></td><td class="r"><b>${W(BILL.remain(c))}</b>${(c.paid || 0) > 0 ? ' <span class="sub">/ ' + W(c.amount) + '</span>' : ''}</td><td${c.dueDate && c.dueDate < t ? ' style="color:#D64545"' : ''}>${esc(c.dueDate || '')}</td><td>${esc(c.title || '')}</td><td class="sub">${esc([c.unpaidReason, c.note].filter(Boolean).join(' · '))}</td></tr>`).join('') + `</tbody></table>
-      <div class="payrow"><span>미납 합계 <b>${W(openSum)}</b>원</span><span>대상 납입액 <b id="bkSum">0</b>원</span><span>실제 납입액 <input type="text" id="bkAmt" inputmode="numeric" placeholder="일부만 받을 때"></span><label style="display:flex;align-items:center;gap:3px;cursor:pointer;color:#D64545;font-weight:700"><input type="checkbox" id="bkCard"${billCard ? ' checked' : ''}>신용카드</label><span style="flex:1"></span><button class="btn" data-b="paysel">선택처리</button><button class="btn" data-b="paypart">차액미수</button><button class="btn p" data-b="payall">모두처리</button></div>`
-      : '<div class="admsum" style="color:#8C86A3">미납 내역이 없습니다.</div>';
+    list = open.length ? `<table class="q bill fx"><colgroup><col class="w0"><col class="w1"><col class="w1"><col></colgroup><thead><tr><th><input type="checkbox" id="bkAll"></th><th>금액</th><th>기한</th><th>내역</th></tr></thead><tbody>` +
+      open.map((c) => { const memo = [c.unpaidReason, c.note].filter(Boolean).join(' · '); return `<tr><td class="c"><input type="checkbox" class="bk" value="${esc(c.id)}" data-r="${BILL.remain(c)}"></td><td class="r"><b>${W(BILL.remain(c))}</b>${(c.paid || 0) > 0 ? ' <span class="sub">/ ' + W(c.amount) + '</span>' : ''}</td><td class="c"${c.dueDate && c.dueDate < t ? ' style="color:#D64545"' : ''} title="${esc(c.dueDate || '')}">${esc(sd(c.dueDate))}</td><td title="${esc((c.title || '') + (memo ? ' — ' + memo : ''))}">${esc(c.title || '')}${memo ? ' <span class="sub">' + esc(memo) + '</span>' : ''}</td></tr>`; }).join('') + '</tbody></table>'
+      : none('미납 내역이 없습니다.');
   } else if (billTab === 'pays') {
-    h += pays.length ? `<table class="q bill"><thead><tr><th>내역</th><th>납입일</th><th>금액</th><th>형태</th><th>사업자</th><th>처리</th><th></th></tr></thead><tbody>` +
-      pays.map((x) => `<tr${x.canceled ? ' style="color:#B5B0C7;text-decoration:line-through"' : ''}><td>${esc((x.allocations || []).map((a) => a.title).join(', ') || x.memo || '')}</td><td>${esc(x.date || '')}</td><td class="r"><b>${x.kind === '환불' ? '−' : ''}${W(x.amount)}</b></td><td>${esc(x.method || '')}${x.cardCompany ? ' <span class="sub">' + esc(x.cardCompany) + '</span>' : ''}${x.card ? ' <span class="sub">' + esc([x.card.installment ? '할부 ' + x.card.installment + '개월' : '일시불', x.card.approvalNo ? '승인 ' + x.card.approvalNo : '', x.card.test ? '테스트' : ''].filter(Boolean).join(' · ')) + '</span>' : ''}${x.cash && x.cash.need ? ' <span class="sub" style="color:' + (x.cash.issued ? '#2F8F5B' : '#D64545') + '">현금영수증 ' + (x.cash.issued ? '발행' + (x.cash.test ? '(테스트)' : '') : '미발행') + (x.cash.idNo ? ' ' + esc(phoneFmt(x.cash.idNo)) : '') + '</span>' : ''}</td><td>${esc(x.biz || '')}</td><td class="sub">${esc(x.by || '')}</td><td class="r">${x.canceled ? '취소됨' : `<button class="btn s d" data-b="paycancel" data-id="${esc(x.id)}">납입 취소</button>`}</td></tr>`).join('') + '</tbody></table>'
-      : '<div class="admsum" style="color:#8C86A3">납입 이력이 없습니다.</div>';
+    list = pays.length ? `<table class="q bill fx"><colgroup><col class="w1"><col class="w1"><col><col class="w2"></colgroup><thead><tr><th>납입일</th><th>금액</th><th>형태 · 내역</th><th></th></tr></thead><tbody>` +
+      pays.map((x) => {
+        const what = (x.allocations || []).map((a) => a.title).join(', ') || x.memo || '';
+        const more = [x.cardCompany, x.card ? (x.card.installment ? '할부 ' + x.card.installment + '개월' : '일시불') : '', x.card && x.card.approvalNo ? '승인 ' + x.card.approvalNo : '', (x.card && x.card.test) ? '테스트' : '', x.biz].filter(Boolean);
+        const cash = x.cash && x.cash.need ? '현금영수증 ' + (x.cash.issued ? '발행' + (x.cash.test ? '(테스트)' : '') : '미발행') + (x.cash.idNo ? ' ' + phoneFmt(x.cash.idNo) : '') : '';
+        const tip = [x.date, (x.kind === '환불' ? '−' : '') + W(x.amount) + '원', x.method, ...more, cash, what, x.by ? '처리 ' + x.by : ''].filter(Boolean).join(' · ');
+        return `<tr title="${esc(tip)}"${x.canceled ? ' class="cx"' : ''}><td class="c">${esc(sd(x.date))}</td><td class="r"><b>${x.kind === '환불' ? '−' : ''}${W(x.amount)}</b></td><td><b>${esc(x.method || '')}</b>${cash && !x.cash.issued ? ' <span class="sub" style="color:#D64545">영수증 미발행</span>' : ''} ${esc(what)}${more.length ? ' <span class="sub">' + esc(more.join(' · ')) + '</span>' : ''}</td><td class="c">${x.canceled ? '<span class="sub">취소됨</span>' : `<button class="btn s d" data-b="paycancel" data-id="${esc(x.id)}">취소</button>`}</td></tr>`;
+      }).join('') + '</tbody></table>'
+      : none('납입 이력이 없습니다.');
   } else {
-    const list = (s.enrollments || []).slice().sort((a, b) => String(b.start || '').localeCompare(String(a.start || '')));
-    h += list.length ? `<table class="q bill"><thead><tr><th>반명</th><th>시작</th><th>종료</th><th>담임</th><th>수강료</th></tr></thead><tbody>` +
-      list.map((e) => { const c = BILL.classById(e.classId) || {}; const mk = e.endReason === '전반' ? '(전)' : (e.endedByLeave ? '(퇴)' : ''); return `<tr><td><b>${esc(e.className)}</b></td><td>${esc(e.start || '')}</td><td>${e.end ? `<span style="color:${mk === '(퇴)' ? '#D64545' : '#2F6FD6'}">${esc(e.end)}${mk}</span>` : '수강 중'}</td><td>${esc(c.teacherName || '')}</td><td class="r">${W((e.fee || 0) - (e.discount || 0))}</td></tr>`; }).join('') + '</tbody></table>'
-      : '<div class="admsum" style="color:#8C86A3">수강 이력이 없습니다.</div>';
+    const hist = (s.enrollments || []).slice().sort((a, b) => String(b.start || '').localeCompare(String(a.start || '')));
+    list = hist.length ? `<table class="q bill fx"><colgroup><col><col class="w1"><col class="w3"><col class="w1"></colgroup><thead><tr><th>반명</th><th>시작</th><th>종료</th><th>수강료</th></tr></thead><tbody>` +
+      hist.map((e) => { const c = BILL.classById(e.classId) || {}; const mk = e.endReason === '전반' ? '(전)' : (e.endedByLeave ? '(퇴)' : ''); return `<tr title="${esc([e.className, c.teacherName ? '담임 ' + c.teacherName : '', e.start, e.end ? '~ ' + e.end + mk : '수강 중'].filter(Boolean).join(' · '))}"><td><b>${esc(e.className)}</b></td><td class="c">${esc(sd(e.start))}</td><td class="c">${e.end ? `<span style="color:${mk === '(퇴)' ? '#D64545' : '#2F6FD6'}">${esc(sd(e.end))}${mk}</span>` : '수강 중'}</td><td class="r">${W((e.fee || 0) - (e.discount || 0))}</td></tr>`; }).join('') + '</tbody></table>'
+      : none('수강 이력이 없습니다.');
   }
-  box.innerHTML = h;
+  // 아카 배치: 왼쪽 = 목록 + 납입 줄 / 오른쪽 = 수강반 · 수강료 합계 · 납입일 · 금액 · 할인 + 버튼
+  box.innerHTML = `<div class="bp">
+    <div class="bpL">
+      <div class="tabs bt"><button data-t="open" class="${billTab === 'open' ? 'on' : ''}">미납 내역 ${open.length}</button><button data-t="pays" class="${billTab === 'pays' ? 'on' : ''}">납입 이력 ${pays.filter((x) => !x.canceled).length}</button><button data-t="enr" class="${billTab === 'enr' ? 'on' : ''}">수강 이력 ${(s.enrollments || []).length}</button></div>
+      <div class="bpList">${list}</div>
+      <div class="bpPay">
+        <div><i>미납 합계</i><b>${W(openSum)}</b></div>
+        <div><i>대상 납입액</i><b id="bkSum">0</b></div>
+        <div><i>실제 납입액</i><input type="text" id="bkAmt" inputmode="numeric" placeholder="일부만 받을 때"></div>
+        <div><i>입금 형태</i><select id="bkMethod"><option value="card"${billCard ? ' selected' : ''}>신용카드</option><option value="cash"${billCard ? '' : ' selected'}>현금·계좌</option></select></div>
+      </div>
+      <div class="bpBtn"><button class="btn" data-b="paysel">선택처리</button><button class="btn" data-b="paypart">차액미수</button><button class="btn p" data-b="payall">모두처리</button></div>
+    </div>
+    <div class="bpR">
+      <div class="bpHd">수강반 ${mode}</div>
+      <div class="bpCls">${act.map((e) => `<div data-e="${esc(e.id)}" class="${e.id === billEnr ? 'on' : ''}"><span>${esc(e.className)}</span><b>${W((e.fee || 0) - (e.discount || 0))}</b></div>`).join('') || none('수강 중인 반이 없습니다.')}</div>
+      <div class="bpSum"><span>수강료 합계</span><b>${W(monthly)}</b></div>
+      <div class="bpKv"><i>납입일</i><span id="beDay"></span><i>수강료</i><span id="beFee"></span><i>할인</i><span id="beDis"></span><i>매달 청구</i><span id="beNet"></span></div>
+      <div class="bpAct"><button class="btn" data-b="gen">수강료 발생</button><button class="btn" data-b="charge">청구 추가</button><button class="btn full" data-b="enr">금액 · 일자 · 할인 변경</button><button class="btn" data-b="addenr">수강반 추가</button><button class="btn" data-b="classes">반 · 수강료 설정</button></div>
+    </div>
+  </div>`;
+  paintEnr();
   bindBill(box, p, s);
+}
+// 오른쪽 수강반에서 고른 반의 납입일 · 수강료 · 할인 표시
+function paintEnr() {
+  if (!billData || !$('beDay')) return;
+  const { s, act } = billData, e = act.find((x) => x.id === billEnr), W = BILL.won;
+  document.querySelectorAll('#billBox .bpCls > div[data-e]').forEach((d) => d.classList.toggle('on', d.dataset.e === billEnr));
+  const pd = e ? (e.payDay || s.payDay) : '';
+  $('beDay').innerHTML = !e ? '' : (pd ? '매월 ' + pd + '일' + (e.auto === false ? ' <span class="sub">자동 꺼짐</span>' : '') : '<span style="color:#D64545">납입일 없음</span>');
+  $('beFee').textContent = e ? W(e.fee) : '';
+  $('beDis').innerHTML = e && e.discount ? W(e.discount) + (e.discountReason ? ' <span class="sub">' + esc(e.discountReason) + '</span>' : '') : (e ? '0' : '');
+  $('beNet').innerHTML = e ? '<b>' + W((e.fee || 0) - (e.discount || 0)) + '</b>' : '';
+  document.querySelectorAll('#billBox [data-b=gen],#billBox [data-b=enr]').forEach((b) => { b.disabled = !e; });
 }
 function bindBill(box, p, s) {
   const after = () => renderBill();
@@ -1318,14 +1399,15 @@ function bindBill(box, p, s) {
   box.querySelectorAll('.bt button').forEach((b) => b.onclick = () => { billTab = b.dataset.t; renderBill(); });
   box.querySelectorAll('.bk').forEach((x) => x.onchange = sum);
   if ($('bkAll')) $('bkAll').onchange = () => { box.querySelectorAll('.bk').forEach((x) => { x.checked = $('bkAll').checked; }); sum(); };
-  if ($('bkCard')) $('bkCard').onchange = () => { billCard = $('bkCard').checked; };
+  if ($('bkMethod')) $('bkMethod').onchange = () => { billCard = $('bkMethod').value === 'card'; };
+  box.querySelectorAll('.bpCls > div[data-e]').forEach((d) => d.onclick = () => { billEnr = d.dataset.e; paintEnr(); });
   if ($('bkAmt')) $('bkAmt').onblur = () => { const v = BILL.num($('bkAmt').value); $('bkAmt').value = v ? BILL.won(v) : ''; };
   box.onclick = async (ev) => {
     const b = ev.target.closest('button[data-b]'); if (!b || !BILL) return;
     const k = b.dataset.b;
     if (k === 'classes') return classListModal();
     if (!s) return;
-    const e = b.dataset.e ? (s.enrollments || []).find((x) => x.id === b.dataset.e) : null;
+    const e = (k === 'gen' || k === 'enr') ? (s.enrollments || []).find((x) => x.id === billEnr) : null;
     const picked = [...box.querySelectorAll('.bk:checked')].map((x) => x.value);
     const open = billData ? billData.open : [];
     if (k === 'gen' && e) BILL.chargeModal(s, after, { item: '수강료', classId: e.classId, amount: (e.fee || 0) - (e.discount || 0), dueDate: nextDue(e.payDay || s.payDay) });
@@ -1333,12 +1415,13 @@ function bindBill(box, p, s) {
     else if (k === 'addenr') BILL.enrollModal(s, null, after);
     else if (k === 'charge') BILL.chargeModal(s, after);
     else if (k === 'payall') { if (!open.length) return; if (billCard) cardFlow(s, open, open.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after, null, { method: '현금' }); }
-    else if (k === 'paysel') { if (!picked.length) { alert('받을 미납 내역을 체크해 주세요.'); return; } const list = open.filter((c) => picked.includes(c.id)); if (billCard) cardFlow(s, list, list.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after, picked, { method: '현금' }); }
+    else if (k === 'paysel') { if (!picked.length) { alert(billTab === 'open' ? '받을 미납 내역을 체크해 주세요.' : '「미납 내역」에서 받을 내역을 체크해 주세요.'); return; } const list = open.filter((c) => picked.includes(c.id)); if (billCard) cardFlow(s, list, list.reduce((a, c) => a + BILL.remain(c), 0), after); else BILL.payModal(s, open, after, picked, { method: '현금' }); }
     else if (k === 'paypart') {
       // 차액미수: 예정 금액보다 적게 받음 (일부 결제 · 카드 여러 장) → 받은 만큼만 납입 처리, 나머지는 미수로 남음
       const ids = picked.length ? picked : open.map((c) => c.id);
       const due = open.filter((c) => ids.includes(c.id)).reduce((a, c) => a + BILL.remain(c), 0);
       const amt = BILL.num($('bkAmt') ? $('bkAmt').value : '');
+      if (!open.length) return;
       if (!amt) { alert('실제 납입액에 받은 금액을 넣어 주세요.'); $('bkAmt').focus(); return; }
       if (amt >= due) { alert(`실제 납입액(${BILL.won(amt)}원)이 대상 납입액(${BILL.won(due)}원)보다 적을 때 쓰는 기능입니다.\n전부 받았으면 「선택처리」나 「모두처리」를 누르세요.`); return; }
       if (billCard) cardFlow(s, open.filter((c) => ids.includes(c.id)), amt, after); else BILL.payModal(s, open, after, ids, { amount: amt, method: '현금' });
@@ -1606,7 +1689,7 @@ async function renderWatch() {
 // 완전 삭제 — 계정과 모든 기록 삭제 (잘못 등록한 학생 등 특별한 경우만). 보통은 「퇴원」
 async function wipe() {
   const p = cur(); if (!p || p.kind === 'cs') return;
-  if (!confirm(`${p.name} 학생을 완전 삭제할까요?\n\n· 학생 로그인 계정과 학부모 로그인 계정이 삭제됩니다\n· 주간성취도 · 토요클리닉 · 일일테스트 결과 · 학습보고서 · 학부모 댓글 · 영상 시청기록 · 등원 체크 기록이 모두 삭제됩니다\n· 이 화면의 메모 · 입학자료 · 수강 이력도 삭제됩니다\n· 수납 프로그램의 납입 · 미납 기록은 그대로 남습니다 (홈페이지 연결만 끊김)\n\n※ 보통 퇴원은 「퇴원」 버튼으로 하세요 (기록 보존). 완전 삭제는 되돌릴 수 없습니다.`)) return;
+  if (!confirm(`${p.name} 학생을 완전 삭제할까요?\n\n· 학생 로그인 계정과 학부모 로그인 계정이 삭제됩니다\n· 주간성취도 · 토요클리닉 · 일일테스트 결과 · 학습보고서 · 학부모 댓글 · 영상 시청기록 · 등원 체크 기록이 모두 삭제됩니다\n· 이 화면의 메모 · 입학자료 · 수강 이력도 삭제됩니다${billTxt('\n· 수납 프로그램의 납입 · 미납 기록은 그대로 남습니다 (홈페이지 연결만 끊김)')}\n\n※ 보통 퇴원은 「퇴원」 버튼으로 하세요 (기록 보존). 완전 삭제는 되돌릴 수 없습니다.`)) return;
   if (!confirm(`정말 ${p.name} (${[p.branch, p.grade, p.classGroup].filter(Boolean).join(' · ')}) 학생의 모든 자료를 삭제할까요?`)) return;
   $('bWipe').disabled = true;
   let c = {};
@@ -1618,7 +1701,7 @@ async function wipe() {
   try { await deleteDoc(doc(db, 'rosterNotes', 's_' + p.id)); } catch (e) {}
   const n = (k) => c[k] || 0;
   await load(); renderAll(); setIdle();
-  alert(`${p.name} 학생 완전 삭제 완료\n\n학부모 계정 ${n('parents')}개 · 주간성취도 ${n('weeklyReports')}건 · 토요클리닉 ${n('satClinicReports')}건\n일일테스트 ${n('dailyTestResults')}건 · 학습보고서 ${n('studentReports')}건 · 댓글 ${n('reportComments')}건\n시청기록 ${n('videoProgress')}건 · 등원 체크 ${n('attendance')}건 삭제${bill}`);
+  alert(`${p.name} 학생 완전 삭제 완료\n\n학부모 계정 ${n('parents')}개 · 주간성취도 ${n('weeklyReports')}건 · 토요클리닉 ${n('satClinicReports')}건\n일일테스트 ${n('dailyTestResults')}건 · 학습보고서 ${n('studentReports')}건 · 댓글 ${n('reportComments')}건\n시청기록 ${n('videoProgress')}건 · 등원 체크 ${n('attendance')}건 삭제${billTxt(bill)}`);
 }
 function bindStu() {
   $('bTags').onclick = () => openStu('tags'); $('bSib').onclick = () => openStu('sib'); $('bWatch').onclick = () => openStu('watch'); $('bWipe').onclick = wipe;
