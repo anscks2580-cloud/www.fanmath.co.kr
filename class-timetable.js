@@ -118,20 +118,20 @@ const CSS_TEXT = `
 .ctt .grow{display:inline-flex;align-items:flex-start;gap:10px}
 .ctt .grid{display:grid;flex:none;border:1px solid var(--ln2);background:#fff}
 .ctt .gc{position:sticky;left:0;z-index:5;background:var(--bg2);border-bottom:1px solid var(--ln);border-right:1px solid var(--ln2)}
-.ctt .gg{background:var(--bg2);border-bottom:1px solid var(--ln);border-left:2px solid var(--ln2);text-align:center;padding:3px 2px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;color:var(--tx)}
+.ctt .gg{background:var(--bg2);border-bottom:1px solid var(--ln);border-left:3px solid var(--tx);text-align:center;padding:3px 2px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;color:var(--tx)}
 .ctt .gc+.gg{border-left:0}
 .ctt .gg small{font-weight:400;font-size:10.5px;color:var(--mut);margin-left:5px;font-variant-numeric:tabular-nums}
 .ctt .gg.on{background:var(--m);color:#fff}
 .ctt .gg.on small{color:rgba(255,255,255,.85)}
-.ctt .gh{background:#fff;border-bottom:1px solid var(--ln2);border-left:1px solid var(--ln);box-shadow:inset 0 3px 0 var(--c);text-align:center;padding:5px 1px 2px;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;color:var(--tx)}
-.ctt .gh.g0{border-left:2px solid var(--ln2)}
+.ctt .gh{background:var(--c);border-bottom:1px solid var(--ln2);border-left:2px solid #fff;text-align:center;padding:3px 1px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;color:#fff;letter-spacing:.2px}
+.ctt .gh.g0{border-left:3px solid var(--tx)}
 .ctt .gc+.gh{border-left:0}
 .ctt .tcol{position:sticky;left:0;z-index:5;background:#fff;border-right:1px solid var(--ln2)}
 .ctt .tcol span{position:absolute;right:4px;transform:translateY(-50%);font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
-.ctt .dcol{position:relative;border-left:1px solid var(--ln);background:var(--bg2);overflow:hidden}
-.ctt .dcol.g0{border-left:2px solid var(--ln2)}
+.ctt .dcol{position:relative;border-left:2px solid color-mix(in srgb,var(--c,#CFC9BF) 45%,#fff);background:color-mix(in srgb,var(--c,#F6F4F0) 5%,var(--bg2));overflow:hidden}
+.ctt .dcol.g0{border-left:3px solid var(--tx)}
 .ctt .tcol+.dcol{border-left:0}
-.ctt .dcol.today{background:#F9F3E6}
+.ctt .dcol.today{background:color-mix(in srgb,var(--c,#F6F4F0) 5%,#F9F3E6)}
 .ctt .dcol.none{background:#ECE9E3}
 .ctt .hl{position:absolute;left:0;right:0;border-top:1px dotted rgba(38,37,43,.10)}
 .ctt .hl.h{border-top:1px solid rgba(38,37,43,.16)}
@@ -517,6 +517,7 @@ export async function mountTimetable(el, opts = {}) {
   const timeLines = (inner) => (inner >= 64 ? 1 : 2);
   const hmc = (n) => (n % 60 ? hm(n) : String(n / 60));   // 좁은 칸용 짧은 시간 (19:00 → 19)
   const TC = 40, LMIN = 56, EMPTYW = 30;
+  const c0 = (col) => (col.g0 ? 3 : 2);   // 칸 왼쪽 선 굵기 (요일 · 관 경계 3, 선생님 경계 2)
   // 격자 그리기 — panels:[{ cols:[{ g:{key,head,sub,on}, head, color, date, items[], empty }] }]
   //   칸(레인) 넓이는 화면 넓이를 겹치는 칸 수로 나눠 정함 (LMIN ~ lmax). 좁으면 옆으로 넘김, 시간 칸은 왼쪽에 고정
   function drawPanels(host, panels, o = {}) {
@@ -526,18 +527,19 @@ export async function mountTimetable(el, opts = {}) {
     const PX = o.px || 1.2, PAD = 7;
     let total = 0, fixed = 0;
     panels.forEach((p) => {
+      p.runs = []; p.cols.forEach((c) => { const r = p.runs[p.runs.length - 1]; c.g0 = !r || r.g.key !== c.g.key; if (c.g0) p.runs.push({ g: c.g, n: 1 }); else r.n++; });
       p.cols.forEach((col) => {
         col.items.sort((a, b) => a.s - b.s || b.e - a.e);
         const lanes = []; col.items.forEach((x) => { let i = lanes.findIndex((end) => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.e; x.lane = i; });
         col.lanes = lanes.length;
         if (col.empty) fixed += EMPTYW; else total += col.lanes;
-        fixed += 1;
+        fixed += c0(col);
       });
       fixed += TC + 2;
       const all = p.cols.flatMap((c) => c.items);
       p.lo = Math.floor(Math.min(...all.map((x) => x.s)) / 60) * 60; p.hi = Math.ceil(Math.max(...all.map((x) => x.e)) / 60) * 60;
     });
-    fixed += (panels.length - 1) * 10 + 2;
+    fixed += (panels.length - 1) * 10 + 8;
     const avail = (host.clientWidth || 1200) - fixed;
     const W = Math.max(LMIN, Math.min(o.lmax || 132, Math.floor(avail / Math.max(total, 1))));
     const inner = W - 2 - 4 - 6;   // 블록 안 글자 넓이 (칸 사이 2 · 테두리 4 · 안쪽 여백 6)
@@ -565,9 +567,8 @@ export async function mountTimetable(el, opts = {}) {
       const H = (p.hi - p.lo) * PX + PAD * 2;
       let lines = ''; for (let m = p.lo; m <= p.hi; m += 30) lines += `<div class="hl ${m % 60 ? '' : 'h'}" style="top:${(m - p.lo) * PX + PAD}px"></div>`;
       let labels = ''; for (let m = p.lo; m <= p.hi; m += 60) labels += `<span style="top:${(m - p.lo) * PX + PAD}px">${m / 60}:00</span>`;
-      const w = (c) => (c.empty ? EMPTYW : c.lanes * W) + 1;
-      const runs = []; p.cols.forEach((c) => { const r = runs[runs.length - 1]; if (r && r.g.key === c.g.key) r.n++; else runs.push({ g: c.g, n: 1 }); c.g0 = !r || r.g.key !== c.g.key; });
-      const groupRow = o.showGroup === false ? '' : `<div class="gc"></div>${runs.map((r) => `<div class="gg ${r.g.on ? 'on' : ''}" style="grid-column:span ${r.n}">${esc(r.g.head)}${r.g.sub ? `<small>${esc(r.g.sub)}</small>` : ''}</div>`).join('')}`;
+      const w = (c) => (c.empty ? EMPTYW : c.lanes * W) + c0(c);
+      const groupRow = o.showGroup === false ? '' : `<div class="gc"></div>${p.runs.map((r) => `<div class="gg ${r.g.on ? 'on' : ''}" style="grid-column:span ${r.n}">${esc(r.g.head)}${r.g.sub ? `<small>${esc(r.g.sub)}</small>` : ''}</div>`).join('')}`;
       const headRow = o.hideHead ? '' : `<div class="gc"></div>${p.cols.map((c) => `<div class="gh ${c.g0 ? 'g0' : ''}" style="--c:${c.color || 'transparent'}" title="${esc(c.head || '')}">${c.empty ? '' : esc(c.head)}</div>`).join('')}`;
       const body = p.cols.map((c) => {
         const blocks = c.items.map((x) => {
@@ -575,7 +576,7 @@ export async function mountTimetable(el, opts = {}) {
           const tip = `${x.c.cls} · ${x.c.teacherName} · ${x.c.branch}\n${x.segs.map((g) => `${g.k} ${hm(g.s)}~${hm(g.e)}`).join('\n')}\n${n}명${x.est ? ' · 추정 시간 (저장 전)' : ''}${n ? '\n' + attending(x.c, c.date).map((s) => s.name).join(', ') : ''}`;
           return `<button class="blk ${x.est ? 'est' : ''}" data-c="${esc(x.c.id)}" data-d="${c.date}" title="${esc(tip)}" style="--c:${x.c.color};top:${(x.s - p.lo) * PX + PAD}px;height:${(x.e - x.s) * PX - 1}px;left:${1 + x.lane * W}px;width:${W - 2}px">${x.segs.map((g, i) => zoneHtml(x, g, i === x.segs.length - 1, n, c.date)).join('')}</button>`;
         }).join('');
-        return `<div class="dcol ${c.g0 ? 'g0' : ''} ${c.g.on ? 'today' : ''} ${c.empty ? 'none' : ''}" style="height:${H}px">${lines}${c.date === today && nowM >= p.lo && nowM <= p.hi ? `<div class="now" style="top:${(nowM - p.lo) * PX + PAD}px"></div>` : ''}${blocks}</div>`;
+        return `<div class="dcol ${c.g0 ? 'g0' : ''} ${c.g.on ? 'today' : ''} ${c.empty ? 'none' : ''}" style="height:${H}px${c.color ? `;--c:${c.color}` : ''}">${lines}${c.date === today && nowM >= p.lo && nowM <= p.hi ? `<div class="now" style="top:${(nowM - p.lo) * PX + PAD}px"></div>` : ''}${blocks}</div>`;
       }).join('');
       return `<div class="grid" style="grid-template-columns:${TC}px ${p.cols.map((c) => w(c) + 'px').join(' ')}">${groupRow}${headRow}<div class="tcol" style="height:${H}px">${labels}</div>${body}</div>`;
     };

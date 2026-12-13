@@ -107,6 +107,7 @@
     <button class="admin-tab" onclick="switchTab('progress',this);initProgressTab()">반별진도</button>
     <button class="admin-tab" onclick="switchTab('monthly',this);initMonthlyTab()">월말보고서</button>
     <button class="admin-tab" onclick="switchTab('studyreport',this);initStudyReportTab()">학습보고서 생성</button>
+    <button class="admin-tab" onclick="switchTab('timetable',this);initClassTimetable()">반별 시간표</button>
     <button class="admin-tab" onclick="switchTab('homeworklog',this);initHomeworkLogTab();shsInit()">숙제 입력</button>
     <button class="admin-tab" onclick="switchTab('pushclose',this);initPushCloseTab()">알림 마감</button>
     <button class="admin-tab" onclick="switchTab('parentmsg',this);initParentMsgTab()">학부모 발송</button>
@@ -2066,6 +2067,11 @@
     </div>
   </div>
 
+  <!-- 반별 시간표 (2026.12.11 · 12.14 화면 개선) — class-timetable.js -->
+  <div class="tab-panel" id="tab-timetable">
+    <div class="card"><div id="cttAdmin"></div></div>
+  </div>
+
   <div class="tab-panel" id="tab-homeworklog">
     <style>
       .hl-cls { padding:7px 12px; border-radius:20px; border:1px solid rgba(30,24,56,0.15); background:rgba(30,24,56,0.05); color:var(--off-white); font-size:13px; font-family:inherit; cursor:pointer; }
@@ -3200,7 +3206,18 @@
 <script defer src="admin/js/vimeo-upload.js?v=1793190000"></script>
 <script defer src="admin/js/weeklyclear.js?v=1796300000"></script>
 <script defer src="admin/js/exammaterials.js?v=1792850000"></script>
-<script defer src="admin/js/nav.js?v=20261214b"></script>
+<script type="module">
+// 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
+let cttApi = null, cttBusy = false;
+window.initClassTimetable = async function () {
+  if (cttBusy) return; cttBusy = true;
+  try {
+    if (cttApi) await cttApi.reload();
+    else { const m = await import('/class-timetable.js?v=20261214b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+  } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
+};
+</script>
+<script defer src="admin/js/nav.js?v=20261214t"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
