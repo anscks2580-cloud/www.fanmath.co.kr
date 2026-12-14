@@ -7,6 +7,7 @@
        · 학생 앱: 그날 밤 10시 30분 · 학부모 앱: 숙제 낸 날 다음 날 오전 10시 (서버 hwPushRun 이 시간에 맞춰 보냄)
    - 보낸 기록은 각 문서의 pushSentAt · pushClosedBy (다시 누르면 아직 안 보낸 것만 보냄)
    - 등원 · 하원 · 주간성취도 · 월말보고서 · 댓글 · 결석 사유서 · 공지는 지금처럼 바로 감
+   - (2026.12.14) 그날 「결석」으로 기록된 학생은 다른 숙제 · 시험지가 있어도 알림을 보내지 않음 (서버에서 빼고 마감만 함)
    ═══════════════════════════════════════════════════════════ */
 const pcEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pcYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -44,6 +45,7 @@ function pcGroups() {
   const stuMap = Object.fromEntries(studentsCache.map((s) => [s.id, s]));
   const clsOf = (s) => String((s && s.classGroup) || '').trim() || '(반 미배정)';
   const G = new Map();
+  const absent = new Set(); pcHw.forEach((h) => { if (h.absent) (h.studentIds || []).forEach((sid) => absent.add(sid)); });
   const g = (cls) => { if (!G.has(cls)) G.set(cls, { cls, hw: [], sheets: [], teachers: new Set(), stu: new Map() }); return G.get(cls); };
   const row = (grp, sid) => { if (!grp.stu.has(sid)) grp.stu.set(sid, { sid, name: (stuMap[sid] || {}).name || '', hw: [], sheets: [] }); return grp.stu.get(sid); };
   pcHw.forEach((h) => {
@@ -67,6 +69,7 @@ function pcGroups() {
     grp.sentAt = items.length && !grp.pending.length ? items.map((x) => x.pushSentAt).filter(Boolean).sort((a, b) => b.seconds - a.seconds)[0] : null;
     grp.sentBy = grp.sentAt ? (items.find((x) => x.pushSentAt === grp.sentAt) || {}).pushClosedBy || '' : '';
   });
+  G.forEach((grp) => { grp.absent = [...grp.stu.keys()].filter((sid) => absent.has(sid)); grp.notify = [...grp.stu.keys()].filter((sid) => !absent.has(sid)); });
   return [...G.values()].sort((a, b) => a.cls.localeCompare(b.cls, 'ko'));
 }
 
@@ -88,14 +91,15 @@ function pcRender() {
     const rows = [...grp.stu.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((r) => {
       const hw = r.hw.map((h) => h.absent ? '<span style="color:#D64545;">결석</span>' : pcEsc(String(h.content || '').replace(/\s+/g, ' ').slice(0, 90)) + (h.pushSentAt ? ' <span style="color:#2E9E5B;">✓</span>' : '')).join('<br>');
       const sh = r.sheets.map((t) => `${pcEsc(t.title || '시험지')} ${t.count || 0}문제${t.pushSentAt ? ' <span style="color:#2E9E5B;">✓</span>' : ''}`).join('<br>');
-      return `<tr><td style="white-space:nowrap;font-weight:700;padding:6px 8px;vertical-align:top;">${pcEsc(r.name || '(이름 없음)')}</td><td style="padding:6px 8px;font-size:13px;line-height:1.5;">${hw || '<span style="color:var(--muted);">숙제 입력 없음</span>'}${sh ? '<div style="margin-top:3px;color:#2F7FD6;">' + sh + '</div>' : ''}</td></tr>`;
+      const ab = grp.absent.includes(r.sid);
+      return `<tr${ab ? ' style="background:rgba(214,69,69,0.05);"' : ''}><td style="white-space:nowrap;font-weight:700;padding:6px 8px;vertical-align:top;">${pcEsc(r.name || '(이름 없음)')}${ab ? '<div style="font-size:11px;font-weight:700;color:#D64545;margin-top:2px;">결석 · 알림 안 감</div>' : ''}</td><td style="padding:6px 8px;font-size:13px;line-height:1.5;">${hw || '<span style="color:var(--muted);">숙제 입력 없음</span>'}${sh ? '<div style="margin-top:3px;color:#2F7FD6;">' + sh + '</div>' : ''}</td></tr>`;
     }).join('');
     const miss = grp.missing.length ? `<div style="font-size:12.5px;color:#C8541F;padding:6px 10px;">입력 없는 학생 ${grp.missing.length}명: ${pcEsc(grp.missing.join(', '))}</div>` : '';
     return `<div style="border:1px solid rgba(30,24,56,0.12);border-radius:12px;margin-bottom:10px;overflow:hidden;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:rgba(30,24,56,0.04);">
         ${wait ? `<input type="checkbox" ${pcPick.has(grp.cls) ? 'checked' : ''} onchange="pcToggle(this.checked, ${gi})" style="width:18px;height:18px;">` : ''}
         <b style="font-size:15px;">${pcEsc(grp.cls)}</b>
-        <span style="font-size:12px;color:var(--muted);">${pcEsc([...grp.teachers].join(', '))} · 학생 ${grp.stu.size}명 · 숙제 ${grp.hw.length}건 · 시험지 ${grp.sheets.length}건</span>
+        <span style="font-size:12px;color:var(--muted);">${pcEsc([...grp.teachers].join(', '))} · 학생 ${grp.stu.size}명${grp.absent.length ? ` (결석 ${grp.absent.length}명 알림 제외)` : ''} · 숙제 ${grp.hw.length}건 · 시험지 ${grp.sheets.length}건</span>
         <span style="margin-left:auto;">${badge}</span>
         ${wait ? `<button type="button" class="btn btn-primary btn-sm" onclick="pcCloseIdx(${gi})">이 반 마감</button>` : ''}
       </div>
@@ -114,14 +118,15 @@ window.pcClose = async function (classes) {
   if (!groups.length) return;
   const homeworkIds = [...new Set(groups.flatMap((g) => g.pending.filter((x) => pcHw.includes(x)).map((x) => x.id)))];
   const sheetIds = [...new Set(groups.flatMap((g) => g.pending.filter((x) => pcSheets.includes(x)).map((x) => x.id)))];
-  const nStu = new Set(groups.flatMap((g) => [...g.stu.keys()])).size;
-  if (!confirm(`${pcBranch} ${groups.map((g) => g.cls).join(', ')}\n\n숙제 ${homeworkIds.length}건 · 시험지 ${sheetIds.length}건을 마감하고\n앱 알림을 예약할까요? (약 ${nStu}명)\n\n· 학생 앱: 오늘 밤 10시 30분\n· 학부모 앱: 숙제 낸 날 다음 날 오전 10시`)) return;
+  const nStu = new Set(groups.flatMap((g) => g.notify)).size;
+  const nAb = new Set(groups.flatMap((g) => g.absent)).size;
+  if (!confirm(`${pcBranch} ${groups.map((g) => g.cls).join(', ')}\n\n숙제 ${homeworkIds.length}건 · 시험지 ${sheetIds.length}건을 마감하고\n앱 알림을 예약할까요? (약 ${nStu}명)${nAb ? `\n결석 ${nAb}명은 알림을 보내지 않습니다.` : ''}\n\n· 학생 앱: 오늘 밤 10시 30분\n· 학부모 앱: 숙제 낸 날 다음 날 오전 10시`)) return;
   const btns = document.querySelectorAll('#tab-pushclose button'); btns.forEach((b) => b.disabled = true);
   try {
     const fn = httpsCallable(functionsInstance, 'closeHomeworkPush', { timeout: 300000 });
     const r = (await fn({ homeworkIds, sheetIds })).data || {};
     const pcWhen = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}시${d.getMinutes() ? ' ' + d.getMinutes() + '분' : ''}`; };
-    alert(r.scheduled ? `마감 완료 — 학생 ${r.students || 0}명 알림 예약\n\n· 학생 앱: ${r.studentNow ? '밤 10시 30분이 지나서 바로 보냈어요 (' + (r.stuOk || 0) + '명 받음)' : pcWhen(r.studentAt)}\n· 학부모 앱: ${r.parentNow ? '숙제 낸 다음 날 오전 10시가 지나서 바로 보냈어요 (' + (r.parOk || 0) + '명 받음)' : pcWhen(r.parentAt)}\n\n(알림을 안 켠 학생 · 학부모는 앱에서 확인)` : `마감 완료\n학생 ${r.students || 0}명 · 학생 앱 알림 ${r.stuOk || 0}건 · 학부모 앱 알림 ${r.parOk || 0}건`);
+    alert(r.scheduled ? `마감 완료 — 학생 ${r.students || 0}명 알림 예약${r.skippedAbsent ? ` (결석 ${r.skippedAbsent}명 제외)` : ''}\n\n· 학생 앱: ${r.studentNow ? '밤 10시 30분이 지나서 바로 보냈어요 (' + (r.stuOk || 0) + '명 받음)' : pcWhen(r.studentAt)}\n· 학부모 앱: ${r.parentNow ? '숙제 낸 다음 날 오전 10시가 지나서 바로 보냈어요 (' + (r.parOk || 0) + '명 받음)' : pcWhen(r.parentAt)}\n\n(알림을 안 켠 학생 · 학부모는 앱에서 확인)` : `마감 완료\n학생 ${r.students || 0}명 · 학생 앱 알림 ${r.stuOk || 0}건 · 학부모 앱 알림 ${r.parOk || 0}건`);
     groups.forEach((g) => pcPick.delete(g.cls));
   } catch (e) { alert('마감하지 못했습니다: ' + e.message); }
   btns.forEach((b) => b.disabled = false);
