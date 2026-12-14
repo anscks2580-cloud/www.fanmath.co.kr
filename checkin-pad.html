@@ -567,8 +567,8 @@ onAuthStateChanged(auth, async (user) => {
     setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e);
   });
   unsubs.push(subStudents(true));
-  // 조교 출퇴근 번호 (이 관 + 공통)
-  unsubs.push(onSnapshot(query(collection(db, 'padStaff'), where('branch', 'in', [kiosk.branch, '공통'])), (snap) => {
+  // 조교 출퇴근 번호 — (2026.12.14) 평촌관 · 산본관 · 공통 조교 모두 (다른 관 조교가 이 관에서 근무하는 경우)
+  unsubs.push(onSnapshot(collection(db, 'padStaff'), (snap) => {
     const m = {};
     snap.forEach((d) => { const s = d.data(); if (!s.last4) return; (m[s.last4] = m[s.last4] || []).push({ uid: d.id, ...s, isStaff: true }); });
     staffBy = m; mergeBy();
@@ -585,7 +585,7 @@ onAuthStateChanged(auth, async (user) => {
       Object.entries(todayAtt).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });   // 방금 누른 것 (아직 서버 반영 전)
       todayAtt = m; attReady = true;
     }, (e) => { console.warn('[오늘 출결]', e); attReady = false; }));
-    unsubs.push(onSnapshot(query(collection(db, 'staffAttendance'), where('kioskBranch', '==', kiosk.branch), where('date', '==', today)), (snap) => {
+    unsubs.push(onSnapshot(query(collection(db, 'staffAttendance'), where('date', '==', today)), (snap) => {
       if (cacheDate !== today) return;
       const m = {}; snap.forEach((d) => { const x = d.data(); if (x.uid) m[x.uid] = x; });
       Object.entries(todayStaff).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });

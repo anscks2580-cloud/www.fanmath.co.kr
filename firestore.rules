@@ -372,16 +372,16 @@ service cloud.firestore {
       allow read: if isAdmin() || isKiosk();
       allow write: if isAdmin();
     }
-    // staffAttendance/{조교uid}_{날짜}: 출퇴근 기록 — 기기는 자기 관(또는 공통) 조교만 출근 생성 · 퇴근 한 번만
+    // staffAttendance/{조교uid}_{날짜}: 출퇴근 기록 — 기기는 출근 생성 · 퇴근 한 번만
+    //   (2026.12.14) 평촌관 · 산본관 어느 조교든 어느 관 패드에서나 (출근한 관은 kioskBranch 로 남음)
     match /staffAttendance/{docId} {
       allow read: if isAdmin() || (isSignedIn() && resource != null && resource.data.uid == request.auth.uid)
-        || (isKiosk() && (resource == null || resource.data.get('kioskBranch', '') == kioskBranch()));
+        || isKiosk();
       allow create: if isAdmin() || (isKiosk() && request.resource.data.method == 'pad'
         && request.resource.data.kioskBranch == kioskBranch()
         && docId == request.resource.data.uid + '_' + request.resource.data.date
-        && exists(/databases/$(database)/documents/padStaff/$(request.resource.data.uid))
-        && get(/databases/$(database)/documents/padStaff/$(request.resource.data.uid)).data.branch in [kioskBranch(), '공통']);
-      allow update: if isAdmin() || (isKiosk() && resource.data.get('kioskBranch', '') == kioskBranch()
+        && exists(/databases/$(database)/documents/padStaff/$(request.resource.data.uid)));
+      allow update: if isAdmin() || (isKiosk()
         && resource.data.get('outTime', null) == null
         && request.resource.data.outMethod == 'pad'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outTime', 'outAt', 'outMethod']));
