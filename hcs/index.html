@@ -1550,7 +1550,7 @@ window.onLogin=async function(me){
   $('wkBtn').style.display=me.role==='admin'?'':'none';   // 위클리 테스트 만들기는 관리자만
   dbMenuShow(me.role==='admin');   // 문항 DB 관리는 관리자만(선생님 계정에는 메뉴 자체가 안 보임)
   if(me.data&&me.data.wsDiffRatio) RATIO=me.data.wsDiffRatio; else { const l=localStorage.getItem('wsDiffRatio'); if(l) RATIO=JSON.parse(l); }
-  drawRatioBar();
+  drawRatioBar(); loadPrefs(me);
   // 학습지 목록을 제일 먼저(저장해 둔 목록은 바로 보여 주고 새로 받아 바꿈), 문제 데이터·학생·출제 목록은 동시에 뒤에서 받음
   try{ localStorage.setItem('hcs:lastUid',me.uid); }catch(e){}
   if(!WS.some(w=>w.id)){ const c=wsCacheGet(me.uid); if(c){ WS=c.concat(WS.filter(w=>!w.id)); renderWS(); } }
@@ -1723,7 +1723,7 @@ async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w
 let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curSubs=[], curBook='', srcTab='unit';
 let RATIO={ '하':[70,30,0,0], '중':[20,70,10,0], '상':[0,30,60,10], '최상':[0,10,50,40] };
 const RATIO_DEFAULT=JSON.parse(JSON.stringify(RATIO));
-function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
+function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
 function closeWiz(force){ if(!force&&(SEL.length||checked.size)&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
 function backToStep1(){ if(!confirm('지금 구성된 시험지는 삭제됩니다. 범위 선택으로 돌아갈까요?')) return; SEL=[]; curQ=null; goStep(1); }
 function goStep(n){
@@ -1984,7 +1984,7 @@ function twinGroup(p,fam,v,title,desc){ const l=fam.filter(x=>x.variant===v&&x.i
 function addQ(id){ if(SEL.includes(id)) return; SEL.push(id); const p=byId(id); if(p){ const d=document.createElement('div'); d.innerHTML=cardHTML(p,SEL.length-1); const c=d.firstElementChild; c.classList.add('newin'); $('qlist').appendChild(c); } s2Footer(); renderS2Left(); toast('추가했어요'); }
 function replaceQ(oldId,newId){ const i=SEL.indexOf(oldId); if(i>=0){ SEL[i]=newId; curQ=newId; } renderStep2(); }
 // --- STEP 3
-document.querySelectorAll('#colors i').forEach(i=>i.onclick=()=>{document.querySelectorAll('#colors i').forEach(x=>x.textContent='');i.textContent='✓';color=i.dataset.c;renderPreview();});
+document.querySelectorAll('#colors i').forEach(i=>i.onclick=()=>{document.querySelectorAll('#colors i').forEach(x=>x.textContent='');i.textContent='✓';color=i.dataset.c;savePrefs();renderPreview();});
 document.querySelectorAll('#tagRow .chip').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
 let pvT=0;
 // 이름·출제자를 칠 때마다 시험지 전체(문제·수식·로고)를 다시 그려서 글자가 버벅였음 → 머리글 글자만 바꾸고, 크기·간격은 값만 바꿈
@@ -1993,8 +1993,8 @@ function pvLight(id){ const pv=$('pv3'); if(!pv||!pv.querySelector('.sheet')) re
   if(id==='f_author'){ const v=$('f_author').value; pv.querySelectorAll('.hd .t3 .au').forEach(e=>e.textContent=v); return true; }
   if(id==='f_grade'){ pv.querySelectorAll('.wkhd .wg').forEach(e=>e.textContent=$('f_grade').value); pv.querySelectorAll('.wkah .was').forEach(e=>e.textContent=$('f_title').value+' · '+$('f_grade').value); return true; }
   return false; }
-['f_title','f_author','f_grade','f_frame','f_fs','f_gap','f_sgap','f_type','f_space','f_key','f_sol','f_solq','f_pgno','f_solref','f_teacher'].forEach(id=>$(id).addEventListener('input',()=>{ $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px'; if(pvLight(id)) return; clearTimeout(pvT); pvT=setTimeout(renderPreview,120); }));
-$('f_frame').addEventListener('change',()=>{ if($('f_frame').value==='weekly'&&color==='#5b3fd1'){ color='#e11d74'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); renderPreview(); } });
+['f_title','f_author','f_grade','f_frame','f_fs','f_gap','f_sgap','f_type','f_space','f_key','f_sol','f_solq','f_pgno','f_solref','f_teacher'].forEach(id=>$(id).addEventListener('input',()=>{ $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px'; if(!['f_title','f_author','f_grade'].includes(id)) savePrefs(); if(pvLight(id)) return; clearTimeout(pvT); pvT=setTimeout(renderPreview,120); }));
+$('f_frame').addEventListener('change',()=>{ if($('f_frame').value==='weekly'&&color==='#5b3fd1'){ color='#e11d74'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); savePrefs(); renderPreview(); } });
 function rangeText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); const us=codes.map(c=>SEC_BY_CODE[c]?SEC_BY_CODE[c].name.replace(/^\d+\s*/,''):c); return us.length>2?`${us[0]} ~ ${us[us.length-1]}`:us.join(' · '); }
 // 학습지 이름 기본값 — 대단원 이름만 간단히 (예: 「도형의 방정식」, 둘이면 「A · B」, 셋 이상이면 「A ~ C」)
 function chapText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); const cs=[...new Set(codes.map(c=>SEC_BY_CODE[c]?String(SEC_BY_CODE[c].chName||SEC_BY_CODE[c].name||'').replace(/^[\dIVXⅠ-Ⅻ]+[.\s]*/,'').trim():c).filter(Boolean))]; return cs.length>2?`${cs[0]} ~ ${cs[cs.length-1]}`:cs.join(' · '); }
@@ -2006,6 +2006,18 @@ function fillStep3Defaults(){
   if(ME) $('f_author').value=ME.name;
 }
 function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
+// 선생님별 학습지 설정 기억 — 문항·해설 간격, 글자 크기, 색상, 교사용·해설지·쪽 표시 등. 바꾸면 바로 저장되고 다음 학습지도 직전과 같게 시작
+let PREFS=null, prefT=0;
+function prefKey(uid){ return 'hcs:sheetPrefs:'+(uid||(ME&&ME.uid)||'_'); }
+function curPrefs(){ const o=sheetOpts(); return {color:o.color,fs:o.fs,gap:o.gap,sgap:o.sgap,space:o.space,showType:o.showType,key:o.key,sol:o.sol,solq:o.solq,pgno:o.pgno,solref:o.solref,teacher:o.teacher,frame:o.frame,at:Date.now()}; }
+function applyPrefs(p){ if(!p) return;
+  if(p.color){ color=p.color; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); }
+  if(p.fs) $('f_fs').value=parseFloat(p.fs); if(p.gap) $('f_gap').value=parseFloat(p.gap); if(p.sgap) $('f_sgap').value=parseFloat(p.sgap);
+  $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px';
+  [['f_type','showType'],['f_space','space'],['f_key','key'],['f_sol','sol'],['f_solq','solq'],['f_pgno','pgno'],['f_solref','solref'],['f_teacher','teacher']].forEach(([id,k])=>{ if(typeof p[k]==='boolean') $(id).checked=p[k]; }); if(typeof p.frame==='string'&&$('f_frame_row').style.display!=='none') $('f_frame').value=p.frame==='weekly'?'weekly':'basic'; }
+function loadPrefs(me){ let l=null; try{ l=JSON.parse(localStorage.getItem(prefKey(me&&me.uid))||'null'); }catch(e){} const r=me&&me.data&&me.data.wsSheetPrefs; PREFS=(r&&(!l||(r.at||0)>=(l.at||0)))?r:l; if(PREFS) applyPrefs(PREFS); }
+function savePrefs(){ PREFS=curPrefs(); try{ localStorage.setItem(prefKey(),JSON.stringify(PREFS)); }catch(e){}
+  clearTimeout(prefT); prefT=setTimeout(()=>{ if(ME&&ME.role==='teacher'&&FB.saveTeacherSetting) FB.saveTeacherSetting(ME.uid,{wsSheetPrefs:PREFS}).catch(e=>console.warn(e)); },1500); }
 function tagPre(tags,title){ return (tags||[]).filter(t=>t&&t!=='기본'&&!String(title||'').startsWith('['+t+']')).map(t=>`[${t}] `).join(''); }   // 학습지 이름 앞에 붙는 태그
 function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),createdAtStr:todayStr(),grade:$('f_grade').value}); }
 // 빠른정답: 한 줄을 세 칸으로 — 짧은 답 1칸, 좀 긴 답 2칸, 아주 긴 답 3칸(6 기준 2·4·6), 번호 순서 유지
@@ -2307,7 +2319,7 @@ async function confirmMake(){
   if(cont) continueWiz(); else checked.clear();
 }
 // 같은 범위로 계속 만들기: 과목·체크한 단원·옵션은 그대로, 문제만 새로 뽑음
-function continueWiz(){ pendingContinue=false; $('wiz').classList.add('on'); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; toast('같은 범위로 새 학습지를 만들어요'); }
+function continueWiz(){ pendingContinue=false; EDIT=null; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; toast('같은 범위로 새 학습지를 만들어요'); }
 function closeAssign(){ $('m_assign').classList.remove('on'); if(pendingContinue) continueWiz(); }
 
 // =================== 수업: 학생 · 출제 · 채점 ===================
