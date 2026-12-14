@@ -1442,7 +1442,9 @@ function eqBreak(h,minLen,ops){
 // 빈칸 상자 (가)(나)…: 글자를 작게, 앞뒤에 조금 띄워 괄호·부등호에 붙지 않게
 function texFix(h){ return h.replace(/\\boxed\{\s*\\text\{\s*\(([가-힣]{1,2})\)\s*\}\s*\}/g,'\\,\\boxed{\\scriptsize\\text{($1)}}\\,').replace(/\\boxed\{\s*\(([가-힣]{1,2})\)\s*\}/g,'\\,\\boxed{\\scriptsize\\text{($1)}}\\,'); }
 let BYID=new Map(), KIDS=new Map(); const byId=id=>BYID.get(id); const kidsOf=id=>KIDS.get(id)||[];
-function km(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,macros:{'\\overparen':'\\overgroup'}}); }
+function km(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,macros:{'\\overparen':'\\overgroup'},preProcess:texPre}); }
+// 빈칸 기호(\, \; \quad 등) 바로 뒤에 ^ _ 가 오면 KaTeX가 못 읽어 빨간 글자로 나옴(예: 3\,^\circ\mathrm{C}) → 사이에 {} 를 넣어 읽게 함
+function texPre(m){ return m.replace(/(\\[,:;!> ]|\\q?quad|\\enspace|\\thinspace)(\s*)(?=[\^_])/g,'$1{}'); }
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1900);}
 window.toast=toast;
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
