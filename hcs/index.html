@@ -522,6 +522,15 @@ table.gt td.act button{padding:4px 8px;font-size:12px;margin:0 2px}
 .popmenu{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);width:160px;padding:6px;display:none}
 .popmenu.on{display:block;animation:boxIn .12s ease}
 .popmenu div{padding:10px 12px;border-radius:5px;cursor:pointer;font-size:14px;color:#333}.popmenu div:hover{background:#f3f4f6}.popmenu div.bad{color:var(--bad)}
+.popmenu div.rpm{color:#d92d20;font-weight:600}
+/* 만든 학습지 문제 신고 (2026.12.15) */
+.wrpq{display:flex;gap:12px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:#fff}
+.wrpq:hover{border-color:#f6c9c5;background:#fffafa}
+.wrpq .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--p2);color:var(--acc);font-weight:700;display:flex;align-items:center;justify-content:center}
+.wrpq .b{flex:1;min-width:0;font-size:14px;line-height:1.6}
+.wrpq .b .qtext{max-height:180px;overflow:hidden}
+.wrpq .b img{max-width:260px;max-height:140px;margin-top:6px}
+.wrpq .go{flex:none;align-self:center;color:#d92d20;font-weight:600;font-size:13px;border:1px solid #f6c9c5;background:#fff5f4;border-radius:6px;padding:6px 12px}
 button.kebab{border:0;background:transparent;color:#8a8f96;font-size:20px;line-height:1;padding:6px 10px;font-weight:900;border-radius:6px}
 button.kebab:hover{background:#f1f2f4;color:#333}
 table.ws td button{height:44px;padding:0 18px;vertical-align:middle}
@@ -1174,6 +1183,11 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   </div>
   <div class="mf"><span style="flex:1"></span><button class="pri" id="rp_send" onclick="sendReport()">신고 보내기</button></div>
 </div></div>
+<!-- ===== 만든 학습지 문제 신고 (2026.12.15) ===== -->
+<div class="modal" id="m_wsrep"><div class="box w">
+  <div class="mh"><span id="wr_title">문제 신고</span><span class="note" style="font-weight:400;margin-left:6px">신고할 문제를 눌러 주세요</span><button class="sm ghost" onclick="$('m_wsrep').classList.remove('on')">✕</button></div>
+  <div class="mb" id="wr_body"></div>
+</div></div>
 <!-- ===== 기능 신고 (2026.12.15) ===== -->
 <div class="modal" id="m_freport"><div class="box" style="width:520px">
   <div class="mh">기능 신고<button class="sm ghost" onclick="$('m_freport').classList.remove('on')">✕</button></div>
@@ -1205,7 +1219,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   <div class="mf"><span style="flex:1"></span><button onclick="$('m_merge').classList.remove('on')">취소</button><button class="pri" id="mg_go" onclick="doMerge()">합치기</button></div>
 </div></div>
 <div class="modal" id="m_reports"><div class="box w">
-  <div class="mh">신고 목록<span class="note" id="rps_sum" style="margin-left:10px;font-weight:400"></span><span style="flex:1"></span><label class="chk" style="margin:0 12px 0 0;font-size:13px;font-weight:400"><input type="checkbox" id="rps_done" onchange="renderReports()"> 처리한 것도 보기</label><button class="sm ghost" onclick="$('m_reports').classList.remove('on')">✕</button></div>
+  <div class="mh">신고 목록<span class="note" id="rps_sum" style="margin-left:10px;font-weight:400"></span><span style="flex:1"></span><label class="chk" style="margin:0 12px 0 0;font-size:13px;font-weight:400"><input type="checkbox" id="rps_done" onchange="renderReports()"> 처리한 것도 보기</label><button class="sm" style="margin-right:8px" onclick="rpCopyAll()" title="처리 전 신고를 기능 신고 · 문제 신고로 나눠 보낸 선생님과 함께 정리">처리 전 신고 정리 복사</button><button class="sm ghost" onclick="$('m_reports').classList.remove('on')">✕</button></div>
   <div class="mb"><div class="rpfilt" id="rps_filt"></div><div id="rps_body"></div></div>
 </div></div>
 
@@ -1771,7 +1785,8 @@ async function wsDelMany(ix){ const ws=ix.map(i=>WS[i]); if(ws.some(w=>!wsMine(w
 function wsOf(i){ return WS[i]; }
 // ⋮ 메뉴: 수정 / 복제 후 수정 / 삭제
 function wsMenu(e,i){ e.stopPropagation(); const m=$('wsmenu'); const r=e.currentTarget.getBoundingClientRect();
-  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div><div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>`;
+  const rp=`<div class="rpm" onclick="openWsReport(${i})">🚨 문제 신고</div>`;
+  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div>${rp}<div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>${rp}`;
   m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=Math.max(8,r.right-180)+'px'; m.classList.add('on'); }
 document.addEventListener('click',()=>{ const m=document.getElementById('wsmenu'); if(m) m.classList.remove('on'); });
 let EDIT=null; // {i, copy, w}
@@ -3285,6 +3300,32 @@ function doMerge(){
     finally{ $('mg_go').disabled=false; }
   });
 }
+// ── 만든 학습지에서 문제 신고 (2026.12.15) — 더보기 → 「문제 신고」 → 문제가 쭉 뜨고 누르면 신고 창 ──
+let WR_W=null;
+function openWsReport(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return;
+  if(!ME){ toast('로그인한 뒤 신고할 수 있어요'); return; }
+  const ids=w.problemIds||[]; if(!ids.length){ toast('이 학습지에는 문제가 없어요'); return; }
+  if(REMOTE&&!DB.length){ whenCore(()=>openWsReport(i)); return; }
+  WR_W=w; $('wr_title').textContent=`문제 신고 · ${w.title||'학습지'}`; $('wr_body').innerHTML='<div class="note">문제를 불러오는 중…</div>'; $('m_wsrep').classList.add('on');
+  needProbs(ids,()=>{
+    const lab=(()=>{ try{ return (w.items||[]).some(it=>it.label)?w.items.map(it=>it.label||(it.n+'번')):[]; }catch(e){ return []; } })();
+    $('wr_body').innerHTML=ids.map((id,k)=>{ const p=byId(id); const nm=lab[k]||(k+1)+'번';
+      if(!p) return `<div class="wrpq" onclick="wrPick(${k})"><span class="n">${k+1}</span><div class="b"><b>${esc(nm)}</b><div class="note">문제를 찾지 못했어요 (문항 번호 ${esc(id)})</div></div><span class="go">🚨 신고</span></div>`;
+      let body=''; try{ body=qK(p); }catch(e){ body=esc(p.q||''); }
+      return `<div class="wrpq" onclick="wrPick(${k})"><span class="n">${k+1}</span><div class="b"><div class="note" style="margin-bottom:4px">${esc(nm)} · ${esc(mfOf(p))} · ${esc(lvOfSel(p))}</div><div class="qtext">${body}</div>${p.figure?`<img src="${p.figure}" loading="lazy">`:''}</div><span class="go">🚨 신고</span></div>`; }).join('');
+  }); }
+function wrPick(k){ const w=WR_W; if(!w) return; const id=(w.problemIds||[])[k]; if(!id) return; $('m_wsrep').classList.remove('on'); openReport(id,{ws:w,no:k+1}); }
+// 처리 전 신고를 기능 · 문제로 나누고 보낸 선생님까지 정리해 복사
+function rpCopyAll(){
+  const open=RPS.filter(RP_OPEN); if(!open.length){ toast('처리 전 신고가 없어요'); return; }
+  const who=r=>`${r.reporterName||'이름 없음'}${r.reporterRole?' '+r.reporterRole:''}${r.branch?' · '+r.branch:''}`;
+  const sec=(k,t)=>{ const l=open.filter(r=>rpKindOf(r)===k); if(!l.length) return `■ ${t} 0건`;
+    return `■ ${t} ${l.length}건\n`+l.map((r,i)=>k==='feature'
+      ?`${i+1}. [${who(r)}] ${r.where||''} · ${r.issue||''} — ${(r.text||'').replace(/\s+/g,' ')} (${rpWhen(r)}, 신고 번호 ${r.id})`
+      :`${i+1}. [${who(r)}] ${r.where||r.problemId||''}${r.sheetTitle?' (학습지 '+r.sheetTitle+' '+(r.sheetNo||'')+'번)':''} · ${r.issue||''} — ${(r.text||'').replace(/\s+/g,' ')} (${rpWhen(r)}, 문항 번호 ${r.problemId}, 신고 번호 ${r.id})`).join('\n'); };
+  const t=`[HCS 처리 전 신고] ${todayStr()} · 모두 ${open.length}건\n\n${sec('feature','기능 신고')}\n\n${sec('problem','문제 신고')}`;
+  const done=()=>toast('기능 신고 · 문제 신고로 나눠 복사했어요');
+  navigator.clipboard.writeText(t).then(done,()=>{ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ toast('복사를 못 했어요'); } ta.remove(); }); }
 // ── 기능 신고 (2026.12.15) — 선생님 · 조교 · 관리자 누구나, 위쪽 바 「기능 신고」 ──
 const FR_WHERE=['수업 준비(학습지 목록)','학습지 만들기','미리보기 · 인쇄 · PDF','수업(출제 · 채점)','교재','자료실','변형','로그인 · 기타'];
 const FR_KINDS=['작동 안 됨','화면 오류','느림','불편함 · 개선 요청','기타'];
