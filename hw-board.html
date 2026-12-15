@@ -51,6 +51,9 @@
   .hw li{font-size:3vh;font-weight:700;line-height:1.3;padding-left:2.2vh;position:relative;word-break:keep-all;}
   .hw li::before{content:'';position:absolute;left:0;top:1.05vh;width:1.1vh;height:1.1vh;border-radius:.3vh;background:var(--yel);}
   .none{font-size:2.6vh;color:var(--mut);}
+  .hw .nm{margin-top:.9vh;padding:.8vh 1vw;background:#F4F1FB;border-radius:.8vh;font-size:2.8vh;font-weight:700;color:var(--pur);line-height:1.4;word-break:keep-all;}
+  .hw .nm small{font-size:2vh;font-weight:700;color:var(--mut);margin-right:.6vw;}
+  .hw + .hw{border-top:2px dashed #E3DDF2;padding-top:1.2vh;}
   .card .cf{padding:1vh 1.4vw 1.2vh;border-top:1px solid #ECE8F5;font-size:2vh;color:var(--mut);line-height:1.5;}
   .card .cf b{color:var(--tx);font-weight:700;margin-right:.6vw;}
   .foot{height:6vh;display:flex;align-items:center;gap:1.4vw;padding:0 2.4vw;font-size:2.2vh;color:#CFC6EA;border-top:1px solid rgba(255,255,255,.12);}
@@ -90,13 +93,13 @@ const app = initializeApp({
   messagingSenderId: '936295436575',
   appId: '1:936295436575:web:d1e201508719850cfbe02a',
 });
-const { loadDueData, classesOfDay, itemsOf, esc, ymd, mdw, DOW } = await import('/hw-due.js?v=20261215a');
+const { loadDueData, classesOfDay, itemsOf, esc, ymd, mdw, DOW } = await import('/hw-due.js?v=20261215b');
 
 const qs = new URLSearchParams(location.search);
 let branch = qs.get('branch') === '산본관' ? '산본관' : '평촌관';
 let showAll = qs.get('all') === '1';
 const PER_PAGE = 6, PAGE_SEC = 15, BEFORE = 30, AFTER = 30;   // 수업 시작 30분 전 ~ 시작 후 30분
-let D = null, page = 0, lastLoad = 0, loading = false;
+let D = null, page = 0, lastLoad = 0, loading = false, lastKey = '';
 
 const $ = (id) => document.getElementById(id);
 const p2 = (n) => String(n).padStart(2, '0');
@@ -118,7 +121,7 @@ function tick() {
   $('clk').innerHTML = `${p2(d.getHours())}:${p2(d.getMinutes())}<small>${p2(d.getSeconds())}</small>`;
   $('dt').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
   if (D && D.date !== ymd(d)) { D = null; load(); return; }
-  if (Date.now() - lastLoad > 3 * 60 * 1000) load();
+  if (Date.now() - lastLoad > 10 * 60 * 1000) load();   // 숙제는 10분마다 다시 읽음
 }
 
 function cardHtml(c) {
@@ -127,13 +130,14 @@ function cardHtml(c) {
   const hw = due.length ? due.map((l) => {
     const items = itemsOf(l);
     return `<div class="hw"><div class="hd">${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <span class="due">기한 ${l.dueDate === D.date ? '오늘' : mdw(l.dueDate)}</span>` : ''}</div>
-      <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+      <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${(() => { const ids = new Set(l.studentIds || []); const ns = c.today.filter((s) => ids.has(s.id)).map((s) => esc(s.name)); return ns.length ? `<div class="nm"><small>${ns.length}명</small>${ns.join(' · ')}</div>` : ''; })()}</div>`;
   }).join('') : '<div class="none">오늘 확인할 숙제가 없습니다.</div>';
   const now = nowMin();
-  const st = c.start == null ? '' : now < c.start ? `<span class="st wait">${c.start - now}분 후 시작</span>` : `<span class="st now">수업 중</span>`;
+  const st = c.start == null ? '' : `<span class="st" data-start="${c.start}"></span>`;
   return `<div class="card"><div class="ch">${st}<span class="tm">${time}</span><span class="cl">${esc(c.cls)}</span><span class="tn">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>
     <div class="cb">${hw}</div>
-    <div class="cf"><b>오늘 ${c.today.length}명</b>${c.today.map((s) => esc(s.name)).join(' · ')}</div></div>`;
+    </div>`;
 }
 
 function draw() {
@@ -148,6 +152,10 @@ function draw() {
   if (page >= pages) page = 0;
   const shown = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
   const main = $('main');
+  // 보여 줄 반이 그대로면 화면을 다시 그리지 않고 「몇 분 후 시작」만 바꿈 (깜빡임 없이)
+  const key = (shown.length ? shown.map((c) => c.id + ':' + c.due.map((l) => l.id + (l.updatedAt || '')).join(',')).join('|') : 'empty:' + all.filter((c) => c.start != null && c.start > now).map((c) => c.id).join(','));
+  const same = key === lastKey; lastKey = key;
+  if (same) { badges(); footer(list, all, pages); return; }
   if (!shown.length) {
     const next = all.filter((c) => c.start != null && c.start > now + AFTER - BEFORE && c.due.length).slice(0, 8);
     main.innerHTML = `<div class="empty"><b>지금 확인할 숙제가 없습니다</b>
@@ -159,6 +167,13 @@ function draw() {
     const rows = Math.ceil(n / cols);
     main.innerHTML = `<div class="grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));">${shown.map(cardHtml).join('')}</div>`;
   }
+  badges(); footer(list, all, pages);
+}
+function badges() {
+  const now = nowMin();
+  document.querySelectorAll('.st[data-start]').forEach((el) => { const s = +el.dataset.start; el.className = 'st ' + (now < s ? 'wait' : 'now'); el.textContent = now < s ? `${s - now}분 후 시작` : '수업 중'; });
+}
+function footer(list, all, pages) {
   const untimed = all.filter((c) => c.start == null && c.due.length).length;
   $('foot').innerHTML = `<span>${showAll ? '오늘 숙제가 있는 반 전체' : '수업 시작 30분 전부터 시작 후 30분까지 나옵니다'} · ${list.length}개 반</span>
     ${!showAll && untimed ? `<span>(수업 시간 미정 ${untimed}개 반은 「오늘 반 전체 보기」에서)</span>` : ''}
@@ -166,7 +181,7 @@ function draw() {
 }
 
 // 화면 넘김 · 시계
-setInterval(() => { page++; draw(); }, PAGE_SEC * 1000);
+setInterval(() => { if (document.querySelectorAll('.foot .pg i').length > 1) { page++; draw(); } }, PAGE_SEC * 1000);   // 반이 한 화면에 다 들어가면 넘기지 않음
 setInterval(tick, 1000);
 let lastMin = -1; setInterval(() => { const m = nowMin(); if (m !== lastMin) { lastMin = m; draw(); } }, 1000);   // 1분마다 「몇 분 후 시작」 갱신
 

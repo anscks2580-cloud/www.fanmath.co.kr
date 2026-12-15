@@ -346,7 +346,8 @@ window.renderAttendance = function() {
 
     sortedClasses.forEach(cls => {
       const cStudents = byClass[cls];
-      html += `<div style="margin-bottom:12px;">
+      const hwSide = branch === '평촌관';   // (2026.12.15) 평촌관만: 왼쪽 반·학생 / 오른쪽 오늘 확인할 숙제 (산본관은 숙제 칸 없음)
+      html += (hwSide ? '<div class="att-row"><div>' : '<div style="margin-bottom:12px;">') + `
         <div style="font-size:11px;color:var(--purple, #5B3FA6);font-weight:700;letter-spacing:1px;
           margin-bottom:6px;padding-left:4px;">${cls} (${cStudents.length}명)</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">`;
@@ -367,7 +368,7 @@ window.renderAttendance = function() {
         </div>`;
       });
 
-      html += `</div><div class="att-hw-slot" data-ids="${cHwIds}"></div></div>`;
+      html += hwSide ? `</div></div><div class="att-hw-slot" data-ids="${cHwIds}"></div></div>` : `</div></div>`;
     });
     html += `</div>`;
   });

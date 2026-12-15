@@ -146,6 +146,13 @@ const CSS = `
 .att-hw .ah-t span{color:#8A8699;}
 .att-hw .sbtn{background:#5B3FA6;color:#fff;border:0;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;}
 .att-hw .sbtn[disabled]{background:#C9C2DE;cursor:default;}
+.att-hw .obtn{background:#fff;color:#5B3FA6;border:1px solid #5B3FA6;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:3px;}
+.att-hw .obtn[disabled]{color:#C9C2DE;border-color:#DDD8EC;cursor:default;}
+.att-hw .tw{overflow-x:auto;}
+.att-row{display:grid;grid-template-columns:minmax(220px,34%) 1fr;gap:12px;align-items:start;margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed rgba(91,63,166,0.15);}
+.att-row:last-child{border-bottom:0;}
+.att-row .att-hw-slot:empty::before{content:'오늘 확인할 숙제 없음';font-size:12px;color:#B5B0C4;display:block;padding:8px 2px;}
+@media (max-width:900px){.att-row{grid-template-columns:1fr;}}
 .att-hw .gbtn{background:#fff;color:#2E9E5B;border:1px solid #2E9E5B;border-radius:6px;padding:3px 8px;font-size:11.5px;font-family:inherit;cursor:pointer;}
 `;
 const H = { date: '', data: null, loading: null, state: {} };   // state: hwStatus 문서 id → { logId, sid, items[], r[], rt[], memo, dirty } (다시 그려도 입력한 것 유지)
@@ -210,7 +217,7 @@ function fillSlot(slot, date) {
       html += `<div class="att-hw" data-log="${l.id}" data-t="${esc(g.teacherUid)}" data-cls="${esc(g.cls)}" data-br="${esc(g.branch)}" data-tn="${esc(tName)}">
         <div class="ah-h"><b>숙제 확인</b><span>${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <b style="color:#B7791F;">기한 ${mdw(l.dueDate)}</b>` : ''}</span><span class="mut">${esc(tName ? tName + 'T' : '')}</span>
           <button type="button" class="gbtn ml" data-allo="1">결석 빼고 모두 완료</button></div>
-        <table><tr><th class="l" style="width:96px;">학생</th>${items.map((t, i) => `<th title="${esc(t)}">${esc(t.length > 24 ? t.slice(0, 23) + '…' : t)}</th>`).join('')}<th style="width:150px;">메모</th><th style="width:96px;">알림</th></tr>
+        <div class="tw"><table><tr><th class="l" style="width:96px;">학생</th>${items.map((t, i) => `<th title="${esc(t)}">${esc(t.length > 24 ? t.slice(0, 23) + '…' : t)}</th>`).join('')}<th style="width:150px;">메모</th><th style="width:96px;">알림</th></tr>
         ${rows.map((s) => {
           const k = stId(l.id, s.id), st = stateOf(k, l.id, s.id, items.length), old = D.status[k];
           const a = attSt(s.id), off = a === 'absent';
@@ -219,10 +226,10 @@ function fillSlot(slot, date) {
             <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}</td>
             ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
             <td><input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 한마디 (선택)" maxlength="80" style="width:100%;box-sizing:border-box;"></td>
-            <td style="font-size:11px;color:#8A8699;line-height:1.4;">${note}</td></tr>`;
+            <td style="font-size:11px;color:#8A8699;line-height:1.4;">${note}<br><button type="button" class="obtn" data-one="${k}" ${st.dirty ? '' : 'disabled'}>이 학생만 보내기</button></td></tr>`;
         }).join('')}
-        </table>
-        <div class="ah-f"><button type="button" class="sbtn" data-save="1" disabled>저장하고 학부모 알림</button><span class="msg">항목마다 완료 · 부분완료 · 미완료를 누르고 저장하면 학부모님 앱으로 바로 알림이 갑니다.</span></div>
+        </table></div>
+        <div class="ah-f"><button type="button" class="sbtn" data-save="1" disabled>바뀐 학생 모두 보내기</button><span class="msg">항목마다 완료 · 부분완료 · 미완료를 누르고 학생별 「이 학생만 보내기」 또는 「모두 보내기」를 누르면 학부모님 앱으로 바로 알림이 갑니다.</span></div>
       </div>`;
     });
     if (todays.length) html += `<div class="att-hw"><div class="ah-t"><b style="color:#5B3FA6;">오늘 낸 숙제</b> ${todays.map((l) => esc(itemsOf(l).join(' / '))).join(' · ')} <span>— 다음 수업 때 확인 · 학부모 알림은 마감 후 다음 날 오전</span></div></div>`;
@@ -232,11 +239,12 @@ function fillSlot(slot, date) {
 }
 
 function bindBox(box, date) {
-  const mark = (tr) => { H.state[tr.dataset.k].dirty = true; tr.classList.add('dirty'); updFt(box); };
+  const mark = (tr) => { H.state[tr.dataset.k].dirty = true; tr.classList.add('dirty'); const ob = tr.querySelector('[data-one]'); if (ob) ob.disabled = false; updFt(box); };
   box.querySelectorAll('tr[data-k]').forEach((tr) => {
     const k = tr.dataset.k;
     const redraw = (i) => { const td = tr.querySelector(`td[data-ci="${i}"]`); if (td) td.innerHTML = cellHtml(H.state[k], i); };
     tr.addEventListener('click', (e) => {
+      const one = e.target.closest('button[data-one]'); if (one) { saveBox(box, date, one.dataset.one); return; }
       const b = e.target.closest('button[data-set]'); if (!b) return;
       const st = H.state[k], i = +b.dataset.i, v = b.dataset.set;
       st.items[i] = st.items[i] === v ? '' : v;
@@ -262,6 +270,7 @@ function bindBox(box, date) {
       st.items = st.items.map(() => 'o'); st.r = st.r.map(() => ''); st.rt = st.rt.map(() => ''); st.dirty = true;
       st.items.forEach((_, i) => { const td = tr.querySelector(`td[data-ci="${i}"]`); if (td) td.innerHTML = cellHtml(st, i); });
       tr.classList.add('dirty');
+      const ob = tr.querySelector('[data-one]'); if (ob) ob.disabled = false;
     });
     updFt(box);
   };
@@ -271,23 +280,23 @@ function bindBox(box, date) {
 function updFt(box) {
   const n = [...box.querySelectorAll('tr[data-k]')].filter((tr) => H.state[tr.dataset.k] && H.state[tr.dataset.k].dirty).length;
   const b = box.querySelector('[data-save]');
-  b.disabled = !n; b.textContent = n ? `저장하고 학부모 알림 (${n}명)` : '저장하고 학부모 알림';
+  b.disabled = !n; b.textContent = n ? `바뀐 학생 모두 보내기 (${n}명)` : '바뀐 학생 모두 보내기';
 }
 
-async function saveBox(box, date) {
+async function saveBox(box, date, onlyK) {
   const D = H.data; if (!D) return;
   const user = getAuth(getApp()).currentUser; if (!user) { alert('로그인이 필요합니다.'); return; }
   const db = getFirestore(getApp());
   const log = D.logs.find((l) => l.id === box.dataset.log); if (!log) return;
   const items = itemsOf(log);
-  const dirty = [...box.querySelectorAll('tr[data-k]')].map((tr) => [tr.dataset.k, H.state[tr.dataset.k]]).filter(([, x]) => x && x.dirty);
+  const dirty = [...box.querySelectorAll('tr[data-k]')].map((tr) => [tr.dataset.k, H.state[tr.dataset.k]]).filter(([k, x]) => x && x.dirty && (!onlyK || k === onlyK));
   if (!dirty.length) return;
   const nameOf = (id) => (cache().find((s) => s.id === id) || {}).name || '';
   const noReason = dirty.filter(([, x]) => x.items.some((v, i) => v === 'p' && (!x.r[i] || (x.r[i] === '기타' && !String(x.rt[i] || '').trim()))));
   if (noReason.length) { alert(`부분완료 이유를 골라 주세요 (기타는 이유를 적어야 합니다).\n${noReason.map(([, x]) => nameOf(x.sid)).join(', ')}`); return; }
   const empty = dirty.filter(([, x]) => !x.items.some(Boolean));
   if (empty.length && !confirm(`${empty.map(([, x]) => nameOf(x.sid)).join(', ')} — 확인한 항목이 없습니다. 이 학생은 빼고 저장할까요?`)) return;
-  const btn = box.querySelector('[data-save]'); btn.disabled = true; btn.textContent = '저장 중…';
+  const btn = onlyK ? box.querySelector(`[data-one="${CSS.escape(onlyK)}"]`) : box.querySelector('[data-save]'); if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
   const who = (window.currentAdmin && window.currentAdmin.name) || user.email || '관리부';
   let ok = 0, fail = 0;
   for (const [k, x] of dirty) {
