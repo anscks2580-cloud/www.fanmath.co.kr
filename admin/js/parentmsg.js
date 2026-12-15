@@ -61,14 +61,16 @@ const PM_TPL = {
   makeup:  '[송우찬수학학원 #{관}] 보강 안내\n\n#{학생} 학생의 보강 일정을 안내드립니다.\n- 일시: #{일시}\n- 내용: #{내용}\n\n참석이 어려우시면 학원으로 연락 부탁드립니다.\n문의: #{연락처}',
   consult: '[송우찬수학학원 #{관}] 상담 일정 안내\n\n#{학생} 학부모님, 요청하신 상담 일정을 안내드립니다.\n- 일시: #{일시}\n- 방법: #{방법}\n\n일정 변경이 필요하시면 학원으로 연락 부탁드립니다.\n문의: #{연락처}',
   confirm: '[송우찬수학학원 #{관}] 확인 요청드립니다.\n\n#{학생} 학부모님, 아래 내용 확인 부탁드립니다.\n#{내용}\n\n회신 기한: #{기한}\n문의: #{연락처}',
+  // (Dec 15 2026) 안내문 등록 안내 — 「공지사항」에서 안내문을 올릴 때 앱이 없는 학부모에게만 (버튼: 앱스토어 · 플레이스토어)
+  appnotice: '[송우찬수학학원 #{관}] 안내문 등록 안내\n\n#{학생} 학생 학부모님, 학원 안내문이 등록되었습니다.\n\n■ 안내문 : #{안내문}\n■ 등록일 : #{등록일}\n\n안내문은 송우찬수학학원 앱에서 확인하실 수 있습니다.\n앱 첫 로그인 : 아이디 학생 이름 / 비밀번호 학부모 휴대폰 번호\n\n문의: #{연락처}',
 };
 const PM_GENERAL = ['notice', 'change', 'makeup', 'consult', 'confirm'];   // (2026.12.12) 범용 안내 — 날짜 · 자동 채우기 없이 노란 칸에 직접 씀
-const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', clinic: '토요클리닉 안내', weekly: '주간성취도 안내', monthly: '월말보고서 안내', in: '등원 안내', out: '하원 안내', notice: '학원 안내', change: '수업 일정 변경 안내', makeup: '보강 안내', consult: '상담 일정 안내', confirm: '확인 요청' };
+const PM_TPL_NAME = { hw: '숙제 안내', att: '출결 안내', clinic: '토요클리닉 안내', weekly: '주간성취도 안내', monthly: '월말보고서 안내', in: '등원 안내', out: '하원 안내', notice: '학원 안내', change: '수업 일정 변경 안내', makeup: '보강 안내', consult: '상담 일정 안내', confirm: '확인 요청', appnotice: '안내문 등록 안내' };
 const PM_DEFAULT_PRICE = { kakao: 13, sms: 18, lms: 45, app: 0 };  // 건당 원가(부가세 별도) 기본값 — 연동 설정에서 바꿈
 const pmPrice = (ch) => { const p = pmCfg.prices || {}; const v = Number(p[ch]); return p[ch] !== '' && p[ch] != null && Number.isFinite(v) ? v : (PM_DEFAULT_PRICE[ch] || 0); };
 // 기록 한 줄의 원가 (보낸 시점에 저장된 cost 가 있으면 그것, 예전 기록은 수단 × 지금 단가)
 const pmCostOf = (x) => (x.ok === false ? 0 : (typeof x.cost === 'number' ? x.cost : (x.count || 1) * pmPrice(x.channel)));
-const PM_KIND_NAME = { hw: '숙제', att: '출결', clinic: '토요클리닉', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자', notice: '학원 안내', change: '일정 변경', makeup: '보강', consult: '상담 일정', confirm: '확인 요청' };
+const PM_KIND_NAME = { hw: '숙제', att: '출결', clinic: '토요클리닉', weekly: '주간성취도', monthly: '월말보고서', inout: '등원·하원(자동)', absent: '미등원 알림', late: '지각 알림', free: '직접 쓴 문자', notice: '학원 안내', change: '일정 변경', makeup: '보강', consult: '상담 일정', confirm: '확인 요청', appnotice: '안내문(앱 확인)' };
 const PM_CH_NAME = { kakao: '카톡', sms: '단문 문자', lms: '장문 문자', app: '앱 알림' };
 
 const pmEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
