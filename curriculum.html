@@ -74,6 +74,20 @@
 }
 .upload-guide span { font-size:28px; opacity:0.4; }
 
+/* 초등 안쪽 구분: 초5 / 초6 */
+.sub-bar { display:flex; gap:6px; margin:-16px 0 24px; }
+.sub-btn {
+  padding:6px 16px; border:1px solid var(--border-soft);
+  border-radius:8px; background:transparent;
+  color:var(--muted); font-size:12.5px; font-family:inherit;
+  cursor:pointer; transition:all 0.2s;
+}
+.sub-btn.active, .sub-btn:hover {
+  background:var(--purple, #5B3FA6); color:#fff;
+  border-color:var(--purple, #5B3FA6); font-weight:600;
+}
+.sub-panel { display:none; }
+.sub-panel.active { display:block; }
 .tab-panel { display:none; }
 .tab-panel.active { display:block; }
 
@@ -177,14 +191,24 @@
       <button class="tab-btn" onclick="switchTab('ns',this)">수리논술</button>
     </div>
 
-    <!-- 초등 -->
+    <!-- 초등 (초5 / 초6) -->
     <div class="tab-panel active" id="tab-es">
-      <div class="img-grid">
-        <div class="img-card">
-          <a href="assets/curriculum/curriculum_01_elem5.png" target="_blank" rel="noopener" title="크게 보기"><img src="assets/curriculum/curriculum_01_elem5.png" alt="초등 5학년 — 첫 입학 &amp; 개별 적응" width="1600" height="1080" decoding="async"></a>
+      <div class="sub-bar">
+        <button class="sub-btn active" onclick="switchSub('es5',this)">초5</button>
+        <button class="sub-btn" onclick="switchSub('es6',this)">초6</button>
+      </div>
+      <div class="sub-panel active" id="sub-es5">
+        <div class="img-grid">
+          <div class="img-card">
+            <a href="assets/curriculum/curriculum_01_elem5.png" target="_blank" rel="noopener" title="크게 보기"><img src="assets/curriculum/curriculum_01_elem5.png" alt="초등 5학년 — 첫 입학 &amp; 개별 적응" width="1600" height="1080" decoding="async"></a>
+          </div>
         </div>
-        <div class="img-card">
-          <a href="assets/curriculum/curriculum_02_elem6.png" target="_blank" rel="noopener" title="크게 보기"><img src="assets/curriculum/curriculum_02_elem6.png" alt="초등 6학년 — 본격적인 반별 수업 시작" width="1600" height="1080" decoding="async"></a>
+      </div>
+      <div class="sub-panel" id="sub-es6">
+        <div class="img-grid">
+          <div class="img-card">
+            <a href="assets/curriculum/curriculum_02_elem6.png" target="_blank" rel="noopener" title="크게 보기"><img src="assets/curriculum/curriculum_02_elem6.png" alt="초등 6학년 — 본격적인 반별 수업 시작" width="1600" height="1080" loading="lazy" decoding="async"></a>
+          </div>
         </div>
       </div>
     </div>
@@ -255,6 +279,13 @@ function switchTab(id, btn) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+function switchSub(id, btn) {
+  var wrap = btn.closest('.tab-panel');
+  wrap.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+  wrap.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sub-' + id).classList.add('active');
   btn.classList.add('active');
 }
 </script>
