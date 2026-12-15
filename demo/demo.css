@@ -311,3 +311,79 @@ textarea.inp{height:auto;padding:8px 10px;resize:vertical;min-height:70px}
   #tour-box{width:calc(100vw - 24px);left:12px!important}
   .tiers,.roles{grid-template-columns:1fr}
 }
+
+/* ===== 아이패드(프로 11·13인치) 최적화 ===== */
+/* 사파리 주소창 높이 변화 대응 */
+@supports (height:100dvh){
+  .login-wrap{min-height:100dvh}
+  #view{min-height:100dvh}
+  .portal,.phone-stage,.pad-wrap{min-height:calc(100dvh - 48px)}
+  .side{height:calc(100dvh - 48px)}
+}
+/* 폰 화면이 아이패드 가로에서 잘리지 않게 높이 맞춤 */
+@media (min-width:521px){
+  .phone{height:min(780px,calc(100vh - 108px));min-height:600px}
+  @supports (height:100dvh){.phone{height:min(780px,calc(100dvh - 108px))}}
+}
+/* 아이패드 세로(768~1000px): 사이드바 유지 */
+@media (min-width:768px) and (max-width:1000px){
+  .portal{grid-template-columns:200px 1fr}
+  .side{position:sticky;top:48px;height:calc(100vh - 48px);display:block;overflow-y:auto;overflow-x:hidden;padding:14px 8px;border-right:1px solid var(--line);border-bottom:0}
+  @supports (height:100dvh){.side{height:calc(100dvh - 48px)}}
+  .side .who{display:flex}.side h6{display:block}
+  .side .it{width:100%;white-space:nowrap}
+  .main{padding:18px 18px 60px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .phone-side{display:none}
+  .phone-stage{align-items:center;padding:20px}
+}
+/* 아이패드 세로·가로 공통 */
+@media (min-width:768px) and (max-width:1400px){
+  .card:has(.tbl){overflow-x:auto}
+  .tbl{min-width:560px}
+  .pad{max-width:540px;padding:32px}
+  .pad .disp span{width:58px;height:70px;font-size:32px}
+  .pad .disp{height:74px}
+  .pad .keys{gap:12px}
+  .pad .keys button{height:78px;font-size:28px}
+  .pad .keys .go{font-size:20px}
+  .modal{max-height:86vh}
+  .modal.wide{max-width:min(820px,94vw)}
+}
+/* 아이패드 가로(1001~1400px) */
+@media (min-width:1001px) and (max-width:1400px){
+  .portal{grid-template-columns:210px 1fr}
+  .main{padding:20px 22px 60px}
+  .phone-side{max-width:260px}
+  .phone-stage{gap:30px}
+}
+/* 터치 화면: 손가락 크기 맞춤, 호버 효과 제거, 확대 방지 */
+@media (hover:none) and (pointer:coarse){
+  body{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+  button,a,.cls,.tier,.role,.tbl tr.click,.chap,.hw .ck,.push,.player .pl{touch-action:manipulation}
+  .btn{height:40px;padding:0 16px;font-size:14px}
+  .btn.sm{height:34px;padding:0 12px;font-size:13px}
+  .btn.lg{height:50px}
+  .inp,select.inp{height:42px;font-size:16px}
+  textarea.inp{font-size:16px}
+  .login-box .inp{height:48px;font-size:16px}
+  .seg button{height:34px;padding:0 14px;font-size:13.5px}
+  .side .it{height:42px;font-size:14px}
+  #demobar .tabs button,#demobar .act button{height:36px}
+  .modal .mh button{width:40px;height:40px;font-size:24px}
+  .tbl td{padding:12px 10px}
+  .hw .ck{width:28px;height:28px}
+  .chap{padding:12px 8px}
+  .kids button{height:34px}
+  .anav button{font-size:11px}
+  .side,.ab,.modal,.card:has(.tbl),#demobar .tabs,.week{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .tier:hover,.cls:hover{transform:none}
+  .role:hover{box-shadow:none}
+  .btn:hover{filter:none}
+  .tier:active,.role:active{border-color:var(--ac);background:#FCFBFF}
+  .cls:active{filter:brightness(1.1)}
+  .btn:active{filter:brightness(.94)}
+  #tour-box{width:380px}
+  #tour-box p{font-size:14px}
+}

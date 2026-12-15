@@ -83,7 +83,7 @@ function pLogin(){
     if ($('#lid').value.trim() === DEMO_ID && $('#lpw').value === DEMO_PW) { sessionStorage.setItem('demoAuth', '1'); location.hash = '#/hub'; }
     else $('#lerr').textContent = '아이디 또는 비밀번호가 올바르지 않습니다.';
   });
-  setTimeout(() => $('#lid').focus(), 50);
+  setTimeout(() => { const i = $('#lid'); if (i && !matchMedia('(pointer:coarse)').matches) i.focus(); }, 50);
 }
 
 /* ───── 시연 홈 ───── */
@@ -858,6 +858,7 @@ const Tour = {
   }
 };
 addEventListener('resize', () => Tour.on && Tour.place());
+addEventListener('orientationchange', () => setTimeout(() => Tour.on && Tour.place(), 350));
 
 /* ───── 라우터 ───── */
 function route(){
