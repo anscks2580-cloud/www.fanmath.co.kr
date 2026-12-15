@@ -1392,10 +1392,13 @@ const idbPut = async (k, v) => { const d = await idb(); return new Promise((res,
 //  이 세 계정은 예전에 본인 이름으로 낸 것(teacherUid)과 새로 낸 것(assignedByUid)을 함께 봄
 const DUAL_ADMIN = ['송문찬', '송우찬', '조현주'];
 window.isDualAdmin = (me) => !!me && me.role === 'admin' && DUAL_ADMIN.some((n) => String(me.name || '').replace(/\s/g, '').includes(n));
+// (2026.12.15) 같은 사람의 두 계정(송문찬 선생님 ↔ smc1823@nate.com 관리자)은 HCS에서 완전히 같은 화면 — 누가 출제했든 양쪽에 다 뜸
+const TWIN_ADMIN = { 'smc1823@nate.com': '송문찬' };   // 관리자 계정 이메일 → 같은 사람의 선생님 계정 이름
 async function byOwner(me, coll, extra) {
   const fields = me.ta ? ['assignedByUid'] : window.isDualAdmin(me) ? ['teacherUid', 'assignedByUid'] : ['teacherUid'];
+  const uids = (me.uids && me.uids.length) ? me.uids : [me.uid];
   const m = new Map();
-  for (const f of fields) { const snap = await getDocs(query(collection(db, coll), where(f, '==', me.uid), ...extra)); snap.forEach((d) => m.set(d.id, { id: d.id, ...d.data() })); }
+  for (const f of fields) for (const u of uids) { const snap = await getDocs(query(collection(db, coll), where(f, '==', u), ...extra)); snap.forEach((d) => m.set(d.id, { id: d.id, ...d.data() })); }
   return [...m.values()];
 }
 window.FB = {
@@ -1416,7 +1419,10 @@ window.FB = {
   // 역할 확인: teachers → 선생님, admins → 관리자(원장·관리부)
   async whoami(uid) {
     // 조교(teachers 문서 role 'ta')도 선생님과 같은 권한으로 학습지 만들기·문제 검색 — 화면 표시만 「조교」
-    const t = await getDoc(doc(db, 'teachers', uid)); if (t.exists()) return { role: 'teacher', ta: t.data().role === 'ta', name: t.data().name || '', branch: t.data().branch || '', data: t.data() };
+    const t = await getDoc(doc(db, 'teachers', uid));
+    // 같은 사람의 관리자 계정과 연결된 선생님 계정이면 HCS에서는 그 관리자와 똑같이
+    if (t.exists()) { try { const tw = await getDoc(doc(db, 'hcsTwins', uid)); const au = tw.exists() ? tw.data().adminUid : ''; if (au) { let ad = {}; try { const a = await getDoc(doc(db, 'admins', au)); if (a.exists()) ad = a.data(); } catch (e) {} return { role: 'admin', name: ad.name || t.data().name || '', branch: ad.branch || '', data: { ...ad, ...t.data() }, uids: [au, uid], twin: au }; } } catch (e) {} }
+    if (t.exists()) return { role: 'teacher', ta: t.data().role === 'ta', name: t.data().name || '', branch: t.data().branch || '', data: t.data() };
     try { const a = await getDoc(doc(db, 'admins', uid)); if (a.exists()) return { role: 'admin', name: a.data().name || '관리자', branch: a.data().branch || '', data: a.data() }; } catch (e) {}
     return null;
   },
@@ -1442,7 +1448,13 @@ window.FB = {
   async reports() { const snap = await getDocs(collection(db, 'hcsReports')); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out.sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0)); },
   async patchReport(id, patch) { await updateDoc(doc(db, 'hcsReports', id), { ...patch, updatedAt: serverTimestamp() }); },
   // (2026.12.15) 내가 낸 신고 — 처리 결과(해결 완료 · 해결 불가) 알림용
-  async myReports(uid) { const snap = await getDocs(query(collection(db, 'hcsReports'), where('reporterUid', '==', uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async myReports(uid) { const uids = (window.ME_UIDS && ME_UIDS.length) ? ME_UIDS : [uid]; const out = []; for (const u of uids) { const snap = await getDocs(query(collection(db, 'hcsReports'), where('reporterUid', '==', u))); snap.forEach((d) => out.push({ id: d.id, ...d.data() })); } return out; },
+  // 관리자 계정이 같은 사람의 선생님 계정을 찾아 연결해 둠 (그래야 선생님 계정 로그인 때도 관리자와 같은 화면)
+  async linkTwin(me) { const nm = TWIN_ADMIN[String(me.email || '').toLowerCase()]; if (!nm) return null;
+    const snap = await getDocs(query(collection(db, 'teachers'), where('name', '==', nm))); let tu = '';
+    snap.forEach((d) => { if (!tu && d.data().role !== 'ta') tu = d.id; }); if (!tu || tu === me.uid) return null;
+    try { const cur = await getDoc(doc(db, 'hcsTwins', tu)); if (!cur.exists() || cur.data().adminUid !== me.uid) await setDoc(doc(db, 'hcsTwins', tu), { adminUid: me.uid, adminEmail: me.email || '', teacherName: nm, at: serverTimestamp() }); } catch (e) { console.warn('[계정 연결]', e.message); }
+    return tu; },
   async seenReport(id) { await updateDoc(doc(db, 'hcsReports', id), { reporterSeen: true, reporterSeenAt: serverTimestamp() }); },
   // (2026.12.15) 신고 수정안 — hcsFixes/{문항 번호}. 깃허브 수정안을 합치면 자동으로 들어옴. 문항을 불러올 때 이 내용으로 덮어씀
   // (2026.12.15) 신고 수정 보고서 — hcsProposals (깃허브 액션이 넣음). 관리자가 확인 · 보류를 누름
@@ -1473,6 +1485,8 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) { window.onLogout && onLogout(); return; }
   const info = await window.FB.whoami(user.uid);
   if (!info) { toast('선생님·조교·관리자 계정이 아니에요'); await signOut(auth); return; }
+  if (info.role === 'admin' && !info.uids) { try { const tu = await window.FB.linkTwin({ uid: user.uid, email: user.email }); if (tu) info.uids = [user.uid, tu]; } catch (e) { console.warn(e); } }
+  window.ME_UIDS = info.uids || [user.uid];
   window.onLogin && onLogin({ uid: user.uid, email: user.email, ...info });
 });
 </script>
@@ -2160,7 +2174,7 @@ function fillStep3Defaults(){
 function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
 // 선생님별 학습지 설정 기억 — 문항·해설 간격, 글자 크기, 색상, 교사용·해설지·쪽 표시 등. 바꾸면 바로 저장되고 다음 학습지도 직전과 같게 시작
 let PREFS=null, prefT=0;
-function prefKey(uid){ return 'hcs:sheetPrefs:'+(uid||(ME&&ME.uid)||'_'); }
+function prefKey(uid){ return 'hcs:sheetPrefs:'+((ME&&ME.uids&&ME.uids[0])||uid||(ME&&ME.uid)||'_'); }
 function curPrefs(){ const o=sheetOpts(); return {color:o.color,fs:o.fs,gap:o.gap,sgap:o.sgap,space:o.space,showType:o.showType,key:o.key,sol:o.sol,solq:o.solq,pgno:o.pgno,solref:o.solref,teacher:o.teacher,frame:o.frame,at:Date.now()}; }
 function applyPrefs(p){ if(!p) return;
   if(p.color){ color=p.color; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); }

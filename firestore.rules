@@ -90,7 +90,14 @@ service cloud.firestore {
     }
     function isAdmin() {
       return isSignedIn() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) || isTwinAdmin());
+    }
+    // (2026.12.15) 같은 사람의 선생님 계정 ↔ 관리자 계정 (송문찬 선생님 = smc1823@nate.com 관리자)
+    //   hcsTwins/{선생님uid} = { adminUid } 가 있고 그 관리자 계정이 진짜 있으면 선생님 계정도 관리자와 같은 권한
+    //   이 연결은 관리자 본인만 만들 수 있음 (선생님 계정은 못 만듦)
+    function isTwinAdmin() {
+      return exists(/databases/$(database)/documents/hcsTwins/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/admins/$(get(/databases/$(database)/documents/hcsTwins/$(request.auth.uid)).data.adminUid));
     }
     function isTeacher() {
       return isSignedIn() &&
@@ -137,6 +144,14 @@ service cloud.firestore {
     }
 
     // ── teachers: 선생님 본인 문서 읽기/일부 수정, 관리자는 전체 관리 ──
+    // ── hcsTwins/{선생님uid}: 같은 사람의 선생님 계정 ↔ 관리자 계정 연결 (2026.12.15, HCS가 관리자 로그인 때 자동으로 만듦)
+    match /hcsTwins/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && request.resource.data.adminUid == request.auth.uid;
+      allow delete: if isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     match /teachers/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin() || isTeacher());
       allow update: if isSignedIn() && request.auth.uid == uid;
