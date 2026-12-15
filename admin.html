@@ -2470,6 +2470,46 @@
   <div class="tab-panel" id="tab-attendance">
     <!-- 미등원 · 지각 알림 — (Dec 9 2026) 원장님 요청으로 숨김. 다시 쓰려면 아래 한 줄 주석을 풀면 됨 (msg-alert.js · 서버 msgAlert)
     <div class="card" style="border-color:rgba(214,69,69,0.35);"><div id="maBox"></div></div> -->
+<!-- (2026.12.15) 출결 체크 · 출결 요약을 맨 위로, 등원·하원(앱 설치 현황) · 결석 사유서는 아래로 -->
+    <div class="card">
+      <h3>출결 체크</h3>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+        <div id="attTodayLabel" style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);min-width:160px;"></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-secondary" onclick="changeAttDay(-1)">◀ 전날</button>
+          <button class="btn btn-sm btn-primary"   onclick="resetAttDay()">오늘</button>
+          <button class="btn btn-sm btn-secondary" onclick="changeAttDay(1)">다음날 ▶</button>
+        </div>
+        <select id="attBranchFilter" onchange="renderAttendance()"
+          style="padding:7px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.4);
+          border-radius:8px;color:#1E1838;font-size:13px;font-family:inherit;outline:none;
+          cursor:pointer;color-scheme:light;">
+          <option value=""   style="background:#FFFFFF;color:#1E1838;">전체</option>
+          <option value="평촌관" style="background:#FFFFFF;color:#1E1838;">평촌관</option>
+          <option value="산본관" style="background:#FFFFFF;color:#1E1838;">산본관</option>
+        </select>
+        <button class="btn btn-sm btn-secondary" id="attDownloadBtn" onclick="downloadAttendanceImage()" style="display:none;">⬇ 이미지 저장</button>
+        <button class="btn btn-sm btn-secondary" onclick="saveDraft('att')" style="border-color:rgba(100,200,100,0.4);color:#2E9E5B;">임시저장</button>
+        <button class="btn btn-sm btn-secondary" onclick="loadDraft('att')" style="border-color:rgba(100,180,255,0.4);color:#2F7FD6;">불러오기</button>
+        <span id="att-draft-status" style="font-size:11px;color:var(--muted);"></span>
+        <button class="btn btn-sm btn-secondary" onclick="attHwReload && attHwReload(toLocalDateStr(attCurrentDate))">숙제 새로고침</button>
+        <button class="btn btn-sm btn-primary" onclick="openHwBoard((document.getElementById('attBranchFilter')||{}).value||'평촌관')">로비 TV 숙제판 열기</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:-6px 0 12px;line-height:1.6;">
+        반마다 <b>오늘까지 해 와야 하는 숙제</b>(바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제)가 나와요. 항목마다 완료 · 부분완료 · 미완료를 누르고 <b>[저장하고 학부모 알림]</b>을 누르면 학부모님 앱으로 바로 알림이 갑니다. 오늘 낸 숙제 알림은 지금처럼 마감 후 다음 날 오전에 갑니다.
+      </p>
+      <div style="display:flex;gap:14px;margin-bottom:16px;font-size:12px;color:var(--muted);">
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#3B82F6;display:inline-block;"></span>출석</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#EF4444;display:inline-block;"></span>결석</span>
+        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#fff;border:1px solid #8A8699;display:inline-block;"></span>해당없음</span>
+        <span>· 클릭 시 출석→결석→해당없음 순환 · 결석이면 아래에 사유 입력 칸이 생김</span>
+      </div>
+      <div id="attStudentList"></div>
+    </div>
+    <div class="card">
+      <h3>출결 요약</h3>
+      <div id="attSummary" style="font-size:13px;color:var(--muted);"></div>
+    </div>
     <div class="card">
       <h3 style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
         <span style="flex:1;">오늘 등원 · 하원</span>
@@ -2574,40 +2614,6 @@
       </div>
     </div>
     -->
-    <div class="card">
-      <h3>출결 체크</h3>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-        <div id="attTodayLabel" style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);min-width:160px;"></div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn btn-sm btn-secondary" onclick="changeAttDay(-1)">◀ 전날</button>
-          <button class="btn btn-sm btn-primary"   onclick="resetAttDay()">오늘</button>
-          <button class="btn btn-sm btn-secondary" onclick="changeAttDay(1)">다음날 ▶</button>
-        </div>
-        <select id="attBranchFilter" onchange="renderAttendance()"
-          style="padding:7px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.4);
-          border-radius:8px;color:#1E1838;font-size:13px;font-family:inherit;outline:none;
-          cursor:pointer;color-scheme:light;">
-          <option value=""   style="background:#FFFFFF;color:#1E1838;">전체</option>
-          <option value="평촌관" style="background:#FFFFFF;color:#1E1838;">평촌관</option>
-          <option value="산본관" style="background:#FFFFFF;color:#1E1838;">산본관</option>
-        </select>
-        <button class="btn btn-sm btn-secondary" id="attDownloadBtn" onclick="downloadAttendanceImage()" style="display:none;">⬇ 이미지 저장</button>
-        <button class="btn btn-sm btn-secondary" onclick="saveDraft('att')" style="border-color:rgba(100,200,100,0.4);color:#2E9E5B;">임시저장</button>
-        <button class="btn btn-sm btn-secondary" onclick="loadDraft('att')" style="border-color:rgba(100,180,255,0.4);color:#2F7FD6;">불러오기</button>
-        <span id="att-draft-status" style="font-size:11px;color:var(--muted);"></span>
-      </div>
-      <div style="display:flex;gap:14px;margin-bottom:16px;font-size:12px;color:var(--muted);">
-        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#3B82F6;display:inline-block;"></span>출석</span>
-        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#EF4444;display:inline-block;"></span>결석</span>
-        <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#fff;border:1px solid #8A8699;display:inline-block;"></span>해당없음</span>
-        <span>· 클릭 시 출석→결석→해당없음 순환 · 결석이면 아래에 사유 입력 칸이 생김</span>
-      </div>
-      <div id="attStudentList"></div>
-    </div>
-    <div class="card">
-      <h3>출결 요약</h3>
-      <div id="attSummary" style="font-size:13px;color:var(--muted);"></div>
-    </div>
     <canvas id="attCanvas" style="display:none;"></canvas>
   </div>
 
@@ -3185,7 +3191,8 @@
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261205i"></script>
-<script defer src="admin/js/attendance.js?v=20261211c"></script>
+<script defer src="admin/js/attendance.js?v=20261215a"></script>
+<script type="module">import('/hw-due.js?v=20261215a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
 <script defer src="admin/js/absentsync.js?v=20261211a"></script>
 <script defer src="admin/js/checkinout.js?v=20261211b"></script>

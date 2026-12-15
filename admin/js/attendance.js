@@ -350,6 +350,7 @@ window.renderAttendance = function() {
         <div style="font-size:11px;color:var(--purple, #5B3FA6);font-weight:700;letter-spacing:1px;
           margin-bottom:6px;padding-left:4px;">${cls} (${cStudents.length}명)</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">`;
+      const cHwIds = cStudents.map(x => x.id).join(',');   // (2026.12.15) 이 반 오늘 확인할 숙제 칸 (hw-due.js)
 
       cStudents.forEach(s => {
         const st  = attStatus[s.id] || 'none';
@@ -366,7 +367,7 @@ window.renderAttendance = function() {
         </div>`;
       });
 
-      html += `</div></div>`;
+      html += `</div><div class="att-hw-slot" data-ids="${cHwIds}"></div></div>`;
     });
     html += `</div>`;
   });
@@ -376,6 +377,9 @@ window.renderAttendance = function() {
   if (dlBtn) dlBtn.style.display = 'inline-flex';
   renderAttReasons();
   updateAttSummary();
+  // (2026.12.15) 반마다 오늘까지 해 와야 하는 숙제 + 완료 체크 → 저장하면 학부모 앱 알림 (hw-due.js)
+  if (typeof window.attHwFill === 'function') window.attHwFill(attDateKey);
+  else window.attHwPending = attDateKey;
 };
 
 function updateAttSummary() {

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>오늘 숙제 확인 — 송우찬수학학원</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<!--
+  로비 TV 숙제판 (2026.12.15) — 관리부 「학생 출결」 › 출결 체크의 「로비 TV 숙제판 열기」로 새 창
+  · 지금 수업에 들어갈 반(수업 시작 30분 전 ~ 시작 후 30분)의 오늘 확인할 숙제를 크게 보여 줌
+    (기준: 바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제 — 반별 시간표와 같음, hw-due.js)
+  · 수업 시간은 관리부 「반별 시간표 › 수업 시간 설정」 값을 씀 (시간 미정 반은 「전체」 보기에서만)
+  · 3분마다 숙제를 다시 읽고, 반이 많으면 15초마다 다음 화면으로 넘어감
+  · 주소 뒤 ?branch=평촌관 | 산본관 , &all=1 (오늘 반 전체)
+-->
+<style>
+  :root{--bg:#1C1533;--card:#FFFFFF;--pur:#5B3FA6;--pur2:#7A5CC9;--yel:#F5C518;--tx:#1E1838;--mut:#6E6885;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:'Pretendard Variable','Pretendard','Malgun Gothic',sans-serif;overflow:hidden;}
+  .top{display:flex;align-items:center;gap:1.6vw;padding:1.6vh 2.4vw;background:linear-gradient(90deg,#2A1F4D,#1C1533);border-bottom:.4vh solid var(--yel);}
+  .top img{height:7vh;width:7vh;border-radius:50%;background:#fff;object-fit:contain;}
+  .top .ttl{display:flex;flex-direction:column;gap:.4vh;}
+  .top .ttl b{font-size:4.2vh;font-weight:800;letter-spacing:-.02em;}
+  .top .ttl span{font-size:2.2vh;color:#CFC6EA;}
+  .top .br{font-size:2.6vh;font-weight:800;color:var(--bg);background:var(--yel);padding:.6vh 1.2vw;border-radius:.8vh;}
+  .top .clk{margin-left:auto;text-align:right;}
+  .top .clk b{display:block;font-size:6vh;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;}
+  .top .clk span{font-size:2.2vh;color:#CFC6EA;}
+  .ctl{position:fixed;right:1vw;bottom:1vh;display:flex;gap:.6vw;opacity:0;transition:opacity .3s;z-index:5;}
+  body.mv .ctl{opacity:1;}
+  .ctl button,.ctl select{font-family:inherit;font-size:1.8vh;padding:.6vh 1vw;border-radius:.6vh;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.5);color:#fff;cursor:pointer;}
+  .main{height:calc(100% - 11.6vh - 6vh);padding:2vh 2.4vw;}
+  .grid{display:grid;gap:1.6vh 1.4vw;height:100%;}
+  .card{background:var(--card);color:var(--tx);border-radius:1.4vh;overflow:hidden;display:flex;flex-direction:column;min-height:0;box-shadow:0 .6vh 2vh rgba(0,0,0,.35);animation:fi .5s ease both;}
+  @keyframes fi{from{opacity:0;transform:translateY(1.5vh);}to{opacity:1;transform:none;}}
+  .card .ch{display:flex;align-items:baseline;gap:1vw;padding:1.4vh 1.4vw;background:var(--pur);color:#fff;}
+  .card .ch .tm{font-size:2.6vh;font-weight:800;color:var(--yel);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .card .ch .cl{font-size:3.6vh;font-weight:800;letter-spacing:-.02em;}
+  .card .ch .tn{margin-left:auto;font-size:2.4vh;font-weight:700;color:#E5DDFB;white-space:nowrap;}
+  .card .cb{flex:1;min-height:0;overflow:hidden;padding:1.2vh 1.4vw;display:flex;flex-direction:column;gap:1.2vh;}
+  .hw .hd{font-size:2vh;font-weight:700;color:var(--mut);margin-bottom:.6vh;}
+  .hw .hd .due{color:#B7791F;font-weight:800;}
+  .hw ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.7vh;}
+  .hw li{font-size:3vh;font-weight:700;line-height:1.3;padding-left:2.2vh;position:relative;word-break:keep-all;}
+  .hw li::before{content:'';position:absolute;left:0;top:1.05vh;width:1.1vh;height:1.1vh;border-radius:.3vh;background:var(--yel);}
+  .none{font-size:2.6vh;color:var(--mut);}
+  .card .cf{padding:1vh 1.4vw 1.2vh;border-top:1px solid #ECE8F5;font-size:2vh;color:var(--mut);line-height:1.5;}
+  .card .cf b{color:var(--tx);font-weight:700;margin-right:.6vw;}
+  .foot{height:6vh;display:flex;align-items:center;gap:1.4vw;padding:0 2.4vw;font-size:2.2vh;color:#CFC6EA;border-top:1px solid rgba(255,255,255,.12);}
+  .foot .pg{margin-left:auto;display:flex;gap:.6vw;}
+  .foot .pg i{width:1.4vh;height:1.4vh;border-radius:50%;background:rgba(255,255,255,.25);display:inline-block;}
+  .foot .pg i.on{background:var(--yel);}
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;}
+  .empty b{font-size:5vh;font-weight:800;}
+  .empty span{font-size:2.8vh;color:#CFC6EA;line-height:1.6;}
+  .empty .nx{margin-top:2vh;display:flex;flex-wrap:wrap;gap:1vh 1vw;justify-content:center;max-width:80vw;}
+  .empty .nx div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:1vh;padding:1vh 1.4vw;font-size:2.4vh;}
+  .empty .nx div em{font-style:normal;color:var(--yel);font-weight:800;margin-right:.6vw;}
+</style>
+</head>
+<body>
+<div class="top">
+  <img src="/assets/swcmath-logo.jpg" alt="" onerror="this.style.display='none'">
+  <div class="ttl"><b>오늘 숙제 확인</b><span>수업 들어가기 전에 오늘까지 해 와야 하는 숙제를 확인하세요</span></div>
+  <div class="br" id="br"></div>
+  <div class="clk"><b id="clk">--:--</b><span id="dt"></span></div>
+</div>
+<div class="main" id="main"><div class="empty"><span>불러오는 중…</span></div></div>
+<div class="foot" id="foot"></div>
+<div class="ctl">
+  <select id="selBr"><option value="평촌관">평촌관</option><option value="산본관">산본관</option></select>
+  <button id="btnAll"></button>
+  <button id="btnFs">전체 화면</button>
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+const app = initializeApp({
+  apiKey: 'AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA',
+  authDomain: 'songmath.firebaseapp.com',
+  projectId: 'songmath',
+  storageBucket: 'songmath.firebasestorage.app',
+  messagingSenderId: '936295436575',
+  appId: '1:936295436575:web:d1e201508719850cfbe02a',
+});
+const { loadDueData, classesOfDay, itemsOf, esc, ymd, mdw, DOW } = await import('/hw-due.js?v=20261215a');
+
+const qs = new URLSearchParams(location.search);
+let branch = qs.get('branch') === '산본관' ? '산본관' : '평촌관';
+let showAll = qs.get('all') === '1';
+const PER_PAGE = 6, PAGE_SEC = 15, BEFORE = 30, AFTER = 30;   // 수업 시작 30분 전 ~ 시작 후 30분
+let D = null, page = 0, lastLoad = 0, loading = false;
+
+const $ = (id) => document.getElementById(id);
+const p2 = (n) => String(n).padStart(2, '0');
+const hm = (m) => `${p2(Math.floor(m / 60))}:${p2(m % 60)}`;
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+function setUrl() { const u = new URL(location.href); u.searchParams.set('branch', branch); if (showAll) u.searchParams.set('all', '1'); else u.searchParams.delete('all'); history.replaceState(null, '', u); }
+function ctlText() { $('br').textContent = branch; $('selBr').value = branch; $('btnAll').textContent = showAll ? '지금 수업만 보기' : '오늘 반 전체 보기'; }
+
+async function load() {
+  if (loading) return; loading = true;
+  try { D = await loadDueData(ymd(new Date()), { full: true }); lastLoad = Date.now(); }
+  catch (e) { console.warn(e); }
+  loading = false; draw();
+}
+
+function tick() {
+  const d = new Date();
+  $('clk').textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  $('dt').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
+  if (D && D.date !== ymd(d)) { D = null; load(); return; }
+  if (Date.now() - lastLoad > 3 * 60 * 1000) load();
+}
+
+function cardHtml(c) {
+  const due = c.due;
+  const time = c.start != null ? `${hm(c.start)}${c.end != null ? '~' + hm(c.end) : ''}` : '시간 미정';
+  const hw = due.length ? due.map((l) => {
+    const items = itemsOf(l);
+    return `<div class="hw"><div class="hd">${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <span class="due">기한 ${l.dueDate === D.date ? '오늘' : mdw(l.dueDate)}</span>` : ''}</div>
+      <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+  }).join('') : '<div class="none">오늘 확인할 숙제가 없습니다.</div>';
+  return `<div class="card"><div class="ch"><span class="tm">${time}</span><span class="cl">${esc(c.cls)}</span><span class="tn">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>
+    <div class="cb">${hw}</div>
+    <div class="cf"><b>오늘 ${c.today.length}명</b>${c.today.map((s) => esc(s.name)).join(' · ')}</div></div>`;
+}
+
+function draw() {
+  ctlText();
+  if (!D) return;
+  const all = classesOfDay(D, D.date, branch);
+  const now = nowMin();
+  let list;
+  if (showAll) list = all.filter((c) => c.due.length);
+  else list = all.filter((c) => c.start != null && now >= c.start - BEFORE && now <= c.start + AFTER && c.due.length);
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  if (page >= pages) page = 0;
+  const shown = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
+  const main = $('main');
+  if (!shown.length) {
+    const next = all.filter((c) => c.start != null && c.start > now + AFTER - BEFORE && c.due.length).slice(0, 8);
+    main.innerHTML = `<div class="empty"><b>지금 확인할 숙제가 없습니다</b>
+      <span>${next.length ? '다음 수업 숙제는 수업 시작 30분 전에 이 화면에 나옵니다.' : '오늘 남은 수업 중 확인할 숙제가 있는 반이 없습니다.'}</span>
+      ${next.length ? `<div class="nx">${next.map((c) => `<div><em>${hm(c.start)}</em>${esc(c.cls)} <span style="font-size:2vh;color:#CFC6EA;">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>`).join('')}</div>` : ''}</div>`;
+  } else {
+    const n = shown.length;
+    const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+    const rows = Math.ceil(n / cols);
+    main.innerHTML = `<div class="grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));">${shown.map(cardHtml).join('')}</div>`;
+  }
+  const untimed = all.filter((c) => c.start == null && c.due.length).length;
+  $('foot').innerHTML = `<span>${showAll ? '오늘 숙제가 있는 반 전체' : '수업 시작 30분 전부터 시작 후 30분까지 나옵니다'} · ${list.length}개 반</span>
+    ${!showAll && untimed ? `<span>(수업 시간 미정 ${untimed}개 반은 「오늘 반 전체 보기」에서)</span>` : ''}
+    ${pages > 1 ? `<div class="pg">${Array.from({ length: pages }, (_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+}
+
+// 화면 넘김 · 시계
+setInterval(() => { page++; draw(); }, PAGE_SEC * 1000);
+setInterval(tick, 20 * 1000);
+
+// 마우스를 움직이면 아래 조작 버튼이 잠깐 보임
+let mvT; document.addEventListener('mousemove', () => { document.body.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.body.classList.remove('mv'), 3000); });
+$('selBr').onchange = (e) => { branch = e.target.value; page = 0; setUrl(); draw(); };
+$('btnAll').onclick = () => { showAll = !showAll; page = 0; setUrl(); draw(); };
+$('btnFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+
+ctlText(); tick();
+const auth = getAuth(app);
+onAuthStateChanged(auth, (u) => {
+  if (!u) { $('main').innerHTML = '<div class="empty"><b>로그인이 필요합니다</b><span>관리부 계정으로 로그인한 컴퓨터에서<br>학생 출결 화면의 「로비 TV 숙제판 열기」로 열어 주세요.</span></div>'; return; }
+  load();
+});
+</script>
+</body>
+</html>
