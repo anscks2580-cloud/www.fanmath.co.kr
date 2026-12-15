@@ -25,8 +25,14 @@
   .top .ttl span{font-size:2.2vh;color:#CFC6EA;}
   .top .br{font-size:2.6vh;font-weight:800;color:var(--bg);background:var(--yel);padding:.6vh 1.2vw;border-radius:.8vh;}
   .top .clk{margin-left:auto;text-align:right;}
-  .top .clk b{display:block;font-size:6vh;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;}
+  .top .clk{display:flex;align-items:center;gap:1.2vw;background:rgba(255,255,255,.08);border:1px solid rgba(245,197,24,.5);border-radius:1.2vh;padding:.8vh 1.4vw;}
+  .top .clk .lb{font-size:2.2vh;font-weight:700;color:var(--yel);writing-mode:horizontal-tb;}
+  .top .clk b{display:block;font-size:7vh;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+  .top .clk b small{font-size:3.4vh;color:#CFC6EA;margin-left:.3vw;}
   .top .clk span{font-size:2.2vh;color:#CFC6EA;}
+  .card .ch .st{font-size:2.2vh;font-weight:800;padding:.3vh .8vw;border-radius:.6vh;white-space:nowrap;}
+  .card .ch .st.wait{background:var(--yel);color:var(--bg);}
+  .card .ch .st.now{background:#2E9E5B;color:#fff;}
   .ctl{position:fixed;right:1vw;bottom:1vh;display:flex;gap:.6vw;opacity:0;transition:opacity .3s;z-index:5;}
   body.mv .ctl{opacity:1;}
   .ctl button,.ctl select{font-family:inherit;font-size:1.8vh;padding:.6vh 1vw;border-radius:.6vh;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.5);color:#fff;cursor:pointer;}
@@ -64,7 +70,7 @@
   <img src="/assets/swcmath-logo.jpg" alt="" onerror="this.style.display='none'">
   <div class="ttl"><b>오늘 숙제 확인</b><span>수업 들어가기 전에 오늘까지 해 와야 하는 숙제를 확인하세요</span></div>
   <div class="br" id="br"></div>
-  <div class="clk"><b id="clk">--:--</b><span id="dt"></span></div>
+  <div class="clk"><span class="lb">현재 시각</span><div><b id="clk">--:--</b><span id="dt"></span></div></div>
 </div>
 <div class="main" id="main"><div class="empty"><span>불러오는 중…</span></div></div>
 <div class="foot" id="foot"></div>
@@ -109,7 +115,7 @@ async function load() {
 
 function tick() {
   const d = new Date();
-  $('clk').textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  $('clk').innerHTML = `${p2(d.getHours())}:${p2(d.getMinutes())}<small>${p2(d.getSeconds())}</small>`;
   $('dt').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
   if (D && D.date !== ymd(d)) { D = null; load(); return; }
   if (Date.now() - lastLoad > 3 * 60 * 1000) load();
@@ -123,7 +129,9 @@ function cardHtml(c) {
     return `<div class="hw"><div class="hd">${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <span class="due">기한 ${l.dueDate === D.date ? '오늘' : mdw(l.dueDate)}</span>` : ''}</div>
       <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
   }).join('') : '<div class="none">오늘 확인할 숙제가 없습니다.</div>';
-  return `<div class="card"><div class="ch"><span class="tm">${time}</span><span class="cl">${esc(c.cls)}</span><span class="tn">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>
+  const now = nowMin();
+  const st = c.start == null ? '' : now < c.start ? `<span class="st wait">${c.start - now}분 후 시작</span>` : `<span class="st now">수업 중</span>`;
+  return `<div class="card"><div class="ch">${st}<span class="tm">${time}</span><span class="cl">${esc(c.cls)}</span><span class="tn">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>
     <div class="cb">${hw}</div>
     <div class="cf"><b>오늘 ${c.today.length}명</b>${c.today.map((s) => esc(s.name)).join(' · ')}</div></div>`;
 }
@@ -159,7 +167,8 @@ function draw() {
 
 // 화면 넘김 · 시계
 setInterval(() => { page++; draw(); }, PAGE_SEC * 1000);
-setInterval(tick, 20 * 1000);
+setInterval(tick, 1000);
+let lastMin = -1; setInterval(() => { const m = nowMin(); if (m !== lastMin) { lastMin = m; draw(); } }, 1000);   // 1분마다 「몇 분 후 시작」 갱신
 
 // 마우스를 움직이면 아래 조작 버튼이 잠깐 보임
 let mvT; document.addEventListener('mousemove', () => { document.body.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.body.classList.remove('mv'), 3000); });
