@@ -33,6 +33,8 @@
   .card .ch .st{font-size:2.2vh;font-weight:800;padding:.3vh .8vw;border-radius:.6vh;white-space:nowrap;}
   .card .ch .st.wait{background:var(--yel);color:var(--bg);}
   .card .ch .st.now{background:#2E9E5B;color:#fff;}
+  .fsb{font-family:inherit;font-size:2.4vh;font-weight:800;padding:1vh 1.6vw;border-radius:1vh;border:0;background:var(--yel);color:var(--bg);cursor:pointer;margin-left:1vw;}
+  body.fs .fsb{display:none;}
   .ctl{position:fixed;right:1vw;bottom:1vh;display:flex;gap:.6vw;opacity:0;transition:opacity .3s;z-index:5;}
   body.mv .ctl{opacity:1;}
   .ctl button,.ctl select{font-family:inherit;font-size:1.8vh;padding:.6vh 1vw;border-radius:.6vh;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.5);color:#fff;cursor:pointer;}
@@ -73,6 +75,7 @@
   <img src="/assets/swcmath-logo.jpg" alt="" onerror="this.style.display='none'">
   <div class="ttl"><b>오늘 숙제 확인</b><span>수업 들어가기 전에 오늘까지 해 와야 하는 숙제를 확인하세요</span></div>
   <div class="br" id="br"></div>
+  <button class="fsb" id="btnFs2">전체 화면으로 보기</button>
   <div class="clk"><span class="lb">현재 시각</span><div><b id="clk">--:--</b><span id="dt"></span></div></div>
 </div>
 <div class="main" id="main"><div class="empty"><span>불러오는 중…</span></div></div>
@@ -189,7 +192,12 @@ let lastMin = -1; setInterval(() => { const m = nowMin(); if (m !== lastMin) { l
 let mvT; document.addEventListener('mousemove', () => { document.body.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.body.classList.remove('mv'), 3000); });
 $('selBr').onchange = (e) => { branch = e.target.value; page = 0; setUrl(); draw(); };
 $('btnAll').onclick = () => { showAll = !showAll; page = 0; setUrl(); draw(); };
-$('btnFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+const goFs = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); };
+$('btnFs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else goFs(); };
+$('btnFs2').onclick = goFs;
+// 화면 아무 곳이나 눌러도 전체 화면 (조작 버튼 제외) · 전체 화면이면 큰 버튼 숨김
+document.addEventListener('click', (e) => { if (!e.target.closest('.ctl')) goFs(); });
+document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fs', !!document.fullscreenElement));
 
 ctlText(); tick();
 const auth = getAuth(app);
