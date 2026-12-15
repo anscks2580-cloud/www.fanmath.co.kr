@@ -392,6 +392,16 @@ button { font-family:inherit; cursor:pointer; }
     <div class="acts"><button onclick="closeNewHw()" style="background:var(--bg);color:var(--ink2);">확인</button><button onclick="closeNewHw(true)" style="background:var(--p);color:#fff;">숙제 보러 가기</button></div>
   </div>
 </div>
+<!-- 숙제 답안 제출 팝업 (2026.12.15 · 시범 반부터) -->
+<div class="sheet-bg" id="subSheet" onclick="if(event.target===this)closeSub()">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3 id="subTitle">숙제 답안 제출</h3>
+    <p>수업 전에 지난 숙제 답을 앱에 제출해 주세요. 제출한 답으로 선생님이 바로 채점해요.</p>
+    <div id="subList" style="max-height:50vh;overflow:auto;margin-top:8px;"></div>
+    <div class="acts"><button class="c" onclick="closeSub()">나중에</button></div>
+  </div>
+</div>
 <div class="sheet-bg" id="goalSheet" onclick="if(event.target===this)closeGoal()">
   <div class="sheet">
     <div class="grab"></div>
@@ -414,7 +424,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, increment }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
-import { dueInfo } from "./sheet-core.js?v=1794660000";   // HCS 시험지 연동(기한 표시)
+import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1796150000";   // HCS 시험지 연동(기한 표시)
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app);
@@ -485,6 +495,7 @@ async function loadAll() {
     getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', uid))).catch(() => null),
   ]);
   sheets = []; if (sh) sh.forEach((d) => sheets.push({ id: d.id, ...d.data() }));
+  if (!canSubmitSheets(stu)) sheets = [];   // (2026.12.15) 앱 답안 제출은 고1·고2만
   sheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   groupNames = {}; if (gs) gs.forEach((d) => { groupNames[d.id] = d.data().displayName || ''; });
   const all = []; vs.forEach((d) => all.push({ id: d.id, ...d.data() }));
@@ -1191,9 +1202,27 @@ function newHwItems() {
 function markHwSeen() {
   try { const ids = [...homework.map((h) => h.id), ...sheets.map((t) => t.id)].slice(0, 600); localStorage.setItem(NEW_KEY(), JSON.stringify(ids)); } catch (e) {}
 }
-function newHwPopup() {
-  if (!me || cp || $('newHwSheet').classList.contains('on')) return;
-  const { hw, sh } = newHwItems();
+// ── 숙제 답안 제출 팝업 (2026.12.15) ──
+//   시범 반(sheet-core.js SUBMIT_POPUP_CLASSES) 학생이 앱을 열면, 아직 제출하지 않은 HCS 숙제가 있을 때마다 띄움
+//   한 번 띄우면 20분 동안은 다시 안 띄움(답 입력하고 돌아올 때마다 뜨지 않게)
+const SUB_KEY = () => `swc_sub_pop_${me.uid}`;
+function submitPopup() {
+  if (!me || !stu || !inSubmitPopupClass(stu) || $('subSheet').classList.contains('on')) return false;
+  let last = 0; try { last = +sessionStorage.getItem(SUB_KEY()) || 0; } catch (e) {}
+  if (Date.now() - last < 20 * 60 * 1000) return false;
+  const list = pendingSheets(); if (!list.length) return false;
+  try { sessionStorage.setItem(SUB_KEY(), String(Date.now())); } catch (e) {}
+  $('subTitle').textContent = `숙제 답안 제출 ${list.length}건`;
+  $('subList').innerHTML = list.map(sheetRow).join('');
+  $('subSheet').classList.add('on');
+  return true;
+}
+window.closeSub = () => { $('subSheet').classList.remove('on'); setTimeout(() => newHwPopup(true), 250); };
+function newHwPopup(skipSub) {
+  if (!me || cp || $('newHwSheet').classList.contains('on') || $('subSheet').classList.contains('on')) return;
+  if (skipSub !== true && submitPopup()) return;
+  const { hw, sh: sh0 } = newHwItems();
+  const sh = skipSub === true && inSubmitPopupClass(stu) ? [] : sh0;   // 답안 제출 팝업에서 이미 보여 준 시험지는 빼고
   if (!hw.length && !sh.length) { markHwSeen(); return; }
   $('newHwList').innerHTML = hw.map((h) => `<div class="nh"><div class="w">${mdw(h.date)} · ${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}${h.dueDate ? ` · <b>${mdw(h.dueDate)}까지</b>` : ''}</div><div class="c">${esc(h.content)}</div></div>`).join('')
     + sh.map((t) => `<div class="nh"><div class="w">${mdw(t.date)} · ${esc(t.teacherName || '')}${t.teacherName ? ' 선생님' : ''}${t.dueDate ? ` · <b>${mdw(t.dueDate)}까지</b>` : ''}</div><div class="c">📄 시험지 「${esc(t.title || '')}」 ${t.count || 0}문제 — 풀고 답을 제출해요</div></div>`).join('');

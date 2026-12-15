@@ -198,3 +198,22 @@ export function wrongSheetState(res) {
   return { key: 'todo', label: '오답 시험지 미생성' };
 }
 export const HCS_URL = 'https://www.fanmath.co.kr/hcs/';
+
+// ── 학생 앱 답안 제출 대상 (2026.12.15) ──
+//   · 앱에서 HCS 숙제 답을 제출하는 학생: 고1·고2만 (다른 학년은 앱에 시험지 답안 입력이 안 보임)
+//   · 앱을 열면 「숙제 답안 제출」 팝업이 뜨는 반: 시범 운영 반만 (확대할 때 여기에 반 이름만 더하면 됨)
+export const SUBMIT_GRADES = ['고1', '고2'];
+export const SUBMIT_POPUP_CLASSES = ['고1 3-B'];
+const normCls = (c) => String(c || '').replace(/[\s\-()]/g, '');
+export function canSubmitSheets(stu) {
+  if (!stu) return false;
+  const g = String(stu.grade || stu.studentGrade || '').trim();
+  if (g) return SUBMIT_GRADES.some((x) => g.startsWith(x));
+  const c = String(stu.classGroup || '').trim();
+  return SUBMIT_GRADES.some((x) => c.startsWith(x));
+}
+export function inSubmitPopupClass(stu) {
+  if (!canSubmitSheets(stu)) return false;
+  const c = normCls(stu.classGroup);
+  return !!c && SUBMIT_POPUP_CLASSES.some((x) => normCls(x) === c);
+}

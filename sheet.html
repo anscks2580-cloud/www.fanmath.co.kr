@@ -86,7 +86,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC } from "./sheet-core.js?v=1794660000";
+import { dueInfo, mdw, CIRC, canSubmitSheets } from "./sheet-core.js?v=1796150000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app);
@@ -123,6 +123,8 @@ onAuthStateChanged(auth, async (user) => {
     if (!s.exists()) { fail('시험지를 찾을 수 없어요.'); return; }
     task = s.data();
     if (task.studentId !== user.uid) { fail('본인에게 출제된 시험지만 제출할 수 있어요.'); return; }
+    // (2026.12.15) 앱 답안 제출은 고1·고2만
+    if (!task.submitted) { try { const st = await getDoc(doc(db, 'students', user.uid)); if (st.exists() && !canSubmitSheets(st.data())) { fail('앱 답안 제출은 고1·고2 학생만 쓸 수 있어요.'); return; } } catch (e) {} }
     const n = task.count || (task.kinds || []).length;
     ans = Array.from({ length: n }, (_, i) => String((task.answers || [])[i] ?? ''));
     if (!task.submitted) { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(d) && d.length === n) ans = d.map((x) => String(x ?? '')); } catch (e) {} }

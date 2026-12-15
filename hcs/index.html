@@ -1356,7 +1356,7 @@ const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", auth
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app); const storage = getStorage(app);
 // (2026.11.15) 여기서 로그인 저장 방식을 다시 정하면 같은 브라우저에 열려 있는 선생님·관리자 페이지가 로그아웃됨 → 홈페이지 로그인 상태를 그대로 이어 씀
 // HCS ↔ 학원 시스템 연동 공용 모듈(답 비교·자동 채점·기한 계산). 로컬(file://)에서는 홈페이지 것을 불러옴
-let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1794660000'); } catch (e) { console.warn('sheet-core', e); }
+let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1796150000'); } catch (e) { console.warn('sheet-core', e); }
 window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -1430,7 +1430,7 @@ window.FB = {
   async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
-  async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, { teacherUid: me.uid }) : 0; },
+  async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
   async updateTest(testId, patch) { await updateDoc(doc(db, 'dailyTests', testId), patch); },
   // 교재 기록(bookMarks/{교재}_{학생uid}) — 교재 출제 여부, 선생님 직접 채점(○ ✕), 오답 학습지 범위
   async bookMarks(book) { const snap = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
@@ -2563,7 +2563,33 @@ async function loadAssignments(){ if(!ME) return;
   try{ const n=await FB.syncSheets(ME); if(n) toast(`학생이 제출한 답안 ${n}건을 자동 채점했어요`); }catch(e){ console.warn(e); }
   try{ [TESTS,RESULTS]=await Promise.all([FB.tests(ME),FB.results(ME)]); USED=new Set(TESTS.flatMap(t=>t.problemIds||[])); }catch(e){ console.warn(e); $('asgnote').textContent='출제 목록 오류: '+e.message; }
   try{ TASKS=await FB.tasks(ME); }catch(e){ TASKS=[]; }
+  try{ const n=await backfillTasks(); if(n){ TASKS=await FB.tasks(ME); toast(`학생 앱 답안 제출칸 ${n}건을 채웠어요`); } }catch(e){ console.warn('[답안 제출칸]',e); }
   renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
+// (2026.12.15) 학생 앱 답안 제출 — 이미 숙제로 낸 것 중 고1·고2 학생의 제출칸(sheetTasks)이 없는 것을 채움
+//   대상: 숙제(수업 테스트 제외) · 최근 4주 · 아직 채점·제출 안 함 · 본인이 낸 것(관리자는 전체)
+async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0;
+  const have=new Set(TASKS.map(t=>t.id)); const tById=new Map(TESTS.map(t=>[t.id,t]));
+  const d0=new Date(); d0.setDate(d0.getDate()-28); const from=SC.ymd(d0); const isAdm=ME.role==='admin';
+  const rows=[];
+  RESULTS.forEach(r=>{
+    if(have.has(r.id)||r.graded||r.absent||r.submitted) return;
+    const t=tById.get(r.testId); if(!t||t.mode==='class') return;
+    if((r.date||t.date||'')<from) return;
+    if(!isAdm&&!(ME.ta?t.assignedByUid===ME.uid:t.teacherUid===ME.uid)) return;
+    const s=STUDENTS.find(x=>x.id===r.studentId)||{grade:r.studentGrade,classGroup:r.classGroup};
+    if(!SC.canSubmitSheets(s)) return;
+    const kinds=SC.kindsOf(t);
+    rows.push({ id:r.id, data:{ testId:t.id, worksheetId:t.worksheetId||'', ...(t.kind?{kind:t.kind}:{}), ...(t.book?{book:t.book}:{}), ...(Array.isArray(t.labels)&&t.labels.length?{labels:t.labels}:{}),
+      studentId:r.studentId, studentName:r.studentName||s.name||'', studentGrade:r.studentGrade||s.grade||'', teacherUid:t.teacherUid, teacherName:t.teacherName||'',
+      ...(t.assignedByUid?{assignedByUid:t.assignedByUid,assignedByName:t.assignedByName||''}:{}),
+      branch:r.branch||s.branch||'', classGroup:r.classGroup||'', date:r.date||t.date||'', title:t.title||r.testTitle||'', range:t.range||'', count:kinds.length||t.questionCount||r.total||0, kinds,
+      dueDate:r.dueDate||'', logId:r.logId||'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:r.retakeOf||t.retakeOf||'' } });
+  });
+  for(let i=0;i<rows.length;i+=400) await FB.createTasks(rows.slice(i,i+400));
+  return rows.length; }
+// 오답 입력 화면을 열 때: 그새 학생이 앱으로 낸 답안이 있으면 먼저 채점해서 오답이 채워진 채로 열리게
+async function syncFresh(){ if(!ME||ME.ta) return 0; let n=0; try{ n=await FB.syncSheets(ME); }catch(e){ console.warn(e); }
+  if(n){ try{ RESULTS=await FB.results(ME); bkRI=null; }catch(e){ console.warn(e); } toast(`학생이 앱으로 낸 답안 ${n}건을 채점했어요`); } return n; }
 // 오답 시험지에 넣을 문제: 틀린 문제마다 변형(없으면 같은 주제유형의 다른 문제) 1개 + 유사 1개
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
   const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
@@ -2649,7 +2675,8 @@ async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=
   try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // --- 채점
 let G=null; // {test, rows:[{res, wrong:Set, absent}]}
-function openGrade(testId){
+async function openGrade(testId){
+  await syncFresh();
   const idl=String(testId).split(','); testId=idl[0];
   const t=TESTS.find(x=>x.id===testId); const rs=RESULTS.filter(r=>idl.includes(r.testId)).sort((a,b)=>(a.classGroup+a.studentName).localeCompare(b.classGroup+b.studentName,'ko'));
   G={test:t,rows:rs.map(r=>({res:r,wrong:new Set(r.wrong||[]),absent:!!r.absent,graded:!!r.graded,review:new Set(r.needReview||[]),sa:r.studentAnswers||[]}))};
@@ -2808,7 +2835,7 @@ async function bkReload(){ if(needLogin()) return; await bkFlush(); await loadAs
 async function bkPickStu(id){ await bkFlush(); BK.stu=BK.stu===id?'':id; BK.wasX.clear(); BK.pv=''; bkRI=null;
   if(BK.stu){ const g=groups(bkStuList()).find(x=>x[1].some(s=>s.id===BK.stu)); if(g) BK.open.add(g[0]); }
   bkRender(); if(!BK.stu){ BK.book=''; bkRender(); return; }
-  const sid=BK.stu; await bkLoadStu(sid); if(BK.stu!==sid) return;
+  const sid=BK.stu; await syncFresh(); await bkLoadStu(sid); if(BK.stu!==sid) return;
   if(BK.book&&!bkAssigned(sid).has(BK.book)) BK.book='';
   if(BK.book) bkGoProgress();
   bkRender(); }
