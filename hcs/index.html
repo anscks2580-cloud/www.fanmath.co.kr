@@ -1219,8 +1219,14 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   <div class="mf"><span style="flex:1"></span><button onclick="$('m_merge').classList.remove('on')">취소</button><button class="pri" id="mg_go" onclick="doMerge()">합치기</button></div>
 </div></div>
 <div class="modal" id="m_reports"><div class="box w">
-  <div class="mh">신고 목록<span class="note" id="rps_sum" style="margin-left:10px;font-weight:400"></span><span style="flex:1"></span><label class="chk" style="margin:0 12px 0 0;font-size:13px;font-weight:400"><input type="checkbox" id="rps_done" onchange="renderReports()"> 처리한 것도 보기</label><button class="sm" style="margin-right:8px" onclick="rpCopyAll()" title="처리 전 신고를 기능 신고 · 문제 신고로 나눠 보낸 선생님과 함께 정리">처리 전 신고 정리 복사</button><button class="sm ghost" onclick="$('m_reports').classList.remove('on')">✕</button></div>
+  <div class="mh">신고 목록<span class="note" id="rps_sum" style="margin-left:10px;font-weight:400"></span><span style="flex:1"></span><label class="chk" style="margin:0 12px 0 0;font-size:13px;font-weight:400"><input type="checkbox" id="rps_done" onchange="renderReports()"> 처리한 것도 보기</label><button class="sm" style="margin-right:8px" onclick="openFixes()" title="깃허브 수정안을 합쳐서 반영된 문제 · 해설 수정 내역">반영된 수정</button><button class="sm" style="margin-right:8px" onclick="rpCopyAll()" title="처리 전 신고를 기능 신고 · 문제 신고로 나눠 보낸 선생님과 함께 정리">처리 전 신고 정리 복사</button><button class="sm ghost" onclick="$('m_reports').classList.remove('on')">✕</button></div>
   <div class="mb"><div class="rpfilt" id="rps_filt"></div><div id="rps_body"></div></div>
+</div></div>
+
+<!-- ===== 반영된 수정 (2026.12.15) ===== -->
+<div class="modal" id="m_fixes"><div class="box w">
+  <div class="mh">반영된 문제 · 해설 수정<span class="note" id="fx_sum" style="margin-left:10px;font-weight:400"></span><span style="flex:1"></span><button class="sm ghost" onclick="$('m_fixes').classList.remove('on')">✕</button></div>
+  <div class="mb"><div class="note" style="line-height:1.5;margin-bottom:10px">깃허브에서 수정안(풀 리퀘스트)을 합치면 여기에 자동으로 들어와요. 「되돌리기」를 누르면 원래 문항으로 돌아가요. 바꾼 뒤에는 HCS를 새로고침해 주세요.</div><div id="fx_body"></div></div>
 </div></div>
 
 <!-- ===== 난이도 비율 설정 ===== -->
@@ -1410,6 +1416,9 @@ window.FB = {
   // (2026.12.15) 내가 낸 신고 — 처리 결과(해결 완료 · 해결 불가) 알림용
   async myReports(uid) { const snap = await getDocs(query(collection(db, 'hcsReports'), where('reporterUid', '==', uid))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async seenReport(id) { await updateDoc(doc(db, 'hcsReports', id), { reporterSeen: true, reporterSeenAt: serverTimestamp() }); },
+  // (2026.12.15) 신고 수정안 — hcsFixes/{문항 번호}. 깃허브 수정안을 합치면 자동으로 들어옴. 문항을 불러올 때 이 내용으로 덮어씀
+  async fixes(all) { const snap = await getDocs(all ? collection(db, 'hcsFixes') : query(collection(db, 'hcsFixes'), where('active', '==', true))); const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
+  async setFixActive(id, on) { await updateDoc(doc(db, 'hcsFixes', id), { active: !!on, updatedAt: serverTimestamp() }); },
   // 기출문제 정답: 같은 PDF를 예전에 누가 출제했으면 그때 넣은 정답을 그대로 불러옴(선생님 모두 공유)
   async pxKey(path) { const snap = await getDocs(query(collection(db, 'dailyTests'), where('pxPath', '==', path))); let best = null; snap.forEach((d) => { const x = d.data(); const t = (x.createdAt && x.createdAt.seconds) || 0; if ((x.answers || []).length && (!best || t > best.t)) best = { t, answers: x.answers, kinds: x.kinds || [], labels: x.labels || [] }; }); return best; },
   async writeResults(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'dailyTestResults', id), { ...data, updatedAt: serverTimestamp() }, { merge: true })); await b.commit(); },
@@ -1448,15 +1457,22 @@ function applyData(){
   buildCnt();
 }
 const runJS=txt=>{ (new Function(txt))(); };
+// (2026.12.15) 신고 수정안 덮어쓰기 — hcsFixes 의 fields(body · choices · answer · solution · figure …)를 원본 문항 위에 덮어씀
+//   원본 문제 파일(Storage worksheetDB)은 그대로 두고, 되돌리기(active false) 하면 원래 문항으로 돌아감
+const FIX_KEYS=['body','choices','answer','solution','figure','choicesFigure','level','type','kind'];
+window.HCS_FIX={};
+async function loadFixes(){ try{ const list=await FB.fixes(); const m={}; list.forEach(f=>{ if(f&&f.fields&&typeof f.fields==='object') m[f.problemId||f.id]=f.fields; }); window.HCS_FIX=m; }catch(e){ console.warn('hcsFixes',e); } }
+function applyFix(p){ const f=p&&window.HCS_FIX[p.id]; if(!f) return; FIX_KEYS.forEach(k=>{ if(f[k]!==undefined) p[k]=f[k]; }); p._fixed=1; }
+function applyFixesAll(){ if(!Object.keys(window.HCS_FIX).length) return; DB.forEach(applyFix); }
 const idle=()=>new Promise(r=>(window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:300}):setTimeout(r,16)));
 let CORE=null;
 function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) return CORE;
-  return CORE=(async()=>{ const [a,b]=await Promise.all([FB.getText('색인.js'),FB.getText('유형.js')]); await idle(); runJS(a); await idle(); runJS(b); await idle(); applyData(); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+  return CORE=(async()=>{ const [a,b]=await Promise.all([FB.getText('색인.js'),FB.getText('유형.js'),loadFixes()]); await idle(); runJS(a); await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
 // (2026.12.12) 본문에 조립제법 표가 글로 들어 있는데 같은 조립제법이 그림으로도 붙어 있으면 두 번 나옴 → 그림은 빼고 글(조립제법 틀)만 보여 줌. 뺀 그림은 figSyn에 둠
-window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ if(q.figure&&typeof q.figure==='string'&&bodyHasSyn(q.body)){ q.figSyn=q.figure; q.figure=''; } const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
+window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ if(q.figure&&typeof q.figure==='string'&&bodyHasSyn(q.body)){ q.figSyn=q.figure; q.figure=''; } applyFix(q); const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
 function loadFile(f){ if(LOADED.has(f)) return Promise.resolve(); if(LOADING[f]) return LOADING[f];
   if(REMOTE) return LOADING[f]=FB.getText(f).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); toast('불러오기 실패: '+f); });
   return LOADING[f]=new Promise(res=>{ const sc=document.createElement('script'); sc.src='데이터/'+f; sc.onload=()=>{LOADED.add(f);res();}; sc.onerror=()=>{toast('불러오기 실패: '+f);res();}; document.head.appendChild(sc); }); }
@@ -3316,6 +3332,17 @@ function openWsReport(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(
   }); }
 function wrPick(k){ const w=WR_W; if(!w) return; const id=(w.problemIds||[])[k]; if(!id) return; $('m_wsrep').classList.remove('on'); openReport(id,{ws:w,no:k+1}); }
 // 처리 전 신고를 기능 · 문제로 나누고 보낸 선생님까지 정리해 복사
+// ── 반영된 수정 (2026.12.15) — hcsFixes 목록 · 되돌리기 · 다시 적용 (관리자) ──
+let FXS=[];
+async function openFixes(){ if(!ME||ME.role!=='admin') return; $('fx_body').innerHTML='<div class="note">불러오는 중…</div>'; $('m_fixes').classList.add('on');
+  try{ FXS=(await FB.fixes(true)).sort((a,b)=>((b.appliedAt&&b.appliedAt.seconds)||0)-((a.appliedAt&&a.appliedAt.seconds)||0)); }catch(e){ $('fx_body').innerHTML=`<div class="note">불러오지 못했어요: ${rpEsc(e.message)}</div>`; return; }
+  renderFixes(); }
+function renderFixes(){ const on=FXS.filter(f=>f.active).length; $('fx_sum').textContent=FXS.length?`모두 ${FXS.length}건 · 적용 중 ${on}건`:'';
+  $('fx_body').innerHTML=FXS.length?FXS.map(f=>{ const i=rpInfo(f.problemId||f.id); const keys=Object.keys(f.fields||{}).map(k=>({body:'문제',choices:'보기',answer:'정답',solution:'해설',figure:'그림',choicesFigure:'보기 그림',level:'난이도',type:'유형',kind:'문항 종류'}[k]||k)).join(' · ');
+    return `<div class="rpi" style="padding:10px 0;border-bottom:1px solid #eee"><div><b>${rpEsc(i.where||f.id)}</b> <span class="note">문항 번호 ${rpEsc(f.problemId||f.id)} · 고친 곳: ${rpEsc(keys)}</span> <span class="rptag${f.active?' done':' rej'}">${f.active?'적용 중':'되돌림'}</span></div>
+      ${f.note?`<div class="note" style="margin-top:4px">${rpEsc(f.note)}</div>`:''}<div class="note" style="margin-top:4px">${rpWhen(f,'appliedAt')}${f.pr?` · <a href="${rpEsc(f.pr)}" target="_blank" rel="noopener">수정안 보기</a>`:''}</div>
+      <div style="margin-top:6px"><button class="sm" onclick="fxToggle('${rpEsc(f.id)}',${f.active?'false':'true'})">${f.active?'되돌리기':'다시 적용'}</button></div></div>`; }).join(''):'<div class="empty-note" style="padding:30px">아직 반영된 수정이 없어요.</div>'; }
+async function fxToggle(id,on){ try{ await FB.setFixActive(id,on); const f=FXS.find(x=>x.id===id); if(f) f.active=on; renderFixes(); toast(on?'다시 적용했어요. 새로고침하면 반영돼요':'되돌렸어요. 새로고침하면 원래 문항으로 보여요'); }catch(e){ toast('바꾸지 못했어요: '+e.message); } }
 function rpCopyAll(){
   const open=RPS.filter(RP_OPEN); if(!open.length){ toast('처리 전 신고가 없어요'); return; }
   const who=r=>`${r.reporterName||'이름 없음'}${r.reporterRole?' '+r.reporterRole:''}${r.branch?' · '+r.branch:''}`;

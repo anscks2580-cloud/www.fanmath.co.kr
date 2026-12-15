@@ -568,6 +568,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reporterSeen', 'reporterSeenAt']);
     }
 
+    // ── hcsFixes: HCS 신고 수정안 (2026.12.15) ──
+    //    깃허브 수정안을 합치면 서버(깃허브 액션)가 넣음. HCS가 문항을 불러올 때 덮어씀
+    //    선생님 · 조교 · 관리자 읽기, 되돌리기 · 다시 적용은 관리자만
+    match /hcsFixes/{docId} {
+      allow read: if isAdmin() || isTeacher();
+      allow write: if isAdmin();
+    }
+
     // ── reportComments: 주간성취도·월간보고서에 대한 학부모 댓글과 선생님 답글.
     //    학부모: 자기 아이 것만 읽기·작성(authorRole=parent), 읽음 표시(readByParent)만 수정
     //    선생님: 자기 담당(teacherUid) 것만 읽기·답글(authorRole=teacher), 읽음 표시(readByTeacher)만 수정
