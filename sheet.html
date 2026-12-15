@@ -44,6 +44,15 @@ header .meta { font-size:12px; color:var(--ink2); margin-top:6px; display:flex; 
 /* 소문제 (2026.12.15) */
 .sq + .sq { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
 .sq .sl { display:inline-block; font-size:13px; font-weight:800; color:var(--p); margin-bottom:5px; }
+/* 입력 틀 (2026.12.15): 인수분해 괄호 칸 · 이름표 칸 */
+.frm { display:flex; flex-wrap:wrap; align-items:center; gap:6px 2px; }
+.frm .pg { display:inline-flex; align-items:center; flex:1 1 140px; min-width:0; white-space:nowrap; } .frm .pg.bare { flex:0 1 96px; }
+.frm .pp { font-size:28px; font-weight:300; color:var(--ink2); line-height:1; padding:0 1px; }
+.frm .ex { font-size:14px; font-weight:800; color:var(--ink); align-self:flex-start; margin:-2px 2px 0 0; }
+.q .frm input.fi { width:auto; flex:1 1 auto; min-width:60px; padding:10px 8px; text-align:center; }
+.lbf { display:grid; grid-template-columns:auto 1fr; gap:7px 9px; align-items:center; }
+.lbf .ll { font-size:15px; font-weight:800; color:var(--ink); white-space:nowrap; }
+.fh { font-size:11.5px; color:var(--ink2); margin-top:6px; }
 .ro .sr { display:block; } .ro .sr b { color:var(--p); margin-right:6px; }
 .keys button { border:1px solid var(--line); background:#FBFAFE; border-radius:9px; min-width:42px; height:38px; padding:0 9px; font-size:15px; color:var(--ink); font-family:inherit; }
 .keys button:active { background:var(--p2); }
@@ -91,7 +100,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs } from "./sheet-core.js?v=1796700000";
+import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm } from "./sheet-core.js?v=1797330000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app);
@@ -102,13 +111,18 @@ const from = new URLSearchParams(location.search).get('from') || '';
 const KEY = 'swc_sheet_' + id;
 let task = null, ans = [], active = -1;
 // 소문제 (2026.12.15): task.subs[i] = 그 문제의 소문제 수(2 이상이면 (1) (2)… 칸을 따로). 입력 칸 하나하나가 slot
-let SL = [], sv = [];
+// (2026.12.15) 입력 틀: task.forms[i] = 소문제마다 틀을 ‖ 로 이은 글자열 (sheet-core.js formsOf)
+//   P 인수분해 ( □ )( □ ) / E a = □ / C 몫 □ / M (가) □ — 칸 값(mv)을 합쳐 sv(제출 글자열)를 만듦
+let SL = [], sv = [], mv = [];
 const subN = (i) => { const k = +((task.subs || [])[i] || 0); return kindOf(i) === 's' && k >= 2 ? k : 1; };
-function buildSlots() { SL = []; sv = [];
-  ans.forEach((a, i) => { if (kindOf(i) === 'o') return; const k = subN(i); const parts = k > 1 ? (splitSubs(a) || [a]) : [a];
-    for (let j = 0; j < k; j++) { SL.push({ i, j, k }); sv.push(String(parts[j] ?? '')); } }); }
+function formsFor(i, k) { const f = String((task.forms || [])[i] || ''); if (!f) return []; const p = f.split('‖'); return p.length === k ? p : []; }
+function buildSlots() { SL = []; sv = []; mv = [];
+  ans.forEach((a, i) => { if (kindOf(i) === 'o') return; const k = subN(i); const parts = k > 1 ? (splitSubs(a) || [a]) : [a]; const fs = formsFor(i, k);
+    for (let j = 0; j < k; j++) { const form = parseForm(fs[j]) ? fs[j] : ''; const v = String(parts[j] ?? '');
+      SL.push({ i, j, k, form }); sv.push(v); mv.push(form ? splitForm(form, v) : null); } }); }
 const slotsOf = (i) => SL.map((x, s) => (x.i === i ? s : -1)).filter((s) => s >= 0);
-const qFilled = (i) => (kindOf(i) === 'o' ? !!String(ans[i]).trim() : slotsOf(i).every((s) => sv[s].trim()));
+const slotFilled = (s) => (mv[s] ? mv[s].every((x) => String(x).trim()) : !!sv[s].trim());
+const qFilled = (i) => (kindOf(i) === 'o' ? !!String(ans[i]).trim() : slotsOf(i).every(slotFilled));
 function joinQ(i) { const ss = slotsOf(i); if (ss.length <= 1) { ans[i] = ss.length ? sv[ss[0]] : ans[i]; return; }
   ans[i] = ss.every((s) => !sv[s].trim()) ? '' : joinSubs(ss.map((s) => sv[s])); }
 // 주관식 기호판: [보이는 글자, 넣을 글자]
@@ -180,9 +194,17 @@ function qHtml(i) {
   const ss = slotsOf(i), multi = ss.length > 1;
   return `<div class="q ${qFilled(i) ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}${multi ? ` · 소문제 ${ss.length}개` : ''}</div>${ss.map((s) => slotHtml(s, multi)).join('')}</div></div>`;
 }
+const INP = 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"';
+// 틀 입력 칸: 인수분해는 괄호를 미리 그려 두고 괄호 안만, 이름표 답은 이름표마다 한 칸
+function formHtml(s) { const F = parseForm(SL[s].form), m = mv[s]; let k = 0;
+  const box = (ph) => { const kk = k++; return `<input type="text" class="fi" id="in${s}_${kk}" data-s="${s}" data-k="${kk}" value="${esc(m[kk] || '')}" ${INP} placeholder="${ph}" onfocus="focusIn(this)" oninput="typeIn(this)">`; };
+  if (F.type === 'P') return `<div class="frm">${F.toks.map((t) => t.lit ? `<span class="pp">${esc(t.lit)}</span>` : t.paren ? `<span class="pg"><span class="pp">(</span>${box('인수')}<span class="pp">)</span>${t.exp ? `<sup class="ex">${esc(t.exp)}</sup>` : ''}</span>` : `<span class="pg bare">${box('수·문자')}</span>`).join('')}</div>
+    <div class="fh">괄호 안에 인수를 하나씩 적어요. 인수의 순서는 상관없어요.</div>`;
+  return `<div class="lbf">${F.labels.map((l) => `<span class="ll">${esc(l)}${F.type === 'E' ? ' =' : ''}</span>${box('답')}`).join('')}</div><div class="fh">칸마다 알맞은 답을 적어요.</div>`;
+}
 function slotHtml(s, multi) { const v = sv[s], j = SL[s].j;
-  return `<div class="sq ${v.trim() ? 'filled' : ''} ${active === s ? 'on' : ''}" id="sq${s}">${multi ? `<span class="sl">(${j + 1})</span>` : ''}
-    <input type="text" id="in${s}" value="${esc(v)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${multi ? `(${j + 1})의 답` : '답을 적으세요'}" onfocus="focusQ(${s})" oninput="typeQ(${s},this.value)">
+  return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${active === s ? 'on' : ''}" id="sq${s}">${multi ? `<span class="sl">(${j + 1})</span>` : ''}
+    ${mv[s] ? formHtml(s) : `<input type="text" id="in${s}" data-s="${s}" value="${esc(v)}" ${INP} placeholder="${multi ? `(${j + 1})의 답` : '답을 적으세요'}" onfocus="focusIn(this)" oninput="typeIn(this)">`}
     <div class="pv" id="pv${s}"><small>이렇게 제출돼요</small><span>${pretty(v)}</span></div>
     <div class="keys"><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'rt')">루트 넣기</button>${KEYS.map(([l, k]) => `<button type="button" onmousedown="event.preventDefault()" onclick="key(${s},'${k}')">${l}</button>`).join('')}
       <div class="hint">분수·루트는 위 보라색 단추로 넣으세요. 답이 여러 개면 쉼표로 나눠요 (예: 2, -5)</div></div>
@@ -199,12 +221,19 @@ window.pick = (i, n) => {
   save();
 };
 window.focusQ = (s) => { if (active === s) return; const prev = $('sq' + active); if (prev) prev.classList.remove('on'); active = s; $('sq' + s).classList.add('on'); };
-window.typeQ = (s, v) => { sv[s] = v; const i = SL[s].i; joinQ(i); $('sq' + s).classList.toggle('filled', !!v.trim()); $('q' + i).classList.toggle('filled', qFilled(i)); const pv = $('pv' + s); if (pv) pv.lastElementChild.innerHTML = pretty(v); save(); };
+// 지금 입력 중인 칸 (분수·루트·기호 단추가 들어갈 곳)
+const lastIn = {};
+const inEl = (s) => $(lastIn[s] || (mv[s] ? `in${s}_0` : `in${s}`));
+window.focusIn = (el) => { const s = +el.dataset.s; lastIn[s] = el.id; focusQ(s); };
+window.typeIn = (el) => { const s = +el.dataset.s;
+  if (mv[s]) { mv[s][+el.dataset.k] = el.value; sv[s] = joinForm(SL[s].form, mv[s]); } else sv[s] = el.value;
+  const i = SL[s].i; joinQ(i); $('sq' + s).classList.toggle('filled', slotFilled(s)); $('q' + i).classList.toggle('filled', qFilled(i));
+  const pv = $('pv' + s); if (pv) pv.lastElementChild.innerHTML = pretty(sv[s]); save(); };
 // ── 분수·루트 넣기 도구: 칸에 수만 넣으면 정해진 꼴로 답 칸(커서 자리)에 들어감 ──
 const wrap = (v) => (/^[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^√[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^[0-9.]+√[0-9a-zA-Zπθ∞°.]+$/.test(v) ? v : `(${v})`);
 let mkNeg = false, mkPos = null;
 window.openMk = (i, kind) => {
-  const el = $('in' + i); mkPos = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length]; mkNeg = false;
+  const el = inEl(i); mkPos = [el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length]; mkNeg = false;
   const inp = (id, ph) => `<input type="text" id="${id}" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="${ph}">`;
   const box = $('mk' + i);
   box.innerHTML = kind === 'fr'
@@ -226,17 +255,17 @@ window.mkPut = (i, kind) => {
   if (kind === 'fr' && (!a || !b)) { toast('분자와 분모를 모두 적어 주세요'); return; }
   if (kind === 'rt' && !b) { toast('루트 안의 수를 적어 주세요'); return; }
   const txt = (mkNeg ? '-' : '') + (kind === 'fr' ? `${wrap(a)}/${wrap(b)}` : `${a}√${/^[0-9a-zA-Zπθ∞°.]+$/.test(b) ? b : `(${b})`}`);
-  const el = $('in' + i); const [s, e] = mkPos || [el.value.length, el.value.length];
+  const el = inEl(i); const [s, e] = mkPos || [el.value.length, el.value.length];
   el.value = el.value.slice(0, s) + txt + el.value.slice(e);
-  closeMk(i); typeQ(i, el.value);
+  closeMk(i); typeIn(el);
   el.focus(); try { el.setSelectionRange(s + txt.length, s + txt.length); } catch (err) {}
 };
 window.key = (i, v) => {
-  const el = $('in' + i); const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
+  const el = inEl(i); const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
   el.value = el.value.slice(0, s) + v + el.value.slice(e);
   const pos = s + (v === '()' ? 1 : v.length);
   el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {}
-  typeQ(i, el.value);
+  typeIn(el);
 };
 window.submitSheet = async () => {
   const empty = ans.map((a, i) => (qFilled(i) ? 0 : i + 1)).filter(Boolean);

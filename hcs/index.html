@@ -491,7 +491,16 @@ table.gt td.cell.x{background:#fdecea;color:var(--bad);font-weight:800}
 table.gt td.cell.o{background:#e8f0fe;color:#1a56db;font-weight:700}
 table.gt th.no:hover,table.gt th.no.sel{background:var(--p2);color:var(--acc)}
 table.gt td.cell.rv{background:#fff4d6;color:#b45309;font-weight:800}
-.grv{background:#fffaf0;border:1px solid #f3dfa8;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px}.grv .rvh{color:#92600a;margin-bottom:8px;line-height:1.6}.grv .rvi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #f0e2bd}.grv .sa{color:#b45309}.grv .ca{color:var(--acc)}
+.grv{background:#fffaf0;border:1px solid #f3dfa8;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px}
+/* 확인 목록 표 (2026.12.15) */
+.grv .rvbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}.grv .rvbar b{color:#92600a;font-size:14px}.grv .rvbar .note{flex-basis:100%;order:9;color:#8a6d2a}
+.grv .rvwrap{max-height:46vh;overflow:auto;border:1px solid #f0e2bd;border-radius:8px;background:#fff}
+table.rvt{width:100%;border-collapse:collapse;font-size:13px}table.rvt th{position:sticky;top:0;background:#fdf6e3;color:#7a5a12;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid #f0e2bd;white-space:nowrap;z-index:1}
+table.rvt td{padding:7px 10px;border-bottom:1px solid #f6ecd2;vertical-align:middle}table.rvt tr.g1 td{border-top:2px solid #f0e2bd}table.rvt tr:hover td{background:#fffcf3}
+table.rvt td.st{font-weight:700;white-space:nowrap;width:1%}table.rvt td.qn{white-space:nowrap;width:1%;color:#555}table.rvt td.qn .sub{color:var(--acc);font-weight:700}
+table.rvt td.sa{color:#b45309;font-weight:600;word-break:break-all;min-width:140px}table.rvt td.ca{color:var(--acc);min-width:140px}table.rvt td.dc{white-space:nowrap;width:1%;text-align:right}
+.rk{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;border:1px solid}.rk.sim{color:#1a56db;background:#eef3fe;border-color:#c9d8fb}.rk.form{color:#9a5b00;background:#fff4dc;border-color:#f3d49a}.rk.diff{color:#b3261e;background:#fdeeec;border-color:#f3c2bd}
+.grv .sm.ok{color:#1a56db;border-color:#bcd0f7}.grv .sm.ng{color:var(--bad);border-color:#f3c2bd}.grv .sm.ok+.sm.ng{margin-left:4px}.grv .rvh{color:#92600a;margin-bottom:8px;line-height:1.6}.grv .rvi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #f0e2bd}.grv .sa{color:#b45309}.grv .ca{color:var(--acc)}
 .gprev .qtext{font-size:16px;line-height:1.8}.gprev .ans{margin-top:10px;color:#1b7a3e;font-weight:700}
 table.gt tr.absent td.cell{background:#f3f3f3;color:#bbb;cursor:default}
 /* 채점표(세로형): 왼쪽 정답 열 + 학생마다 한 열(○ ✕) — 같이 출제한 학생이 옆으로 나란히 */
@@ -1382,7 +1391,7 @@ const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", auth
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app); const storage = getStorage(app);
 // (2026.11.15) 여기서 로그인 저장 방식을 다시 정하면 같은 브라우저에 열려 있는 선생님·관리자 페이지가 로그아웃됨 → 홈페이지 로그인 상태를 그대로 이어 씀
 // HCS ↔ 학원 시스템 연동 공용 모듈(답 비교·자동 채점·기한 계산). 로컬(file://)에서는 홈페이지 것을 불러옴
-let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1796700000'); } catch (e) { console.warn('sheet-core', e); }
+let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1797330000'); } catch (e) { console.warn('sheet-core', e); }
 window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -2624,11 +2633,13 @@ async function dropOut(){ try{ OUT=await FB.outIds(); }catch(e){ console.warn('[
 // (2026.12.15) 학생 앱 답안 제출 — 이미 숙제로 낸 것 중 고1·고2 학생의 제출칸(sheetTasks)이 없는 것을 채움
 //   대상: 숙제(수업 테스트 제외) · 최근 4주 · 아직 채점·제출 안 함 · 본인이 낸 것(관리자는 전체)
 // (2026.12.15) 소문제: 정답이 「(1) … (2) …」인 문항의 소문제 수 → 학생 앱이 (1) (2) 칸을 따로 보여 줌 (정답은 안 넣음)
-function subsF(ans){ if(!window.SC||!SC.subCount) return {}; const a=(ans||[]).map(x=>SC.subCount(x)); return a.some(x=>x>=2)?{subs:a}:{}; }
-// 이미 출제됐지만 아직 제출 안 한 시험지에 소문제 수가 없으면 채워 넣음
+// (2026.12.15) 입력 틀: 인수분해 ( □ )( □ ) · 이름표 a = □ / 몫 □ / (가) □ — 정답 모양만 담고 값은 안 넣음 (sheet-core.js formsOf)
+function subsF(ans){ if(!window.SC||!SC.subCount) return {}; const a=(ans||[]).map(x=>SC.subCount(x)); const fm=SC.formsOf?(ans||[]).map(x=>SC.formsOf(x)):[];
+  return { ...(a.some(x=>x>=2)?{subs:a}:{}), ...(fm.some(Boolean)?{forms:fm}:{}), fv:1 }; }
+// 이미 출제됐지만 아직 제출 안 한 시험지에 소문제 수 · 입력 틀이 없으면 채워 넣음 (fv: 틀 계산 끝남 표시)
 async function backfillSubs(){ if(!ME||!SC||!SC.subCount) return; const tById=new Map(TESTS.map(t=>[t.id,t]));
-  for(const k of TASKS){ if(k.submitted||k.subs) continue; const t=tById.get(k.testId); if(!t) continue; const f=subsF(t.answers); if(!f.subs) continue;
-    try{ await FB.patchTask(k.id,f); k.subs=f.subs; }catch(e){ console.warn('[소문제 채우기]',k.id,e.message); } } }
+  for(const k of TASKS){ if(k.submitted||k.fv) continue; const t=tById.get(k.testId); if(!t) continue; const f=subsF(t.answers);
+    try{ await FB.patchTask(k.id,f); Object.assign(k,f); }catch(e){ console.warn('[입력 틀 채우기]',k.id,e.message); } } }
 async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0; backfillSubs();
   const have=new Set(TASKS.map(t=>t.id)); const tById=new Map(TESTS.map(t=>[t.id,t]));
   const d0=new Date(); d0.setDate(d0.getDate()-28); const from=SC.ymd(d0); const isAdm=ME.role==='admin';
@@ -2758,11 +2769,43 @@ function subMarks(r,n,correct){ const A=window.SC&&SC.splitSubs?SC.splitSubs(cor
 const subOld=(r,n)=>!SC.splitSubs(String(r.sa[n-1]||''))?String(r.sa[n-1]||''):'';   // 소문제를 나누지 않고 낸 예전 답
 function subHTML(ms,whole){ if(whole) return `${esc(whole)} <span class="note">→</span> `+ms.map(m=>`<span class="sbm ${m.st==='x'?'x':m.st==='o'?'o':''}">(${m.no}) ${m.st==='x'?'✕':m.st==='o'?'○':''}</span>`).join('');
   return ms.map(m=>`<span class="sbm ${m.st==='x'?'x':m.st==='o'?'o':m.st==='?'?'q':''}">(${m.no}) ${esc(m.ans||'–')} ${m.st==='x'?'✕':m.st==='o'?'○':m.st==='?'?'?':''}</span>`).join(''); }
-// 주관식: 학생이 적은 답이 정답 표기와 달라 자동 판정을 못 한 것 → 선생님이 정답/오답을 눌러 확정
-function renderReview(){ const el=$('grv'); if(!el) return; const ans=G.test.answers||[]; const items=[];
-  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>items.push(`<div class="rvi"><b>${esc(r.res.studentName)}</b> <span class="tag mf">${esc(tLabels(G.test)[n-1]||n+'번')}</span> 학생 답 <b class="sa">${(()=>{ const ms=subMarks(r,n,ans[n-1]); return ms?subHTML(ms,subOld(r,n)):esc(r.sa[n-1]||''); })()}</b> · 정답 <b class="ca">${aK(ans[n-1]||'')}</b> <button class="sm" onclick="rvSet(${ri},${n},1)" style="color:#1a56db">정답</button><button class="sm" onclick="rvSet(${ri},${n},0)" style="color:var(--bad)">오답</button></div>`)));
-  el.style.display=items.length?'block':'none'; el.innerHTML=items.length?`<div class="rvh">주관식 확인 필요 ${items.length}건 — 학생이 앱에 적은 답이 정답 표기와 달라 자동으로 판정하지 못했어요. 정답/오답을 누른 뒤 저장하면 오답 시험지가 만들어져요.</div>`+items.join(''):''; }
-function rvSet(ri,n,ok){ const r=G.rows[ri]; r.review.delete(n); ok?r.wrong.delete(n):r.wrong.add(n); r.graded=true; renderGrade(); }
+// 주관식 확인 목록 (2026.12.15 정리) — 자동 판정을 못 한 답만 표로: 학생 · 문항 · 구분(유사/꼴 다름/다름) · 학생 답 · 정답 · 판정
+//   소문제가 있는 문항은 확인할 소문제만 한 줄씩. 소문제를 모두 판정하면 문항 전체가 정해짐(소문제 하나라도 오답이면 오답)
+const RV_KIND={sim:['유사','정답과 표현이 비슷함'],form:['꼴 다름','값은 같지만 정답과 꼴이 다름 (예: 인수분해 대신 전개)'],diff:['다름','정답과 많이 다름']};
+function rvWhy(r,key,corr,sa){ const w=(r.res.reviewWhy||{})[key]; if(w) return w; try{ return (SC.judgeWhy(corr,sa||'').why)||'diff'; }catch(e){ return 'diff'; } }
+function rvItems(){ const ans=G.test.answers||[]; const out=[];
+  G.rows.forEach((r,ri)=>[...r.review].sort((a,b)=>a-b).forEach(n=>{ const corr=ans[n-1]||''; const A=SC.splitSubs?SC.splitSubs(corr):null;
+    const pend=((r.res.subReview||{})[n])||[]; const Gs=A?(SC.splitSubs(String(r.sa[n-1]||''))||null):null;
+    if(A&&pend.length&&Gs){ pend.slice().sort((a,b)=>a-b).forEach(j=>out.push({ri,n,j,r,corr:A[j-1]||'',sa:Gs[j-1]||'',why:rvWhy(r,`${n}.${j}`,A[j-1]||'',Gs[j-1]||'')})); }
+    else out.push({ri,n,j:0,r,corr,sa:String(r.sa[n-1]||''),why:rvWhy(r,String(n),corr,String(r.sa[n-1]||''))}); }));
+  return out; }
+function renderReview(){ const el=$('grv'); if(!el) return; const items=rvItems();
+  if(!items.length){ el.style.display='none'; el.innerHTML=''; return; }
+  const cnt={sim:0,form:0,diff:0}; items.forEach(x=>cnt[x.why]=(cnt[x.why]||0)+1);
+  const lbl=n=>esc(tLabels(G.test)[n-1]||n+'번');
+  let prev=-1; const rows=items.map(x=>{ const first=x.ri!==prev; prev=x.ri; const k=RV_KIND[x.why]||RV_KIND.diff;
+    return `<tr class="${first?'g1':''}"><td class="st">${first?esc(x.r.res.studentName):''}</td><td class="qn">${lbl(x.n)}${x.j?` <span class="sub">(${x.j})</span>`:''}</td>
+      <td><span class="rk ${x.why}" title="${k[1]}">${k[0]}</span></td><td class="sa">${x.sa?esc(x.sa):'<span class="note">답 없음</span>'}</td><td class="ca">${aK(x.corr)}</td>
+      <td class="dc"><button class="sm ok" onclick="rvDo(${x.ri},${x.n},${x.j},1)">정답</button><button class="sm ng" onclick="rvDo(${x.ri},${x.n},${x.j},0)">오답</button></td></tr>`; }).join('');
+  el.style.display='block';
+  el.innerHTML=`<div class="rvbar"><b>주관식 확인 필요 ${items.length}건</b>
+    ${['sim','form','diff'].filter(k=>cnt[k]).map(k=>`<span class="rk ${k}">${RV_KIND[k][0]} ${cnt[k]}</span>`).join('')}
+    <span class="note">학생이 앱에 적은 답을 정답과 자동으로 맞춰 보지 못한 것만 모았어요. 판정 후 저장하면 오답 시험지가 만들어져요.</span>
+    <span style="flex:1"></span>${cnt.sim?`<button class="sm ok" onclick="rvAll('sim',1)">유사 ${cnt.sim}건 모두 정답</button>`:''}${cnt.diff?`<button class="sm ng" onclick="rvAll('diff',0)">다름 ${cnt.diff}건 모두 오답</button>`:''}
+    <button class="sm ghost" onclick="rvFold()">${G.rvFold?'펼치기':'접기'}</button></div>
+    ${G.rvFold?'':`<div class="rvwrap"><table class="rvt"><thead><tr><th>학생</th><th>문항</th><th>구분</th><th>학생 답</th><th>정답</th><th>판정</th></tr></thead><tbody>${rows}</tbody></table></div>`}`; }
+function rvFold(){ G.rvFold=!G.rvFold; renderReview(); }
+// 판정: j=0 문항 전체 / j>0 소문제
+function rvDo(ri,n,j,ok,quiet){ const r=G.rows[ri];
+  if(!j){ r.review.delete(n); ok?r.wrong.delete(n):r.wrong.add(n); r.graded=true; if(!quiet) renderGrade(); return; }
+  const sr=r.res.subReview=r.res.subReview||{}, sw=r.res.subWrong=r.res.subWrong||{};
+  sr[n]=(sr[n]||[]).filter(x=>x!==j); const w=new Set(sw[n]||[]); ok?w.delete(j):w.add(j); sw[n]=[...w].sort((a,b)=>a-b);
+  if(!sr[n].length){ r.review.delete(n); sw[n].length?r.wrong.add(n):r.wrong.delete(n); }   // 빈 칸([])으로 남겨야 저장할 때 예전 값을 덮어씀
+  r.graded=true; if(!quiet) renderGrade(); }
+function rvAll(kind,ok){ const xs=rvItems().filter(x=>x.why===kind); if(!xs.length) return;
+  if(!confirm(`「${RV_KIND[kind][0]}」 ${xs.length}건을 모두 ${ok?'정답':'오답'}으로 할까요? (저장 전까지는 되돌릴 수 있어요: 닫고 다시 열기)`)) return;
+  xs.forEach(x=>rvDo(x.ri,x.n,x.j,ok,true)); renderGrade(); }
+function rvSet(ri,n,ok){ rvDo(ri,n,0,ok); }
 function renderGrade(){
   const t=G.test, N=t.questionCount, ans=t.answers||[]; const kinds=window.SC?SC.kindsOf(t):[]; renderReview();
   // 세로형 채점표: 왼쪽 「정답」 열 + 학생마다 한 열(○ ✕). 같이 출제한 학생이 전부 옆으로 나란히 뜸
@@ -2801,7 +2844,10 @@ function showGProb(n){ gSel=n; const id=(G.test.problemIds||[])[n-1]; const p=by
   km(el); renderGrade(); }
 async function saveGrading(){
   const t=G.test, N=t.questionCount;
-  const rows=G.rows.map(r=>{ const wrong=r.absent?[]:[...r.wrong].sort((a,b)=>a-b); const score=r.absent?null:N-wrong.length; return { id:r.res.id, data:{ wrong, absent:r.absent, graded:r.graded, score, percentage:r.absent?null:Math.round(score/N*100), total:N, needReview:[...r.review].sort((a,b)=>a-b) } }; });
+  // 문항 전체를 ○/✕로 직접 고친 경우 소문제 판정도 맞춰 둠 (다시 열었을 때 소문제 표시가 어긋나지 않게)
+  G.rows.forEach(r=>{ if(!r.manualN) return; r.manualN.forEach(n=>{ const sw=r.res.subWrong=r.res.subWrong||{}, sr=r.res.subReview=r.res.subReview||{};
+    if(!(n in sw)&&!(n in sr)) return; sr[n]=[]; if(!r.wrong.has(n)) sw[n]=[]; else if(!(sw[n]||[]).length){ const A=SC.splitSubs?SC.splitSubs((t.answers||[])[n-1]||''):null; sw[n]=A?A.map((_,j)=>j+1):[]; } }); });
+  const rows=G.rows.map(r=>{ const wrong=r.absent?[]:[...r.wrong].sort((a,b)=>a-b); const score=r.absent?null:N-wrong.length; return { id:r.res.id, data:{ wrong, absent:r.absent, graded:r.graded, score, percentage:r.absent?null:Math.round(score/N*100), total:N, needReview:[...r.review].sort((a,b)=>a-b), subWrong:r.res.subWrong||{}, subReview:r.res.subReview||{}, manual:true } }; });
   try{ await FB.writeResults(rows); rows.forEach(x=>{ const r=RESULTS.find(y=>y.id===x.id); if(r) Object.assign(r,x.data); }); toast('저장했어요'); closeGrade(); renderAsg(); autoWrongSheets(); }catch(e){ toast('저장 실패: '+e.message); }
 }
 // 오답학습지: 채점한 학생들이 틀린 문제의 변형·유사 문제로 새 학습지 구성 (학생별로)
