@@ -576,6 +576,20 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── hcsProposals: 신고 수정 보고서 (2026.12.15) — 매일 오전 10시 Claude 수정안을 깃허브 액션이 넣음 ──
+    //    관리자만 읽기. 관리자는 확인(approved) · 보류(held)만 누를 수 있음 — 반영은 서버가 함
+    match /hcsProposals/{docId} {
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'holdMemo', 'decidedBy', 'decidedByUid', 'decidedAt'])
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'held'];
+    }
+    // hcsFixReports: 날짜별 보고서 묶음 (서버만 씀, 관리자 읽기)
+    match /hcsFixReports/{docId} {
+      allow read: if isAdmin();
+    }
+
     // ── reportComments: 주간성취도·월간보고서에 대한 학부모 댓글과 선생님 답글.
     //    학부모: 자기 아이 것만 읽기·작성(authorRole=parent), 읽음 표시(readByParent)만 수정
     //    선생님: 자기 담당(teacherUid) 것만 읽기·답글(authorRole=teacher), 읽음 표시(readByTeacher)만 수정
