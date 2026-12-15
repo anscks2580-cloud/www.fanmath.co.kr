@@ -1685,7 +1685,15 @@ const VN={easy:'쉬운 버전',similar:'비슷한 버전',hard:'어려운 버전
 function twTag(p){ return p.parent?`<span class="tag tw">${VN[p.variant]||'변형'}</span>`:''; }
 // 유형 정보: 매쓰플랫 유형명(type) + 세부 유형(교재 유형명)
 // 학원 고유 유형명(fan-types.js)이 있으면 그 이름을 먼저 씀 — 이름 확정 전까지는 비어 있어 지금과 같음
-function mfOf(p){ const fz=(window.FAN_TYPES||{})[p.unit+'/'+p.type]; if(fz) return fz; const t=TMAP[p.unit+'/'+p.type]; return t?t.mf:p.type; }
+// 유형 키(2026.12.16): 문제에 세부 유형(dType = 매쓰플랫 유형 이름)이 붙어 있고 그 이름이 그 과목 트리에 있으면, 교재 유형명이 아니라 문제마다 그 유형 칸으로 간다.
+//  키는 「단원/교재유형§세부유형」. 세부 유형이 없거나 트리에 없는 이름이면 예전처럼 「단원/교재유형」(교재 유형명 → 매쓰플랫 유형 한 칸).
+const DSEP='\u00a7'; let CONS={}, DTK={};
+function consOf(sj){ if(!CONS[sj]){ const s=new Set(), t=MFT.find(x=>x.subject===sj); if(t) t.big.forEach(b=>b.mid.forEach(m=>m.lit.forEach(l=>l.con.forEach(c=>s.add(c))))); CONS[sj]=s; } return CONS[sj]; }
+function tidOf(p){ if(p._t) return p._t; const k=p.unit+'/'+p.type; let d=p.dType; if(!d&&p.parent){ const b=BYID.get(p.parent); if(b&&b.unit===p.unit&&b.type===p.type) d=b.dType; }
+  if(!d||d.indexOf(DSEP)>=0) return p._t=k; const m=TMAP[k]; if(m&&m.mf===d) return p._t=k; return p._t=consOf(subjectOf(p.unit)).has(d)?k+DSEP+d:k; }
+const tidBase=tid=>{ const i=tid.indexOf(DSEP); return i<0?tid:tid.slice(0,i); };
+const tidHit=(set,p)=>set.has(tidOf(p))||set.has(p.unit+'/'+p.type);   // 예전에 저장된 키(교재 유형)도 그대로 맞게
+function mfOf(p){ const k=p.unit+'/'+p.type; const fz=(window.FAN_TYPES||{})[k]; if(fz) return fz; const id=tidOf(p), i=id.indexOf(DSEP); if(i>=0) return id.slice(i+1); const t=TMAP[k]; return t?t.mf:p.type; }
 function unitNameOf(p){ const s=SEC_BY_CODE[p.unit]; return s?s.name.replace(/^\d+\s*/,''):(p.unitName||''); }
 function subjectOf(code){ const s=SEC_BY_CODE[code]; return s?s.subject:''; }
 const subjShort=n=>(n||'').replace('(22개정)','');
@@ -1695,7 +1703,7 @@ function levelOf(p){ return p.level==='중하'?'하':p.level; }
 const diffOf=l=>({'하':1,'중하':2,'중':3,'상':4,'최상':5}[l]||3);
 // 유형별 문항 수(원본/변형)
 const CNT={};
-function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); DB.forEach(p=>{ BYID.set(p.id,p); if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=p.unit+'/'+p.type; const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
+function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
 applyData();
 
 // =================== 로그인 ===================
@@ -1870,7 +1878,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
   const ps=w.problemIds.map(byId).filter(Boolean); if(!ps.length){ toast('이 학습지의 문제를 찾을 수 없어요'); return; }
   needUnits([...new Set(ps.map(p=>p.unit))],()=>{
     EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab='unit';
-    checked=new Set(ps.map(p=>p.unit+'/'+p.type)); SEL=ps.map(p=>p.id); curQ=null;
+    checked=new Set(ps.map(p=>tidOf(p))); SEL=ps.map(p=>p.id); curQ=null;
     const o=w.opts||{}; $('f_title').value=w.title; $('f_author').value=ME?ME.name:(o.author||'');
     if(w.grade) $('f_grade').value=w.grade;
     document.querySelectorAll('#tagRow .chip').forEach(c=>c.classList.toggle('on',(w.tags||[]).includes(c.textContent)));
@@ -1930,13 +1938,18 @@ function typeNodes(sj,pre){
   t.big.forEach((b,bi)=>b.mid.forEach((m,mi)=>m.lit.forEach((l,li)=>l.con.forEach((c,ci)=>{ const n={id:`${pre}b${bi}m${mi}l${li}c${ci}`,pre,bi,mi,li,ci,big:b.name,mid:m.name,lit:l.name,con:c,types:[]}; out.push(n); idx[b.name+'|'+l.name+'|'+c]=n; }))));
   const secs=SECS.filter(s=>s.subject===sj);
   secs.forEach(s=>s.types.forEach(ty=>{ const m=TMAP[ty.id]; let n=m&&idx[m.big+'|'+m.lit+'|'+m.mf]; if(!n){ n=out.find(x=>x.con===(m&&m.mf)); } if(n) n.types.push(ty.id); }));
+  // 세부 유형이 붙은 문제의 키는 그 세부 유형 칸으로(같은 이름이 여러 곳이면 교재 유형이 가던 중단원 쪽)
+  const byCon={}; out.forEach(n=>{ (byCon[n.con]||(byCon[n.con]=[])).push(n); });
+  (DTK[sj]||[]).forEach(tid=>{ const i=tid.indexOf(DSEP), c=byCon[tid.slice(i+1)]||[], m=TMAP[tid.slice(0,i)];
+    const n=(m&&c.find(x=>x.big===m.big&&x.mid===m.mid))||(m&&c.find(x=>x.big===m.big))||c[0]; if(n) n.types.push(tid); });
+  out.forEach(n=>{ if(n.types.length>1){ const live=n.types.filter(tid=>{ const c=CNT[tid]; return c&&(c.o+c.v)>0; }); if(live.length) n.types=live; } });   // 문제가 다른 칸으로 옮겨 가 비게 된 키는 뺌
   return out;
 }
 let TN=[]; // 현재 과목의 트리 노드
 function cntOf(tid){ const c=CNT[tid]||{o:0,v:0,books:{}}; if(srcTab==='book') return {o:c.books[curBook]||0,v:0}; return c; }
 function renderTree(){
   if(!curSubs.length){ TN=[]; $('tree').innerHTML='<div class="empty-note">학년과 학기를 선택해주세요. (여러 학기를 함께 고를 수 있어요)</div>'; return; }
-  const typeName=tid=>{ const s=SEC_BY_CODE[unitOfType(tid)]; const ty=s&&s.types.find(x=>x.id===tid); return ty?ty.name:tid; };
+  const typeName=tid=>{ const b=tidBase(tid), s=SEC_BY_CODE[unitOfType(b)]; const ty=s&&s.types.find(x=>x.id===b); return ty?ty.name:b.slice(b.indexOf('/')+1); };
   let h=''; TN=[]; const multi=curSubs.length>1;
   curSubs.forEach((sj,si)=>{ const pre=multi?`s${si}`:''; const t=mfTree(sj); const TNs=typeNodes(sj,pre); TN.push(...TNs);
   if(multi) h+=`<div class="node subjh" style="font-weight:700;color:var(--accent,#5b3fd1);padding:10px 4px 4px;border-top:${si?'1px solid #eee':'0'}">${esc(subjShort(sj))}</div>`;
@@ -1982,7 +1995,7 @@ function kindSel(){return document.querySelector('#kindBtns button.on').dataset.
 let USED=new Set(); // 내가 출제했던 문항 id(기존 출제 문제 제외용)
 function pool(){
   const k=kindSel(), m=mode(), vs=variants(), ex=$('o_exclude').checked;
-  return DB.filter(p=>checked.has(p.unit+'/'+p.type)&&(srcTab!=='book'||p.parent||p.book.split(' (')[0]===curBook)
+  return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='book'||p.parent||p.book.split(' (')[0]===curBook)
     &&(!k||p.kind===k||(k==='주관식'&&p.kind==='서술형'))
     &&(p.parent ? (m!=='orig'&&vs.includes(p.variant)) : (m!=='var')));
 }
@@ -2022,7 +2035,7 @@ function pickProblems(force){
 // 정렬: 유형 선택 화면(단원 트리)에 나오는 유형 순서 → 같은 유형 안에서는 난이도 순
 function typeOrder(){ const m=new Map(); let i=0; (TN||[]).forEach(n=>n.types.forEach(tid=>{ if(!m.has(tid)) m.set(tid,i++); })); return m; }
 function sortSel(out){ const lvIdx=p=>LV.indexOf(p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p));
-  const TO=typeOrder(), ord=p=>{ const v=TO.get(p.unit+'/'+p.type); return v===undefined?1e9:v; };
+  const TO=typeOrder(), ord=p=>{ const v=TO.get(tidOf(p)); return v===undefined?1e9:v; };
   return out.sort((a,b)=>ord(a)-ord(b)||a.unit.localeCompare(b.unit,'ko',{numeric:true})||mfOf(a).localeCompare(mfOf(b),'ko')||lvIdx(a)-lvIdx(b)); }
 function pickFrom(po,n){ if(!n||!po.length) return [];
   const ratio=RATIO[levelSel()]||[0,100,0,0], even=$('o_even').checked, rnd=$('o_shuffle').checked;
@@ -2061,7 +2074,7 @@ function qsortMark(){ document.querySelectorAll('#qsort button').forEach(b=>{ b.
 function sortStep2(mode){
   const sel=SEL.map(byId).filter(Boolean); if(sel.length<2) return;
   QSORT_DESC=mode==='lv'&&QSORT==='lv'?!QSORT_DESC:false; QSORT=mode;
-  const TO=typeOrder(), tOrd=p=>{ const v=TO.get(p.unit+'/'+p.type); return v===undefined?1e9:v; }, lv=p=>LV.indexOf(lvOfSel(p));
+  const TO=typeOrder(), tOrd=p=>{ const v=TO.get(tidOf(p)); return v===undefined?1e9:v; }, lv=p=>LV.indexOf(lvOfSel(p));
   const uCmp=(a,b)=>String(a.unit||'').localeCompare(String(b.unit||''),'ko',{numeric:true});
   const tCmp=(a,b)=>tOrd(a)-tOrd(b)||mfOf(a).localeCompare(mfOf(b),'ko');
   const pos=new Map(SEL.map((id,i)=>[id,i]));
@@ -2148,7 +2161,7 @@ function renderAddTab(){
   const tids=AD.node?TNa.filter(n=>ids(n).includes(AD.node)).flatMap(n=>n.types):[];
   const units=[...new Set(tids.map(unitOfType))]; const loaded=!units.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)));
   const tset=new Set(tids);
-  const cand=AD.node&&loaded?DB.filter(p=>tset.has(p.unit+'/'+p.type)&&!SEL.includes(p.id)&&(!AD.q||(p.type+' '+mfOf(p)+' '+plain(p.body)).includes(AD.q))):[];
+  const cand=AD.node&&loaded?DB.filter(p=>tset.has(tidOf(p))&&!SEL.includes(p.id)&&(!AD.q||(p.type+' '+mfOf(p)+' '+plain(p.body)).includes(AD.q))):[];
   h+=`<div class="addtree">${tr}</div><div class="addrow" style="margin-top:10px"><input id="adq" placeholder="본문·유형 검색" value="${esc(AD.q)}" oninput="AD.q=this.value;adList()" style="flex:1"></div><div id="adlist"></div>`;
   $('s2body').innerHTML=h; adList(cand,loaded);
   if(AD.node&&!loaded) needUnits(units,renderAddTab,true);
@@ -2294,10 +2307,10 @@ const wkSubjects=()=>subjects().filter(n=>DB.some(p=>subjectOf(p.unit)===n));
 function wkNodes(){ const save=curSubject; curSubject=WK.subj; const n=typeNodes(); curSubject=save; return n; }
 const wkSnip=p=>{ const t=plain(String(p.body||'')).replace(/\s+/g,' ').trim(); return t.length>46?t.slice(0,46)+'…':t; };
 function wkOrigs(x){ const ts=new Set(x.types); const pri=l=>({'중':0,'상':1,'중하':2,'하':3,'최상':4}[l]??5);
-  return DB.filter(p=>!p.parent&&ts.has(p.unit+'/'+p.type)).sort((a,b)=>pri(a.level)-pri(b.level)||String(a.id).localeCompare(String(b.id))); }
+  return DB.filter(p=>!p.parent&&tidHit(ts,p)).sort((a,b)=>pri(a.level)-pri(b.level)||String(a.id).localeCompare(String(b.id))); }
 function wkUsed(except){ const u=new Set(); WK.sets.forEach(x=>x.ids.forEach(id=>{ if(id&&id!==except) u.add(id); })); return u; }
-function wkSims(x){ const o=byId(x.ids[0]); if(!o) return []; const ts=new Set(x.types.length?x.types:[o.unit+'/'+o.type]);
-  const kids=kidsOf(o.id).slice(); const others=DB.filter(p=>!p.parent&&p.id!==o.id&&ts.has(p.unit+'/'+p.type));
+function wkSims(x){ const o=byId(x.ids[0]); if(!o) return []; const ts=new Set(x.types.length?x.types:[tidOf(o)]);
+  const kids=kidsOf(o.id).slice(); const others=DB.filter(p=>!p.parent&&p.id!==o.id&&tidHit(ts,p));
   others.sort((a,b)=>(levelOf(a)===levelOf(o)?0:1)-(levelOf(b)===levelOf(o)?0:1)||(a.book===o.book?1:0)-(b.book===o.book?1:0)||String(a.id).localeCompare(String(b.id)));
   return kids.concat(others); }
 function wkFill(x,from){ const used=wkUsed(); x.ids.forEach(id=>used.delete(id)); for(let k=from;k<4;k++) x.ids[k]=null;
