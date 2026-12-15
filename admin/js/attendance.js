@@ -149,6 +149,7 @@ window.toggleAttStatus = function(uid) {
   attStatus[uid] = cur === 'present' ? 'absent' : cur === 'absent' ? 'none' : 'present';
   window.attTouched.add(uid);
   attAutoSave(uid);
+  attSilentCheckin(uid, attStatus[uid]);
   const chip = document.getElementById('att-chip-' + uid);
   if (!chip) return;
   applyChipStyle(chip, attStatus[uid]);
@@ -156,6 +157,32 @@ window.toggleAttStatus = function(uid) {
   updateAttSummary();
   // (2026.12.11) 결석으로 바꿔도 아래 사유 칸으로 화면이 내려가지 않음
 };
+
+// (2026.12.15) 출결 체크에서 「출석」으로 바꾼 학생이 오늘 등원 기록이 없으면 → 등원 기록을 알림 없이 남김 (등원 안 찍고 들어온 학생)
+//   이 화면에서 남긴 기록은 다시 결석·해당없음으로 바꾸면 지움 (잘못 누른 경우)
+window.attSilentMade = window.attSilentMade || new Set();
+async function attSilentCheckin(uid, st) {
+  const date = toLocalDateStr(attCurrentDate);
+  if (date !== toLocalDateStr(new Date())) return;   // 오늘만
+  const id = `${uid}_${date}`;
+  const has = window.attCheckins && window.attCheckins.date === date && window.attCheckins.set.has(uid);
+  try {
+    if (st === 'present' && !has) {
+      const s = studentsCache.find((x) => x.id === uid); if (!s) return;
+      const d = new Date(); const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      await setDoc(doc(db, 'attendance', id), {
+        uid, name: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
+        date, time, method: 'manual', silent: true, byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: Timestamp.now(),
+      });
+      window.attSilentMade.add(id);
+      if (window.attCheckins && window.attCheckins.date === date) window.attCheckins.set.add(uid);
+    } else if (st !== 'present' && window.attSilentMade.has(id)) {
+      await deleteDoc(doc(db, 'attendance', id));
+      window.attSilentMade.delete(id);
+      if (window.attCheckins) window.attCheckins.set.delete(uid);
+    }
+  } catch (e) { console.warn('출결 체크 등원 기록 실패', e); }
+}
 
 window.setAttReason = function(uid, val) {
   attReasonMap()[uid] = val;

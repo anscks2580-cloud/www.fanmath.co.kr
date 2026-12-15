@@ -103,9 +103,9 @@ const cioTs = (hhmm) => Timestamp.fromDate(new Date(`${cioToday}T${hhmm}:00+09:0
 window.cioManualIn = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); if (!s) return;
   if (cioAtt[sid]) return;
-  const silent = cioSilentOn();
+  const silent = true;   // (2026.12.15) 등원을 안 찍고 들어온 학생 — 관리부 수동 등원은 학부모 알림 없이 처리
   const time = cioAskTime(`${s.name} 학생 등원`, cioNow()); if (!time) return;
-  if (!confirm(`${s.name} 학생을 ${time} 등원으로 처리할까요?\n${silent ? '알림 없이 처리 — 학부모님께 알림이 가지 않아요.' : '학부모님께 등원 알림이 갑니다.'}`)) return;
+  if (!confirm(`${s.name} 학생을 ${time} 등원으로 처리할까요?\n학부모님께 알림은 가지 않아요.`)) return;
   try {
     await setDoc(doc(db, 'attendance', `${sid}_${cioToday}`), {
       uid: sid, name: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
