@@ -189,7 +189,7 @@ window.renderAttReasons = function() {
   );
   if (!absent.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
   const rm = attReasonMap();
-  const branches = [...new Set(absent.map(s => s.branch))].sort();
+  const branches = [...new Set(absent.map(s => s.branch))].sort((a, b) => (a === "평촌관" ? 0 : a === "산본관" ? 1 : 2) - (b === "평촌관" ? 0 : b === "산본관" ? 1 : 2) || String(a).localeCompare(String(b)));   // 평촌관 먼저
   const bc = (b) => b === '산본관' ? '#C99A0A' : '#5B3FA6';
   let html = `<div style="font-size:14px;font-weight:800;color:#C62828;margin-bottom:10px;">결석 사유 (${absent.length}명)</div>`;
   branches.forEach(branch => {
@@ -321,7 +321,7 @@ window.renderAttendance = function() {
   // 관별 → 학년별 그룹핑
   const branches = branchFilter
     ? [branchFilter]
-    : [...new Set(filtered.map(s => s.branch))].sort();
+    : [...new Set(filtered.map(s => s.branch))].sort((a, b) => (a === "평촌관" ? 0 : a === "산본관" ? 1 : 2) - (b === "평촌관" ? 0 : b === "산본관" ? 1 : 2) || String(a).localeCompare(String(b)));   // 평촌관 먼저
 
   let html = '';
   branches.forEach(branch => {
@@ -444,7 +444,7 @@ window.downloadAttendanceImage = function() {
   const gradeOrder = ['초4','초5','초6','중1','중2','중3','고1','고2','고3','N수'];
   const branches = branchFilter
     ? [branchFilter]
-    : [...new Set(filtered.map(s => s.branch))].sort();
+    : [...new Set(filtered.map(s => s.branch))].sort((a, b) => (a === "평촌관" ? 0 : a === "산본관" ? 1 : 2) - (b === "평촌관" ? 0 : b === "산본관" ? 1 : 2) || String(a).localeCompare(String(b)));   // 평촌관 먼저
 
   // 레이아웃 계산
   const CW = 900, PAD = 36, CHIP_W = 84, CHIP_H = 52, GAP = 8;
