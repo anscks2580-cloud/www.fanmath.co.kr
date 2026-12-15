@@ -1416,6 +1416,8 @@ window.FB = {
     try { const a = await getDoc(doc(db, 'admins', uid)); if (a.exists()) return { role: 'admin', name: a.data().name || '관리자', branch: a.data().branch || '', data: a.data() }; } catch (e) {}
     return null;
   },
+  // (2026.12.15) 퇴원생 id — JOIN(학생 명단)에서 퇴원 처리한 학생은 HCS 출제·채점·교재 화면에서 뺌(기록은 지우지 않음)
+  async outIds() { const snap = await getDocs(query(collection(db, 'students'), where('status', '==', '퇴원'))); const s = new Set(); snap.forEach((d) => s.add(d.id)); return s; },
   async students(me) {
     const q = (me.role === 'admin' || me.ta) ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
     const snap = await getDocs(q); const out = [];
@@ -2588,8 +2590,18 @@ async function loadAssignments(){ if(!ME) return;
   try{ const n=await FB.syncSheets(ME); if(n) toast(`학생이 제출한 답안 ${n}건을 자동 채점했어요`); }catch(e){ console.warn(e); }
   try{ [TESTS,RESULTS]=await Promise.all([FB.tests(ME),FB.results(ME)]); USED=new Set(TESTS.flatMap(t=>t.problemIds||[])); }catch(e){ console.warn(e); $('asgnote').textContent='출제 목록 오류: '+e.message; }
   try{ TASKS=await FB.tasks(ME); }catch(e){ TASKS=[]; }
-  try{ const n=await backfillTasks(); if(n){ TASKS=await FB.tasks(ME); toast(`학생 앱 답안 제출칸 ${n}건을 채웠어요`); } }catch(e){ console.warn('[답안 제출칸]',e); }
+  await dropOut();
+  try{ const n=await backfillTasks(); if(n){ TASKS=(await FB.tasks(ME)).filter(t=>!OUT.has(t.studentId)); toast(`학생 앱 답안 제출칸 ${n}건을 채웠어요`); } }catch(e){ console.warn('[답안 제출칸]',e); }
   renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
+// (2026.12.15) 퇴원생 빼기 — 학생 명단(JOIN)에서 퇴원하면 출제 목록·채점·교재 숙제에서 사라짐
+//   기록(dailyTestResults·sheetTasks)은 지우지 않으므로 「복귀」하면 다시 보임. 퇴원생만 받은 출제는 목록에서 통째로 빠짐
+var OUT=new Set();
+async function dropOut(){ try{ OUT=await FB.outIds(); }catch(e){ console.warn('[퇴원생]',e.message); return; }
+  if(!OUT.size) return;
+  const had=new Set(RESULTS.map(r=>r.testId));
+  RESULTS=RESULTS.filter(r=>!OUT.has(r.studentId)); TASKS=TASKS.filter(t=>!OUT.has(t.studentId));
+  const left=new Set(RESULTS.map(r=>r.testId));
+  TESTS=TESTS.filter(t=>!had.has(t.id)||left.has(t.id)); }
 // (2026.12.15) 학생 앱 답안 제출 — 이미 숙제로 낸 것 중 고1·고2 학생의 제출칸(sheetTasks)이 없는 것을 채움
 //   대상: 숙제(수업 테스트 제외) · 최근 4주 · 아직 채점·제출 안 함 · 본인이 낸 것(관리자는 전체)
 async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0;
@@ -2614,7 +2626,7 @@ async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0;
   return rows.length; }
 // 오답 입력 화면을 열 때: 그새 학생이 앱으로 낸 답안이 있으면 먼저 채점해서 오답이 채워진 채로 열리게
 async function syncFresh(){ if(!ME||ME.ta) return 0; let n=0; try{ n=await FB.syncSheets(ME); }catch(e){ console.warn(e); }
-  if(n){ try{ RESULTS=await FB.results(ME); bkRI=null; }catch(e){ console.warn(e); } toast(`학생이 앱으로 낸 답안 ${n}건을 채점했어요`); } return n; }
+  if(n){ try{ RESULTS=(await FB.results(ME)).filter(r=>!OUT.has(r.studentId)); bkRI=null; }catch(e){ console.warn(e); } toast(`학생이 앱으로 낸 답안 ${n}건을 채점했어요`); } return n; }
 // 오답 시험지에 넣을 문제: 틀린 문제마다 변형(없으면 같은 주제유형의 다른 문제) 1개 + 유사 1개
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
   const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
