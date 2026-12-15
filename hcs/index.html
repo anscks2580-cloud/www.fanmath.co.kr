@@ -479,6 +479,17 @@ table.gv td.oc.rv{background:#fff4d6}table.gv td.oc.rv button{color:#d9a441}
 table.gv td.oc .sa{display:block;font-size:10.5px;color:var(--sub);line-height:1;margin:-2px 0 2px;max-width:88px;overflow:hidden;text-overflow:ellipsis}
 table.gv td.oc.ab{background:#f5f5f6;color:#c3c5ca;font-size:12px}
 table.gv tr:nth-child(5n) td{border-bottom-color:var(--line)}
+.gpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.gpick .gch{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13.5px;cursor:pointer}
+.gpick .gch b{font-weight:600}.gpick .gch.on{border-color:var(--acc);background:var(--p2);box-shadow:0 0 0 1px var(--acc) inset}
+.gpick .gch.all{color:var(--sub)}.gpick .gnav{width:30px;height:30px;padding:0;border-radius:50%;font-size:18px;line-height:28px}
+.gpick .gs{font-style:normal;font-size:11.5px;font-weight:600}.gpick .gs.ok{color:#1a56db}.gpick .gs.no{color:var(--sub);font-weight:500}.gpick .gs.ab{color:#999}.gpick .gs.ap{color:#1b7a3e}
+table.gv.one{font-size:15px}table.gv.one th,table.gv.one td{height:46px}table.gv.one td{vertical-align:middle}table.gv.one td.qa .pv{float:none;margin-left:8px}
+table.gv.one .qa{min-width:260px;max-width:460px}table.gv.one td.qa .a{max-width:380px;font-size:15.5px}table.gv.one td.qa .n{width:46px;font-size:13.5px}table.gv.one td.qa .pv{line-height:46px}
+table.gv.one th.stu{min-width:220px;padding:10px 10px 8px}table.gv.one th.stu .nm{font-size:16px}table.gv.one th.stu .sc{font-size:15px}
+table.gv.one th.stu .bt button{padding:6px 14px;font-size:13px}table.gv.one th.stu .bt2 button{padding:4px 10px;font-size:12px}
+table.gv.one td.oc button{width:72px;height:38px;font-size:20px;line-height:38px;margin:0 4px}
+table.gv.one td.oc .sa{font-size:12px;max-width:200px;margin:2px auto 0}
 table.gt td.sc{font-weight:700;min-width:70px}
 table.gt td.act{min-width:140px;padding:0 8px}
 table.gt td.act button{padding:4px 8px;font-size:12px;margin:0 2px}
@@ -2535,7 +2546,7 @@ function openGrade(testId){
   const t=TESTS.find(x=>x.id===testId); const rs=RESULTS.filter(r=>idl.includes(r.testId)).sort((a,b)=>(a.classGroup+a.studentName).localeCompare(b.classGroup+b.studentName,'ko'));
   G={test:t,rows:rs.map(r=>({res:r,wrong:new Set(r.wrong||[]),absent:!!r.absent,graded:!!r.graded,review:new Set(r.needReview||[]),sa:r.studentAnswers||[]}))};
   $('g_title').textContent=t.title; $('g_sub').textContent=`${t.date} · ${t.questionCount}문제 · ${rs.length}명`;
-  renderGrade._y=0; renderGrade._x=0; gSel=0; $('gprev').style.display='none'; renderGrade(); $('grade').classList.add('on');
+  renderGrade._y=0; renderGrade._x=0; gSel=0; { const k=G.rows.findIndex(r=>!r.graded&&!r.absent); G.view=G.rows.length>1?(k<0?0:k):-1; } $('gprev').style.display='none'; renderGrade(); $('grade').classList.add('on');
 }
 function closeGrade(){ $('grade').classList.remove('on'); G=null; }
 function fmtStuAns(a,k){ a=String(a||''); if(!a) return '답 없음'; return k==='o'?a.split('').map(c=>'①②③④⑤'[+c-1]||c).join(' '):a; }
@@ -2547,19 +2558,24 @@ function rvSet(ri,n,ok){ const r=G.rows[ri]; r.review.delete(n); ok?r.wrong.dele
 function renderGrade(){
   const t=G.test, N=t.questionCount, ans=t.answers||[]; const kinds=window.SC?SC.kindsOf(t):[]; renderReview();
   // 세로형 채점표: 왼쪽 「정답」 열 + 학생마다 한 열(○ ✕). 같이 출제한 학생이 전부 옆으로 나란히 뜸
-  const head=`<tr><th class="qa">정답 <small class="note" style="font-weight:400">${N}문제 · ${G.rows.length}명</small></th>${G.rows.map((r,ri)=>{ const w=r.wrong.size;
+  // 학생 고르기 (2026.12.15): 한 명씩 크게 채점. 「전체 보기」를 누르면 예전처럼 모두 나란히
+  const VIS=G.view>=0&&G.rows[G.view]?[G.view]:G.rows.map((_,i)=>i); const one=VIS.length===1&&G.rows.length>1;
+  const stTag=r=>r.absent?'<i class="gs ab">결석</i>':r.graded?`<i class="gs ok">${Math.round((N-r.wrong.size)/N*100)}점</i>`:r.res.submitted?'<i class="gs ap">●앱</i>':'<i class="gs no">미채점</i>';
+  const pick=G.rows.length>1?`<div class="gpick"><button class="gnav" ${G.view<=0?'disabled':''} onclick="gView(${G.view-1})" title="이전 학생">‹</button>${G.rows.map((r,ri)=>`<button class="gch${ri===G.view?' on':''}" onclick="gView(${ri})"><b>${esc(r.res.studentName)}</b>${stTag(r)}</button>`).join('')}<button class="gnav" ${G.view<0||G.view>=G.rows.length-1?'disabled':''} onclick="gView(${G.view+1})" title="다음 학생">›</button><button class="gch all${G.view<0?' on':''}" onclick="gView(-1)">전체 보기</button></div>`:'';
+  const head=`<tr><th class="qa">정답 <small class="note" style="font-weight:400">${N}문제${one?'':` · ${G.rows.length}명`}</small></th>${VIS.map(ri=>{ const r=G.rows[ri]; const w=r.wrong.size;
     const sc=r.absent?'<div class="sc none">결석</div>':r.graded?`<div class="sc">${Math.round((N-w)/N*100)}점 <small style="font-weight:500;color:var(--sub)">${N-w}/${N}</small></div>`:'<div class="sc none">미채점</div>';
     return `<th class="stu"><div class="nm">${esc(r.res.studentName)}${r.res.submitted?' <span title="학생이 앱에서 답안을 제출함" style="color:#1b7a3e;font-size:11px">●앱</span>':''}</div><div class="cg">${esc(r.res.classGroup||'')}</div>${sc}<div class="bt"><button class="all" onclick="rowAll(${ri},'o')">전체 정답</button><button onclick="rowReset(${ri})" title="${r.res.submitted?'저장돼 있던 채점으로 되돌려요':'채점한 것을 지워요'}">취소</button></div><div class="bt2"><button onclick="rowAll(${ri},'x')">전체 오답</button><button onclick="rowAbsent(${ri})">${r.absent?'결석 취소':'결석'}</button></div></th>`; }).join('')}</tr>`;
   let rows='';
   for(let n=1;n<=N;n++){
-    rows+=`<tr class="${n===gSel?'sel':''}"><td class="qa" onclick="showGProb(${n})" title="${esc(plain(ans[n-1]||''))} — 누르면 문제 보기"><span class="pv">▶</span><span class="n">${esc(tLabels(t)[n-1]||n+'번')}</span><span class="a">${aK(String(ans[n-1]||''))}</span></td>${G.rows.map((r,ri)=>{
+    rows+=`<tr class="${n===gSel?'sel':''}"><td class="qa" onclick="showGProb(${n})" title="${esc(plain(ans[n-1]||''))} — 누르면 문제 보기"><span class="pv">▶</span><span class="n">${esc(tLabels(t)[n-1]||n+'번')}</span><span class="a">${aK(String(ans[n-1]||''))}</span></td>${VIS.map(ri=>{ const r=G.rows[ri];
       if(r.absent) return '<td class="oc ab">–</td>';
       const st=r.wrong.has(n)?'x':r.graded?'o':''; const rv=r.review.has(n); const sa=r.sa.length?fmtStuAns(r.sa[n-1],kinds[n-1]):'';
       return `<td class="oc${rv?' rv':''}" ${sa?`title="학생 답: ${esc(sa)}"`:''}><button class="o${st==='o'&&!rv?' on':''}" onclick="setCell(${ri},${n},'o')">○</button><button class="x${st==='x'&&!rv?' on':''}" onclick="setCell(${ri},${n},'x')">✕</button>${sa&&(st==='x'||rv)?`<span class="sa">${esc(sa)}</span>`:''}</td>`; }).join('')}</tr>`;
   }
-  $('gbody').innerHTML=`<div class="gvwrap" id="gvwrap"><table class="gv"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+  $('gbody').innerHTML=`${pick}<div class="gvwrap" id="gvwrap"><table class="gv${one?' one':''}"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   const wrap=$('gvwrap'); if(wrap){ wrap.scrollTop=renderGrade._y||0; wrap.scrollLeft=renderGrade._x||0; wrap.onscroll=()=>{ renderGrade._y=wrap.scrollTop; renderGrade._x=wrap.scrollLeft; }; }
 }
+function gView(i){ if(!G) return; G.view=i; renderGrade._y=0; renderGrade._x=0; renderGrade(); }
 function setCell(ri,n,v){ const r=G.rows[ri]; if(r.absent) return; r.review.delete(n); v==='x'?r.wrong.add(n):r.wrong.delete(n); r.graded=true; renderGrade(); }
 function togCell(ri,n){ const r=G.rows[ri]; setCell(ri,n,r.wrong.has(n)?'o':'x'); }
 function rowAll(ri,v){ const r=G.rows[ri]; const N=G.test.questionCount; r.wrong.clear(); r.review.clear(); if(v==='x') for(let n=1;n<=N;n++) r.wrong.add(n); r.absent=false; r.graded=true; renderGrade(); }
