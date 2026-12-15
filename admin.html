@@ -107,7 +107,7 @@
     <button class="admin-tab" onclick="switchTab('progress',this);initProgressTab()">반별진도</button>
     <button class="admin-tab" onclick="switchTab('monthly',this);initMonthlyTab()">월말보고서</button>
     <button class="admin-tab" onclick="switchTab('studyreport',this);initStudyReportTab()">학습보고서 생성</button>
-    <button class="admin-tab" onclick="switchTab('timetable',this);initClassTimetable()">반별 시간표</button>
+    <button class="admin-tab" onclick="switchTab('timetable',this);initClassTimetable()">시간표</button>
     <button class="admin-tab" onclick="switchTab('homeworklog',this);initHomeworkLogTab();shsInit()">숙제 입력</button>
     <button class="admin-tab" onclick="switchTab('pushclose',this);initPushCloseTab()">알림 마감</button>
     <button class="admin-tab" onclick="switchTab('parentmsg',this);initParentMsgTab()">학부모 발송</button>
@@ -256,6 +256,10 @@
     #tab-roster.active, #tab-classes.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
     #tab-roster iframe, #tab-classes iframe { width:100%; height:100%; border:0; display:block; }
     @media (max-width:1023px) { #tab-roster.active, #tab-classes.active { left:8px; right:8px; bottom:8px; } }
+    /* JOIN 시스템 › 시간표 (2026.12.15) — 학생 관리와 같은 자리에 꽉 채워서, 안에서 스크롤 */
+    #tab-timetable.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; padding:12px 14px; overflow:auto; background:#fff; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); font-family:'Pretendard','Gowun Dodum','Malgun Gothic',sans-serif; }
+    #tab-timetable > .card { padding:0; margin:0; border:0; box-shadow:none; background:none; }
+    @media (max-width:1023px) { #tab-timetable.active { left:8px; right:8px; bottom:8px; } }
   </style>
   <div class="tab-panel" id="tab-roster"><iframe id="rosterFrame" title="학생 관리"></iframe></div>
   <!-- 반 · 수강료 설정 (2026.12.13) — 학생 관리와 따로 떨어진 화면 (roster.html?view=classes), 수납 테스트 중이라 지정 계정 메뉴에만 보임 -->
@@ -264,7 +268,7 @@
     // 왼쪽 메뉴 · 위쪽 바의 실제 크기를 재서 그 오른쪽 · 아래쪽에 딱 맞게 놓음 (메뉴를 가리거나 화면이 잘리지 않게)
     window.placeRosterTab = function () {
       var side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
-      ['tab-roster', 'tab-classes'].forEach(function (id) {
+      ['tab-roster', 'tab-classes', 'tab-timetable'].forEach(function (id) {
         var p = document.getElementById(id); if (!p) return;
         // 본문(.ad-main)은 글자 크기 설정에 따라 확대 · 축소(zoom)되므로, 그 영향을 받지 않게 화면을 본문 밖(body 바로 아래)으로 옮겨 둠
         if (p.parentNode !== document.body) document.body.appendChild(p);
@@ -2069,7 +2073,7 @@
     </div>
   </div>
 
-  <!-- 반별 시간표 (2026.12.11 · 12.14 화면 개선) — class-timetable.js -->
+  <!-- JOIN 시스템 › 시간표 (2026.12.11 · 12.14 화면 개선 · 12.15 JOIN 시스템으로 옮김) — class-timetable.js -->
   <div class="tab-panel" id="tab-timetable">
     <div class="card"><div id="cttAdmin"></div></div>
   </div>
@@ -3212,6 +3216,7 @@
 // 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
 let cttApi = null, cttBusy = false;
 window.initClassTimetable = async function () {
+  if (window.placeRosterTab) { window.placeRosterTab(); setTimeout(window.placeRosterTab, 300); }
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
@@ -3219,7 +3224,7 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261214t"></script>
+<script defer src="admin/js/nav.js?v=20261215a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
