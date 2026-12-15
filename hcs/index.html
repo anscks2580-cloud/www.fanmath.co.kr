@@ -1809,14 +1809,18 @@ async function dlPages(w,kinds){
   await renderSheets(box,sheetHTMLFrom({...w,opts}));
   return [...box.querySelectorAll('.sheet.pgd')].filter(pg=>{ const sec=pg.dataset.sec||'q'; return sec==='q'?k.has('q'):sec==='key'?(k.has('key')||k.has('sol')):sec==='sol'?k.has('sol'):sec==='t'?k.has('t'):true; });
 }
+const DL_SCALES=(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?[3,2]:[4,3,2];
 async function dlAddPages(pdf,pages,first){ let k=0; const msg=$('dl_msg'), base=msg.textContent.replace(/\s*\(\d+\/\d+쪽\)$/,'');
   for(const pg of pages){
     msg.textContent=`${base} (${++k}/${pages.length}쪽)`; if(k%2===1) await new Promise(r=>setTimeout(r,0));
     const keep=new Set(); for(let e=pg;e;e=e.parentElement) keep.add(e);
     const skip=el=>{ if(keep.has(el)) return false; const pa=el.parentElement; if(!pa||pa===pg||!keep.has(pa)||pa===document.documentElement) return false; return !/^(STYLE|LINK)$/.test(el.tagName); };
-    const c=await html2canvas(pg,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,ignoreElements:skip});
+    // (2026.12.15) 화질: 예전 2배(약 190dpi·JPEG 0.92) → 4배(약 380dpi·JPEG 0.97). 아이패드에서 확대해도 글자가 또렷하게
+    //   아이폰·아이패드에서 직접 받을 때는 그림판 크기 한도 때문에 3배(약 290dpi). 그래도 안 되면 2배로
+    let c=null; for(const sc of DL_SCALES){ try{ c=await html2canvas(pg,{scale:sc,backgroundColor:'#ffffff',useCORS:true,logging:false,ignoreElements:skip}); if(c&&c.width>0&&c.height>0) break; }catch(e){ console.warn('[PDF 화질]',sc,e); } c=null; }
+    if(!c) throw new Error('쪽 그림을 만들지 못했어요');
     if(!first.v) pdf.addPage('a4','portrait'); first.v=false;
-    pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,297,undefined,'FAST');
+    pdf.addImage(c.toDataURL('image/jpeg',0.97),'JPEG',0,0,210,297,undefined,'FAST'); c.width=c.height=0;
   }
 }
 const dlSafe=s=>String(s||'학습지').replace(/[\\/:*?"<>|]+/g,'_').trim()||'학습지';
