@@ -35,16 +35,21 @@ header .meta { font-size:12px; color:var(--ink2); margin-top:6px; display:flex; 
 .q .bd { flex:1; min-width:0; }
 .q .kd { font-size:11px; color:var(--ink2); margin-bottom:6px; }
 .ch { display:flex; gap:7px; flex-wrap:wrap; }
-.ch button { width:44px; height:44px; border-radius:50%; border:1.5px solid var(--line); background:#fff; font-size:17px; font-weight:700; color:var(--ink2); }
+.ch { gap:9px; }
+.ch button { width:52px; height:52px; border-radius:50%; border:1.5px solid var(--line); background:#fff; font-size:30px; line-height:1; font-weight:500; color:var(--ink2); padding:0; display:flex; align-items:center; justify-content:center; }
 .ch button.on { background:var(--p); border-color:var(--p); color:#fff; }
 .q input { width:100%; border:1.5px solid var(--line); border-radius:10px; padding:11px 12px; font-size:16px; font-family:inherit; outline:none; background:#fff; color:var(--ink); }
 .q input:focus { border-color:var(--p); }
-.keys { display:none; flex-wrap:wrap; gap:6px; margin-top:8px; } .q.on .keys { display:flex; }
+.keys { display:none; flex-wrap:wrap; gap:6px; margin-top:8px; } .sq.on .keys { display:flex; }
+/* 소문제 (2026.12.15) */
+.sq + .sq { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
+.sq .sl { display:inline-block; font-size:13px; font-weight:800; color:var(--p); margin-bottom:5px; }
+.ro .sr { display:block; } .ro .sr b { color:var(--p); margin-right:6px; }
 .keys button { border:1px solid var(--line); background:#FBFAFE; border-radius:9px; min-width:42px; height:38px; padding:0 9px; font-size:15px; color:var(--ink); font-family:inherit; }
 .keys button:active { background:var(--p2); }
 .keys .hint { flex-basis:100%; font-size:11.5px; color:var(--ink2); }
 .keys button.tool { background:var(--p); color:#fff; border-color:var(--p); font-weight:800; padding:0 13px; }
-.pv { display:none; margin-top:8px; padding:9px 12px; border-radius:10px; background:var(--p2); font-size:17px; min-height:44px; align-items:center; gap:8px; flex-wrap:wrap; } .q.filled .pv { display:flex; }
+.pv { display:none; margin-top:8px; padding:9px 12px; border-radius:10px; background:var(--p2); font-size:17px; min-height:44px; align-items:center; gap:8px; flex-wrap:wrap; } .sq.filled .pv { display:flex; }
 .pv small { font-size:11px; color:var(--ink2); font-weight:700; }
 .fr { display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; margin:0 3px; line-height:1.25; } .fr i { font-style:normal; padding:0 4px; } .fr i:first-child { border-bottom:1.5px solid var(--ink); }
 .rt u { text-decoration:none; border-top:1.5px solid var(--ink); padding:0 2px; }
@@ -86,7 +91,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC, canSubmitSheets } from "./sheet-core.js?v=1796150000";
+import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs } from "./sheet-core.js?v=1796700000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app);
@@ -96,6 +101,16 @@ const id = new URLSearchParams(location.search).get('id') || '';
 const from = new URLSearchParams(location.search).get('from') || '';
 const KEY = 'swc_sheet_' + id;
 let task = null, ans = [], active = -1;
+// 소문제 (2026.12.15): task.subs[i] = 그 문제의 소문제 수(2 이상이면 (1) (2)… 칸을 따로). 입력 칸 하나하나가 slot
+let SL = [], sv = [];
+const subN = (i) => { const k = +((task.subs || [])[i] || 0); return kindOf(i) === 's' && k >= 2 ? k : 1; };
+function buildSlots() { SL = []; sv = [];
+  ans.forEach((a, i) => { if (kindOf(i) === 'o') return; const k = subN(i); const parts = k > 1 ? (splitSubs(a) || [a]) : [a];
+    for (let j = 0; j < k; j++) { SL.push({ i, j, k }); sv.push(String(parts[j] ?? '')); } }); }
+const slotsOf = (i) => SL.map((x, s) => (x.i === i ? s : -1)).filter((s) => s >= 0);
+const qFilled = (i) => (kindOf(i) === 'o' ? !!String(ans[i]).trim() : slotsOf(i).every((s) => sv[s].trim()));
+function joinQ(i) { const ss = slotsOf(i); if (ss.length <= 1) { ans[i] = ss.length ? sv[ss[0]] : ans[i]; return; }
+  ans[i] = ss.every((s) => !sv[s].trim()) ? '' : joinSubs(ss.map((s) => sv[s])); }
 // 주관식 기호판: [보이는 글자, 넣을 글자]
 const KEYS = [['−', '-'], ['π', 'π'], ['제곱 ^', '^'], ['( )', '()'], ['x=', 'x='], ['y=', 'y='], [',', ', '], ['sin', 'sin'], ['cos', 'cos'], ['tan', 'tan'], ['log', 'log'], ['θ', 'θ'], ['°', '°'], ['∞', '∞'], ['<', '<'], ['>', '>'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠']];
 // 적은 답을 수학 모양으로 보여 줌: a/b → 세로 분수, √3 → 루트 줄, x^2 → 위첨자
@@ -128,14 +143,14 @@ onAuthStateChanged(auth, async (user) => {
     const n = task.count || (task.kinds || []).length;
     ans = Array.from({ length: n }, (_, i) => String((task.answers || [])[i] ?? ''));
     if (!task.submitted) { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(d) && d.length === n) ans = d.map((x) => String(x ?? '')); } catch (e) {} }
-    render();
+    buildSlots(); render();
   } catch (e) { fail('불러오지 못했어요.<br><small>' + esc(e.code || e.message) + '</small>'); }
 });
 
 const kindOf = (i) => ((task.kinds || [])[i] === 'o' ? 'o' : 's');
 // 교재 숙제(HCS 「교재」에서 낸 것)는 문항마다 「9쪽 예제 01」 같은 이름표가 있음
 const kdOf = (i) => { const l = (task.labels || [])[i]; const k = kindOf(i) === 'o' ? '객관식' : '주관식'; return l ? `<b style="color:var(--p);font-weight:800;">${esc(l)}</b> · ${k}` : k; };
-const filled = () => ans.filter((a) => String(a).trim()).length;
+const filled = () => ans.filter((a, i) => qFilled(i)).length;
 function head() {
   $('title').textContent = task.title || '시험지';
   const di = dueInfo(task.dueDate, task.submitted);
@@ -149,7 +164,9 @@ function render() {
     if (d && !isNaN(d)) when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     $('progBar').style.display = 'none'; $('foot').style.display = 'none';
     $('body').innerHTML = `<div class="done-card"><div class="em">✅</div><b>답안을 제출했어요</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">${when ? when + ' 제출 · ' : ''}선생님이 확인하고 수업 시간에 알려 주세요.<br>제출한 답은 고칠 수 없어요.</div></div>` +
-      ans.map((a, i) => `<div class="q filled"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ro ${a ? '' : 'empty'}">${a ? (kindOf(i) === 'o' ? esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' ')) : pretty(a)) : '답 없음'}</div></div></div>`).join('');
+      ans.map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null;
+        const body = !a ? '답 없음' : kindOf(i) === 'o' ? `<span style="font-size:28px;line-height:1.2;letter-spacing:4px">${esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' '))}</span>` : sp ? sp.map((x, j) => `<span class="sr"><b>(${j + 1})</b>${x ? pretty(x) : '<span style="color:#B9B4C8">답 없음</span>'}</span>`).join('') : pretty(a);
+        return `<div class="q filled"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ro ${a ? '' : 'empty'}">${body}</div></div></div>`; }).join('');
     return;
   }
   $('foot').style.display = '';
@@ -160,12 +177,16 @@ function render() {
 function qHtml(i) {
   const a = ans[i];
   if (kindOf(i) === 'o') return `<div class="q ${a ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ch">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${a.includes(String(n)) ? 'on' : ''}" onclick="pick(${i},${n})">${CIRC[n - 1]}</button>`).join('')}</div></div></div>`;
-  return `<div class="q ${a.trim() ? 'filled' : ''} ${active === i ? 'on' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div>
-    <input type="text" id="in${i}" value="${esc(a)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="답을 적으세요" onfocus="focusQ(${i})" oninput="typeQ(${i},this.value)">
-    <div class="pv" id="pv${i}"><small>이렇게 제출돼요</small><span>${pretty(a)}</span></div>
-    <div class="keys"><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${i},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${i},'rt')">루트 넣기</button>${KEYS.map(([l, v]) => `<button type="button" onmousedown="event.preventDefault()" onclick="key(${i},'${v}')">${l}</button>`).join('')}
+  const ss = slotsOf(i), multi = ss.length > 1;
+  return `<div class="q ${qFilled(i) ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}${multi ? ` · 소문제 ${ss.length}개` : ''}</div>${ss.map((s) => slotHtml(s, multi)).join('')}</div></div>`;
+}
+function slotHtml(s, multi) { const v = sv[s], j = SL[s].j;
+  return `<div class="sq ${v.trim() ? 'filled' : ''} ${active === s ? 'on' : ''}" id="sq${s}">${multi ? `<span class="sl">(${j + 1})</span>` : ''}
+    <input type="text" id="in${s}" value="${esc(v)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${multi ? `(${j + 1})의 답` : '답을 적으세요'}" onfocus="focusQ(${s})" oninput="typeQ(${s},this.value)">
+    <div class="pv" id="pv${s}"><small>이렇게 제출돼요</small><span>${pretty(v)}</span></div>
+    <div class="keys"><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'rt')">루트 넣기</button>${KEYS.map(([l, k]) => `<button type="button" onmousedown="event.preventDefault()" onclick="key(${s},'${k}')">${l}</button>`).join('')}
       <div class="hint">분수·루트는 위 보라색 단추로 넣으세요. 답이 여러 개면 쉼표로 나눠요 (예: 2, -5)</div></div>
-    <div class="mk" id="mk${i}"></div></div></div>`;
+    <div class="mk" id="mk${s}"></div></div>`;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch (e) {} count(); }
 function count() { const f = filled(); $('cnt').innerHTML = `<b>${f}</b> / ${ans.length} 문제 입력`; document.querySelector('#progBar i').style.width = (ans.length ? f / ans.length * 100 : 0) + '%'; }
@@ -177,8 +198,8 @@ window.pick = (i, n) => {
   el.querySelectorAll('.ch button').forEach((b, j) => b.classList.toggle('on', set.has(String(j + 1))));
   save();
 };
-window.focusQ = (i) => { if (active === i) return; const prev = $('q' + active); if (prev) prev.classList.remove('on'); active = i; $('q' + i).classList.add('on'); };
-window.typeQ = (i, v) => { ans[i] = v; $('q' + i).classList.toggle('filled', !!v.trim()); const pv = $('pv' + i); if (pv) pv.lastElementChild.innerHTML = pretty(v); save(); };
+window.focusQ = (s) => { if (active === s) return; const prev = $('sq' + active); if (prev) prev.classList.remove('on'); active = s; $('sq' + s).classList.add('on'); };
+window.typeQ = (s, v) => { sv[s] = v; const i = SL[s].i; joinQ(i); $('sq' + s).classList.toggle('filled', !!v.trim()); $('q' + i).classList.toggle('filled', qFilled(i)); const pv = $('pv' + s); if (pv) pv.lastElementChild.innerHTML = pretty(v); save(); };
 // ── 분수·루트 넣기 도구: 칸에 수만 넣으면 정해진 꼴로 답 칸(커서 자리)에 들어감 ──
 const wrap = (v) => (/^[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^√[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^[0-9.]+√[0-9a-zA-Zπθ∞°.]+$/.test(v) ? v : `(${v})`);
 let mkNeg = false, mkPos = null;
@@ -218,12 +239,13 @@ window.key = (i, v) => {
   typeQ(i, el.value);
 };
 window.submitSheet = async () => {
-  const empty = ans.map((a, i) => (String(a).trim() ? 0 : i + 1)).filter(Boolean);
+  const empty = ans.map((a, i) => (qFilled(i) ? 0 : i + 1)).filter(Boolean);
   const msg = (empty.length ? `아직 답을 적지 않은 문제가 ${empty.length}개 있어요${task.kind === 'book' ? '' : ` (${empty.slice(0, 12).join(', ')}${empty.length > 12 ? ' …' : ''}번)`}.\n\n` : '') + '제출하면 답을 고칠 수 없어요. 제출할까요?';
   if (!confirm(msg)) return;
   const btn = $('submitBtn'); btn.disabled = true; btn.textContent = '제출 중…';
   try {
-    const clean = ans.map((a) => String(a).trim().slice(0, 80));
+    ans.forEach((a, i) => { if (kindOf(i) === 's') joinQ(i); });
+    const clean = ans.map((a) => String(a).trim().slice(0, 300));
     await updateDoc(doc(db, 'sheetTasks', id), { answers: clean, submitted: true, submittedAt: serverTimestamp() });
     task.answers = clean; task.submitted = true; task.submittedAt = new Date(); ans = clean;
     try { localStorage.removeItem(KEY); } catch (e) {}

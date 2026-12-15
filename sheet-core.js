@@ -133,18 +133,49 @@ export function judgeAnswer(correct, given) {
 const same = (x, y) => x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');
 export const sameAnswer = (correct, given) => judgeAnswer(correct, given) === true;
 const choiceSet = (t) => { const s = new Set(); String(t || '').split('').forEach((ch) => { const i = CIRC.indexOf(ch); if (i >= 0) s.add(i + 1); else if (/[1-5]/.test(ch)) s.add(+ch); }); return [...s].sort().join(''); };
+// ── 소문제 (2026.12.15) — 정답이 「(1) … (2) …」 꼴이면 소문제별로 답을 받고 따로 채점 ──
+// 소문제 번호는 맨 앞 (1)부터 차례대로, 수식($…$) 밖에 있는 것만 나눔 (f(1) 같은 식은 안 건드림)
+export function splitSubs(src) {
+  const s = String(src ?? '').trim();
+  if (!s.startsWith('(1)')) return null;
+  const marks = []; let inMath = false, next = 1;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '$') { inMath = !inMath; continue; }
+    if (inMath || c !== '(') continue;
+    const lab = '(' + next + ')';
+    if (s.startsWith(lab, i) && (i === 0 || /\s/.test(s[i - 1]))) { marks.push([i, lab.length]); next++; i += lab.length - 1; }
+  }
+  if (marks.length < 2) return null;
+  return marks.map(([p, l], k) => s.slice(p + l, k + 1 < marks.length ? marks[k + 1][0] : s.length).trim());
+}
+export const subCount = (a) => (splitSubs(a) || []).length;
+// 소문제 답들을 한 칸에 저장하는 꼴: ['3','5'] → '(1) 3 (2) 5'
+export const joinSubs = (arr) => arr.map((v, j) => `(${j + 1}) ${String(v ?? '').trim()}`).join(' ');
 // 학생 답(given[]) 채점 → wrong: 틀림(확인 필요 포함), review: 주관식이라 선생님이 한 번 봐야 하는 번호
+// (2026.12.15) 소문제: subWrong {문항번호:[틀린 소문제]}, subReview {문항번호:[확인 필요 소문제]}
 export function gradeAnswers(test, given) {
-  const ans = test.answers || [], kinds = kindsOf(test), wrong = [], review = [];
+  const ans = test.answers || [], kinds = kindsOf(test), wrong = [], review = [], subWrong = {}, subReview = {};
   ans.forEach((a, i) => {
     const g = String((given || [])[i] ?? '').trim(), n = i + 1;
+    if (kinds[i] !== 'o') {
+      const A = splitSubs(a), G = A ? splitSubs(g) : null;
+      if (A && G) {
+        const sw = [], sr = [];
+        A.forEach((aj, j) => { const gj = String(G[j] ?? '').trim(); if (!gj) { sw.push(j + 1); return; }
+          const r = judgeAnswer(aj, gj); if (r === false) sw.push(j + 1); else if (r === null) { sw.push(j + 1); sr.push(j + 1); } });
+        if (sw.length) { wrong.push(n); subWrong[n] = sw; }
+        if (sr.length) { subReview[n] = sr; if (sw.every((x) => sr.includes(x))) review.push(n); }   // 확실히 틀린 소문제가 있으면 확인 없이 오답
+        return;
+      }
+    }
     if (!g) { wrong.push(n); return; }
     if (kinds[i] === 'o') { if (choiceSet(a) !== choiceSet(g)) wrong.push(n); return; }
     const j = judgeAnswer(a, g);
     if (j === false) wrong.push(n);                       // 수로 비교해 값이 다름 → 확실한 오답
     else if (j === null) { wrong.push(n); review.push(n); }   // 글·식 답이라 자동 판정 못 함 → 선생님 확인
   });
-  return { wrong, review };
+  return { wrong, review, subWrong, subReview };
 }
 
 // ── 제출된 답안 자동 채점 ──
@@ -170,7 +201,7 @@ export async function syncSubmitted(db, who) {
       if (!(old.graded && !old.autoGraded)) {   // 선생님이 이미 손으로 채점한 건 그대로 둠
         const g = gradeAnswers(test, t.answers || []);
         const score = total - g.wrong.length;
-        Object.assign(patch, { wrong: g.wrong, needReview: g.review, autoGraded: true, graded: true, absent: false, total, score, percentage: total ? Math.round(score / total * 100) : null });
+        Object.assign(patch, { wrong: g.wrong, needReview: g.review, subWrong: g.subWrong, subReview: g.subReview, autoGraded: true, graded: true, absent: false, total, score, percentage: total ? Math.round(score / total * 100) : null });
       }
       const b = writeBatch(db);
       b.set(doc(db, 'dailyTestResults', t.id), patch, { merge: true });
