@@ -1218,6 +1218,11 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   <div class="mh"><span id="wr_title">문제 신고</span><span class="note" style="font-weight:400;margin-left:6px">신고할 문제를 눌러 주세요</span><button class="sm ghost" onclick="$('m_wsrep').classList.remove('on')">✕</button></div>
   <div class="mb" id="wr_body"></div>
 </div></div>
+<!-- ===== 출제 취소 (2026.12.16) — 출제별·학생별로 취소 ===== -->
+<div class="modal" id="m_cancel"><div class="box" style="width:600px">
+  <div class="mh"><span id="cx_title">출제 취소</span><span style="flex:1"></span><button class="sm ghost" onclick="$('m_cancel').classList.remove('on')">✕</button></div>
+  <div class="mb" id="cx_body"></div>
+</div></div>
 <!-- ===== 기능 신고 (2026.12.15) ===== -->
 <div class="modal" id="m_freport"><div class="box" style="width:520px">
   <div class="mh">기능 신고<button class="sm ghost" onclick="$('m_freport').classList.remove('on')">✕</button></div>
@@ -1475,6 +1480,9 @@ window.FB = {
   async pxKey(path) { const snap = await getDocs(query(collection(db, 'dailyTests'), where('pxPath', '==', path))); let best = null; snap.forEach((d) => { const x = d.data(); const t = (x.createdAt && x.createdAt.seconds) || 0; if ((x.answers || []).length && (!best || t > best.t)) best = { t, answers: x.answers, kinds: x.kinds || [], labels: x.labels || [] }; }); return best; },
   async writeResults(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'dailyTestResults', id), { ...data, updatedAt: serverTimestamp() }, { merge: true })); await b.commit(); },
   async deleteTest(testId) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId))); const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); b.delete(doc(db, 'dailyTests', testId)); await b.commit(); },
+  // (2026.12.16) 학생 한 명만 출제 취소 — 그 학생의 채점 기록·앱 시험지만 지우고, 남은 학생이 없으면 출제도 지움
+  async cancelOne(testId, sid) { const rs = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId))); const b = writeBatch(db); let left = 0; rs.forEach((d) => { if ((d.data() || {}).studentId === sid) b.delete(d.ref); else left++; }); if (!left) b.delete(doc(db, 'dailyTests', testId)); await b.commit();
+    try { const ts = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); const b2 = writeBatch(db); let n = 0; ts.forEach((d) => { if ((d.data() || {}).studentId === sid) { b2.delete(d.ref); n++; } }); if (n) await b2.commit(); } catch (e) { console.warn(e); } return left; },
   async deleteResult(id) { await deleteDoc(doc(db, 'dailyTestResults', id)); },
   // 학생별 시험지(sheetTasks): 학생 앱 답안 제출 · 학부모 확인 · 선생님 숙제 연결 — 정답은 넣지 않음
   async createTasks(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'sheetTasks', id), { ...data, createdAt: serverTimestamp() })); await b.commit(); },
@@ -1767,7 +1775,7 @@ function renderWS(){
   const q=($('wsq').value||'').trim();
   wsTchFill();
   const list=WS.filter(w=>(!wsGrade||String(w.grade||'').startsWith(wsGrade))&&(!wsTeacher||!w.id||w.teacherUid===wsTeacher)&&(!q||(w.title+' '+(w.tags||[]).join(' ')+' '+(w.teacherName||'')).includes(q)));
-  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="t"><b>${esc(tagPre(w.tags,w.title))}${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center">${(()=>{ const a=wsAsgText(wsAssigned(w)); return a?`<div class="asgd"><span class="asgt" title="${esc(a.full)}" onclick="event.stopPropagation();wsAsgShow(${i})">${esc(a.short)}</span><button class="as2" onclick="openAssign(${i})">추가 출제</button></div>`:`<button class="as" onclick="openAssign(${i})">출제하기</button>`; })()}</td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
+  $('wsrows').innerHTML=list.map(w=>{ const i=WS.indexOf(w); return `<tr class="${WSSEL.has(w)?'sel':''}" style="cursor:pointer" onclick="wsRowClick(event,${i})"><td class="ck"><input type="checkbox" ${WSSEL.has(w)?'checked':''} onchange="wsPick(${i},this.checked)"></td><td class="mini">${esc(w.grade||'')}<br><span style="color:#999">${esc(subjShort(w.subject||''))}</span></td><td class="t"><b>${esc(tagPre(w.tags,w.title))}${esc(w.title)}</b>${w.id?'':'<span class="tag">저장 안 됨</span>'}<div>${wsSummary(w)}</div></td><td class="mini">${esc(w.createdAtStr||'')}</td><td class="mini">${esc(w.teacherName||'')}</td><td><button class="pv" title="미리보기" onclick="showPrint(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="11.5" cy="12" r="3"/><path d="M14 14.5l2.5 2.5"/></svg></button></td><td style="text-align:center">${(()=>{ const a=wsAsgText(wsAssigned(w)); return a?`<div class="asgd"><span class="asgt" title="${esc(a.full)}" onclick="event.stopPropagation();cxOpenWs(${i})">${esc(a.short)}</span><button class="as2" onclick="openAssign(${i})">추가 출제</button></div>`:`<button class="as" onclick="openAssign(${i})">출제하기</button>`; })()}</td><td><button class="kebab" title="더보기" onclick="wsMenu(event,${i})">⋮</button></td></tr>`; }).join('');
   $('wsnote').textContent=ME?(list.length?'':(wsTeacher||wsGrade||q?'조건에 맞는 학습지가 없어요.':'아직 만든 학습지가 없어요. 「⊕ 학습지 만들기」를 눌러 보세요.')):(WS.some(w=>w.id)?'지난번에 받아 둔 목록이에요. 로그인하면 새로 받아요.':'로그인하지 않으면 학습지가 저장되지 않고, 이 화면에서만 잠깐 보여요.');
   WS_VIS=list; wsBar();
 }
@@ -1869,7 +1877,7 @@ function wsOf(i){ return WS[i]; }
 // ⋮ 메뉴: 수정 / 복제 후 수정 / 삭제
 function wsMenu(e,i){ e.stopPropagation(); const m=$('wsmenu'); const r=e.currentTarget.getBoundingClientRect();
   const rp=`<div class="rpm" onclick="openWsReport(${i})">🚨 문제 신고</div>`;
-  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div>${rp}<div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>${rp}`;
+  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}<div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}`;
   m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=Math.max(8,r.right-180)+'px'; m.classList.add('on'); }
 document.addEventListener('click',()=>{ const m=document.getElementById('wsmenu'); if(m) m.classList.remove('on'); });
 let EDIT=null; // {i, copy, w}
@@ -2755,14 +2763,29 @@ function asgRow(t,rs,names,scope){
   const ico=(d)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   return `<tr class="ar">
     <td class="a1"><div class="ttl"><b onclick="showTestPrint('${t.id}')" title="눌러서 미리보기">${esc(tagPre(t.tags||((WS.find(x=>x.id===t.worksheetId)||{}).tags),t.title))}${esc(t.title)}</b>${tag}</div><div class="sub">${t.questionCount}문제${t.range?` · ${esc(t.range)}`:''}</div></td>
-    <td class="a2"><div class="ln">${scope||''}<span class="cls">${esc(t.classGroup||'')}</span>${(t.branch||'').split(', ').filter(Boolean).map(brTag).join('')}</div><div class="nm" title="${esc(allNames)}">${esc(names)}</div></td>
+    <td class="a2"><div class="ln">${scope||''}<span class="cls">${esc(t.classGroup||'')}</span>${(t.branch||'').split(', ').filter(Boolean).map(brTag).join('')}</div><div class="nm" title="${esc(allNames)} — 눌러서 학생별 출제 취소" style="cursor:pointer" onclick="cxOpenTest('${t.id}')">${esc(names)}</div></td>
     <td class="a3"><div class="ln">${st}${avgT?`<span class="avg">${avgT}</span>`:''}</div>${meta?`<div class="sub">${meta}</div>`:''}</td>
-    <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button><button class="ib del" title="출제 취소" onclick="delTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
+    <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button><button class="ib del" title="출제 취소 (학생별·전체)" onclick="cxOpenTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
 }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>idl.includes(r.testId)); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
   try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
+// ── 출제 취소 창 (2026.12.16): 출제마다 학생 목록 + 학생별 「취소」, 출제 전체 취소 ──
+var CXQ=null;
+function cxOpenWs(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; CXQ={tids:[...new Set(RESULTS.filter(r=>w.px?r.pxPath===w.px.path:r.worksheetId===w.id).map(r=>r.testId))],title:w.title||''}; cxRender(); $('m_cancel').classList.add('on'); }
+function cxOpenTest(id){ const tids=String(id).split(','); const t=TESTS.find(x=>x.id===tids[0]); CXQ={tids,title:(t&&t.title)||''}; cxRender(); $('m_cancel').classList.add('on'); }
+function cxRender(){ if(!CXQ) return; $('cx_title').textContent=`출제 취소 — ${CXQ.title}`;
+  const ts=CXQ.tids.map(id=>({id,t:TESTS.find(x=>x.id===id),rs:RESULTS.filter(r=>r.testId===id)})).filter(x=>x.rs.length).sort((a,b)=>String((b.t||{}).date||'').localeCompare(String((a.t||{}).date||'')));
+  if(!ts.length){ $('cx_body').innerHTML='<div class="note" style="padding:14px 0">출제된 학생이 없어요.</div>'; return; }
+  const stOf=r=>r.graded&&!r.absent?`<span class="pill g">채점 ${r.percentage!=null?r.percentage+'점':''}</span>`:r.absent?'<span class="pill r">결석</span>':r.submitted?'<span class="pill y">앱 제출</span>':'<span class="pill" style="background:#f1f1f4;color:#777">미제출</span>';
+  $('cx_body').innerHTML=`<div class="note" style="line-height:1.5;margin-bottom:10px">취소하면 그 학생의 앱·학부모 화면에서 시험지가 사라지고 채점 기록도 지워져요. 학습지는 그대로 남아 다시 출제할 수 있어요.</div>`+ts.map(x=>{ const t=x.t||{}; const md=t.kind==='book'?'교재 숙제':t.mode==='class'?'수업 테스트':'숙제';
+    return `<div style="border:1px solid #e6e6ec;border-radius:6px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#faf9fd;border-bottom:1px solid #eee"><b>${esc(t.date||'')}</b><span class="note">${md} · ${esc(t.classGroup||'')} · ${x.rs.length}명</span><span style="flex:1"></span><button class="sm ghost" style="color:#c0262d" onclick="cxAll('${x.id}')">이 출제 전체 취소</button></div>`+
+      x.rs.slice().sort((a,b)=>String(a.classGroup||'').localeCompare(String(b.classGroup||''))||String(a.studentName||'').localeCompare(String(b.studentName||''))).map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #f3f3f5"><span style="min-width:70px;font-weight:600">${esc(r.studentName||'')}</span><span class="note" style="min-width:80px">${esc(r.classGroup||'')}</span>${stOf(r)}<span style="flex:1"></span><button class="sm ghost" onclick="cxOne('${x.id}','${r.studentId}')">취소</button></div>`).join('')+`</div>`; }).join(''); }
+async function cxAll(id){ await delTest(id); cxRender(); }
+async function cxOne(tid,sid){ const t=TESTS.find(x=>x.id===tid)||{}; const r=RESULTS.find(x=>x.testId===tid&&x.studentId===sid)||{};
+  if(!confirm(`「${t.title||CXQ.title}」(${t.date||''})\n${r.studentName||''} 학생만 출제를 취소할까요?\n\n· 이 학생의 앱·학부모 화면에서 시험지가 사라져요.\n· 이 학생의 채점·오답 기록도 지워져요.${r.submitted||r.graded?'\n\n이미 답안 제출·채점 기록이 있어요. 지우면 되돌릴 수 없어요.':''}`)) return;
+  try{ await FB.cancelOne(tid,sid); toast(`${r.studentName||''} 학생 출제를 취소했어요`); await loadAssignments(); cxRender(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // --- 채점
 let G=null; // {test, rows:[{res, wrong:Set, absent}]}
 async function openGrade(testId){
