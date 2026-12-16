@@ -845,7 +845,9 @@ let currentProgress = null; // 현재 재생중인 영상의 진행 상태
 let progressSaveTimer = null;
 let vimeoPlayer = null;
 let myProgressMap = new Map(); // videoDocId -> { percent, completed, maxWatchedSeconds, lastPositionSeconds, duration }
-const SEEK_BUFFER_SEC = 2;   // 앞으로 못 넘기게 하되 약간의 버퍼링/배속 오차는 허용
+const SEEK_BUFFER_SEC = 5;   // 앞으로 못 넘기게 하되 약간의 버퍼링/배속 오차는 허용
+const SNAP_SETTLE_MS = 1500; // 되감은 직후 이전 위치 신호를 무시하는 시간 (되감기 반복 → 무한 로딩 방지)
+let lastBufferEndAt = 0;     // 마지막으로 끊김(버퍼링)이 풀린 시각
 const END_TOLERANCE_SEC = 3; // 끝에서 이 정도 이내까지 봤으면 '완주'로 인정
 
 // 끝까지(완주) 봤는지 판정
@@ -1782,51 +1784,69 @@ window.openModal = function(id, title, videoDocId, tag) {
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('resumePrompt').classList.remove('open');
 
+  // 이전 재생 정리 (진행률 저장 후 초기화)
+  flushProgress();
+  if (progressSaveTimer) { clearInterval(progressSaveTimer); progressSaveTimer = null; }
+  if (window.VideoChapters) VideoChapters.unmount(document.getElementById('modalChapters'));
+  vimeoPlayer = null;
+  currentProgress = null;
+  lastBufferEndAt = 0;
+
   const freeSeek = isFreeSeekTag(tag);
   const trackable = !!(myProfile && videoDocId && window.Vimeo && window.Vimeo.Player);
-  // 학생이 아닌 계정(선생님·관리자 미리보기)도 기출해설이 아니면 앞으로 넘기기·배속 잠금은 동일하게
-  if (!trackable && !freeSeek && window.Vimeo && window.Vimeo.Player) {
-    setTimeout(() => {
-      try {
-        const pv = new Vimeo.Player(document.getElementById('modalIframe'));
-        let maxSec = 0, busy = false;
-        const back = () => { if (busy) return; busy = true; pv.setCurrentTime(maxSec).catch(()=>{}).finally(() => { busy = false; }); };
-        pv.on('timeupdate', (d) => { const sec = d.seconds || 0; if (sec > maxSec + SEEK_BUFFER_SEC) { back(); return; } if (!busy && sec > maxSec) maxSec = sec; });
-        pv.on('seeked', (d) => { if ((d.seconds || 0) > maxSec + SEEK_BUFFER_SEC) back(); });
-        pv.on('playbackratechange', (d) => { if (d && d.playbackRate !== 1) pv.setPlaybackRate(1).catch(()=>{}); });
-        vimeoPlayer = pv;
-      } catch (e) {}
-    }, 0);
-  }
   const resumeInfo = trackable ? computeResume(videoDocId, freeSeek) : null;
   const askResume = !!(resumeInfo && resumeInfo.resumeAt > 3);
 
+  // 영상을 열 때마다 플레이어 칸(iframe)을 새로 만듦
+  // — 같은 칸을 다시 쓰면 이전 영상의 넘기기 방지 코드가 남아 있다가 새 영상을 계속 되감아서 무한 로딩이 됨
+  const oldFrame = document.getElementById('modalIframe');
+  const frame = oldFrame.cloneNode(false);
   // 이어보기 질문을 띄울 땐 자동재생하지 않음
-  document.getElementById('modalIframe').src =
-    `https://player.vimeo.com/video/${id}?autoplay=${askResume ? 0 : 1}&title=0&byline=0&portrait=0&speed=${freeSeek ? 1 : 0}`;
+  frame.src = `https://player.vimeo.com/video/${id}?autoplay=${askResume ? 0 : 1}&title=0&byline=0&portrait=0&speed=${freeSeek ? 1 : 0}`;
+  oldFrame.replaceWith(frame);
   document.getElementById('modal').classList.add('open');
 
-  // 🔖 문제별 구간 인덱스 (영상 문서의 chapters)
+  // 학생이 아닌 계정(선생님·관리자 미리보기)도 기출해설이 아니면 앞으로 넘기기·배속 잠금은 동일하게
+  if (!trackable && !freeSeek && window.Vimeo && window.Vimeo.Player) {
+    try {
+      const pv = new Vimeo.Player(frame);
+      let maxSec = 0, busy = false, bufEnd = 0;
+      const back = () => {
+        if (busy) return; busy = true;
+        pv.setCurrentTime(maxSec).catch(()=>{}).finally(() => setTimeout(() => { busy = false; }, SNAP_SETTLE_MS));
+      };
+      pv.on('bufferend', () => { bufEnd = Date.now(); });
+      pv.on('timeupdate', (d) => {
+        if (busy) return;
+        const sec = d.seconds || 0;
+        if (sec > maxSec + SEEK_BUFFER_SEC) {
+          // 끊김(버퍼링)이 풀리면서 플레이어가 몇 초 건너뛴 건 넘기기가 아님
+          if (Date.now() - bufEnd < 3000 && sec <= maxSec + 15) { maxSec = sec; return; }
+          back(); return;
+        }
+        if (sec > maxSec) maxSec = sec;
+      });
+      pv.on('seeked', (d) => { if (!busy && (d.seconds || 0) > maxSec + SEEK_BUFFER_SEC) back(); });
+      pv.on('playbackratechange', (d) => { if (d && d.playbackRate !== 1) pv.setPlaybackRate(1).catch(()=>{}); });
+      vimeoPlayer = pv;
+    } catch (e) {}
+  }
+
+  // 문제별 구간 인덱스 (영상 문서의 chapters)
   try {
     // 같은 비메오 영상이 강의 목록에 두 번 있을 수 있어서, 인덱스가 붙은 쪽을 찾음
     const hasCh = (x) => x && Array.isArray(x.chapters) && x.chapters.length;
     const vdoc = [allVideos.find(x => x.id === videoDocId), ...allVideos.filter(x => String(x.vimeoId) === String(id))].find(hasCh);
-    if (window.VideoChapters) VideoChapters.mount(document.getElementById('modalChapters'), document.getElementById('modalIframe'), vdoc ? vdoc.chapters : null, { autoplay: true });
+    if (window.VideoChapters) VideoChapters.mount(document.getElementById('modalChapters'), frame, vdoc ? vdoc.chapters : null, { autoplay: true });
   } catch (e) { console.warn('구간 인덱스 표시 실패', e); }
-
-  // 이전 재생 진행률 저장 후 새 재생 상태 초기화
-  flushProgress();
-  if (progressSaveTimer) { clearInterval(progressSaveTimer); progressSaveTimer = null; }
-  if (vimeoPlayer) { try { vimeoPlayer.unload(); } catch(e){} vimeoPlayer = null; }
-  currentProgress = null;
 
   const noteEl = document.getElementById('modalProgressNote');
   if (noteEl) noteEl.innerHTML = '';
 
   if (trackable) {
     const { prev, resumeAt } = resumeInfo;
-    const iframeEl = document.getElementById('modalIframe');
-    vimeoPlayer = new Vimeo.Player(iframeEl);
+    vimeoPlayer = new Vimeo.Player(frame);
+    const pl = vimeoPlayer;
     currentProgress = {
       videoDocId, vimeoId: id, title, tag,
       duration: prev.duration || 0,
@@ -1848,14 +1868,16 @@ window.openModal = function(id, title, videoDocId, tag) {
     }).catch(()=>{});
 
     // 안 본 구간으로 넘어갔으면 본 지점까지 되돌림
+    // (되감은 직후 잠깐은 이전 위치 신호가 더 올 수 있어서 바로 다시 되감지 않음 → 무한 로딩 방지)
     const snapBack = () => {
-      if (!currentProgress || currentProgress.seekGuardBusy) return;
-      currentProgress.seekGuardBusy = true;
-      const backTo = currentProgress.maxSeconds;
-      vimeoPlayer.setCurrentTime(backTo)
+      const cp = currentProgress;
+      if (!cp || cp.seekGuardBusy) return;
+      cp.seekGuardBusy = true;
+      pl.setCurrentTime(cp.maxSeconds)
         .catch(()=>{})
-        .finally(() => { if (currentProgress) currentProgress.seekGuardBusy = false; });
+        .finally(() => setTimeout(() => { cp.seekGuardBusy = false; }, SNAP_SETTLE_MS));
     };
+    pl.on('bufferend', () => { lastBufferEndAt = Date.now(); });
 
     // ── 이어보기: 이전에 본 지점부터 재생 ──
     if (askResume) {
@@ -1869,12 +1891,17 @@ window.openModal = function(id, title, videoDocId, tag) {
       if (data.duration && !currentProgress.duration) currentProgress.duration = data.duration;
 
       if (currentProgress.locked) {
+        if (currentProgress.seekGuardBusy) return;
         // 처음 시청 중: 본 지점보다 크게 앞서면 스킵으로 보고 되돌림 (최대 시청 지점은 갱신 안 함)
         if (sec > currentProgress.maxSeconds + SEEK_BUFFER_SEC) {
-          snapBack();
-          return;
+          // 끊김(버퍼링)이 풀리면서 플레이어가 몇 초 건너뛴 건 학생이 넘긴 게 아님 → 되감지 않음
+          if (Date.now() - lastBufferEndAt < 3000 && sec <= currentProgress.maxSeconds + 15) {
+            currentProgress.maxSeconds = sec;
+          } else {
+            snapBack();
+            return;
+          }
         }
-        if (currentProgress.seekGuardBusy) return;
       }
 
       // 이어보기 선택 전에는 마지막 위치가 덮어써지지 않게

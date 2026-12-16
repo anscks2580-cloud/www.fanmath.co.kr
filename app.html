@@ -891,7 +891,7 @@ window.saveGoal = async () => {
 //   · 이어보기, 화면을 벗어나면 일시정지, 진행률은 videoProgress에 저장
 //   · 실제로 재생된 시간은 studyLogs(하루 학습 시간)에 누적
 // ══════════════════════════════════════
-const SEEK_BUFFER_SEC = 2, END_TOLERANCE_SEC = 3;
+const SEEK_BUFFER_SEC = 5, END_TOLERANCE_SEC = 3, SNAP_SETTLE_MS = 1500;
 const isFullyWatched = (maxSec, duration) => !!duration && maxSec >= duration - END_TOLERANCE_SEC;
 const isFreeSeekTag = (tag) => String(tag || '').split(/[,\s]+/).some((t) => t.startsWith('기출_') || t.startsWith('주간클리어_'));
 const localKey = (vid) => `vp_${me.uid}_${vid}`;
@@ -985,13 +985,23 @@ window.openPlayer = function (vid) {
   updateNote();
   const pl = player, me2 = cp;
   pl.getDuration().then((d) => { if (cp !== me2) return; cp.duration = d || 0; if (isFullyWatched(cp.maxSeconds, cp.duration)) cp.locked = false; }).catch(() => {});
-  const snapBack = () => { if (cp !== me2 || cp.busy) return; cp.busy = true; pl.setCurrentTime(cp.maxSeconds).catch(() => {}).finally(() => { if (cp === me2) cp.busy = false; }); };
+  // 되감은 직후 잠깐은 다시 되감지 않음 (되감기 반복 → 무한 로딩 방지)
+  const snapBack = () => { if (cp !== me2 || cp.busy) return; cp.busy = true; pl.setCurrentTime(cp.maxSeconds).catch(() => {}).finally(() => setTimeout(() => { me2.busy = false; }, SNAP_SETTLE_MS)); };
+  let bufEndAt = 0;
+  pl.on('bufferend', () => { if (cp === me2) bufEndAt = Date.now(); });
 
   pl.on('timeupdate', (d) => {
     if (cp !== me2) return;
     const sec = d.seconds || 0;
     if (d.duration && !cp.duration) cp.duration = d.duration;
-    if (cp.locked) { if (sec > cp.maxSeconds + SEEK_BUFFER_SEC) { snapBack(); lastTick = null; return; } if (cp.busy) return; }
+    if (cp.locked) {
+      if (cp.busy) return;
+      if (sec > cp.maxSeconds + SEEK_BUFFER_SEC) {
+        // 끊김(버퍼링)이 풀리면서 플레이어가 몇 초 건너뛴 건 넘기기가 아님
+        if (Date.now() - bufEndAt < 3000 && sec <= cp.maxSeconds + 15) cp.maxSeconds = sec;
+        else { snapBack(); lastTick = null; return; }
+      }
+    }
     if (!cp.resumeApplied || document.hidden) { lastTick = null; return; }
     // 실제로 재생된 시간만 학습 시간으로 (넘기기·되감기는 제외)
     if (lastTick != null && sec > lastTick && sec - lastTick <= 1.5) pendingStudy += sec - lastTick;
