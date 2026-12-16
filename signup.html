@@ -121,7 +121,7 @@ body { display:flex; align-items:flex-start; justify-content:center; min-height:
       <div id="rcv"></div>
       <div class="fg" id="f-pphone"><label>학부모 휴대폰 번호</label><input id="p-pphone" inputmode="tel" placeholder="010-0000-0000" maxlength="13">
         <div class="hint">승인되면 학부모 계정이 함께 만들어져요 — 아이디는 학생 이름, 비밀번호는 이 번호(숫자만). 엄마 · 아빠 모두 같은 계정으로 로그인하면 알림을 같이 받아요.</div></div>
-      <label class="agree"><input type="checkbox" id="p-agree"><span>학원 이용을 위한 개인정보(이름 · 학교 · 학년 · 휴대폰 번호) 수집에 동의합니다. <a href="privacy.html" target="_blank">개인정보처리방침</a></span></label>
+      <label class="agree"><input type="checkbox" id="p-agree"><span><a href="terms.html" target="_blank">이용약관</a>과 학원 이용을 위한 개인정보(이름 · 학교 · 학년 · 휴대폰 번호) 수집에 동의합니다. <a href="privacy.html" target="_blank">개인정보처리방침</a></span></label>
       <button class="btn-main" id="p-btn">가입 신청</button>
       <div class="msg" id="m-profile"></div>
       <div class="links"><button type="button" class="b-logout">다른 계정으로 하기 (로그아웃)</button></div>
@@ -345,7 +345,7 @@ $('p-btn').addEventListener('click', async () => {
   const pphone = WANT === 'student' ? digits($('p-pphone').value) : '';
   if (WANT === 'student' && !/^01[0-9]{8,9}$/.test(pphone)) { msg('m-profile', '학부모 휴대폰 번호를 정확히 넣어 주세요. (학부모 계정 비밀번호가 돼요)'); return; }
   if (WANT === 'student' && pphone === VERIFIED) { msg('m-profile', '학부모 번호는 학생 본인 번호와 달라야 해요.'); return; }
-  if (!$('p-agree').checked) { msg('m-profile', '개인정보 수집에 동의해 주세요.'); return; }
+  if (!$('p-agree').checked) { msg('m-profile', '이용약관과 개인정보 수집에 동의해 주세요.'); return; }
   const u = auth.currentUser; if (!u) { show('scr-start'); return; }
   const via = u.uid.startsWith('kakao:') ? 'kakao' : u.uid.startsWith('naver:') ? 'naver'
     : (u.providerData || []).some((p) => p.providerId === 'google.com') ? 'google' : 'id';
