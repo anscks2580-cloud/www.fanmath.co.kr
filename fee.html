@@ -61,13 +61,32 @@
 <script>
 (function () {
   'use strict';
-  // 월 교습비 (원). fee 를 숫자로 넣으면 표가 나옵니다.
+  // 교습비 (원). fee 를 숫자로 넣으면 표가 나옵니다. total 은 총 교습시간, unit 은 징수 단위(월 · 4주)
+  var ASOF = { '평촌관': '2026년 8월 24일', '산본관': '' };
   var FEES = {
+    // 평촌관: 2026년 8월 24일 교습비등 게시표(교육지원청 등록) 기준
     '평촌관': [
-      // { course: '고등부 내신·수능', target: '고1~고3', time: '주 3회 · 6시간', fee: 000000 },
+      { course: '초등수학A', time: '120분 × 주 3회', total: '1,548분', unit: '월', fee: 320000 },
+      { course: '초등수학B', time: '120분 × 주 3회', total: '1,548분', unit: '월', fee: 300000 },
+      { course: '중등수학A', time: '150분 × 주 3회', total: '1,935분', unit: '월', fee: 430000 },
+      { course: '중등수학B', time: '150분 × 주 3회', total: '1,935분', unit: '월', fee: 410000 },
+      { course: '중등수학C', time: '210분 × 주 2회', total: '1,806분', unit: '월', fee: 410000 },
+      { course: '중등수학D', time: '150분 × 주 3회', total: '1,935분', unit: '월', fee: 390000 },
+      { course: '중등수학S', time: '90분 × 주 3회', total: '1,161분', unit: '월', fee: 220000 },
+      { course: '중등수학W', time: '150분 × 주 3회', total: '1,935분', unit: '월', fee: 260000 },
+      { course: '고등수학A', time: '180분 × 주 3회', total: '2,322분', unit: '월', fee: 480000 },
+      { course: '고등수학B', time: '180분 × 주 3회', total: '2,322분', unit: '월', fee: 460000 },
+      { course: '고등수학C', time: '180분 × 주 1회', total: '774분', unit: '월', fee: 150000 },
+      { course: '고등수학D', time: '180분 × 주 1회', total: '774분', unit: '월', fee: 130000 },
+      { course: '고등수학S1', time: '90분 × 주 3회', total: '1,161분', unit: '월', fee: 240000 },
+      { course: '고등수학S2', time: '90분 × 주 3회', total: '1,161분', unit: '월', fee: 260000 },
+      { course: '고등수학W1', time: '90분 × 주 3회', total: '1,161분', unit: '월', fee: 280000 },
+      { course: '고등수학W2', time: '100분 × 주 3회', total: '1,290분', unit: '월', fee: 300000 },
+      { course: '수리논술A', time: '180분 × 주 2회', total: '1,440분', unit: '4주', fee: 360000 },
+      { course: '수리논술B', time: '180분 × 주 2회', total: '1,440분', unit: '4주', fee: 340000 },
     ],
     '산본관': [
-      // { course: '중등부 정규', target: '중1~중3', time: '주 2회 · 4시간', fee: 000000 },
+      // { course: '중등수학A', time: '150분 × 주 3회', total: '1,935분', unit: '월', fee: 000000 },
     ],
   };
   // 금액이 아직 없을 때 보여 줄 관별 교습비 게시표
@@ -85,9 +104,9 @@
         '<a class="btn2" href="' + BOARD[b] + '" target="_blank" rel="noopener">' + b + ' 교습비 게시표 보기</a>';
       return;
     }
-    box.innerHTML = '<table><tr><th>교습과정</th><th>대상</th><th>교습시간</th><th class="r">월 교습비</th></tr>' +
-      rows.map(function (r) { return '<tr><td><b>' + esc(r.course) + '</b></td><td>' + esc(r.target) + '</td><td>' + esc(r.time) + '</td><td class="r"><b>' + won(r.fee) + '</b></td></tr>'; }).join('') +
-      '</table><p style="margin-top:8px;font-size:12.5px;color:var(--mute)">교습비 외 기타경비(모의고사비 등)가 있으면 청구서에 따로 표시합니다.</p>';
+    box.innerHTML = '<table><tr><th>교습과정</th><th>교습시간</th><th>총 교습시간</th><th>징수 단위</th><th class="r">교습비</th></tr>' +
+      rows.map(function (r) { return '<tr><td><b>' + esc(r.course) + '</b></td><td>' + esc(r.time) + '</td><td>' + esc(r.total) + '</td><td>' + esc(r.unit || '월') + '</td><td class="r"><b>' + won(r.fee) + '</b></td></tr>'; }).join('') +
+      '</table><p style="margin-top:8px;font-size:12.5px;color:var(--mute)">' + (ASOF[b] ? ASOF[b] + ' 기준, 관할 교육지원청에 등록한 교습비등 게시표와 같습니다. ' : '') + '게시표에 등록한 기타경비(모의고사비 · 재료비 등)는 없으며, 교습비가 곧 합계입니다. 반별 교습과정은 상담 때 안내해 드립니다.</p>';
   });
 })();
 </script>
