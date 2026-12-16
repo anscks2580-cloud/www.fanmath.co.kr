@@ -30,6 +30,13 @@ function absReasonText(a) {
 // 학부모가 앱으로 낸 사유서인데 관리부가 아직 사실 확인 안 함
 const absNeedsCheck = (a) => !!a && a.source !== 'phone' && !a.verified;
 
+// 출결 현황 선생님 나열 순서 (2026.12.16) — 목록에 없는 선생님은 뒤에 가나다순, 담당 미지정은 맨 끝
+const ABS_TEACHER_ORDER = ['송우찬T', '송문찬T', '조현주T', '장미현T', '신민훈T', '김영진T', '박예지T', '공민정T'];
+function absTeacherCmp(a, b) {
+  const rank = (t) => { if (t === '담당 미지정') return 9999; const i = ABS_TEACHER_ORDER.indexOf(String(t).replace(/\s+/g, '')); return i < 0 ? 999 : i; };
+  return (rank(a) - rank(b)) || String(a).localeCompare(String(b), 'ko');
+}
+
 // 관·날짜의 결석 학생 목록
 //  → [{ sid, name, grade, cls, teacher, reason, abs(사유서|null), warn(학부모 입력·미확인) }]
 window.absentBuild = async function (branch, dateStr) {
@@ -88,7 +95,7 @@ window.absentBuild = async function (branch, dateStr) {
       abs, warn: absNeedsCheck(abs), noCheckin,
     });
   });
-  out.sort((a, b) => a.teacher.localeCompare(b.teacher, 'ko') || a.cls.localeCompare(b.cls, 'ko') || a.name.localeCompare(b.name, 'ko'));
+  out.sort((a, b) => absTeacherCmp(a.teacher, b.teacher) || a.cls.localeCompare(b.cls, 'ko') || a.name.localeCompare(b.name, 'ko'));
   return out;
 };
 
@@ -99,7 +106,7 @@ window.absentBuild = async function (branch, dateStr) {
 window.absentText = function (items) {
   const groups = {};
   items.forEach((it) => { (groups[it.teacher] = groups[it.teacher] || []).push(it); });
-  return Object.keys(groups).sort((a, b) => (a === '담당 미지정') - (b === '담당 미지정') || a.localeCompare(b, 'ko'))
+  return Object.keys(groups).sort(absTeacherCmp)
     .map((t) => {
       const byReason = new Map();
       groups[t].forEach((it) => { const r = it.reason || (it.noCheckin ? '미등원(등원 기록 없음)' : '사유 미입력'); if (!byReason.has(r)) byReason.set(r, []); byReason.get(r).push(it.name); });
