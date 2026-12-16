@@ -409,9 +409,20 @@ window.previewDailyReport = function() {
   document.getElementById('drPreviewWrap').style.display = 'block';
 };
 
-window.downloadDailyReport = function() {
+// 마감 (2026.12.16) — 이미지를 내려받지 않아도 마감 기록 + 원장 페이지로 이미지 제출 (원장 앱 알림은 서버가 보냄)
+window.closeDailyReport = function() {
   const warnN = drAbsentItems.filter((it) => it.warn).length;
-  if (warnN && !confirm(`※ 학부모가 앱으로 입력한 결석 ${warnN}건을 아직 관리부에서 확인하지 않았습니다.\n사실인지 확인한 뒤 저장하는 것을 권장합니다.\n\n그래도 이미지를 저장할까요?`)) return;
+  if (warnN && !confirm(`※ 학부모가 앱으로 입력한 결석 ${warnN}건을 아직 관리부에서 확인하지 않았습니다.\n사실인지 확인한 뒤 마감하는 것을 권장합니다.\n\n그래도 마감할까요?`)) return;
+  const data = getDRValues();
+  if (!confirm(`${data.branch} ${data.date} 관리부 마감을 할까요?\n마감하면 원장님께 보고 이미지와 앱 알림이 갑니다.`)) return;
+  const canvas = document.getElementById('drCanvas');
+  drawDailyReport(canvas, data);
+  document.getElementById('drPreviewWrap').style.display = 'block';
+  if (typeof recordClosing === 'function') recordClosing('dr', canvas);
+};
+
+// 이미지 다운로드 — 이미지만 내려받음 (마감은 「마감」 버튼)
+window.downloadDailyReport = function() {
   const data = getDRValues();
   const canvas = document.getElementById('drCanvas');
   drawDailyReport(canvas, data);
@@ -421,7 +432,6 @@ window.downloadDailyReport = function() {
   link.download = `일일업무보고_${data.branch}_${dateStr}_${data.author}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
-  if (typeof recordClosing === 'function') recordClosing('dr', canvas);   // 마감 기록 + 원장 페이지로 이미지 제출
 };
 
 

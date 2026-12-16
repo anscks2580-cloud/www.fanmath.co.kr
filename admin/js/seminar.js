@@ -12,8 +12,8 @@ let smSearch = '';
 let smScope = 'current';   // (2026.12.16) current = 이번 설명회(지금 설정된 일시로 신청한 사람)만 · all = 지난 설명회 포함
 
 const SM_DEFAULT_CONFIG = {
-  title: '예비고1 설명회',
-  intro: '아래 일정 중 참석하실 설명회를 선택하고 정보를 남겨 주세요.\n신청해 주신 분께는 설명회 전 안내 연락을 드립니다.',
+  title: '학부모 설명회',
+  intro: '학원 앱 사용 방법 등을 안내해 드리는 학부모 설명회입니다.\n아래 일정 중 참석하실 설명회를 선택하고 정보를 남겨 주세요.',
   open: true,
   closedMessage: '궁금하신 점은 학원으로 전화 문의해 주세요.',
   sessions: [
@@ -168,7 +168,7 @@ function smRenderList() {
     <div class="sm-table-wrap">
     <table class="cr-table sm-table">
       <thead><tr>
-        <th>#</th><th>신청일시</th><th>참석관</th><th>학부모</th><th>학부모 연락처</th><th>학생</th><th>학년</th><th>1차 지망 고교</th><th>학생 연락처</th><th>참석</th><th>메모</th><th></th>
+        <th>#</th><th>신청일시</th><th>참석관</th><th>학부모</th><th>학부모 연락처</th><th>학생</th><th>학년</th><th>학생 연락처</th><th>참석</th><th>메모</th><th></th>
       </tr></thead>
       <tbody>
       ${rows.map((x, i) => `
@@ -180,7 +180,6 @@ function smRenderList() {
           <td style="white-space:nowrap;"><a href="tel:${smEsc(x.parentPhone || '')}" style="color:inherit;text-decoration:none;">${smEsc(x.parentPhone || '-')}</a></td>
           <td><b>${smEsc(x.studentName || '-')}</b></td>
           <td>${smEsc(x.grade || '-')}</td>
-          <td>${x.hopeSchool ? smEsc(x.hopeSchool) : '<span style="color:var(--muted);">-</span>'}</td>
           <td style="white-space:nowrap;">${x.studentPhone ? `<a href="tel:${smEsc(x.studentPhone)}" style="color:inherit;text-decoration:none;">${smEsc(x.studentPhone)}</a>` : '<span style="color:var(--muted);">-</span>'}</td>
           <td><label class="sm-check"><input type="checkbox" ${x.attended ? 'checked' : ''} onchange="toggleSeminarAttended('${x.id}', this.checked)"> ${x.attended ? '참석' : '예정'}</label></td>
           <td class="sm-memo" onclick="editSeminarMemo('${x.id}')" title="클릭해서 메모 입력">${x.memo ? smEsc(x.memo) : '<span style="color:var(--muted);">+ 메모</span>'}</td>

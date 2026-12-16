@@ -253,7 +253,7 @@ const closingWatch = {};   // type → { id, unsub }
 function renderClosingConfirm(type, d) {
   const el = closingConfirmEl(type); if (!el) return;
   const fmt = (iso) => { const t = new Date(iso); return `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
-  if (!d) { el.innerHTML = '<b style="color:var(--off-white);">원장 확인</b> <span style="color:var(--muted);">· 아직 이 날짜 마감 이미지를 저장하지 않았습니다 (이미지 다운로드 시 원장 페이지로 자동 제출)</span>'; return; }
+  if (!d) { el.innerHTML = `<b style="color:var(--off-white);">원장 확인</b> <span style="color:var(--muted);">· ${type === 'dr' ? '아직 이 날짜 마감을 하지 않았습니다 (「마감」 버튼을 누르면 원장 페이지로 제출)' : '아직 이 날짜 마감 이미지를 저장하지 않았습니다 (이미지 다운로드 시 원장 페이지로 자동 제출)'}</span>`; return; }
   el.innerHTML = `<b style="color:var(--off-white);">원장 확인</b> <span style="color:var(--muted);">· ${fmt(d.submittedAt)} 제출${d.submittedBy ? ' (' + d.submittedBy + ')' : ''}</span><br>` +
     CLOSING_DIRECTORS.map((p) => {
       const c = (d.confirms || {})[p.key];
