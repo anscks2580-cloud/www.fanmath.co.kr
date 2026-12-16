@@ -48,7 +48,8 @@ export function itemsOf(log) {
   const memo = ('memo' in log) ? (log.memo || '') : (log.content || '');
   memo.split(/\n+/).map((x) => x.trim()).filter(Boolean).forEach((x) => out.push(x));
   if (!out.length && log.content) out.push(String(log.content).trim());
-  return out.slice(0, 12);
+  // 맞춤법 정리 (숙제 없슴 → 숙제 없음)
+  return out.slice(0, 12).map((x) => x.replace(/없슴/g, '없음'));
 }
 // 한 반(선생님 + 반 이름)의 그 날 확인할 숙제
 export function dueLogsOf(logs, teacherUid, cls, date) {

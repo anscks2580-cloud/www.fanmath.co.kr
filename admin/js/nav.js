@@ -44,6 +44,7 @@
     ] },
     { id: 'consult', label: '상담', icon: '', items: [
       { id: 'consult',     label: '상담 신청',     desc: '홈페이지 · QR 상담 접수와 기록', keywords: ['상담', '상담신청', '문의', '입학', '신규상담', '접수', '상담지', '태블릿', '방문상담', 'qr', 'QR', '큐알', '상담 기록', '설문', '학부모 설문', '학생 설문', '학습 성향', '라운지', '상담 링크'] },
+      { id: 'seminar',     label: '설명회 신청',   desc: '설명회 일정 · 접수 켜기/끄기 · 신청자 인원 (평촌관 · 산본관)', keywords: ['설명회', '설명회 신청', '설명회 인원', '참석', '참석 신청', '신청자', '인원', 'seminar'] },
       { id: 'consultdeck', label: '상담자료 관리', desc: '학부모 상담 프레젠테이션(중등·고등) · 설명회 자료 · 학교별 분석자료', keywords: ['상담자료', '상담 자료', '프레젠테이션', '학부모 상담', '중등 상담', '고등 상담', '설명회', '설명회 자료', '학교별 분석', '학교 분석', '분석자료', '기타 상담자료'] },
     ] },
     { id: 'office', label: '관리부', icon: '', items: [
@@ -81,7 +82,7 @@
   //   · 시청현황 → 학생 관리 › 학생 목록에서 학생을 누르면 열림
   //   · 학생 관리(예전 학생 목록) · 학생 직접 등록 → 2026.12.12 새 「학생 관리」 화면(roster.html, 메뉴 id roster)으로 대체
   //   · 설명회 신청 → 나중에 쓸 때 아래 목록에서 'seminar'만 지우고 상담 그룹에 메뉴 한 줄 다시 넣으면 됨
-  const HIDDEN_MENUS = ['students', 'newstudent', 'classassign', 'assign', 'excel', 'promotion', 'pwissue', 'clinicroom', 'videocode', 'watchstatus', 'promo', 'seminar'];
+  const HIDDEN_MENUS = ['students', 'newstudent', 'classassign', 'assign', 'excel', 'promotion', 'pwissue', 'clinicroom', 'videocode', 'watchstatus', 'promo'];   // (2026.12.16) 설명회 신청 다시 열음
 
   // 역할별 기본 노출 그룹 (null = 전체). 계정마다 menuGroups로 직접 지정하면 그게 우선.
   const ROLE_PRESETS = {

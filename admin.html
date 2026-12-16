@@ -1317,7 +1317,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button class="btn btn-primary" id="sm-save-btn" onclick="saveSeminarConfig()">설정 저장</button>
-        <span style="font-size:11.5px;color:var(--muted);">첫 화면 배너의 날짜는 11월 1일 0시에 자동으로 사라집니다. 다음 설명회를 열 때 배너 문구·날짜는 Claude에게 요청해 주세요.</span>
+        <span style="font-size:11.5px;color:var(--muted);">첫 화면 배너에는 위 제목·일시가 그대로 나옵니다. 설명회가 끝나면 접수를 끄면 배너도 사라집니다.</span>
       </div>
       <div id="smConfigMsg" class="msg"></div>
     </div>
@@ -1327,6 +1327,10 @@
       <div class="sm-stats" id="smStats"></div>
       <div class="cf-toolbar">
         <input type="search" id="smSearch" placeholder="학부모 · 학생 이름 · 연락처 검색" oninput="setSeminarFilter()">
+        <select id="smScope" onchange="setSeminarScope(this.value)">
+          <option value="current">이번 설명회</option>
+          <option value="all">지난 설명회 포함</option>
+        </select>
         <select id="smBranchFilter" onchange="setSeminarFilter()">
           <option value="all">전체</option>
           <option value="산본관">산본관</option>
@@ -3193,7 +3197,7 @@
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261205i"></script>
 <script defer src="admin/js/attendance.js?v=20261215e"></script>
-<script type="module">import('/hw-due.js?v=20261215b').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
+<script type="module">import('/hw-due.js?v=20261216a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
 <script defer src="admin/js/absentsync.js?v=20261216a"></script>
 <script defer src="admin/js/checkinout.js?v=20261215b"></script>
@@ -3210,7 +3214,7 @@
 <script defer src="admin/js/consult.js?v=1796371200"></script>
 <script defer src="admin/js/homepopup.js"></script>
 <script defer src="admin/js/consult-qr.js"></script>
-<script defer src="admin/js/seminar.js?v=1796130000"></script>
+<script defer src="admin/js/seminar.js?v=20261216a"></script>
 <script defer src="admin/js/videocode.js"></script>
 <script defer src="admin/js/schedule.js?v=1793701000"></script>
 <script defer src="admin/js/meetings.js"></script>
@@ -3228,11 +3232,11 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261214b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261216a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261215b"></script>
+<script defer src="admin/js/nav.js?v=20261216a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=1794300000"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>

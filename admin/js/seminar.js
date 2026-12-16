@@ -9,6 +9,7 @@ let smConfig = null;
 let smList = [];
 let smFilterBranch = 'all';
 let smSearch = '';
+let smScope = 'current';   // (2026.12.16) current = 이번 설명회(지금 설정된 일시로 신청한 사람)만 · all = 지난 설명회 포함
 
 const SM_DEFAULT_CONFIG = {
   title: '예비고1 설명회',
@@ -16,8 +17,8 @@ const SM_DEFAULT_CONFIG = {
   open: true,
   closedMessage: '궁금하신 점은 학원으로 전화 문의해 주세요.',
   sessions: [
-    { branch: '산본관', when: '10월 30일(금) 오후 7시', place: '군포시 산본로 390 5층' },
-    { branch: '평촌관', when: '10월 31일(토) 오후 7시', place: '안양시 동안구 평촌대로 117 맵시프라자 4층' },
+    { branch: '산본관', when: '12월 23일(수) 오후 6시', place: '군포시 산본로 390 5층' },
+    { branch: '평촌관', when: '12월 23일(수) 오후 8시', place: '안양시 동안구 평촌대로 117 맵시프라자 4층' },
   ],
 };
 
@@ -127,8 +128,16 @@ window.setSeminarFilter = function() {
   smRenderList();
 };
 
+// 이번 설명회 신청자만 (신청할 때 고른 일시가 지금 설정의 일시와 같은 사람)
+function smScoped() {
+  if (smScope === 'all') return smList;
+  const whens = new Set(((smConfig && smConfig.sessions) || []).map(s => (s.when || '').trim()).filter(Boolean));
+  return smList.filter(x => whens.has(String(x.sessionWhen || '').trim()));
+}
+window.setSeminarScope = function(v) { smScope = v === 'all' ? 'all' : 'current'; smRenderList(); };
+
 function smFiltered() {
-  return smList.filter(x => {
+  return smScoped().filter(x => {
     if (smFilterBranch !== 'all' && x.branch !== smFilterBranch) return false;
     if (!smSearch) return true;
     const hay = [x.parentName, x.studentName, x.parentPhone, x.studentPhone, x.grade, x.hopeSchool].map(v => String(v || '').replace(/-/g, '')).join(' ');
@@ -138,12 +147,13 @@ function smFiltered() {
 
 function smRenderList() {
   const el = document.getElementById('smList');
-  const all = smList.length;
-  const sb = smList.filter(x => x.branch === '산본관').length;
-  const pc = smList.filter(x => x.branch === '평촌관').length;
-  const attended = smList.filter(x => x.attended).length;
+  const scoped = smScoped();
+  const all = scoped.length;
+  const sb = scoped.filter(x => x.branch === '산본관').length;
+  const pc = scoped.filter(x => x.branch === '평촌관').length;
+  const attended = scoped.filter(x => x.attended).length;
   document.getElementById('smStats').innerHTML = `
-    <div class="sm-stat"><span class="n">${all}</span><span class="k">전체 신청</span></div>
+    <div class="sm-stat"><span class="n">${all}</span><span class="k">${smScope === 'all' ? '전체 신청 (지난 설명회 포함)' : '이번 설명회 신청'}</span></div>
     <div class="sm-stat"><span class="n">${sb}</span><span class="k">산본관${smSession('산본관') ? ' · ' + smEsc(smSession('산본관')) : ''}</span></div>
     <div class="sm-stat"><span class="n">${pc}</span><span class="k">평촌관${smSession('평촌관') ? ' · ' + smEsc(smSession('평촌관')) : ''}</span></div>
     <div class="sm-stat"><span class="n">${attended}</span><span class="k">참석 확인</span></div>`;
@@ -214,7 +224,8 @@ window.deleteSeminarRsvp = async function(id) {
 
 /* ── 엑셀 다운로드 (전체 · 산본관 · 평촌관 시트) ── */
 window.exportSeminarExcel = function() {
-  if (!smList.length) { alert('내려받을 신청이 없습니다.'); return; }
+  const list = smScoped();
+  if (!list.length) { alert('내려받을 신청이 없습니다.'); return; }
   if (typeof XLSX === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다. 페이지를 새로고침해 주세요.'); return; }
   const toRows = (arr) => arr
     .slice()
@@ -239,9 +250,9 @@ window.exportSeminarExcel = function() {
     ws['!cols'] = [4, 17, 8, 20, 12, 15, 12, 10, 14, 15, 9, 30].map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
-  addSheet('전체', smList);
-  addSheet('산본관', smList.filter(x => x.branch === '산본관'));
-  addSheet('평촌관', smList.filter(x => x.branch === '평촌관'));
+  addSheet('전체', list);
+  addSheet('산본관', list.filter(x => x.branch === '산본관'));
+  addSheet('평촌관', list.filter(x => x.branch === '평촌관'));
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
   const title = (smConfig && smConfig.title || '설명회').replace(/[\\/:*?"<>|]/g, '');
   XLSX.writeFile(wb, `${title}_신청자_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.xlsx`);
