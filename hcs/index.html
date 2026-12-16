@@ -653,6 +653,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .printview .pb .sheet.pgd{zoom:1!important;width:210mm;height:296.6mm;padding:13mm 13mm 15mm;display:flex;overflow:hidden;page-break-after:always;break-after:page}
   .printview .pb .wsdoc:last-child .sheet.pgd:last-child{page-break-after:auto;break-after:auto}
   .sheet.pgd .pg{position:absolute}
+  /* 2026.12.16 인쇄가 줄어들던 문제: 인쇄 종이 폭(약 794px)이 900px 이하라 휴대폰용 축소(zoom .45)가 인쇄에도 걸렸음 → 인쇄 때는 무조건 실제 크기, A4 꽉 차게 */
+  .printview .pb .sheet,.printview .pb.zoomed .sheet{zoom:1!important;transform:none!important}
+  .printview .pb .sheet:not(.pgd){width:210mm;padding:13mm 13mm 15mm}
+  html,body{width:auto!important;height:auto!important;overflow:visible!important}
   @page{size:A4;margin:0}
 }
 
