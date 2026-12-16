@@ -24,7 +24,7 @@ async function start() {
   let app = null;
   for (let i = 0; i < 150 && !(app = getApps()[0]); i++) await sleep(100);
   if (!app) return;
-  const auth = getAuth(app), db = getFirestore(app);
+  const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   let done = '';
   onAuthStateChanged(auth, async (user) => {
     if (!user || done === user.uid) return;

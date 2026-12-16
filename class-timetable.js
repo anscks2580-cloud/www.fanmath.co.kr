@@ -207,7 +207,7 @@ export async function mountTimetable(el, opts = {}) {
   el.classList.add('ctt');
   el.innerHTML = '<div class="note">시간표를 불러오는 중…</div>';
   const app = getApp();
-  const db = getFirestore(app);
+  const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   const auth = getAuth(app);
   const user = auth.currentUser || await new Promise((res) => { const un = onAuthStateChanged(auth, (u) => { un(); res(u); }); });
   if (!user) { el.innerHTML = '<div class="warn">로그인이 필요합니다.</div>'; return; }

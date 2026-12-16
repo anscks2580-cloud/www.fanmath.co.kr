@@ -23,7 +23,7 @@ const LS = (uid) => 'swc_pw_changed_' + uid;
 // 바꿨다는 표시: 이 기기(localStorage) + 서버(pwChanged). 서버 저장이 막혀도 이 기기에서는 다시 묻지 않음
 async function mark(uid, col) {
   try { localStorage.setItem(LS(uid), '1'); } catch (e) {}
-  try { await updateDoc(doc(getFirestore(await waitApp()), col, uid), { pwChanged: true, pwChangedAt: serverTimestamp() }); return true; }
+  try { await updateDoc(doc(getFirestore(await waitApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()), col, uid), { pwChanged: true, pwChangedAt: serverTimestamp() }); return true; }
   catch (e) { console.warn('pwChanged 표시 실패', e); return false; }
 }
 
@@ -33,7 +33,7 @@ async function waitApp() { for (let i = 0; i < 100; i++) { const a = mainApp(); 
 // 이 계정이 비밀번호를 바꿔야 하는지 → { col: 'students'|'parents' } 또는 null
 async function needs(user) {
   if (!user || !user.email || !user.email.endsWith(DOMAIN)) return null;   // 카카오·네이버·구글 간편 가입 계정은 해당 없음
-  const db = getFirestore(await waitApp());
+  const db = getFirestore(await waitApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   for (const col of ['students', 'parents']) {
     let d = null;
     try { d = await getDoc(doc(db, col, user.uid)); } catch (e) { continue; }

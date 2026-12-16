@@ -334,7 +334,7 @@ const app = getApps().find(a => a.name === '[DEFAULT]') || initializeApp({
   messagingSenderId: "936295436575",
   appId: "1:936295436575:web:d1e201508719850cfbe02a"
 });
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
 const ACCENT = { '초등': '#a78bda', '중등': '#e0a22c', '고등': '#5fa3cf' };
 const params = new URLSearchParams(location.search);

@@ -90,7 +90,7 @@ import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc, Time
 import { FIREBASE_CONFIG, BRANCHES, FACE_MODEL, DEFAULT_SETTINGS, loadHuman, startCamera, stopCamera, detectMainFace, bestMatch, packEmbedding, samplesFromDoc, esc } from './face-common.js?v=2';
 
 const app = initializeApp(FIREBASE_CONFIG);
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 // 키오스크 계정 만들 때 관리자 로그인이 풀리지 않도록 보조 앱 사용
 const auth2 = getAuth(initializeApp(FIREBASE_CONFIG, 'faceSecondary'));
 

@@ -137,7 +137,7 @@ export async function detectAdmin() {
   await auth.authStateReady();
   const u = auth.currentUser;
   if (!u || u.isAnonymous) return null;
-  const db = getFirestore(app);
+  const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   try {
     const snap = await withTimeout(getDoc(doc(db, 'admins', u.uid)), 12000);
     return snap.exists() ? { mode: 'admin', app, auth, db, uid: u.uid, email: u.email || '' } : null;
@@ -165,7 +165,7 @@ export async function openSession({ allowVisitor = true, visitorOnly = false } =
   if (!auth.currentUser) {
     try { await withTimeout(signInAnonymously(auth), 15000); } catch (e) { throw toFlowError(e); }
   }
-  return { mode: 'visitor', app, auth, db: getFirestore(app), uid: auth.currentUser.uid };
+  return { mode: 'visitor', app, auth, db: getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()), uid: auth.currentUser.uid };
 }
 
 /* 방문자 세션 종료 (상담 준비 완료 후 / 다른 자녀 새로 작성 시) — 같은 기기 다음 사용자가 이전 기록에 접근하지 못하게 */
@@ -349,7 +349,7 @@ const LOUNGE_APP = 'swcConsultLounge';
 export async function loadLoungeConfig() {
   const app = getApps().find(a => a.name === LOUNGE_APP) || initializeApp(FIREBASE_CONFIG, LOUNGE_APP);
   try {
-    const snap = await withTimeout(getDoc(doc(getFirestore(app), 'consultConfig', 'lounge')), 12000);
+    const snap = await withTimeout(getDoc(doc(getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()), 'consultConfig', 'lounge')), 12000);
     return normalizeLounge(snap.exists() ? snap.data() : null);
   } catch (e) { throw toFlowError(e); }
 }

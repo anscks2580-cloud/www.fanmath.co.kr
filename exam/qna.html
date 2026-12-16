@@ -765,7 +765,7 @@ function isThisTerm(q){
   const t = q && q.createdAt && q.createdAt.toMillis ? q.createdAt.toMillis() : Date.now();
   return t >= TERM_START_MS;
 }
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
 // 비밀번호는 평문 저장하지 않고 SHA-256 해시로 저장합니다.
 async function hashPassword(pw){

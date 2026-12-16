@@ -16,7 +16,7 @@ const firebaseConfig = {
 };
 const NAME = 'officeAlert';
 const app = getApps().find((a) => a.name === NAME) || initializeApp(firebaseConfig, NAME);
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
 // kind: consult · nonsul · openclass · seminar · seminarFollowup · seminarReview
 export async function sendOfficeAlert(kind, text) {

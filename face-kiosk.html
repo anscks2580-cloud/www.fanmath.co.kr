@@ -80,7 +80,7 @@ import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, query, where,
 import { FIREBASE_CONFIG, DEFAULT_SETTINGS, loadHuman, startCamera, detectMainFace, bestMatch, samplesFromDoc, todayKST, nowKST, esc } from './face-common.js?v=1';
 
 const app = initializeApp(FIREBASE_CONFIG);
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 setPersistence(auth, browserLocalPersistence).catch(() => {});
 
 const $ = (id) => document.getElementById(id);

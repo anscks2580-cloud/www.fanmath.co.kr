@@ -65,7 +65,7 @@ const isOut = (x) => x.status === '퇴원' || x.withdrawn || x.retired || /^(rev
 
 // ── 그 날 데이터 (숙제 · 숙제 확인 · 학생 앱 완료 체크 · 필요하면 학생 · 선생님 · 수업 시간) ──
 export async function loadDueData(date, opts = {}) {
-  const db = getFirestore(getApp());
+  const db = getFirestore(getApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   const soft = async (p, tag) => { try { return await p; } catch (e) { console.warn('[오늘 숙제]', tag, e.message); return null; } };
   const jobs = [
     soft(getDocs(query(collection(db, 'homeworkLogs'), where('date', '>=', addDays(date, -35)))), '숙제'),
@@ -286,7 +286,7 @@ function updFt(box) {
 async function saveBox(box, date, onlyK) {
   const D = H.data; if (!D) return;
   const user = getAuth(getApp()).currentUser; if (!user) { alert('로그인이 필요합니다.'); return; }
-  const db = getFirestore(getApp());
+  const db = getFirestore(getApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   const log = D.logs.find((l) => l.id === box.dataset.log); if (!log) return;
   const items = itemsOf(log);
   const dirty = [...box.querySelectorAll('tr[data-k]')].map((tr) => [tr.dataset.k, H.state[tr.dataset.k]]).filter(([k, x]) => x && x.dirty && (!onlyK || k === onlyK));

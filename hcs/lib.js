@@ -754,7 +754,7 @@ window.LB = {
 (async () => {
   for (let i = 0; i < 200 && !(app = getApps()[0]); i++) await sleep(100);
   if (!app) return;
-  auth = getAuth(app); db = getFirestore(app); storage = getStorage(app);
+  auth = getAuth(app); db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()); storage = getStorage(app);
   onAuthStateChanged(auth, async (user) => {
     if (!user) { me = null; return; }
     try {

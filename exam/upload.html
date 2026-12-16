@@ -231,7 +231,7 @@ const firebaseConfig = {
   appId: "1:936295436575:web:d1e201508719850cfbe02a"
 };
 const app = initializeApp(firebaseConfig, 'examUpload');
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 const storage = getStorage(app);
 // 영상 파일은 서버 함수(examVimeo)를 거쳐 비메오 「2026년 2학기 기말고사 › 학원」 폴더로 바로 올라감
 const vimeoCall = httpsCallable(getFunctions(app, 'asia-northeast3'), 'examVimeo', { timeout: 120000 });

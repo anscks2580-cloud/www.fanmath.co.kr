@@ -167,7 +167,7 @@ const TEL = { '평촌관': '031-386-8899', '산본관': '031-346-8899' };
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 const fns = getFunctions(app, 'asia-northeast3');
 // 문자 확인 전용 보조 앱 — 가입한 계정에 번호를 붙이지 않고 번호가 본인 것인지만 확인
 const phoneApp = initializeApp(firebaseConfig, 'phonev');

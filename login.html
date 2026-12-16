@@ -248,7 +248,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+let db = getFirestore(app);   // 시연 계정이면 로그인 뒤 시연용 데이터베이스(demo)로 바뀜 — routeUser 참고
 
 // 관리자·선생님·조교·원장 화면에서 로그인 8시간이 지나 자동 로그아웃된 경우 안내 (session-limit.js)
 try {
@@ -282,7 +282,26 @@ async function markApp(uid, role, studentId) {
 }
 // 로그인한 계정 종류에 따라 이동 — 관리자 → admin.html, 조교 → ta.html, 선생님 → teacher.html, 학생 → index.html, 학부모 → parent.html
 // 이동했으면 true
+// (2026.12.16) 시연 계정 — 실제 데이터베이스에는 권한 문서가 없고 시연용 데이터베이스(demo)에만 있는 계정.
+//   실제 데이터베이스에서 못 찾으면 시연용에서 한 번 더 찾고, 거기 있으면 이후 모든 화면이 시연용만 보게 표시(fmDemo)를 남김.
+//   시연 계정은 실제 데이터베이스에 권한이 없어서 표시를 지워도 학원 자료는 볼 수 없음.
 async function routeUser(user) {
+  const mainDb = getFirestore(app);
+  let mainErr = null;
+  try { localStorage.removeItem('fmDemo'); } catch (e) {}
+  db = mainDb;
+  try { if (await routeUserIn(user)) return true; } catch (e) { mainErr = e; }
+  try {
+    db = getFirestore(app, 'demo');
+    try { localStorage.setItem('fmDemo', '1'); } catch (e) {}
+    if (await routeUserIn(user)) return true;
+  } catch (e) {}
+  try { localStorage.removeItem('fmDemo'); } catch (e) {}
+  db = mainDb;
+  if (mainErr) throw mainErr;
+  return false;
+}
+async function routeUserIn(user) {
   const uid = user.uid;
   const adminDoc = await getDoc(doc(db, 'admins', uid));
   if (adminDoc.exists()) {

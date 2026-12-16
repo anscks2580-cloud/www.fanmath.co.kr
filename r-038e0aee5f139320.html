@@ -385,7 +385,7 @@ const app = initializeApp({
   appId: "1:936295436575:web:d1e201508719850cfbe02a"
 });
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
 // ── 공통 도구 ──
 const $ = (id) => document.getElementById(id);

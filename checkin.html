@@ -69,7 +69,7 @@ const app = initializeApp({
   messagingSenderId: "936295436575",
   appId: "1:936295436575:web:d1e201508719850cfbe02a"
 });
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 const $ck = document.getElementById('ck');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let me = null, stu = null;

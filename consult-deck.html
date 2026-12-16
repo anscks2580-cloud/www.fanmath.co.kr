@@ -1654,7 +1654,7 @@ if (SHARE && !window.__CD_TEST__) (async () => {
       messagingSenderId: "936295436575",
       appId: "1:936295436575:web:d1e201508719850cfbe02a"
     }, 'swcDeckShare');
-    const snap = await fsM.getDoc(fsM.doc(fsM.getFirestore(app), 'consultConfig', 'deckShare_' + SHARE));
+    const snap = await fsM.getDoc(fsM.doc(fsM.getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()), 'consultConfig', 'deckShare_' + SHARE));
     const s = snap.exists() ? snap.data() : null;
     if (!s || s.enabled === false || (s.shareDeckId && s.shareDeckId !== CD.DECK_ID)) {
       return fail('링크가 만료되었거나 주소가 올바르지 않습니다.<br>학원으로 문의해 주세요 · 031-386-8899');
@@ -1702,7 +1702,7 @@ if (!SHARE && !window.__CD_TEST__) (async () => {
     messagingSenderId: "936295436575",
     appId: "1:936295436575:web:d1e201508719850cfbe02a"
   });
-  const auth = fb.getAuth(app), db = fb.getFirestore(app);
+  const auth = fb.getAuth(app), db = fb.getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   let attempt = false, started = false;
 
   const showGate = (msg) => { loading.classList.add('hide'); gate.classList.add('open'); if (msg) document.getElementById('gErr').textContent = msg; };

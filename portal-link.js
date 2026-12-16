@@ -160,7 +160,7 @@ async function showHomeworkPopup(db, uid) {
   const app = await waitForApp();
   if (!app) return;
   const auth = getAuth(app);
-  const db = getFirestore(app);
+  const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
   let seq = 0;
   onAuthStateChanged(auth, async (user) => {
     const my = ++seq;

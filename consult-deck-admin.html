@@ -643,7 +643,7 @@ if (!window.__CD_TEST__) (async () => {
     messagingSenderId: "936295436575",
     appId: "1:936295436575:web:d1e201508719850cfbe02a"
   });
-  const auth = fb.getAuth(app), db = fb.getFirestore(app), storage = fb.getStorage(app);
+  const auth = fb.getAuth(app), db = fb.getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()), storage = fb.getStorage(app);
   S.fb = { ...fb, db, storage };
   let attempt = false, started = false;
   document.getElementById('gateForm').addEventListener('submit', async e => {

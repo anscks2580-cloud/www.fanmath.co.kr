@@ -22,7 +22,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db      = getFirestore(app);
+const db      = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 window.db = db;
 const storage = getStorage(app);
 const functionsInstance = getFunctions(app, "asia-northeast3");

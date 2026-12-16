@@ -561,7 +561,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
 // ── 인증번호 (소문자 변환 비교)
 const APEX_CODES = ["apex2026", "apex8899"];
