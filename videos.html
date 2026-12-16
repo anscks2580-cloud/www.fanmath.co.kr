@@ -1802,35 +1802,11 @@ window.openModal = function(id, title, videoDocId, tag) {
   const oldFrame = document.getElementById('modalIframe');
   const frame = oldFrame.cloneNode(false);
   // 이어보기 질문을 띄울 땐 자동재생하지 않음
-  frame.src = `https://player.vimeo.com/video/${id}?autoplay=${askResume ? 0 : 1}&title=0&byline=0&portrait=0&speed=${freeSeek ? 1 : 0}`;
+  frame.src = `https://player.vimeo.com/video/${id}?autoplay=${askResume ? 0 : 1}&title=0&byline=0&portrait=0&speed=${(freeSeek || !myProfile) ? 1 : 0}`;
   oldFrame.replaceWith(frame);
   document.getElementById('modal').classList.add('open');
 
-  // 학생이 아닌 계정(선생님·관리자 미리보기)도 기출해설이 아니면 앞으로 넘기기·배속 잠금은 동일하게
-  if (!trackable && !freeSeek && window.Vimeo && window.Vimeo.Player) {
-    try {
-      const pv = new Vimeo.Player(frame);
-      let maxSec = 0, busy = false, bufEnd = 0;
-      const back = () => {
-        if (busy) return; busy = true;
-        pv.setCurrentTime(maxSec).catch(()=>{}).finally(() => setTimeout(() => { busy = false; }, SNAP_SETTLE_MS));
-      };
-      pv.on('bufferend', () => { bufEnd = Date.now(); });
-      pv.on('timeupdate', (d) => {
-        if (busy) return;
-        const sec = d.seconds || 0;
-        if (sec > maxSec + SEEK_BUFFER_SEC) {
-          // 끊김(버퍼링)이 풀리면서 플레이어가 몇 초 건너뛴 건 넘기기가 아님
-          if (Date.now() - bufEnd < 3000 && sec <= maxSec + 15) { maxSec = sec; return; }
-          back(); return;
-        }
-        if (sec > maxSec) maxSec = sec;
-      });
-      pv.on('seeked', (d) => { if (!busy && (d.seconds || 0) > maxSec + SEEK_BUFFER_SEC) back(); });
-      pv.on('playbackratechange', (d) => { if (d && d.playbackRate !== 1) pv.setPlaybackRate(1).catch(()=>{}); });
-      vimeoPlayer = pv;
-    } catch (e) {}
-  }
+  // 선생님·관리자 계정은 앞으로 넘기기·배속 잠금 없음 (학생만 잠금)
 
   // 문제별 구간 인덱스 (영상 문서의 chapters)
   try {
