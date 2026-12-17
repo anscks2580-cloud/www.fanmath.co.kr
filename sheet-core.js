@@ -66,7 +66,15 @@ function texToPlain(s) {
     sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', infty: '∞', ldots: '…', cdots: '…',
     in: '∈', notin: '∉', ni: '∋', varnothing: '∅', emptyset: '∅', mid: '|', lvert: '|', rvert: '|', vert: '|', subset: '⊂', subseteq: '⊆', supset: '⊃', cup: '∪', cap: '∩', to: '→', rightarrow: '→', Rightarrow: '⇒', iff: '⇔' };
   s = s.replace(/\\([a-zA-Z]+|%)/g, (m, k) => (k in map ? map[k] : ''));
-  return s.replace(/[{}]/g, '');
+  return korMath(s.replace(/[{}]/g, ''));
+}
+// (2026.12.17) 학생이 말로 쓴 수식: x제곱 → x^2, 세제곱 → ^3, 2분에 9 · 2분의 9 → (9)/(2), 루트 → √, 파이 → π (제곱근은 그대로)
+const KG = '(\\d+(?:\\.\\d+)?|[a-zA-Z]|√\\(?[0-9a-zA-Z]+\\)?|\\([^()]*\\))';
+function korMath(s) {
+  if (!/제곱|분[에의]|루트|파이/.test(s)) return s;
+  return s.replace(/루트/g, '√').replace(/파이/g, 'π')
+    .replace(new RegExp(KG + '\\s*분\\s*[에의]\\s*' + KG, 'g'), '($2)/($1)')
+    .replace(/\s*네\s*제곱(?!근)/g, '^4').replace(/\s*세\s*제곱(?!근)/g, '^3').replace(/\s*제곱(?!근)/g, '^2');
 }
 export function canon(s) {
   return texToPlain(s).replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
@@ -451,7 +459,7 @@ export function gradeAnswers(test, given) {
 // ── 제출된 답안 자동 채점 ──
 // who: { teacherUid } 선생님(본인 출제분) / { admin:true } 관리자·원장(전체)
 // 돌려주는 값: 이번에 새로 채점한 건수
-export const GRADE_VER = 3;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬
+export const GRADE_VER = 4;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬 / 4: x제곱·2분에 9 같은 말 수식
 export async function syncSubmitted(db, who) {
   let snap;
   try {
@@ -718,7 +726,7 @@ export function tSlots(nodes, out = []) {
 }
 // 식 칸: 문자 뒤에 바로 붙인 수는 지수 (x2 → x^2, (x+1)2 → (x+1)^2). sin·log 같은 함수 뒤는 그대로
 export function autoPow(v) {
-  return String(v ?? '').replace(/루트/g, '√').replace(/파이/g, 'π').replace(/([a-zA-Z]+|\))(\d+)/g, (m, w, d) => (/^(sin|cos|tan|log|ln)$/.test(w) || /_$/.test(w) ? m : `${w}^${d}`));
+  return korMath(String(v ?? '')).replace(/([a-zA-Z]+|\))(\d+)/g, (m, w, d) => (/^(sin|cos|tan|log|ln)$/.test(w) || /_$/.test(w) ? m : `${w}^${d}`));
 }
 // 노드 + 값들 → 제출 글자열
 export function joinT(nodes, vals) {
