@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
 <script src="wk-concepts.js?v=1797500000"></script>
-<script src="../hw-books.js?v=1797580000"></script>
+<script src="../hw-books.js?v=1797590000"></script>
 <script type="module" src="lib.js?v=1797000000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -2323,13 +2323,19 @@ function wkNodes(){ const save=curSubject; curSubject=WK.subj; const n=typeNodes
 const wkSnip=p=>{ const t=plain(String(p.body||'')).replace(/\s+/g,' ').trim(); return t.length>46?t.slice(0,46)+'…':t; };
 function wkOrigs(x){ const ts=new Set(x.types); const pri=l=>({'중':0,'상':1,'중하':2,'하':3,'최상':4}[l]??5);
   return DB.filter(p=>!p.parent&&tidHit(ts,p)).sort((a,b)=>pri(a.level)-pri(b.level)||String(a.id).localeCompare(String(b.id))); }
+// (2026.12.17) 지난 위클리 테스트에 나온 문제(같은 문제 묶음 dg 포함)는 뒤로 미루고, 같은 조건 안에서는 무작위 순서로 —
+// 예전엔 항상 같은 순서(난이도 → 번호)로 골라서 같은 유형을 넣으면 매주 같은 문제가 나왔음
+function wkPrev(){ const ed=WK&&WK.edit, s=new Set(); WS.forEach(w=>{ if(!(w.opts||{}).wk||(ed&&w.id===ed.id)) return; (w.problemIds||[]).forEach(id=>{ s.add(id); const p=byId(id); if(p&&p.dg) s.add(p.dg); }); }); return s; }
+function wkOld(p){ if(!WK) return 0; if(!WK.prev) WK.prev=wkPrev(); return (WK.prev.has(p.id)||(p.dg&&WK.prev.has(p.dg)))?1:0; }
+function wkRk(p){ if(!WK.rk) WK.rk=new Map(); if(!WK.rk.has(p.id)) WK.rk.set(p.id,Math.random()); return WK.rk.get(p.id); }
 function wkUsed(except){ const u=new Set(); WK.sets.forEach(x=>x.ids.forEach(id=>{ if(id&&id!==except) u.add(id); })); return u; }
 function wkSims(x){ const o=byId(x.ids[0]); if(!o) return []; const ts=new Set(x.types.length?x.types:[tidOf(o)]);
-  const kids=kidsOf(o.id).slice(); const others=DB.filter(p=>!p.parent&&p.id!==o.id&&tidHit(ts,p));
-  others.sort((a,b)=>(levelOf(a)===levelOf(o)?0:1)-(levelOf(b)===levelOf(o)?0:1)||(a.book===o.book?1:0)-(b.book===o.book?1:0)||String(a.id).localeCompare(String(b.id)));
+  const kids=kidsOf(o.id).slice().sort((a,b)=>wkOld(a)-wkOld(b)); const others=DB.filter(p=>!p.parent&&p.id!==o.id&&tidHit(ts,p)&&!(o.dg&&(p.dg||p.id)===o.dg)&&!(p.dg&&p.dg===o.id));
+  others.sort((a,b)=>wkOld(a)-wkOld(b)||(levelOf(a)===levelOf(o)?0:1)-(levelOf(b)===levelOf(o)?0:1)||(a.book===o.book?1:0)-(b.book===o.book?1:0)||wkRk(a)-wkRk(b));
   return kids.concat(others); }
 function wkFill(x,from){ const used=wkUsed(); x.ids.forEach(id=>used.delete(id)); for(let k=from;k<4;k++) x.ids[k]=null;
-  const keep=new Set(x.ids.filter(Boolean)); const c=wkSims(x).filter(p=>!used.has(p.id)&&!keep.has(p.id));
+  const keep=new Set(x.ids.filter(Boolean)); const gs=new Set([...used,...keep].map(id=>{ const q=byId(id); return q&&(q.dg||q.id); }).filter(Boolean));
+  const c=wkSims(x).filter(p=>!used.has(p.id)&&!keep.has(p.id)&&!gs.has(p.dg||p.id));
   for(let k=Math.max(1,from);k<4;k++){ const p=c.shift(); x.ids[k]=p?p.id:null; } x.ids=x.ids.slice(0,4); }
 function wkAdd(nid){ const n=wkNodes().find(z=>z.id===nid); if(!n||!n.types.length) return; const units=[...new Set(n.types.map(unitOfType))];
   needUnits(units,()=>{ const x={name:n.con,types:n.types.slice(),concept:wkC(n.con),ids:[null,null,null,null]}; const used=wkUsed(); const o=wkOrigs(x).find(p=>!used.has(p.id));
@@ -3187,13 +3193,15 @@ async function bkSaveAssign(){
 function bkPagesText(pg){ const a=[...new Set(pg.map(Number))].sort((x,y)=>x-y); const out=[]; for(let i=0;i<a.length;){ let j=i; while(j+1<a.length&&a[j+1]===a[j]+1) j++; out.push(i===j?`${a[i]}`:`${a[i]}-${a[j]}`); i=j+1; } return out.join(', '); }
 async function bkHwLogs(own,stus,o){
   const hb=(window.HW_BOOKS||[]).find(b=>b.db===o.book||b.name===o.book);
-  const range=bkPagesText(o.ps.map(p=>p.page)); const n=o.ps.length;
+  let range=bkPagesText(o.ps.map(p=>p.page)); const n=o.ps.length;
+  // 유형편에서 한 단원의 이어진 번호면 선생님 페이지 숙제 입력처럼 「3단원 1~20번」 꼴로 기록
+  const ux={}; if(hb&&hb.units){ const ns=o.ps.map(p=>/^U(\d+)-(\d+)$/.exec(p.num||'')); if(ns.every(Boolean)&&new Set(ns.map(m=>m[1])).size===1){ const v=ns.map(m=>+m[2]).sort((a,b)=>a-b); if(v[v.length-1]-v[0]+1===v.length){ ux.u=+ns[0][1]; ux.from=v[0]; ux.to=v[v.length-1]; ux.range=`${ux.u}단원 ${ux.from}~${ux.to}번`; range=ux.range; } } }
   const byCls=new Map(); stus.forEach(s=>{ const c=clsOf(s); (byCls.get(c)||byCls.set(c,[]).get(c)).push(s); });
   for(const [cls,arr] of byCls){
     const cnt={}; arr.forEach(s=>{ if(s.branch) cnt[s.branch]=(cnt[s.branch]||0)+1; }); const br=(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
     const due=o.dueIn||o.dueOf(arr[0])||'';
-    const books=hb?[{ bookId:hb.id, name:hb.name, range, count:n }]:[];
-    const content=hb?`${hb.name} p.${range.replace(/\s+/g,'')} (${n}문제)`:`${o.title} (${n}문제)`;
+    const books=hb?[{ bookId:hb.id, name:hb.name, range, count:n, ...ux }]:[];
+    const content=hb?(ux.u?`${hb.name} ${ux.range} (${n}문제)`:`${hb.name} p.${range.replace(/\s+/g,'')} (${n}문제)`):`${o.title} (${n}문제)`;
     const logId=await FB.addHwLog({ date:o.date, branch:br, teacherUid:own.uid, teacherName:own.name||'', ...own.by, classGroup:cls, studentIds:arr.map(s=>s.id), studentNames:arr.map(s=>s.name||''), content, absent:false, dueDate:due,
       sheets:[{ testId:o.testId, title:o.title, count:n }], books, memo:'', problemCount:n, appBooks:hb?[{ bookId:hb.id, range, testId:o.testId, title:o.title, count:n }]:[], source:'hcs', updatedBy:(ME.name||'')+(ME.ta?' 조교':' 선생님')+' (HCS)' });
     for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }

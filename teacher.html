@@ -468,7 +468,7 @@ select option:disabled { color:#6B6489; }
 <script src="session-limit.js?v=1794920000"></script>
 <script src="https://player.vimeo.com/api/player.js"></script>
 <script src="video-chapters.js?v=1794130000"></script>
-<script src="hw-books.js?v=1797580000"></script>
+<script src="hw-books.js?v=1797590000"></script>
 <!-- 앱 설치(PWA) -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#4B3391">
@@ -684,10 +684,11 @@ select option:disabled { color:#6B6489; }
       </div>
 
       <div class="form-group" style="margin-bottom:16px;">
-        <label>교재 숙제 <small style="color:var(--muted);font-weight:400;">· 교재를 골라 쪽만 적으면 문제 수가 자동으로 계산돼 학부모 앱에 보입니다 (예: 12-15, 18)</small></label>
+        <label>교재 숙제 <small style="color:var(--muted);font-weight:400;">· 세쌍둥이(고등)는 「교재 출제하기」로 교재를 먼저 내 두면 그 교재가 뜹니다. 유형편은 단원을 고르고 번호를 돌려서 고름(지난 숙제 다음 번호로 자동), 그 밖은 쪽(예: 12-15, 18). 세쌍둥이 숙제는 학생 앱으로 답을 내고 바로 채점됩니다</small></label>
         <div id="hwBooks" style="display:flex;flex-direction:column;gap:6px;"></div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" onclick="hwBookAdd()">＋ 교재 추가</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="hwOpenAssignBook()">교재 출제하기</button>
           <span id="hwBookSum" style="font-size:13px;font-weight:700;color:var(--purple, #5B3FA6);"></span>
         </div>
       </div>
@@ -3452,7 +3453,7 @@ window.hwInit = async function () {
   await hwLoad();
 };
 window.hwOnDate = function () { hwCancel(); hwRenderClasses(); hwRenderList(); };
-document.addEventListener('change', (e) => { if (e.target && e.target.closest && e.target.closest('#hwStudents')) hwRenderSheets(); });
+document.addEventListener('change', (e) => { if (e.target && e.target.closest && e.target.closest('#hwStudents')) { hwRenderSheets(); try { hwBookRender(); } catch (er) {} } });
 
 async function hwLoad() {
   try {
@@ -3464,6 +3465,7 @@ async function hwLoad() {
     // HCS에서 내가 출제한 시험지(학생별) — 같은 날짜 것을 숙제에 추천·연결
     hwTasks = [];
     try { const ts = await getDocs(query(collection(db, 'sheetTasks'), where('teacherUid', '==', currentTeacher.uid))); ts.forEach(d => hwTasks.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[HCS 시험지]', e.message); }
+    await hwLoadBookMarks();
   } catch (e) { showAlert(document.getElementById('hw-err'), '불러오기 오류: ' + e.message, 'err'); }
   hwRenderClasses();
   hwRenderStudents(hwEditing ? (hwRows.find(r => r.id === hwEditing)?.studentIds || null) : null);
@@ -3491,29 +3493,70 @@ function hwRenderClasses() {
 }
 
 // ══ 교재 숙제 (교재 선택 + 쪽 범위 → 문제 수 자동) ══
-let hwBookRows = [{ bookId: '', range: '' }];   // [{bookId, range}]
+// (2026.12.17) 세쌍둥이(자체교재)는 「교재 출제하기」로 학생에게 먼저 교재를 내 두고, 출제된 교재에서만 숙제를 고름
+//   · 유형편: 단원 + 번호(예: 3단원 1~20번) / 개념편·시중교재: 쪽 범위
+//   · 출제 기록은 HCS 「교재」와 같은 bookMarks — 어느 쪽에서 출제해도 양쪽에 똑같이 보임
+let hwBookRows = [{ bookId: '', range: '' }];   // [{bookId, range, u, from, to}]
+const HWBM = new Map();   // 교재(문제DB 이름) → 이 교재가 출제된 학생 id Set
 setTimeout(() => { try { hwBookRender(); } catch (e) {} }, 0);
-function hwBookOptions(sel) {
-  const list = window.HW_BOOKS || [];
-  const grp = (kind) => {
-    const by = {}; list.filter(b => b.kind === kind).forEach(b => { (by[b.grade] = by[b.grade] || []).push(b); });
-    return (kind === '자체교재' ? Object.keys(by) : Object.keys(by).sort()).map(g => `<optgroup label="${kind} · ${g}">${by[g].map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${hwEsc(b.name)}</option>`).join('')}</optgroup>`).join('');
-  };
-  return `<option value="">교재 선택</option>${grp('자체교재')}${grp('시중교재')}`;
+const hwBk = (id) => (window.HW_BOOKS || []).find(x => x.id === id);
+const hwIsFan = (b) => b && b.kind === '자체교재';
+const hwFanOn = (b) => hwIsFan(b) && b.level === '고등';   // (2026.12.17) 중등 세쌍둥이는 보류 — 고등만
+const hwCheckedIds = () => [...document.querySelectorAll('#hwStudents input:checked')].map(c => c.value);
+async function hwLoadBookMarks() {
+  HWBM.clear();
+  const ids = [...new Set(myStudents.map(s => s.id))];
+  for (let i = 0; i < ids.length; i += 30) {
+    try {
+      const sn = await getDocs(query(collection(db, 'bookMarks'), where('studentId', 'in', ids.slice(i, i + 30))));
+      sn.forEach(d => { const x = d.data(); if (!x.book || !x.studentId || x.assigned === false) return; (HWBM.get(x.book) || HWBM.set(x.book, new Set()).get(x.book)).add(x.studentId); });
+    } catch (e) { console.warn('[교재 출제 기록]', e.message); }
+  }
 }
+const hwHasBook = (b, sid) => !!(b && HWBM.get(b.db || b.name) && HWBM.get(b.db || b.name).has(sid));
+function hwBookOptions(sel) {
+  const list = window.HW_BOOKS || [], ids = hwCheckedIds();
+  const fan = list.filter(b => hwFanOn(b) && (b.id === sel || ids.some(id => hwHasBook(b, id))));
+  const by = {}; fan.forEach(b => { (by[b.grade] = by[b.grade] || []).push(b); });
+  const fanH = Object.keys(by).map(g => `<optgroup label="세쌍둥이 · ${g}">${by[g].map(b => { const n = ids.filter(id => hwHasBook(b, id)).length; const tag = !n ? ' (출제 안 됨)' : n < ids.length ? ` (${n}/${ids.length}명)` : ''; return `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${hwEsc(b.name)}${tag}</option>`; }).join('')}</optgroup>`).join('')
+    || `<optgroup label="세쌍둥이"><option disabled>출제된 세쌍둥이 교재 없음 — 「교재 출제하기」를 먼저</option></optgroup>`;
+  const mk = {}; list.filter(b => !hwIsFan(b)).forEach(b => { (mk[b.grade] = mk[b.grade] || []).push(b); });
+  const mkH = Object.keys(mk).sort().map(g => `<optgroup label="시중교재 · ${g}">${mk[g].map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${hwEsc(b.name)}</option>`).join('')}</optgroup>`).join('');
+  return `<option value="">교재 선택</option>${fanH}${mkH}`;
+}
+function hwRowCount(r) {
+  if (!r.bookId) return null;
+  if (hwRowU(r)) { const c = HW_countU(r.bookId, r.u, r.from, r.to); return { count: c.count, pages: c.pages, bad: [], noProb: [], unit: true }; }
+  return HW_count(r.bookId, r.range);
+}
+function hwRowWarn(r, c) {
+  if (!c) return '';
+  const b = hwBk(r.bookId);
+  if (hwIsFan(b)) { const miss = hwCheckedIds().filter(id => !hwHasBook(b, id)); if (miss.length) return `교재 미출제: ${miss.map(id => studentsCache.find(s => s.id === id)?.name || '').join(', ')}`; }
+  if (c.unit) return '';
+  return c.bad.length ? `읽을 수 없는 쪽: ${c.bad.join(', ')}` : (c.pages.length && c.noProb.length ? `문제 없는 쪽: ${c.noProb.join(', ')}` : '');
+}
+const hwInSt = 'padding:8px 10px;border:1px solid rgba(30,24,56,0.12);border-radius:8px;font-size:13.5px;font-family:inherit;';
 function hwBookRender() {
   const el = document.getElementById('hwBooks'); if (!el) return;
   el.innerHTML = hwBookRows.map((r, i) => {
-    const c = r.bookId ? HW_count(r.bookId, r.range) : null;
-    const warn = c && (c.bad.length ? `읽을 수 없는 쪽: ${c.bad.join(', ')}` : (c.pages.length && c.noProb.length ? `문제 없는 쪽: ${c.noProb.join(', ')}` : ''));
+    const us = hwRowU(r);
+    if (us && !us.some(x => x.u === +r.u)) Object.assign(r, hwDefaultU(r.bookId));
+    const c = hwRowCount(r), warn = hwRowWarn(r, c);
+    const ux = us ? us.find(x => x.u === +r.u) : null;
+    const mid = us
+      ? `<select onchange="hwBookSetU(${i},this.value)" style="${hwInSt}">${us.map(x => `<option value="${x.u}" ${x.u === +r.u ? 'selected' : ''}>${x.u}단원 ${hwEsc(x.name)} (1~${x.n})</option>`).join('')}</select>
+         ${hwWheel(i, 'from', Math.min(+r.from || 1, ux.n), ux.n)} ~ ${hwWheel(i, 'to', Math.min(+r.to || ux.n, ux.n), ux.n)} 번`
+      : `<input type="text" value="${hwEsc(r.range || '')}" placeholder="쪽 (예: 12-15, 18)" oninput="hwBookSet(${i},'range',this.value,true)" style="${hwInSt}width:170px;">`;
     return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-      <select onchange="hwBookSet(${i},'bookId',this.value)" style="padding:8px 10px;border:1px solid rgba(30,24,56,0.12);border-radius:8px;font-size:13.5px;font-family:inherit;min-width:220px;">${hwBookOptions(r.bookId)}</select>
-      <input type="text" value="${hwEsc(r.range || '')}" placeholder="쪽 (예: 12-15, 18)" oninput="hwBookSet(${i},'range',this.value,true)" style="padding:8px 10px;border:1px solid rgba(30,24,56,0.12);border-radius:8px;font-size:13.5px;font-family:inherit;width:170px;">
+      <select onchange="hwBookSet(${i},'bookId',this.value)" style="${hwInSt}min-width:220px;">${hwBookOptions(r.bookId)}</select>
+      ${mid}
       <span id="hwBookCnt${i}" style="font-size:13px;font-weight:700;min-width:64px;color:${c && c.count ? '#2E9E5B' : 'var(--muted)'};">${c && c.pages.length ? c.count + '문제' : ''}</span>
       <button type="button" class="btn btn-outline btn-sm" style="color:#D64545;" onclick="hwBookDel(${i})">✕</button>
       <span id="hwBookWarn${i}" style="font-size:11.5px;color:#D97B1A;">${warn || ''}</span>
     </div>`;
   }).join('');
+  hwWheelInit();
   hwBookSumRender();
 }
 function hwBookSumRender() {
@@ -3521,25 +3564,43 @@ function hwBookSumRender() {
   const t = hwBookTotal();
   el.textContent = hwBookRows.length ? `교재 숙제 합계 ${t}문제` : '';
 }
-function hwBookTotal() { return hwBookRows.reduce((a, r) => a + (r.bookId ? HW_count(r.bookId, r.range).count : 0), 0); }
-window.hwBookAdd = function () { hwBookRows.push({ bookId: hwBookRows.length ? hwBookRows[hwBookRows.length - 1].bookId : '', range: '' }); hwBookRender(); };
+function hwBookTotal() { return hwBookRows.reduce((a, r) => { const c = hwRowCount(r); return a + (c ? c.count : 0); }, 0); }
+window.hwBookAdd = function () {
+  const last = hwBookRows[hwBookRows.length - 1], row = { bookId: last ? last.bookId : '', range: '', u: '', from: 1, to: '' };
+  const us = last && last.u ? window.HW_unitsOf(last.bookId) : null;
+  if (us) { const ux = us.find(x => x.u === +last.u), nx = us.find(x => x.u > +last.u);
+    if (ux && +last.to < ux.n) Object.assign(row, { u: ux.u, from: +last.to + 1, to: ux.n }); else if (nx) Object.assign(row, { u: nx.u, from: 1, to: nx.n }); else Object.assign(row, { u: +last.u, from: 1, to: ux ? ux.n : '' }); }
+  hwBookRows.push(row); hwBookRender(); };
 window.hwBookDel = function (i) { hwBookRows.splice(i, 1); hwBookRender(); };
+window.hwBookSetU = function (i, u) { const r = hwBookRows[i]; const ux = (window.HW_unitsOf(r.bookId) || []).find(x => x.u === +u); r.u = +u; r.from = 1; r.to = ux ? ux.n : ''; hwBookRender(); };
 window.hwBookSet = function (i, k, v, soft) {
-  hwBookRows[i][k] = v;
+  const r = hwBookRows[i]; r[k] = v;
+  if (k === 'bookId') { r.u = ''; r.from = 1; r.to = ''; if (window.HW_unitsOf(v)) Object.assign(r, hwDefaultU(v)); }
   if (!soft) { hwBookRender(); return; }
   // 입력 중에는 칸을 다시 그리지 않고 숫자만 바꿈 (커서 유지)
-  const r = hwBookRows[i], c = r.bookId ? HW_count(r.bookId, r.range) : null;
+  const c = hwRowCount(r);
   const ce = document.getElementById('hwBookCnt' + i), we = document.getElementById('hwBookWarn' + i);
   if (ce) { ce.textContent = c && c.pages.length ? c.count + '문제' : ''; ce.style.color = c && c.count ? '#2E9E5B' : 'var(--muted)'; }
-  if (we) we.textContent = c ? (c.bad.length ? `읽을 수 없는 쪽: ${c.bad.join(', ')}` : (c.pages.length && c.noProb.length ? `문제 없는 쪽: ${c.noProb.join(', ')}` : '')) : '';
+  if (we) we.textContent = hwRowWarn(r, c);
   hwBookSumRender();
 };
-// 저장용 정리: [{bookId, name, range, pages, count}]
+// 저장용 정리: [{bookId, name, range, count}] (유형편은 u·from·to 도)
 function hwBookCollect() {
-  const out = [];
+  const out = [], ids = hwCheckedIds();
   for (const r of hwBookRows) {
     if (!r.bookId && !String(r.range || '').trim()) continue;
     if (!r.bookId) throw new Error('교재를 골라주세요.');
+    const b = hwBk(r.bookId);
+    if (hwIsFan(b)) {
+      const miss = ids.filter(id => !hwHasBook(b, id)).map(id => studentsCache.find(s => s.id === id)?.name || '');
+      if (miss.length) throw new Error(`${miss.join(', ')} 학생에게 「${b.name}」 교재가 아직 출제되지 않았어요. 「교재 출제하기」를 먼저 해 주세요.`);
+    }
+    if (hwRowU(r)) {
+      const c = HW_countU(r.bookId, r.u, r.from, r.to);
+      if (!c.count) throw new Error(`${b.name}의 번호를 확인해 주세요.`);
+      out.push({ bookId: r.bookId, name: b.name, u: +r.u, from: c.from, to: c.to, range: `${r.u}단원 ${c.from}~${c.to}번`, count: c.count });
+      continue;
+    }
     const c = HW_count(r.bookId, r.range);
     if (!c.pages.length) throw new Error(`${HW_bookName(r.bookId)}의 쪽을 적어주세요.`);
     if (c.bad.length) throw new Error(`쪽 범위를 읽을 수 없어요: ${c.bad.join(', ')} (예: 12-15, 18)`);
@@ -3547,7 +3608,77 @@ function hwBookCollect() {
   }
   return out;
 }
-const hwBookLine = (b) => `${b.name} p.${b.range.replace(/\s+/g, '')} (${b.count}문제)`;
+// 지난 숙제 다음부터: 체크한 학생들이 받은 이 교재 숙제 중 가장 멀리 나간 곳(단원·끝 번호) 다음
+//  예) 1단원 1~12번 → 1단원 13~끝, 1단원 끝까지 → 2단원 1~끝
+function hwLastU(bookId) {
+  const ids = new Set(hwCheckedIds()); let best = null;
+  hwRows.forEach(r => {
+    if (r.absent || r.id === hwEditing || !(r.studentIds || []).some(id => ids.has(id))) return;
+    (r.books || []).forEach(b => { if (b.bookId === bookId && b.u && b.to) { const k = +b.u * 1000 + +b.to; if (!best || k > best.k) best = { k, u: +b.u, to: +b.to }; } });
+  });
+  return best;
+}
+function hwDefaultU(bookId) {
+  const us = window.HW_unitsOf(bookId) || []; if (!us.length) return {};
+  const L = hwLastU(bookId); if (!L) return { u: us[0].u, from: 1, to: us[0].n };
+  const ux = us.find(x => x.u === L.u);
+  if (ux && L.to < ux.n) return { u: L.u, from: L.to + 1, to: ux.n };
+  const nx = us.find(x => x.u > L.u);
+  return nx ? { u: nx.u, from: 1, to: nx.n } : { u: L.u, from: 1, to: ux ? ux.n : us[0].n };
+}
+// 번호 고르기 바퀴(HCS 오답 학습지 쪽 고르기처럼 돌려서 고름)
+const HWW_H = 30;
+function hwWheel(i, k, v, n) {
+  return `<div class="hwwb"><small>${k === 'from' ? '부터' : '까지'}</small><div class="hwwheel" data-i="${i}" data-k="${k}" data-v="${v}" onscroll="hwWheelScroll(this)"><div class="pad"></div>${Array.from({ length: n }, (_, j) => `<div class="it${j + 1 === +v ? ' on' : ''}" onclick="hwWheelGo(this.parentNode,${j})">${j + 1}</div>`).join('')}<div class="pad"></div></div></div>`;
+}
+function hwWheelInit() {
+  if (!document.getElementById('hwWheelCss')) { const st = document.createElement('style'); st.id = 'hwWheelCss'; st.textContent = `.hwwb{display:inline-flex;flex-direction:column;align-items:center;gap:2px}.hwwb small{font-size:11px;color:var(--muted)}.hwwheel{box-sizing:content-box;width:62px;height:${HWW_H * 3}px;overflow-y:auto;scroll-snap-type:y mandatory;border:1px solid rgba(30,24,56,0.15);border-radius:8px;scrollbar-width:none;background:#fff;position:relative}.hwwheel::-webkit-scrollbar{display:none}.hwwheel .pad{height:${HWW_H}px}.hwwheel .it{height:${HWW_H}px;line-height:${HWW_H}px;text-align:center;scroll-snap-align:center;color:#b9bdc5;font-size:14px;cursor:pointer}.hwwheel .it.on{color:#5B3FA6;font-weight:700;font-size:17px}`; document.head.appendChild(st); }
+  document.querySelectorAll('#hwBooks .hwwheel').forEach(el => { el._lock = true; el.scrollTop = (+el.dataset.v - 1) * HWW_H; setTimeout(() => { el._lock = false; }, 60); });
+}
+window.hwWheelGo = function (el, j) { el.scrollTo({ top: j * HWW_H, behavior: 'smooth' }); };
+window.hwWheelScroll = function (el) {
+  if (el._lock) return;
+  const j = Math.max(0, Math.min(el.querySelectorAll('.it').length - 1, Math.round(el.scrollTop / HWW_H)));
+  el.querySelectorAll('.it').forEach((x, q) => x.classList.toggle('on', q === j));
+  clearTimeout(el._t); el._t = setTimeout(() => { const i = +el.dataset.i, k = el.dataset.k; if (+hwBookRows[i][k] !== j + 1) hwBookSet(i, k, j + 1, true); }, 80);
+};
+// 유형편이라도 쪽으로 저장된 예전 기록(HCS 쪽 숙제 등)은 쪽 칸 그대로
+function hwRowU(r) { return r.bookId && window.HW_unitsOf(r.bookId) && (r.u || !String(r.range || '').trim()) ? window.HW_unitsOf(r.bookId) : null; }
+const hwBookLine = (b) => b.u ? `${b.name} ${b.range} (${b.count}문제)` : `${b.name} p.${b.range.replace(/\s+/g, '')} (${b.count}문제)`;
+
+// 교재 출제하기 — 체크한 학생들에게 세쌍둥이 교재를 출제(bookMarks, HCS 「교재」와 같은 기록)
+window.hwOpenAssignBook = function () {
+  const ids = hwCheckedIds();
+  if (!ids.length) { alert('반을 고르고 학생을 체크한 뒤 눌러 주세요.'); return; }
+  const by = {}; (window.HW_BOOKS || []).filter(hwFanOn).forEach(b => { (by[b.grade] = by[b.grade] || []).push(b); });
+  let m = document.getElementById('hwAbModal');
+  if (!m) { m = document.createElement('div'); m.id = 'hwAbModal'; m.style.cssText = 'position:fixed;inset:0;background:rgba(20,16,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;'; document.body.appendChild(m); }
+  const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || '').join(', ');
+  m.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <div style="padding:16px 18px;border-bottom:1px solid rgba(30,24,56,.1);"><b style="font-size:16px;">교재 출제하기</b><div style="font-size:12.5px;color:var(--muted);margin-top:4px;">${hwEsc(names)} (${ids.length}명)</div></div>
+    <div style="padding:12px 18px;overflow:auto;flex:1;">${Object.keys(by).map(g => `<div style="margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:#5B3FA6;margin-bottom:4px;">${hwEsc(g)}</div>${by[g].map(b => { const n = ids.filter(id => hwHasBook(b, id)).length; const all = n === ids.length;
+      return `<label style="display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13.5px;cursor:${all ? 'default' : 'pointer'};color:${all ? 'var(--muted)' : 'inherit'};"><input type="checkbox" value="${b.id}" ${all ? 'disabled checked' : ''}> ${hwEsc(b.name)} <small style="color:var(--muted);">${all ? '모두 출제됨' : n ? `${n}/${ids.length}명 출제됨` : ''}</small></label>`; }).join('')}</div>`).join('')}</div>
+    <div style="padding:12px 18px;border-top:1px solid rgba(30,24,56,.1);display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('hwAbModal').remove()">닫기</button>
+      <button type="button" class="btn btn-sm" id="hwAbGo" onclick="hwSaveAssignBook()">출제</button></div></div>`;
+};
+window.hwSaveAssignBook = async function () {
+  const m = document.getElementById('hwAbModal'); if (!m) return;
+  const sel = [...m.querySelectorAll('input[type=checkbox]:checked:not(:disabled)')].map(c => hwBk(c.value)).filter(Boolean);
+  if (!sel.length) { alert('출제할 교재를 골라 주세요.'); return; }
+  const btn = document.getElementById('hwAbGo'); btn.disabled = true;
+  const ids = hwCheckedIds(), today = hwYmd(new Date());
+  try {
+    for (const b of sel) for (const id of ids) {
+      if (hwHasBook(b, id)) continue;
+      const s = studentsCache.find(x => x.id === id) || {};
+      await setDoc(doc(db, 'bookMarks', `${b.db.replace(/[\s\/]+/g, '_')}_${id}`), { book: b.db, studentId: id, studentName: s.name || '', branch: s.branch || '', teacherUid: s.teacherUid || currentTeacher.uid, assigned: true, assignedAt: today }, { merge: true });
+      (HWBM.get(b.db) || HWBM.set(b.db, new Set()).get(b.db)).add(id);
+    }
+    m.remove(); hwBookRender();
+    alert(`${sel.map(b => b.name).join(', ')} — ${ids.length}명에게 출제했습니다.`);
+  } catch (e) { alert('교재 출제 오류: ' + e.message); btn.disabled = false; }
+};
 
 window.hwPick = function (c) {
   const date = document.getElementById('hwDate').value;
@@ -3621,11 +3752,12 @@ async function hwbFixes() {
   return (HWB_FIX.m = m);
 }
 const hwbLabel = (p) => { const x = String(p.num || '').replace(/^[A-Za-z]+\d+-/, ''); const m = /^(\D+?)\s*(\d+)$/.exec(x); return m ? `${m[1]} ${m[2]}` : x; };
-async function hwbProblems(b, pages) {
+async function hwbProblems(b, pages, ux) {
   const want = new Set(pages.map(Number)), fx = await hwbFixes();
+  const inU = (p) => { if (!ux) return want.has(+p.page); const m = /^U(\d+)-(\d+)$/.exec(p.num || ''); return !!m && +m[1] === +ux.u && +m[2] >= ux.from && +m[2] <= ux.to; };
   const arrs = await Promise.all((b.files || []).map(hwbText));
   const out = []; let i = 0;
-  arrs.forEach(a => a.forEach(p => { i++; if (p.source === '학원교재' && !p.parent && p.book === b.db && want.has(+p.page)) { const f = fx[p.id]; out.push({ ...p, ...(f ? { answer: f.answer !== undefined ? f.answer : p.answer, kind: f.kind || p.kind } : {}), _i: i }); } }));
+  arrs.forEach(a => a.forEach(p => { i++; if (p.source === '학원교재' && !p.parent && p.book === b.db && inU(p)) { const f = fx[p.id]; out.push({ ...p, ...(f ? { answer: f.answer !== undefined ? f.answer : p.answer, kind: f.kind || p.kind } : {}), _i: i }); } }));
   return out.sort((x, y) => (+x.page || 0) - (+y.page || 0) || x._i - y._i);
 }
 function hwbSubs(ans) {
@@ -3641,15 +3773,15 @@ async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
   const keep = [], made = [];
   for (const x of fan) {
     const b = window.HW_BOOKS.find(y => y.id === x.bookId);
-    const pages = HW_parsePages(x.range).pages;
+    const pages = x.u ? [] : HW_parsePages(x.range).pages;
     const same = done.find(d => d.bookId === x.bookId && d.range === x.range && d.testId);
     if (same) { keep.push(same); continue; }
-    const ps = (await hwbProblems(b, pages)).slice(0, 200);
+    const ps = (await hwbProblems(b, pages, x.u ? { u: x.u, from: x.from, to: x.to } : null)).slice(0, 200);
     if (!ps.length) continue;
     const answers = ps.map(p => String(p.answer || ''));
     const kinds = answers.map(a => /^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a) ? 'o' : 's');
     const labels = ps.map(p => `${p.page}쪽 ${hwbLabel(p)}`), pg = [...new Set(ps.map(p => +p.page))];
-    const range = pg.length === 1 ? `${pg[0]}쪽` : `${pg[0]}~${pg[pg.length - 1]}쪽`;
+    const range = x.u ? x.range : (pg.length === 1 ? `${pg[0]}쪽` : `${pg[0]}~${pg[pg.length - 1]}쪽`);
     const title = `${b.db} ${range}`, gm = /^중(\d)/.exec(b.grade || ''), grade = gm ? '중' + gm[1] : '';
     const cls = [...new Set(stus.map(hwClsOf))].join(', '), branches = [...new Set(stus.map(s => s.branch).filter(Boolean))].join(', ');
     const tuid = currentTeacher.uid, tname = currentTeacher.name || '', sessionId = `${tuid}_${Date.now()}`;
@@ -3662,8 +3794,6 @@ async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
       await setDoc(doc(db, 'dailyTestResults', `${testId}_${s.id}`), { testId, source: 'worksheet', kind: 'book', book: b.db, worksheetId: '', teacherUid: tuid, teacherName: tname, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', branch: s.branch || '', date, grade, classGroup: hwClsOf(s), testTitle: title, sessionId, sheetLabel: 'A', total: ps.length, wrong: [], absent: false, graded: false, score: null, percentage: null, submitted: false, dueDate: dueOf(s), logId, retakeOf: '', updatedAt: serverTimestamp() }, { merge: true });
       await setDoc(doc(db, 'sheetTasks', `${testId}_${s.id}`), { testId, worksheetId: '', kind: 'book', book: b.db, labels, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', teacherUid: tuid, teacherName: tname, branch: s.branch || '', classGroup: hwClsOf(s), date, title, range, count: ps.length, kinds, ...sub, dueDate: dueOf(s), logId, answers: [], submitted: false, submittedAt: null, synced: false, retakeOf: '', createdAt: serverTimestamp() });
     }
-    // HCS 교재 카드에도 이 교재가 출제된 것으로 표시
-    for (const s of stus) { try { await setDoc(doc(db, 'bookMarks', `${b.db.replace(/[\s\/]+/g, '_')}_${s.id}`), { book: b.db, studentId: s.id, studentName: s.name || '', branch: s.branch || '', teacherUid: tuid, assigned: true, assignedAt: date }, { merge: true }); } catch (e) {} }
     made.push({ bookId: x.bookId, range: x.range, testId, title, count: ps.length });
   }
   const all = keep.concat(made);
@@ -3765,7 +3895,7 @@ window.hwEdit = function (id, fromPick) {
   hwRenderClasses();
   hwRenderStudents(r.studentIds || []);
   // 교재 숙제가 저장된 기록은 교재 칸 + 메모로 나눠서 불러옴 (예전 기록은 내용 칸에 그대로)
-  hwBookRows = (!r.absent && Array.isArray(r.books) && r.books.length) ? r.books.map(b => ({ bookId: b.bookId, range: b.range })) : [{ bookId: '', range: '' }];
+  hwBookRows = (!r.absent && Array.isArray(r.books) && r.books.length) ? r.books.map(b => ({ bookId: b.bookId, range: b.range, u: b.u || '', from: b.from || 1, to: b.to || '' })) : [{ bookId: '', range: '' }];
   hwBookRender();
   document.getElementById('hwContent').value = r.absent ? '' : (Array.isArray(r.books) && r.books.length ? (r.memo || '') : (r.content || ''));   // 결석 기록을 숙제로 바꿀 땐 내용만 적어 저장
   document.getElementById('hwSaveBtn').textContent = '수정 저장';
