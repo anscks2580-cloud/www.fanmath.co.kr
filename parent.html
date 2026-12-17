@@ -94,7 +94,19 @@
   .nt .cat.sch { background:var(--gold-soft); color:var(--gold); } .nt .cat.cls { background:var(--good-soft); color:var(--good); }
   .nt .tt { font-weight:800; font-size:15px; } .nt .bd { font-size:14px; color:var(--ink); white-space:pre-wrap; margin-top:6px; line-height:1.6; }
   .nt .dt { font-size:11.5px; color:var(--muted); margin-top:8px; }
-  .nt img { width:100%; border-radius:10px; margin-top:8px; display:block; }
+  /* (2026.12.17) 공지 사진 크게 — 카드 여백까지 꽉 채우고, 누르면 전체 화면 보기 */
+  .nt img { width:calc(100% + 20px); margin:8px -10px 0; border-radius:8px; display:block; cursor:zoom-in; }
+  .nt .nt-hint { font-size:11.5px; color:var(--muted); margin-top:6px; text-align:center; }
+  #ntv { position:fixed; inset:0; z-index:100000; background:#000; display:none; flex-direction:column; }
+  #ntv.on { display:flex; }
+  #ntv .ntv-bar { display:flex; align-items:center; justify-content:space-between; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; color:#fff; font-size:14px; font-weight:700; }
+  #ntv .ntv-bar button { background:rgba(255,255,255,0.16); color:#fff; border:none; border-radius:10px; padding:8px 14px; font-size:14px; font-weight:700; font-family:inherit; }
+  #ntv .ntv-box { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:none; display:flex; }
+  #ntv .ntv-box img { display:block; flex:none; margin:auto; max-width:none; width:100%; height:auto; user-select:none; -webkit-user-drag:none; }
+  #ntv .ntv-nav { display:flex; justify-content:center; gap:10px; padding:10px 14px calc(env(safe-area-inset-bottom) + 12px); }
+  #ntv .ntv-nav button { flex:1; max-width:160px; background:rgba(255,255,255,0.16); color:#fff; border:none; border-radius:10px; padding:11px 0; font-size:14px; font-weight:700; font-family:inherit; }
+  #ntv .ntv-nav button:disabled { opacity:.3; }
+  #ntv .ntv-tip { text-align:center; color:rgba(255,255,255,0.6); font-size:12px; padding-top:2px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:10px; }
   .card h2 { font-size:14px; font-weight:800; margin-bottom:10px; }
   .item { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:8px; text-decoration:none; color:inherit; }
@@ -591,7 +603,8 @@ function noticeTabHtml() {
     ${n.category ? `<span class="cat ${catCls(n.category)}">${esc(n.category)}</span>` : ''}
     <div class="tt">${esc(n.title || '')}</div>
     <div class="bd">${esc(n.body || '')}</div>
-    ${(n.imageUrls || []).map((u) => `<img src="${esc(u)}" alt="">`).join('')}
+    ${(n.imageUrls || []).map((u, i) => `<img src="${esc(u)}" alt="" data-g="${esc(n.id)}" data-i="${i}" onclick="ntView(this)">`).join('')}
+    ${(n.imageUrls || []).length ? '<div class="nt-hint">사진을 누르면 크게 볼 수 있어요</div>' : ''}
     <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}` : ''}</div></div>`; }).join('');
   return `<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
 }
@@ -945,5 +958,92 @@ function render() {
 }
 </script>
 <script type="module" src="/pw-force.js?v=20261208"></script>
+<script>
+/* (2026.12.17) 학부모 앱 공지 사진 전체 화면 보기
+   - 사진을 누르면 검은 화면에 크게 · 두 손가락으로 벌리면 확대(최대 5배) · 두 번 톡 치면 확대/원래대로
+   - 여러 장이면 이전/다음 버튼, 원래 크기일 때 옆으로 밀어서 넘기기 · 닫기 버튼 · 휴대폰 뒤로 가기로 닫힘 */
+(function () {
+  var list = [], idx = 0, scale = 1, ov, box, img, cnt, prevB, nextB;
+  function build() {
+    if (ov) return;
+    ov = document.createElement('div'); ov.id = 'ntv';
+    ov.innerHTML = '<div class="ntv-bar"><span class="ntv-cnt"></span><button type="button" class="ntv-x">닫기</button></div>'
+      + '<div class="ntv-box"><img alt=""></div>'
+      + '<div class="ntv-tip">두 손가락으로 벌리거나 두 번 톡 치면 확대돼요</div>'
+      + '<div class="ntv-nav"><button type="button" class="ntv-p">이전</button><button type="button" class="ntv-n">다음</button></div>';
+    document.body.appendChild(ov);
+    box = ov.querySelector('.ntv-box'); img = box.querySelector('img'); cnt = ov.querySelector('.ntv-cnt');
+    prevB = ov.querySelector('.ntv-p'); nextB = ov.querySelector('.ntv-n');
+    ov.querySelector('.ntv-x').onclick = function () { close(true); };
+    prevB.onclick = function () { go(-1); }; nextB.onclick = function () { go(1); };
+    box.setAttribute('data-no-pull', '');
+    var d0 = 0, s0 = 1, cx = 0, cy = 0, sx = 0, sy = 0, sl = 0, st = 0, moved = false, lastTap = 0, pinching = false;
+    box.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) {
+        pinching = true;
+        var a = e.touches[0], b = e.touches[1];
+        d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); s0 = scale;
+        var r = box.getBoundingClientRect();
+        cx = (a.clientX + b.clientX) / 2 - r.left; cy = (a.clientY + b.clientY) / 2 - r.top;
+      } else if (e.touches.length === 1) {
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; sl = box.scrollLeft; st = box.scrollTop; moved = false;
+      }
+    }, { passive: true });
+    box.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      if (e.touches.length === 2 && d0) {
+        var a = e.touches[0], b = e.touches[1];
+        var d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        zoomTo(s0 * d / d0, cx, cy);
+      } else if (e.touches.length === 1 && !pinching) {
+        var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+        box.scrollLeft = sl - dx; box.scrollTop = st - dy;
+      }
+    }, { passive: false });
+    box.addEventListener('touchend', function (e) {
+      if (e.touches.length) return;
+      if (pinching) { pinching = false; d0 = 0; if (scale < 1.05) zoomTo(1, 0, 0); return; }
+      var t = e.changedTouches[0], dx = t.clientX - sx;
+      if (scale === 1 && moved && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(t.clientY - sy)) { go(dx < 0 ? 1 : -1); return; }
+      if (!moved) {
+        var now = Date.now();
+        if (now - lastTap < 300) {
+          var r = box.getBoundingClientRect();
+          zoomTo(scale > 1.2 ? 1 : 2.5, t.clientX - r.left, t.clientY - r.top); lastTap = 0;
+        } else lastTap = now;
+      }
+    });
+    box.addEventListener('dblclick', function (e) { var r = box.getBoundingClientRect(); zoomTo(scale > 1.2 ? 1 : 2.5, e.clientX - r.left, e.clientY - r.top); });
+    window.addEventListener('popstate', function () { if (ov.classList.contains('on')) close(false); });
+  }
+  function zoomTo(ns, px, py) {
+    ns = Math.max(1, Math.min(5, ns));
+    var ox = (box.scrollLeft + px) / scale, oy = (box.scrollTop + py) / scale;
+    scale = ns;
+    img.style.width = (scale * 100) + '%';
+    box.scrollLeft = ox * scale - px; box.scrollTop = oy * scale - py;
+  }
+  function show() {
+    scale = 1; img.style.width = '100%'; img.src = list[idx]; box.scrollTop = 0; box.scrollLeft = 0;
+    cnt.textContent = list.length > 1 ? (idx + 1) + ' / ' + list.length : '';
+    prevB.disabled = idx === 0; nextB.disabled = idx === list.length - 1;
+    ov.querySelector('.ntv-nav').style.display = list.length > 1 ? 'flex' : 'none';
+  }
+  function go(d) { var j = idx + d; if (j < 0 || j >= list.length) return; idx = j; show(); }
+  function close(back) {
+    ov.classList.remove('on'); document.body.style.overflow = '';
+    if (back && history.state && history.state.ntv) history.back();
+  }
+  window.ntView = function (el) {
+    build();
+    var g = el.getAttribute('data-g');
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('.nt img[data-g]')).filter(function (x) { return x.getAttribute('data-g') === g; });
+    list = imgs.map(function (x) { return x.src; }); idx = Math.max(0, imgs.indexOf(el));
+    show(); ov.classList.add('on'); document.body.style.overflow = 'hidden';
+    try { history.pushState({ ntv: 1 }, ''); } catch (e) {}
+  };
+})();
+</script>
 </body>
 </html>
