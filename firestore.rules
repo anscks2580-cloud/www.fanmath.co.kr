@@ -677,6 +677,8 @@ service cloud.firestore {
       allow update: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid
                                     && request.resource.data.teacherUid == request.auth.uid);
       allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      // (2026.12.17) 조교가 HCS로 낸 숙제 기록은 그 조교가 숙제 취소·수정할 때 고치거나 지울 수 있음
+      allow update, delete: if isTA() && resource.data.get('assignedByUid', '') == request.auth.uid;
     }
 
     // ── meetingDocs: 회의 자료(제목·날짜·메모·PDF 경로). 선생님·관리자 읽기, 관리자만 쓰기 ──

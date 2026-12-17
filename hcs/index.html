@@ -1338,6 +1338,27 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
   <div class="mf"><span class="note" id="ba_sel" style="margin-right:auto">선택된 학생 없음</span><button class="pri" id="ba_go" onclick="bkSaveAssign()">숙제 내기</button></div>
 </div></div>
 
+<!-- ===== 교재 숙제 출제하기 (2026.12.17): 출제된 교재 → 단원·번호(또는 쪽)를 바퀴로 → 숙제 출제 ===== -->
+<div class="modal" id="m_bhw"><div class="box" style="width:700px">
+  <div class="mh">숙제 출제하기 <span class="note" id="bh_title"></span><button class="sm ghost" onclick="$('m_bhw').classList.remove('on')">✕</button></div>
+  <div class="mb">
+    <div class="bprow" style="margin-top:0"><span class="lab">교재</span><span id="bh_books"></span></div>
+    <div class="bprow" id="bh_unitRow"><span class="lab">단원</span><span id="bh_units"></span></div>
+    <div class="bwpick" style="margin-top:14px">
+      <div class="wheelbox"><label id="bh_fromLab">시작 번호</label><div class="wheel" id="bh_from" onscroll="bkHwWheel('from',this)"></div></div>
+      <div class="tilde">~</div>
+      <div class="wheelbox"><label id="bh_toLab">끝 번호</label><div class="wheel" id="bh_to" onscroll="bkHwWheel('to',this)"></div></div>
+      <div class="bwsum" id="bh_sum"></div>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px"><div><label>출제 날짜</label><input type="date" id="bh_date" style="width:170px"></div>
+      <div><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="bh_due" style="width:170px"></div></div>
+    <div id="bh_list" style="margin-top:12px;max-height:30vh;overflow:auto"></div>
+    <div class="note" style="margin-top:6px">학생 앱에 번호와 답 칸이 뜨고, 답을 내면 바로 채점돼요. 선생님 포털 숙제 목록에도 자동으로 들어가요.</div>
+    <div id="bh_hist"></div>
+  </div>
+  <div class="mf"><span class="note" id="bh_sel" style="margin-right:auto"></span><button class="pri" id="bh_go" onclick="bkHwSave()">숙제 출제</button></div>
+</div></div>
+
 <!-- ===== 교재 오답 학습지: 쪽 범위를 돌려서 고르고 총 문제 수만 정함 (한 학생 / 반 전체) ===== -->
 <div class="modal" id="m_bwrong"><div class="box" style="width:640px">
   <div class="mh"><span id="bw_head">교재 오답 학습지</span> <span class="note" id="bw_title"></span><button class="sm ghost" onclick="$('m_bwrong').classList.remove('on')">✕</button></div>
@@ -1497,6 +1518,9 @@ window.FB = {
   async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   // (2026.12.17) 교재 숙제 → 선생님 숙제 기록(homeworkLogs)도 같이: 관리부 숙제표·숙제 체크·학부모 앱 문제 수 집계에 그대로 들어감
+  async hwLogDrop(logId, sids) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return; const x = d.data();
+    const keep = (x.studentIds || []).map((id, i) => [id, (x.studentNames || [])[i] || '']).filter(([id]) => !sids.includes(id));
+    if (!keep.length) await deleteDoc(r); else await updateDoc(r, { studentIds: keep.map((k) => k[0]), studentNames: keep.map((k) => k[1]), updatedAt: new Date().toISOString() }); },
   async addHwLog(data) { const r = await addDoc(collection(db, 'homeworkLogs'), { ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return r.id; },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
   async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
@@ -2969,7 +2993,7 @@ $('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new 
 // · 숙제(학생 앱 제출): 학습지 출제와 같은 곳 — dailyTests(source 'worksheet', kind 'book', book, labels[]) + dailyTestResults + sheetTasks
 //     → 학생 앱 답 입력·자동 채점·선생님 페이지·관리부·원장 페이지·오답 시험지 자동 생성이 그대로 이어짐
 // · 문항별 상태는 「채점된 숙제 결과 > 직접 채점 > 아직 안 낸 숙제」 순으로 합쳐서 보여 줌
-const BK={book:'',mode:'grade',branch:'',q:'',stu:'',page:null,sel:new Set(),err:'',open:new Set(),pv:'',tried:false,wasX:new Set()};
+const BK={cls:'',book:'',mode:'grade',branch:'',q:'',stu:'',page:null,sel:new Set(),err:'',open:new Set(),pv:'',tried:false,wasX:new Set()};
 const MK=new Map();    // `${교재}|${학생uid}` → bookMarks 문서
 const BKC=new Map();   // 교재 → {P:문제(쪽 순서), PG:[{page, unit, ps[]}]}
 let BKP=[], BKPG=[];   // 열어 둔 교재의 문제 · 쪽 목록
@@ -3010,7 +3034,7 @@ function bkEnter(){
 async function bkLoadStu(sid){ if(!ME||!sid) return; try{ bkTake(await FB.bookMarksOf(sid)); BK.err=''; }catch(e){ console.warn('[교재] 학생 기록',e); BK.err=e.code||e.message; } }
 async function bkLoadBook(book){ if(!ME||!book) return; try{ bkTake(await FB.bookMarks(book)); BK.err=''; }catch(e){ console.warn('[교재] 교재 기록',e); BK.err=e.code||e.message; } }
 async function bkReload(){ if(needLogin()) return; await bkFlush(); await loadAssignments(); if(BK.stu) await bkLoadStu(BK.stu); if(BK.book) await bkLoadBook(BK.book); bkRender(); toast('새로 불러왔어요'); }
-async function bkPickStu(id){ await bkFlush(); BK.stu=BK.stu===id?'':id; BK.wasX.clear(); BK.pv=''; bkRI=null;
+async function bkPickStu(id){ await bkFlush(); BK.stu=BK.stu===id?'':id; if(BK.stu) BK.cls=''; BK.wasX.clear(); BK.pv=''; bkRI=null;
   if(BK.stu){ const g=groups(bkStuList()).find(x=>x[1].some(s=>s.id===BK.stu)); if(g) BK.open.add(g[0]); }
   bkRender(); if(!BK.stu){ BK.book=''; bkRender(); return; }
   const sid=BK.stu; await syncFresh(); await bkLoadStu(sid); if(BK.stu!==sid) return;
@@ -3051,15 +3075,16 @@ function bkRenderStu(){ const el=$('bkStu'); if(!el) return;
   const list=bkStuList(); if(!list.length){ el.innerHTML='<div class="empty-note">학생이 없어요.</div>'; return; }
   // 반은 접어 두고, 누르면 펼침(검색 중이면 모두 펼침)
   el.innerHTML=groups(list).map(([k,arr])=>{ const op=BK.open.has(k)||!!BK.q.trim();
-    return `<div class="grp ${op?'open':''}"><div class="gh" onclick="bkTogGrp('${esc(k)}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb">${arr.map(s=>`<div class="st ${s.id===BK.stu?'on':''}" onclick="bkPickStu('${s.id}')">${esc(s.name)}<small>${esc(s.grade||'')} ${brTag(s.branch)}</small></div>`).join('')}</div></div>`; }).join(''); }
+    return `<div class="grp ${op?'open':''}"><div class="gh" onclick="bkPickCls('${esc(k)}')" style="${BK.cls===k&&!BK.stu?'background:var(--acc);color:#fff':''}">${esc(k)}<small style="${BK.cls===k&&!BK.stu?'color:#fff':''}">${arr.length}명</small></div><div class="gb">${arr.map(s=>`<div class="st ${s.id===BK.stu?'on':''}" onclick="bkPickStu('${s.id}')">${esc(s.name)}<small>${esc(s.grade||'')} ${brTag(s.branch)}</small></div>`).join('')}</div></div>`; }).join(''); }
 function bkTogGrp(k){ BK.open.has(k)?BK.open.delete(k):BK.open.add(k); bkRenderStu(); }
 function bkSearch(v){ BK.q=v; bkRenderStu(); if(BK.book&&BK.mode==='stat') bkRenderBody(); }
 function bkRenderBar(){ const el=$('bkBar'); if(!el) return; const stu=bkStuOf();
-  if(!ME||!stu){ el.innerHTML='<b style="font-size:16px">교재</b><span class="note">왼쪽에서 반을 눌러 학생을 고르면, 그 학생에게 출제된 교재가 보여요.</span>'; return; }
-  if(!BK.book){ el.innerHTML=`<span class="who" style="font-size:17px">${esc(stu.name)}</span><span class="note">${esc(stu.grade||'')} · ${esc(clsOf(stu))}</span>${brTag(stu.branch)}<span style="flex:1"></span><button class="sm" onclick="bkReload()">새로고침</button><button class="pri" onclick="bkOpenPick()">＋ 교재 출제하기</button>`; return; }
+  if(ME&&!stu&&BK.cls){ el.innerHTML=`<span class="who" style="font-size:17px">${esc(BK.cls)}</span><span class="note">${bkClsStus().length}명 · 반 전체</span><span style="flex:1"></span><button class="sm" onclick="bkReload()">새로고침</button><button class="pri" onclick="bkOpenPick()">＋ 교재 출제하기</button><button class="pri" onclick="bkHwOpen()">숙제 출제하기</button>`; return; }
+  if(!ME||!stu){ el.innerHTML='<b style="font-size:16px">교재</b><span class="note">왼쪽에서 반 이름을 누르면 반 전체, 학생 이름을 누르면 그 학생이 골라져요.</span>'; return; }
+  if(!BK.book){ el.innerHTML=`<span class="who" style="font-size:17px">${esc(stu.name)}</span><span class="note">${esc(stu.grade||'')} · ${esc(clsOf(stu))}</span>${brTag(stu.branch)}<span style="flex:1"></span><button class="sm" onclick="bkReload()">새로고침</button><button class="pri" onclick="bkOpenPick()">＋ 교재 출제하기</button><button class="pri" onclick="bkHwOpen()">숙제 출제하기</button>`; return; }
   el.innerHTML=`<button class="sm" onclick="bkCloseBook()">← 교재 목록</button><b class="bkname">${esc(BK.book)}</b><span class="who">${esc(stu.name)}</span>
     <div class="seg"><button class="${BK.mode==='grade'?'on':''}" onclick="bkSetMode('grade')">채점</button><button class="${BK.mode==='stat'?'on':''}" onclick="bkSetMode('stat')">학생별 현황</button></div>
-    <span class="note" id="bkSave"></span><span style="flex:1"></span><button class="sm" onclick="bkReload()">새로고침</button><button class="yel" onclick="bkOpenWrong(false)">오답 학습지</button><button class="yel" onclick="bkOpenWrong(true)">반별 오답</button><button class="pri" onclick="bkOpenAssign()">숙제 내기</button>`; }
+    <span class="note" id="bkSave"></span><span style="flex:1"></span><button class="sm" onclick="bkReload()">새로고침</button><button class="yel" onclick="bkOpenWrong(false)">오답 학습지</button><button class="yel" onclick="bkOpenWrong(true)">반별 오답</button><button class="pri" onclick="bkHwOpen('${esc(BK.book)}')">숙제 출제하기</button>`; }
 const bkWarn=()=>BK.err?`<div class="bkwarn" style="margin:14px 18px 0">교재 기록을 불러오지 못했어요 (${esc(BK.err)}). Firebase 규칙에 bookMarks가 올라가야 교재 출제와 직접 채점이 저장돼요.</div>`:'';
 function bkPickPage(i){ const g=BKPG[i]; if(!g) return; BK.page=g.page; BK.pv=''; BK.wasX.clear(); bkRenderBody(); const pl=$('bkPl'); if(pl) pl.scrollTop=0; }
 function bkSelPage(i,on){ const g=BKPG[i]; if(!g) return; on?BK.sel.add(g.page):BK.sel.delete(g.page); bkRenderBody(); }
@@ -3067,6 +3092,7 @@ function bkSelUnit(u,on){ BKPG.forEach(g=>{ if(g.unit===u) on?BK.sel.add(g.page)
 function bkSelClear(){ BK.sel.clear(); bkRenderBody(); }
 function bkTogPv(id){ BK.pv=BK.pv===id?'':id; bkRenderBody(); }
 function bkRenderBody(){ const el=$('bkBody'); if(!el||!ME) return; bkRI=null; const stu=bkStuOf();
+  if(!stu&&BK.cls) return bkRenderClsCards(el);
   if(!stu){ el.innerHTML='<div class="empty-note" style="flex:1">학생을 고르면 여기에 출제된 교재가 보여요.<br>교재를 누르면 채점 화면이 열려요.</div>'; return; }
   if(!BK.book) return bkRenderCards(el,stu);
   if(BK.mode==='stat') return bkRenderStat(el);
@@ -3082,7 +3108,7 @@ function bkRenderBody(){ const el=$('bkBody'); if(!el||!ME) return; bkRI=null; c
     return `<div class="bkq ${v}" onclick="bkTap('${p.id}')" title="${esc(mfOf(p)||p.type||'')}"><button class="pvb" onclick="event.stopPropagation();bkTogPv('${p.id}')" title="문제 보기">${BK.pv===p.id?'▼':'▶'}</button><div class="lb">${esc(bkLabel(p))}</div><div class="an">${ans}${sa}</div>${bd}</div>${BK.pv===p.id?`<div class="bkpv">${p._full?qK(p):'<span class="note">불러오는 중…</span>'}${p.figure?`<img src="${p.figure}">`:''}</div>`:''}`; }).join('');
   const head=`<div class="ph"><b class="pgn">${esc(g.page)}쪽</b><span class="note">${esc(bkUnitName(g.unit))} · ${g.ps.length}문제 · 번호 줄을 누르면 <b style="color:var(--bad)">오답</b> → 미채점 → <b style="color:#1a56db">정답</b> 순으로 바뀌고 바로 저장돼요</span><span style="flex:1"></span><button class="sm" style="color:#1a56db;border-color:#bcd0f7" onclick="bkRest()" title="아직 채점하지 않은 번호만 정답으로">나머지 정답</button><button class="sm" onclick="bkAll('o')">전체 정답</button><button class="sm" onclick="bkAll('')">전체 취소</button><button class="sm" ${gi<=0?'disabled':''} onclick="bkPickPage(${gi-1})">← 이전 쪽</button><button class="sm" ${gi>=BKPG.length-1?'disabled':''} onclick="bkPickPage(${gi+1})">다음 쪽 →</button></div>`;
   const selG=BKPG.filter(x=>BK.sel.has(x.page));
-  const bar=selG.length?`<div class="bkselbar"><b>${bkRangeText(selG)} · ${selG.reduce((a,x)=>a+x.ps.length,0)}문제 선택됨</b><button class="pri" onclick="bkOpenAssign()">숙제 내기</button><button class="sm ghost" onclick="bkSelClear()">✕</button></div>`:'';
+  const bar='';   // (2026.12.17) 숙제는 채점 화면이 아니라 「숙제 출제하기」에서
   el.innerHTML=`<div class="bkpages" id="bkPages">${pages}</div><div class="bkprobs">${head}${bkWarn()}<div class="pl" id="bkPl">${rows}</div>${bar}</div>`;
   $('bkPages').scrollTop=y1; $('bkPl').scrollTop=y2;
 }
@@ -3111,24 +3137,24 @@ async function bkStatGo(sid){ if(sid!==BK.stu){ BK.stu=''; await bkPickStu(sid);
 // ── 교재 출제하기(팝업) ──
 const BP={sel:new Set(),lv:'',subj:''};
 const bkLvOf=b=>{ const m=/^(초|중)(\d)/.exec(b.subj); return m?m[1]+m[2]:'고등'; };
-function bkOpenPick(){ if(needLogin()) return; const stu=bkStuOf(); if(!stu){ toast('왼쪽에서 학생을 먼저 골라 주세요'); return; } BP.sel=new Set(); $('bp_cls').checked=false; $('bp_title').textContent=`${stu.name} · ${stu.grade||''} ${clsOf(stu)}`;
+function bkOpenPick(){ if(needLogin()) return; const stu=bkStuOf()||bkClsStus()[0]; if(!stu){ toast('왼쪽에서 반이나 학생을 먼저 골라 주세요'); return; } BP.sel=new Set(); $('bp_cls').checked=false; $('bp_title').textContent=bkStuOf()?`${stu.name} · ${stu.grade||''} ${clsOf(stu)}`:`${BK.cls} · ${bkClsStus().length}명 전체`;
   const lvs=[...new Set(bkBooks().map(bkLvOf))]; const mine=gradeKey(stu.grade)||(/고|N수/.test(stu.grade||'')?'고등':''); BP.lv=lvs.includes(mine)?mine:(lvs[0]||''); BP.subj='';
   bkPickRender(); $('m_bpick').classList.add('on'); }
 function bkPickLv(l){ BP.lv=l; BP.subj=''; bkPickRender(); }
 function bkPickSubj(x){ BP.subj=x; bkPickRender(); }
 // 학년을 고르면 그 학년의 과목(학기)이 나오고, 과목을 고르면 그 과목 교재만 보임
-function bkPickRender(){ const stu=bkStuOf(); if(!stu) return; const have=bkAssigned(stu.id); const all=bkBooks(); const lvs=[...new Set(all.map(bkLvOf))];
+function bkPickRender(){ const stu=bkStuOf()||bkClsStus()[0]; if(!stu) return; const CL=bkStuOf()?null:bkClsStus(); const have=CL?new Set(bkBooks().map(b=>b.book).filter(b=>CL.every(s=>bkAssigned(s.id).has(b)))):bkAssigned(stu.id); const all=bkBooks(); const lvs=[...new Set(all.map(bkLvOf))];
   const inLv=all.filter(b=>bkLvOf(b)===BP.lv); const subs=[...new Set(inLv.map(b=>b.subj))]; if(BP.subj&&!subs.includes(BP.subj)) BP.subj='';
   const list=inLv.filter(b=>!BP.subj||b.subj===BP.subj);
   $('bp_list').innerHTML=`<div class="bprow"><span class="lab">학년</span>${lvs.map(l=>`<span class="chip sm ${l===BP.lv?'on':''}" onclick="bkPickLv('${esc(l)}')">${esc(l)}</span>`).join('')}</div>
     <div class="bprow"><span class="lab">${BP.lv==='고등'?'과목':'학기'}</span><span class="chip sm ${BP.subj?'':'on'}" onclick="bkPickSubj('')">전체</span>${subs.map(x=>`<span class="chip sm ${x===BP.subj?'on':''}" onclick="bkPickSubj('${esc(x)}')">${esc(x)}</span>`).join('')}</div>
     <div class="bpgrid" style="margin-top:14px">${list.map(b=>{ const PG=bkData(b.book).PG, n=bkData(b.book).P.length; const h=have.has(b.book);
       return `<div class="bpi ${h?'dis':BP.sel.has(b.book)?'on':''}" ${h?'':`onclick="bkPickTog('${esc(b.book)}')"`}><b>${esc(b.book.replace('세쌍둥이 ',''))}</b><small>세쌍둥이 · ${PG.length?`${PG[0].page}~${PG[PG.length-1].page}쪽 · `:''}${n}문제</small>${h?'<span class="pill g">출제됨</span>':''}</div>`; }).join('')||'<div class="note">이 학년의 교재가 아직 없어요.</div>'}</div>`;
-  const cm=bkClassmates(stu); $('bp_clsWrap').style.display=cm.length>1?'flex':'none'; $('bp_clsTxt').textContent=`같은 반(${clsOf(stu)}) 학생 ${cm.length}명 모두에게 출제`;
+  const cm=bkClassmates(stu); $('bp_clsWrap').style.display=!CL&&cm.length>1?'flex':'none'; $('bp_clsTxt').textContent=`같은 반(${clsOf(stu)}) 학생 ${cm.length}명 모두에게 출제`;
   $('bp_sel').textContent=BP.sel.size?`${[...BP.sel].map(x=>x.replace('세쌍둥이 ','')).join(', ')} 선택`:''; }
 function bkPickTog(book){ BP.sel.has(book)?BP.sel.delete(book):BP.sel.add(book); bkPickRender(); }
-async function bkPickSave(){ const stu=bkStuOf(); if(!stu) return; if(!BP.sel.size){ toast('출제할 교재를 골라 주세요'); return; }
-  const who=$('bp_cls').checked?bkClassmates(stu):[stu]; const btn=$('bp_go'); btn.disabled=true;
+async function bkPickSave(){ const stu=bkStuOf()||bkClsStus()[0]; if(!stu) return; if(!BP.sel.size){ toast('출제할 교재를 골라 주세요'); return; }
+  const who=!bkStuOf()?bkClsStus():$('bp_cls').checked?bkClassmates(stu):[stu]; const btn=$('bp_go'); btn.disabled=true;
   try{ const jobs=[]; who.forEach(s=>BP.sel.forEach(book=>{ const d=bkDoc(book,s.id); if(d&&d.assigned===true) return; jobs.push({s,book}); }));
     await Promise.all(jobs.map(({s,book})=>FB.saveBookMark(bkMarkId(book,s.id),{ ...bkIdent(book,s.id), assigned:true, assignedAt:todayStr() })));
     jobs.forEach(({s,book})=>{ const d=bkDoc(book,s.id,true); d.assigned=true; d.assignedAt=todayStr(); }); BK.err='';
@@ -3187,6 +3213,137 @@ function bkAsgList(){ const q=($('ba_q').value||'').trim(); const list=STUDENTS.
   const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">이 교재가 출제된 학생 <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>lab(s,clsOf(s)+(s.branch?' · '+s.branch:''))).join('')}</div></div>`:'';
   $('ba_list').innerHTML=recH+groups(list).map(([k,arr])=>`<div class="grp open"><div class="gh"><input type="checkbox" ${arr.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>lab(s,(s.grade||'')+(s.branch?' · '+s.branch:''))).join('')}</div></div>`).join('')||'<div class="empty-note">학생이 없어요.</div>';
   $('ba_sel').textContent=BA.sel.size?`${BA.sel.size}명 선택: ${[...BA.sel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${BA.sel.size>8?' …':''}`:'선택된 학생 없음'; }
+
+// ═══ (2026.12.17) 교재 — 반 선택 · 숙제 출제하기(채점 화면과 분리) ═══
+// · 왼쪽에서 반 이름을 누르면 그 반 전체가 골라짐 → 교재 출제하기 · 숙제 출제하기가 반 전체에 적용
+// · 숙제 출제하기: 출제된 교재 고르기 → (유형편) 단원 + 번호 / (그 밖) 쪽을 바퀴로 돌려서 고름 → 숙제 출제
+//   기본 범위는 지난 숙제 다음(1단원 1~12번 → 1단원 13~끝, 1단원 끝까지 → 2단원 1~끝)
+// · 출제는 「숙제 내기」와 같음: 학생 앱 답안 제출 · 자동 채점 + 선생님 포털 숙제 기록(bkHwLogs)
+const bkClsStus=()=>{ if(!BK.cls) return []; const g=groups(STUDENTS.filter(s=>!BK.branch||s.branch===BK.branch)).find(x=>x[0]===BK.cls); return g?g[1]:[]; };
+const bkTargets=()=>{ const s=bkStuOf(); return s?[s]:bkClsStus(); };
+async function bkPickCls(k){ await bkFlush();
+  if(BK.cls===k&&!BK.stu){ BK.cls=''; BK.open.delete(k); bkRender(); return; }
+  BK.cls=k; BK.open.add(k); BK.stu=''; BK.book=''; bkRender();
+  const arr=bkClsStus(); await syncFresh(); await Promise.all(arr.map(s=>bkLoadStu(s.id))); if(BK.cls===k) bkRender(); }
+function bkRenderClsCards(el){ const arr=bkClsStus(); const n=arr.length;
+  const books=bkBooks().filter(b=>arr.some(s=>bkAssigned(s.id).has(b.book)));
+  if(!books.length){ el.innerHTML=`<div style="flex:1">${bkWarn()}<div class="empty-note">${esc(BK.cls)} 학생들에게 출제된 교재가 아직 없어요.<br><br><button class="pri" onclick="bkOpenPick()">＋ 교재 출제하기</button></div></div>`; return; }
+  el.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;min-height:0">${bkWarn()}<div class="bkcards">${books.map(b=>{ const have=arr.filter(s=>bkAssigned(s.id).has(b.book)).length; const L=bkLastHw(b.book,arr.map(s=>s.id));
+    return `<div class="bkcard" onclick="bkHwOpen('${esc(b.book)}')"><h3>${esc(b.book)}</h3><span class="note">${have}/${n}명 출제됨</span>
+      <div class="ln"><span>지난 숙제</span><b>${L?esc(L.text):'아직 없음'}</b></div>
+      <div class="ft"><span class="note">눌러서 숙제 출제하기 →</span></div></div>`; }).join('')}</div>
+    <div class="note" style="padding:0 18px 14px">학생 이름을 누르면 그 학생의 교재 채점 화면으로 가요.</div></div>`; }
+
+// 교재의 「바퀴 칸」: 유형편은 단원별 번호, 그 밖은 쪽
+function bkUnits(book){ const P=bkData(book).P; const m=new Map();
+  P.forEach(p=>{ const r=/^U(\d+)-(\d+)$/.exec(p.num||''); if(!r) return; const u=+r[1]; const o=m.get(u)||m.set(u,{u,name:bkUnitName(p.unit),items:[]}).get(u); o.items.push({n:+r[2],ps:[p]}); });
+  if(!m.size||m.size*0+[...m.values()].reduce((a,o)=>a+o.items.length,0)<P.length*0.9) return null;
+  const us=[...m.values()].sort((a,b)=>a.u-b.u); us.forEach(o=>o.items.sort((a,b)=>a.n-b.n)); return us; }
+// 지난 숙제: 이 학생들에게 나간 이 교재 숙제 중 가장 멀리 간 곳
+function bkLastHw(book,sids){ const ids=new Set(sids); const tids=new Set(RESULTS.filter(r=>r.book===book&&ids.has(r.studentId)).map(r=>r.testId));
+  let best=null; TESTS.filter(t=>tids.has(t.id)&&t.kind==='book').forEach(t=>(t.problemIds||[]).forEach(id=>{ const r=/-U(\d+)-(\d+)$/.exec(id);
+    if(r){ const k=+r[1]*1000+ +r[2]; if(!best||k>best.k) best={k,u:+r[1],n:+r[2],text:''}; }
+    else { const p=byId(id); if(p&&p.page!=null){ const k=+p.page; if(!best||(best.u==null&&k>best.k)) best={k,page:+p.page,text:''}; } } }));
+  if(best) best.text=best.u!=null?`${best.u}단원 ${best.n}번까지`:`${best.page}쪽까지`; return best; }
+
+const BH={edit:null,book:'',us:null,u:null,items:[],from:0,to:0,lock:false,t:0,sel:new Set()};
+function bkHwOpen(book){ if(needLogin()) return; const ts=bkTargets(); if(!ts.length){ toast('왼쪽에서 반이나 학생을 먼저 골라 주세요'); return; }
+  const books=bkBooks().filter(b=>ts.some(s=>bkAssigned(s.id).has(b.book)));
+  if(!books.length){ toast('출제된 교재가 없어요. 「교재 출제하기」를 먼저 해 주세요'); return; }
+  BH.book=book&&books.some(b=>b.book===book)?book:(books.some(b=>b.book===BH.book)?BH.book:books[0].book);
+  $('bh_title').textContent=bkStuOf()?`${bkStuOf().name} · ${clsOf(bkStuOf())}`:`${BK.cls} · ${ts.length}명`;
+  $('bh_date').value=todayStr(); $('bh_due').value='';
+  $('bh_books').innerHTML=books.map(b=>`<span class="chip sm ${b.book===BH.book?'on':''}" data-bk="${esc(b.book)}" onclick="bkHwBook(this.dataset.bk)">${esc(b.book.replace('세쌍둥이 ',''))}</span>`).join('');
+  BH.edit=null; $('bh_go').textContent='숙제 출제'; $('m_bhw').classList.add('on'); bkHwBook(BH.book); }
+function bkHwBook(book){ BH.book=book; document.querySelectorAll('#bh_books .chip').forEach(c=>c.classList.toggle('on',c.dataset.bk===book));
+  const ts=bkTargets(); BH.sel=new Set(ts.filter(s=>bkAssigned(s.id).has(book)).map(s=>s.id));
+  BH.us=bkUnits(book); const L=bkLastHw(book,[...BH.sel]);
+  if(BH.us){ let u=BH.us[0].u, f=0, t=-1;
+    if(L&&L.u!=null){ const ux=BH.us.find(x=>x.u===L.u); const i=ux?ux.items.findIndex(x=>x.n===L.n):-1;
+      if(ux&&i>=0&&i<ux.items.length-1){ u=ux.u; f=i+1; } else { const nx=BH.us.find(x=>x.u>L.u); if(nx) u=nx.u; else if(ux) u=ux.u; } }
+    bkHwUnit(u,f,t); }
+  else { const PG=bkData(book).PG; let f=0; if(L&&L.page!=null){ const i=PG.findIndex(g=>+g.page>L.page); if(i>=0) f=i; }
+    BH.u=null; $('bh_unitRow').style.display='none'; $('bh_fromLab').textContent='시작 쪽'; $('bh_toLab').textContent='끝 쪽';
+    BH.items=PG.map(g=>({lab:`${g.page}쪽`,ps:g.ps})); bkHwWheels(f,PG.length-1); }
+  if(BH.edit){ BH.edit=null; $('bh_go').textContent='숙제 출제'; }
+  bkHwList(); bkHwHist(); }
+function bkHwUnit(u,f,t){ BH.u=+u; const ux=BH.us.find(x=>x.u===+u)||BH.us[0];
+  $('bh_unitRow').style.display=''; $('bh_fromLab').textContent='시작 번호'; $('bh_toLab').textContent='끝 번호';
+  $('bh_units').innerHTML=BH.us.map(x=>`<span class="chip sm ${x.u===ux.u?'on':''}" onclick="bkHwUnit(${x.u},0,-1)" title="${esc(x.name)}">${x.u}단원</span>`).join('')+`<span class="note" style="margin-left:6px">${esc(ux.name)}</span>`;
+  BH.items=ux.items.map(x=>({lab:`${x.n}번`,ps:x.ps})); bkHwWheels(f||0,t==null||t<0?BH.items.length-1:t); }
+function bkHwWheels(f,t){ const items=BH.items.map((x,i)=>`<div class="it" onclick="bkWheelSet(this.parentNode,${i})">${esc(x.lab)}</div>`).join('');
+  $('bh_from').innerHTML=$('bh_to').innerHTML=`<div class="pad"></div>${items}<div class="pad"></div>`;
+  BH.from=Math.max(0,Math.min(f,BH.items.length-1)); BH.to=Math.max(BH.from,Math.min(t,BH.items.length-1)); BH.lock=true;
+  requestAnimationFrame(()=>{ $('bh_from').scrollTop=BH.from*BW_H; $('bh_to').scrollTop=BH.to*BW_H; requestAnimationFrame(()=>{ BH.lock=false; }); bkHwSum(); }); bkHwSum(); }
+function bkHwWheel(k,el){ if(BH.lock) return; const i=Math.max(0,Math.min(BH.items.length-1,Math.round(el.scrollTop/BW_H))); if(BH[k]===i) return; BH[k]=i;
+  clearTimeout(BH.t); BH.t=setTimeout(()=>{ if(BH.from>BH.to){ if(k==='from'){ BH.to=BH.from; $('bh_to').scrollTo({top:BH.to*BW_H,behavior:'smooth'}); } else { BH.from=BH.to; $('bh_from').scrollTo({top:BH.from*BW_H,behavior:'smooth'}); } } bkHwSum(); },140); bkHwSum(); }
+const bkHwPs=()=>BH.items.slice(Math.min(BH.from,BH.to),Math.max(BH.from,BH.to)+1).flatMap(x=>x.ps);
+function bkHwRange(){ const a=BH.items[Math.min(BH.from,BH.to)], b=BH.items[Math.max(BH.from,BH.to)]; if(!a) return '';
+  if(BH.u!=null) return `${BH.u}단원 ${a.lab.replace('번','')}~${b.lab}`; return a===b?a.lab:`${a.lab.replace('쪽','')}~${b.lab}`; }
+function bkHwSum(){ [['bh_from',BH.from],['bh_to',BH.to]].forEach(([id,i])=>{ $(id).querySelectorAll('.it').forEach((e,j)=>e.classList.toggle('on',j===i)); });
+  const ps=bkHwPs(), o=ps.filter(p=>/^\s*[①②③④⑤]/.test(String(p.answer||''))).length; const L=bkLastHw(BH.book,[...BH.sel]);
+  $('bh_sum').innerHTML=`<b>${esc(bkHwRange())}</b>${ps.length}문제${ps.length>200?'<br><em>200문제까지만</em>':''}${L?`<br><span class="note">지난 숙제: ${esc(L.text)}</span>`:''}`; }
+function bkHwList(){ const ts=bkTargets();
+  $('bh_list').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:4px 14px">${ts.map(s=>{ const h=bkAssigned(s.id).has(BH.book);
+    return `<label class="st" style="border:0;min-width:120px;white-space:nowrap;cursor:${h?'pointer':'default'};${h?'':'color:#aaa'}"><input type="checkbox" ${BH.sel.has(s.id)?'checked':''} ${h?'':'disabled'} onchange="this.checked?BH.sel.add('${s.id}'):BH.sel.delete('${s.id}');bkHwSel()">${esc(s.name)}${h?'':' <small>(교재 미출제)</small>'}</label>`; }).join('')}</div>`; bkHwSel(); }
+function bkHwSel(){ $('bh_sel').textContent=BH.sel.size?`${BH.sel.size}명에게 출제`:'선택된 학생 없음'; }
+async function bkHwSave(){ const ps=bkHwPs(); if(!ps.length){ toast('낼 문제가 없어요'); return; } if(ps.length>200){ toast('한 번에 200문제까지만 낼 수 있어요'); return; }
+  if(!BH.sel.size){ toast('학생을 골라 주세요'); return; }
+  if(ps.some(p=>!p._full)){ busy(true); return needProbs(ps.map(p=>p.id),()=>{ busy(false); if(ps.some(p=>!p._full)){ toast('정답을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; } bkHwSave(); }); }
+  const stus=[...BH.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const btn=$('bh_go'); btn.disabled=true;
+  try{ const range=bkHwRange(); const ed=BH.edit;
+    if(ed){ const o=bkHwTests().find(x=>x.t.id===ed.testId); if(o) await bkHwDrop(o.t,o.rs); }
+    await bkAssignCore(BH.book,ps,stus,$('bh_date').value||todayStr(),$('bh_due').value,range);
+    BH.edit=null; $('bh_go').textContent='숙제 출제';
+    $('m_bhw').classList.remove('on'); toast(`${stus.length}명에게 ${BH.book.replace('세쌍둥이 ','')} ${range} 숙제를 ${ed?'고쳐서 다시 ':''}냈어요`); await loadAssignments(); bkRender(); }
+  catch(e){ console.warn(e); toast('숙제 출제 실패: '+e.message); }
+  finally{ btn.disabled=false; } }
+// 숙제 만들기(숙제 내기와 같은 내용): dailyTests(kind book) + 결과 + 학생 앱 sheetTasks + 선생님 포털 숙제 기록
+// ── 나간 숙제: 수정 · 취소 (2026.12.17) ──
+// 취소: 아직 답을 안 낸 학생의 숙제(앱 시험지·채점 기록)를 지우고 선생님 포털 숙제 기록에서도 뺌. 이미 낸 학생 것은 그대로 둠
+// 수정: 범위·날짜·학생을 다시 골라 「수정 저장」 → 예전 숙제(안 낸 학생)를 지우고 새로 냄
+function bkHwTests(){ const ids=new Set(bkTargets().map(s=>s.id)); const m=new Map();
+  RESULTS.forEach(r=>{ if(r.book!==BH.book||!ids.has(r.studentId)) return; const t=TESTS.find(x=>x.id===r.testId); if(!t||t.kind!=='book') return; (m.get(t.id)||m.set(t.id,{t,rs:[]}).get(t.id)).rs.push(r); });
+  return [...m.values()].sort((a,b)=>(b.t.date||'').localeCompare(a.t.date||'')||String(b.t.sessionId||'').localeCompare(String(a.t.sessionId||''))); }
+const bkHwDone=(t,r)=>{ const k=TASKS.find(x=>x.id===`${t.id}_${r.studentId}`); return !!((k&&k.submitted)||r.graded||r.submitted); };
+function bkHwHist(){ const el=$('bh_hist'); if(!el) return; const L=bkHwTests().slice(0,12);
+  if(!L.length){ el.innerHTML=''; return; }
+  el.innerHTML=`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:14px">나간 숙제</b>${L.map(({t,rs})=>{ const d=rs.filter(r=>bkHwDone(t,r)).length; const ed=BH.edit&&BH.edit.testId===t.id;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #f1f1f4;font-size:13.5px;${ed?'background:var(--y2)':''}"><span class="note" style="min-width:52px">${esc(shortDate(t.date))}</span><b>${esc(t.range||t.title)}</b><span class="note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(rs.map(r=>r.studentName).join(', '))}</span><span class="note">제출 ${d}/${rs.length}</span>${ed?'<span class="pill y">수정 중</span>':`<button class="sm" onclick="bkHwEdit('${t.id}')">수정</button>`}<button class="sm" style="color:var(--bad)" onclick="bkHwCancel('${t.id}')">취소</button></div>`; }).join('')}</div>`; }
+function bkHwEdit(testId){ const o=bkHwTests().find(x=>x.t.id===testId); if(!o) return; const t=o.t;
+  BH.edit={testId, sids:o.rs.map(r=>r.studentId)}; BH.sel=new Set(o.rs.filter(r=>!bkHwDone(t,r)).map(r=>r.studentId));
+  $('bh_date').value=t.date||todayStr(); $('bh_due').value='';
+  const ids=t.problemIds||[];
+  if(BH.us){ const nums=ids.map(id=>/-U(\d+)-(\d+)$/.exec(id)).filter(Boolean); if(nums.length){ const u=+nums[0][1]; const ux=BH.us.find(x=>x.u===u); const ns=nums.map(m=>+m[2]);
+      if(ux){ bkHwUnit(u, Math.max(0,ux.items.findIndex(x=>x.n===Math.min(...ns))), ux.items.findIndex(x=>x.n===Math.max(...ns))); } } }
+  else { const pgs=ids.map(id=>(byId(id)||{}).page).filter(x=>x!=null).map(Number); if(pgs.length){ const f=BH.items.findIndex(x=>x.ps[0]&&+x.ps[0].page===Math.min(...pgs)), e=BH.items.findIndex(x=>x.ps[0]&&+x.ps[0].page===Math.max(...pgs)); bkHwWheels(Math.max(0,f),e<0?BH.items.length-1:e); } }
+  bkHwList(); $('bh_go').textContent='수정 저장'; bkHwHist();
+  const n=o.rs.filter(r=>bkHwDone(t,r)).length; if(n) toast(`이미 답을 낸 ${n}명은 예전 숙제 그대로 두고, 나머지 학생만 바뀌어요`); }
+async function bkHwDrop(t,rs){ const out=rs.filter(r=>!bkHwDone(t,r)); const sids=out.map(r=>r.studentId);
+  for(const sid of sids){ await FB.cancelOne(t.id,sid); }
+  const logs=[...new Set(out.map(r=>r.logId).filter(Boolean))]; for(const id of logs){ try{ await FB.hwLogDrop(id,sids); }catch(e){ console.warn('[숙제 기록 정리]',id,e.message); } }
+  return {n:sids.length,kept:rs.length-sids.length}; }
+async function bkHwCancel(testId){ const o=bkHwTests().find(x=>x.t.id===testId); if(!o) return;
+  const left=o.rs.filter(r=>!bkHwDone(o.t,r)); if(!left.length){ toast('모든 학생이 이미 답을 냈어요. 취소할 숙제가 없어요'); return; }
+  if(!confirm(`「${o.t.range||o.t.title}」 숙제를 취소할까요?\n${left.map(r=>r.studentName).join(', ')} (${left.length}명)\n\n학생 앱 숙제와 선생님 포털 숙제 기록에서 빠져요.${o.rs.length>left.length?`\n이미 답을 낸 ${o.rs.length-left.length}명 것은 그대로 남아요.`:''}`)) return;
+  busy(true); try{ const r=await bkHwDrop(o.t,o.rs); if(BH.edit&&BH.edit.testId===testId){ BH.edit=null; $('bh_go').textContent='숙제 출제'; } await loadAssignments(); bkHwHist(); bkHwSum(); bkRender(); toast(`${r.n}명 숙제를 취소했어요`); }
+  catch(e){ toast('숙제 취소 실패: '+e.message); } finally{ busy(false); } }
+async function bkAssignCore(book,ps,stusAll,date,dueIn,range){
+  const answers=ps.map(p=>String(p.answer||'')); const kinds=answers.map(a=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a)?'o':'s');
+  const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
+  const title=`${book} ${range}`; const grade=bkGradeKey(book);
+  const dueOf=s=>dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
+  for(const own of asgOwners(stusAll)){ const stus=own.stus;
+    const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', '); const sessionId=`${own.uid}_${Date.now()}`;
+    const test={ kinds, kind:'book', book, labels, pages, retakeOf:'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:'', date, grade, classGroup:cls, branch:branches, title, range, questionCount:ps.length,
+      items:ps.map((p,i)=>({n:i+1,type:mfOf(p)||p.type||'',unit:unitNameOf(p),diff:diffOf(levelOf(p)),kind:p.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:ps.map(p=>p.id), answers,
+      fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A' };
+    const testId=await FB.createTest(test);
+    await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, source:'worksheet', kind:'book', book, worksheetId:'', teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade, classGroup:clsOf(s), testTitle:title, sessionId, sheetLabel:'A', total:ps.length, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
+    try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:'', kind:'book', book, labels, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title, range, count:ps.length, kinds, ...subsF(answers), dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:'' } }))); }
+    catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
+    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
+  } }
 
 // (2026.12.17) HCS 「교재 → 숙제 내기」도 선생님 페이지 숙제 입력과 똑같이 숙제 기록(homeworkLogs)을 반별로 남김
 //  books[{bookId,name,range,count}]·appBooks(이 숙제로 나간 앱 숙제)·sheets 를 함께 저장 → 선생님 페이지에서 고쳐도 같은 앱 숙제가 두 번 나가지 않음
