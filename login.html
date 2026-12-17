@@ -158,6 +158,7 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
 }catch(e){}})();
 </script>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="/native-app.js?v=1797468000"></script>
 </head>
 <body>
 <div class="login-wrap">
@@ -285,6 +286,19 @@ async function markApp(uid, role, studentId) {
 // (2026.12.16) 시연 계정 — 실제 데이터베이스에는 권한 문서가 없고 시연용 데이터베이스(demo)에만 있는 계정.
 //   실제 데이터베이스에서 못 찾으면 시연용에서 한 번 더 찾고, 거기 있으면 이후 모든 화면이 시연용만 보게 표시(fmDemo)를 남김.
 //   시연 계정은 실제 데이터베이스에 권한이 없어서 표시를 지워도 학원 자료는 볼 수 없음.
+// (2026.12.17) 알림을 눌러 앱이 열렸으면 그 화면 주소 (5분 안에 누른 것만, 한 번 쓰면 지움)
+function pushLinkFor(page) {
+  try {
+    const r = JSON.parse(localStorage.getItem('swcPushLink') || 'null');
+    if (!r || !r.link || Date.now() - (r.at || 0) > 5 * 60 * 1000) return '';
+    const u = new URL(r.link, location.href);
+    if (u.hostname.replace(/^www\./, '') !== location.hostname.replace(/^www\./, '')) return '';
+    const path = u.pathname.replace(/^\//, '');
+    if (!page.includes(path)) return '';
+    localStorage.removeItem('swcPushLink');
+    return path + u.search + u.hash;
+  } catch (e) { return ''; }
+}
 async function routeUser(user) {
   const mainDb = getFirestore(app);
   let mainErr = null;
@@ -321,7 +335,7 @@ async function routeUserIn(user) {
   if (studentDoc.exists()) {
     await markApp(uid, 'student', uid);
     // 학원 앱(홈 화면 아이콘)으로 실행한 학생은 학생 전용 앱 화면(app.html), 인터넷 창이면 홈페이지 첫 화면
-    window.location.replace(IN_APP ? 'app.html' : 'index.html');
+    window.location.replace(pushLinkFor(['app.html', 'mypage.html', 'sheet.html']) || (IN_APP ? 'app.html' : 'index.html'));
     return true;
   }
   // 출결 기기 계정 (입구 아이패드·출결 전용 휴대폰) — 번호 입력 출결은 checkin-pad.html, 얼굴 인식은 face-kiosk.html
@@ -336,7 +350,7 @@ async function routeUserIn(user) {
     await setPersistence(auth, browserLocalPersistence); // 학부모는 로그인 유지
     await markApp(uid, 'parent', parentDoc.data().studentId || '');
     const next = new URLSearchParams(location.search).get('next');
-    window.location.replace(next && next.startsWith('report.html') ? next : 'parent.html');
+    window.location.replace(next && next.startsWith('report.html') ? next : (pushLinkFor(['parent.html']) || 'parent.html'));
     return true;
   }
   return false;

@@ -96,6 +96,8 @@
   .nt .dt { font-size:11.5px; color:var(--muted); margin-top:8px; }
   /* (2026.12.17) 공지 사진 크게 — 카드 여백까지 꽉 채우고, 누르면 전체 화면 보기 */
   .nt img { width:calc(100% + 20px); margin:8px -10px 0; border-radius:8px; display:block; cursor:zoom-in; }
+  .nt { scroll-margin-top:70px; transition:box-shadow .4s, border-color .4s; }
+  .nt.nt-hot { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   .nt .nt-hint { font-size:11.5px; color:var(--muted); margin-top:6px; text-align:center; }
   #ntv { position:fixed; inset:0; z-index:100000; background:#000; display:none; flex-direction:column; }
   #ntv.on { display:flex; }
@@ -171,7 +173,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
-<script src="native-app.js?v=1794940000"></script>
+<script src="native-app.js?v=1797468000"></script>
 <script src="/push-nudge.js?v=1796700000"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -194,7 +196,20 @@ let hwChecks = {};
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
 let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
 let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
+// (2026.12.17) 알림을 눌러 들어왔는데 주소에 화면 정보가 없으면(로그인 화면 거쳐 옴) 기억해 둔 알림 주소로 한 번 이동
+{ try {
+  const r = JSON.parse(localStorage.getItem('swcPushLink') || 'null');
+  if (r && r.link && Date.now() - (r.at || 0) < 5 * 60 * 1000) {
+    localStorage.removeItem('swcPushLink');
+    const u = new URL(r.link, location.href);
+    if (u.pathname.endsWith('/parent.html') && u.search && u.search !== location.search && !new URLSearchParams(location.search).get('tab')) location.replace('parent.html' + u.search + u.hash);
+  }
+} catch (e) {} }
 { const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
+// 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
+const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
+const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
+let pushFocusDone = false;
 const openReports = new Set();   // 펼쳐진 보고서 id (최신 달은 자동)
 const frameHeights = {};
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'reportHeight' && e.data.id) { frameHeights[e.data.id] = e.data.h; const f = document.getElementById('rf-' + e.data.id); if (f) f.style.height = (e.data.h + 4) + 'px'; } });
@@ -286,7 +301,8 @@ async function loadChild(studentId) {
     await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
     if (cur === 'notice') markNoticesSeen();
     render();
-    setTimeout(pNewHwPopup, 400);
+    pFocusPushItem();
+    if (!PUSH_TAB || PUSH_TAB === 'homework' || pushFocusDone === 'skip') setTimeout(pNewHwPopup, 400);
   }
 }
 
@@ -597,9 +613,33 @@ window.csCancel = async (id) => {
   try { await updateDoc(doc(db, 'phoneConsults', id), { status: 'canceled', readByTeacher: false, updatedAt: serverTimestamp() }); await loadConsults(); render(); }
   catch (e) { alert('취소하지 못했어요: ' + e.message); }
 };
+// (2026.12.17) 알림을 눌러 들어오면 그 내용으로 바로 — 공지는 해당 공지로 내려가서 잠깐 반짝이고, 사진이 있으면 바로 크게 보기
+//   주간성취도 · 월말보고서는 가장 최근 것을 펼침 (한 번만)
+function pFocusPushItem() {
+  if (pushFocusDone || !PUSH_TAB) return;
+  pushFocusDone = true;
+  setTimeout(() => {
+    try {
+      if (PUSH_TAB === 'notice') {
+        const n = PUSH_NID ? notices.find((x) => x.id === PUSH_NID) : notices[0];
+        const el = n && document.getElementById('nt-' + n.id);
+        if (!el) { window.scrollTo({ top: 0 }); return; }
+        el.classList.add('nt-hot');
+        el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        setTimeout(() => el.classList.remove('nt-hot'), 2600);
+        const im = el.querySelector('img[data-g]');
+        if (im && window.ntView) setTimeout(() => window.ntView(im), 500);
+      } else if ((PUSH_TAB === 'weekly' || PUSH_TAB === 'monthly') && typeof window.pToggle === 'function') {
+        const list = PUSH_TAB === 'weekly' ? weekly : monthly;
+        if (PUSH_TAB === 'monthly' && list[0] && typeof window.pOpenNewReport === 'function' && !isTeacherView()) { window.pOpenNewReport(list[0].id); return; }
+        window.scrollTo({ top: 0 });
+      } else window.scrollTo({ top: 0 });
+    } catch (e) {}
+  }, 250);
+}
 function noticeTabHtml() {
   const catCls = (c) => c === '학원 일정' ? 'sch' : c === '반 배정' ? 'cls' : '';
-  const items = notices.map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt">
+  const items = notices.map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt" id="nt-${esc(n.id)}">
     ${n.category ? `<span class="cat ${catCls(n.category)}">${esc(n.category)}</span>` : ''}
     <div class="tt">${esc(n.title || '')}</div>
     <div class="bd">${esc(n.body || '')}</div>

@@ -44,7 +44,10 @@
       // 알림을 눌러서 앱이 열림 → 그 화면으로
       FM.addListener('notificationActionPerformed', function (ev) {
         var n = (ev && ev.notification) || {}; var d = dataOf(n);
-        goLink(d.link || n.link || n.clickAction);
+        var lk = d.link || n.link || n.clickAction;
+        // (2026.12.17) 로그인 화면을 거쳐 들어가도 알림 화면으로 가도록 잠깐(5분) 기억 — login.html · parent.html 이 꺼내 씀
+        try { if (lk) localStorage.setItem('swcPushLink', JSON.stringify({ link: lk, at: Date.now() })); } catch (e) {}
+        goLink(lk);
       });
       // 앱을 보는 중에 알림 도착 → 화면에 신호 (학생 앱·학부모 페이지가 새로 불러오고 팝업)
       FM.addListener('notificationReceived', function (ev) {
@@ -65,7 +68,7 @@
       try { var p = await FM.checkPermissions(); lastErr = ''; return p.receive === 'granted' ? 'granted' : p.receive === 'denied' ? 'denied' : 'prompt'; } catch (e) { lastErr = (e && e.message) || String(e); return 'unsupported'; }
     },
     // 문제 확인용 한 줄 (알림을 쓸 수 없을 때 화면 아래 작게 표시)
-    diag: function () { var C2 = window.Capacitor; return '앱 판단 ' + (is ? 'O' : 'X') + ' · 연결 ' + (C2 ? 'O' : 'X') + ' · 정식 ' + (C2 && C2.isNativePlatform && C2.isNativePlatform() ? 'O' : 'X') + ' · 알림 ' + (plugin() ? 'O' : 'X') + (lastErr ? ' · ' + lastErr : '') + ' · 주입 ' + (window.WEBVIEW_SERVER_URL ? 'O' : 'X') + ' · 통로 ' + (window.androidBridge ? 'O' : 'X') + ' · 워커 ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'O' : 'X') + ' · ' + location.origin; },
+    diag: function () { var C2 = window.Capacitor; return '앱 판단 ' + (is ? 'O' : 'X') + ' · 연결 ' + (C2 ? 'O' : 'X') + ' · 정식 ' + (C2 && C2.isNativePlatform && C2.isNativePlatform() ? 'O' : 'X') + ' · 알림 ' + (plugin() ? 'O' : 'X') + (lastErr ? ' · ' + lastErr : ''); },
     // 알림 주소(토큰) — ask=true면 처음 한 번 허용을 물어봄. 허용 안 되면 null
     token: async function (ask) {
       var FM = plugin(); if (!FM) return null;
