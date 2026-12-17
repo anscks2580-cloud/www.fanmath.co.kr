@@ -169,11 +169,11 @@ async function attSilentCheckin(uid, st) {
   try {
     if (st === 'present' && !has) {
       const s = studentsCache.find((x) => x.id === uid); if (!s) return;
-      const silent = !!document.getElementById('cioSilent')?.checked;   // 「알림 없이 처리」 체크박스
+      // (2026.12.17) 수동 등원은 무조건 알림 없이 처리
       const d = new Date(); const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       await setDoc(doc(db, 'attendance', id), {
         uid, name: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
-        date, time, method: 'manual', ...(silent ? { silent: true } : {}), byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: Timestamp.now(),
+        date, time, method: 'manual', silent: true, byUid: (window.currentAdmin && window.currentAdmin.uid) || '', createdAt: Timestamp.now(),
       });
       window.attSilentMade.add(id);
       if (window.attCheckins && window.attCheckins.date === date) window.attCheckins.set.add(uid);
