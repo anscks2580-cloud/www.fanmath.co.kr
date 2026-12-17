@@ -46,16 +46,60 @@ window.setNoticeCategory = function(c) {
   document.querySelectorAll('#notice-cat-wrap [data-cat]').forEach((el) => el.classList.toggle('active', el.dataset.cat === c));
 };
 
+// (2026.12.17) 사진 순서 지정 — 고른 사진을 목록에 쌓고, 화살표·끌어놓기로 순서를 바꾸고, 빼기 가능
+//   올린 순서 그대로 학부모 앱에 보임. 사진을 다시 고르면 기존 목록 뒤에 이어 붙음
+let noticeFiles = [];
+let noticeDragIdx = -1;
+function renderNoticeImages() {
+  const preview = document.getElementById('notice-image-preview');
+  if (!preview) return;
+  const n = noticeFiles.length;
+  const btn = 'width:22px;height:22px;padding:0;border:1px solid rgba(30,24,56,0.15);border-radius:6px;background:#fff;font-size:12px;line-height:20px;cursor:pointer;color:#1E1838;';
+  preview.innerHTML = noticeFiles.map((f, i) => `
+    <div draggable="true" data-i="${i}" ondragstart="noticeImgDragStart(${i})" ondragover="event.preventDefault()" ondrop="noticeImgDrop(${i})"
+      style="width:84px;border:1px solid rgba(30,24,56,0.12);border-radius:10px;padding:5px;background:#fff;cursor:grab;text-align:center;">
+      <div style="position:relative;">
+        <img src="${f._url}" style="width:72px;height:72px;object-fit:cover;border-radius:7px;display:block;margin:0 auto;pointer-events:none;">
+        <span style="position:absolute;left:3px;top:3px;min-width:18px;height:18px;border-radius:9px;background:#5B3FA6;color:#fff;font-size:11px;font-weight:700;line-height:18px;">${i + 1}</span>
+      </div>
+      <div style="display:flex;justify-content:center;gap:4px;margin-top:5px;">
+        <button type="button" style="${btn}" onclick="moveNoticeImg(${i},-1)" ${i === 0 ? 'disabled' : ''} title="앞으로">◀</button>
+        <button type="button" style="${btn}" onclick="moveNoticeImg(${i},1)" ${i === n - 1 ? 'disabled' : ''} title="뒤로">▶</button>
+        <button type="button" style="${btn}color:#C0392B;" onclick="removeNoticeImg(${i})" title="빼기">✕</button>
+      </div>
+    </div>`).join('') + (n ? `<div style="width:100%;font-size:11.5px;color:var(--muted);">번호 순서대로 학부모 앱에 보입니다. 화살표를 누르거나 사진을 끌어서 순서를 바꿀 수 있어요. 사진을 더 고르면 뒤에 이어 붙어요.</div>` : '');
+}
+window.moveNoticeImg = function(i, d) {
+  const j = i + d; if (j < 0 || j >= noticeFiles.length) return;
+  [noticeFiles[i], noticeFiles[j]] = [noticeFiles[j], noticeFiles[i]];
+  renderNoticeImages();
+};
+window.removeNoticeImg = function(i) {
+  const f = noticeFiles.splice(i, 1)[0];
+  if (f && f._url) URL.revokeObjectURL(f._url);
+  renderNoticeImages();
+};
+window.noticeImgDragStart = function(i) { noticeDragIdx = i; };
+window.noticeImgDrop = function(i) {
+  if (noticeDragIdx < 0 || noticeDragIdx === i) return;
+  const f = noticeFiles.splice(noticeDragIdx, 1)[0];
+  noticeFiles.splice(i, 0, f);
+  noticeDragIdx = -1;
+  renderNoticeImages();
+};
+function clearNoticeImages() {
+  noticeFiles.forEach((f) => { if (f._url) URL.revokeObjectURL(f._url); });
+  noticeFiles = [];
+  renderNoticeImages();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const imgInput = document.getElementById('notice-images');
   if (imgInput) {
     imgInput.addEventListener('change', () => {
-      const preview = document.getElementById('notice-image-preview');
-      preview.innerHTML = '';
-      [...imgInput.files].forEach(file => {
-        const url = URL.createObjectURL(file);
-        preview.innerHTML += `<img src="${url}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-soft);">`;
-      });
+      [...imgInput.files].forEach((file) => { file._url = URL.createObjectURL(file); noticeFiles.push(file); });
+      imgInput.value = '';   // 같은 사진을 다시 고를 수 있게 비움 — 실제 목록은 noticeFiles
+      renderNoticeImages();
     });
   }
 });
@@ -111,7 +155,7 @@ window.showNoticePreview = function() {
   const title = document.getElementById('notice-title').value.trim();
   const body = document.getElementById('notice-body').value.trim();
 
-  const hasImg = !!(document.getElementById('notice-images')?.files || []).length;
+  const hasImg = !!noticeFiles.length;
   if (!title || (!body && !hasImg)) { showMsg('notice-msg', '제목과 내용(또는 안내문 사진)을 입력해주세요.','error'); return; }
   if (!noticeAllSelected && !noticeBranches.size && !noticeSelectedClassGroups.size && !noticeSelectedStudentIds.size) {
     showMsg('notice-msg','전체 학부모를 선택하거나, 반/학생을 한 개 이상 선택해주세요.','error');
@@ -138,8 +182,7 @@ window.showNoticePreview = function() {
   document.getElementById('notice-preview-title').textContent = (noticeCategory !== '일반' ? `[${noticeCategory}] ` : '') + title;
   document.getElementById('notice-preview-body').textContent = body;
 
-  const imgInput = document.getElementById('notice-images');
-  const files = imgInput?.files ? [...imgInput.files] : [];
+  const files = noticeFiles.slice();
   const imgPreviewEl = document.getElementById('notice-preview-images');
   imgPreviewEl.innerHTML = files.map(f => `<img src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(30,24,56,0.1);">`).join('');
 
@@ -174,12 +217,12 @@ window.submitNotice = async function() {
   btn.disabled = true; btn.textContent = '등록 중...';
   try {
     const imgInput = document.getElementById('notice-images');
-    const files = imgInput?.files ? [...imgInput.files] : [];
+    const files = noticeFiles.slice();   // 지정한 순서 그대로 올림
     if (files.length) {
       btn.textContent = '사진 업로드 중...';
       const imageUrls = [];
       for (const file of files) {
-        const path = `notices/${Date.now()}_${file.name}`;
+        const path = `notices/${Date.now()}_${imageUrls.length + 1}_${file.name}`;
         const fileRef = ref(storage, path);
         await uploadBytes(fileRef, file);
         const url = await getDownloadURL(fileRef);
@@ -199,7 +242,7 @@ window.submitNotice = async function() {
     document.getElementById('notice-title').value = '';
     document.getElementById('notice-body').value = '';
     if (imgInput) imgInput.value = '';
-    document.getElementById('notice-image-preview').innerHTML = '';
+    clearNoticeImages();
     noticeSelectedStudentIds.clear();
     noticeSelectedClassGroups.clear();
     document.getElementById('notice-selected-count').textContent = '0';
