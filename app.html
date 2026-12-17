@@ -535,7 +535,9 @@ function filterMine(all) {
       return subj.some((p) => tag === p || tag.startsWith(p + '_')) || (ex && tag.startsWith(ex)) || extra.includes(tag) || tTags.includes(tag); });
   }
   // 주간 클리어: 내 학년 것은 자동 (wcGrade = 반 편성으로 학년을 미리 올린 학생의 실제 학년. 없으면 학년 그대로)
-  const wc = all.filter((v) => v.tag === '주간클리어_' + String(stu.wcGrade || grade).trim());
+  // (2026.12.17) 중등부 학생(학년이나 실제 학년이 중1·중2·중3)은 학년 구분 없이 주간 클리어 전체
+  const wcG = String(stu.wcGrade || grade).trim(), JR = ['중1', '중2', '중3'];
+  const wc = (JR.includes(wcG) || JR.includes(grade)) ? all.filter((v) => isWcTag(v.tag)) : all.filter((v) => v.tag === '주간클리어_' + wcG);
   const ids = new Set(list.map((v) => v.id));
   wc.forEach((v) => { if (!ids.has(v.id)) list.push(v); });
   return list.filter((v) => v.vimeoId);

@@ -1134,8 +1134,11 @@ onAuthStateChanged(auth, async (user) => {
       // 주간 클리어: 일반 동영상강의 화면에서는 빼고, 주간 클리어 화면에서만 보여줌
       wcIsStaff = isAdmin || isTeacher;
       const wcAll = allVideos.filter(v => isWcTag(v.tag));
+      // (2026.12.17) 중등부 학생(학년이나 실제 학년이 중1·중2·중3)은 학년 구분 없이 주간 클리어 전체 (위 학년 버튼으로 골라 볼 수 있음)
       const myGrade = myProfile ? (myProfile.wcGrade || myProfile.grade || '').trim() : '';
-      const wcMine = wcIsStaff ? wcAll : wcAll.filter(v => v.tag === WC_PREFIX + myGrade || myVideos.includes(v));
+      const JR = ['중1', '중2', '중3'];
+      const wcJunior = !!myProfile && (JR.includes(myGrade) || JR.includes(String(myProfile.grade || '').trim()));
+      const wcMine = (wcIsStaff || wcJunior) ? wcAll : wcAll.filter(v => v.tag === WC_PREFIX + myGrade || myVideos.includes(v));
       myVideos = IS_WC ? wcMine : myVideos.filter(v => !isWcTag(v.tag));
       renderVideos();
     });
