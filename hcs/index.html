@@ -654,11 +654,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .printview .pb .sheet.pgd{zoom:1!important;width:210mm;height:296.6mm;padding:13mm 13mm 15mm;display:flex;overflow:hidden;page-break-after:always;break-after:page}
   .printview .pb .wsdoc:last-child .sheet.pgd:last-child{page-break-after:auto;break-after:auto}
   .sheet.pgd .pg{position:absolute}
-  /* 2026.12.16 인쇄가 줄어들던 문제: 인쇄 종이 폭(약 794px)이 900px 이하라 휴대폰용 축소(zoom .45)가 인쇄에도 걸렸음 → 인쇄 때는 무조건 실제 크기, A4 꽉 차게 */
-  .printview .pb .sheet,.printview .pb.zoomed .sheet{zoom:1!important;transform:none!important}
-  .printview .pb .sheet:not(.pgd){width:210mm;padding:13mm 13mm 15mm}
-  html,body{width:auto!important;height:auto!important;overflow:visible!important}
   @page{size:A4;margin:0}
+  /* (2026.12.16) 어떤 경우에도 A4 꽉 차게 — 브라우저가 「내용이 용지보다 넓다」고 보고 통째로 줄여 찍지 못하게
+     문서 전체 폭을 A4(210mm)로 묶고, 옆으로 넘치는 것은 줄이지 않고 잘라 버림(쪽 나눔은 그대로) */
+  html,body{width:210mm!important;min-width:0!important;max-width:210mm!important;margin:0!important;padding:0!important;overflow-x:clip!important;overflow-y:visible!important;zoom:1!important;transform:none!important}
+  .printview,.printview .pb,.printview .wsdoc{width:210mm!important;max-width:210mm!important;min-width:0!important;margin:0!important;padding:0!important;overflow-x:clip!important;overflow-y:visible!important;zoom:1!important;transform:none!important;border:0!important;box-shadow:none!important}
+  .printview .pb .sheet{zoom:1!important;transform:none!important;margin:0!important;box-shadow:none!important;box-sizing:border-box!important;max-width:210mm!important}
+  .printview .pb .sheet.pgd{width:210mm!important;height:296.6mm!important;position:relative!important}
 }
 
 /* 교사용: 문항 아래 작은 해설 (학생용은 같은 칸을 비워 둠 → 두 시험지 배치가 똑같음). 왼쪽 번호 칸까지 넓게 씀 */
@@ -1494,10 +1496,10 @@ window.FB = {
   async tasks(me) { return byOwner(me, 'sheetTasks', []); },
   async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
-  async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
-  async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
   // (2026.12.17) 교재 숙제 → 선생님 숙제 기록(homeworkLogs)도 같이: 관리부 숙제표·숙제 체크·학부모 앱 문제 수 집계에 그대로 들어감
   async addHwLog(data) { const r = await addDoc(collection(db, 'homeworkLogs'), { ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return r.id; },
+  async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
+  async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
   async updateTest(testId, patch) { await updateDoc(doc(db, 'dailyTests', testId), patch); },
   // 교재 기록(bookMarks/{교재}_{학생uid}) — 교재 출제 여부, 선생님 직접 채점(○ ✕), 오답 학습지 범위
   async bookMarks(book) { const snap = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
@@ -1860,7 +1862,7 @@ async function doDown(){
       const { jsPDF }=window.jspdf;
       const order=['q','key','sol','t'].filter(x=>kinds.includes(x));
       if(one){
-        const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); const first={v:true};
+        const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); try{ pdf.viewerPreferences({PrintScaling:'None'}); }catch(e){} const first={v:true};
         for(const w of DLWS){ $('dl_msg').textContent=`「${w.title}」 만드는 중…`; await dlAddPages(pdf,await dlPages(w,order),first); }
         const nm=DLWS.length===1?`${dlSafe(DLWS[0].title)}_${order.map(x=>DLNAME[x]).join('+')}`:`학습지_${DLWS.length}개`;
         pdf.save(nm+'.pdf');
@@ -1868,7 +1870,7 @@ async function doDown(){
         for(const w of DLWS) for(const kd of order){
           $('dl_msg').textContent=`「${w.title}」 ${DLNAME[kd]} 만드는 중…`;
           const pages=await dlPages(w,[kd]); if(!pages.length) continue;
-          const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); await dlAddPages(pdf,pages,{v:true});
+          const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); try{ pdf.viewerPreferences({PrintScaling:'None'}); }catch(e){} await dlAddPages(pdf,pages,{v:true});
           pdf.save(`${dlSafe(w.title)}_${DLNAME[kd]}.pdf`); await new Promise(r=>setTimeout(r,400));
         }
       }
@@ -2321,13 +2323,13 @@ function closeWeekly(){ if(WK&&WK.sets.length&&!confirm('만들던 위클리 테
 const wkSubjects=()=>subjects().filter(n=>DB.some(p=>subjectOf(p.unit)===n));
 function wkNodes(){ const save=curSubject; curSubject=WK.subj; const n=typeNodes(); curSubject=save; return n; }
 const wkSnip=p=>{ const t=plain(String(p.body||'')).replace(/\s+/g,' ').trim(); return t.length>46?t.slice(0,46)+'…':t; };
-function wkOrigs(x){ const ts=new Set(x.types); const pri=l=>({'중':0,'상':1,'중하':2,'하':3,'최상':4}[l]??5);
-  return DB.filter(p=>!p.parent&&tidHit(ts,p)).sort((a,b)=>pri(a.level)-pri(b.level)||String(a.id).localeCompare(String(b.id))); }
 // (2026.12.17) 지난 위클리 테스트에 나온 문제(같은 문제 묶음 dg 포함)는 뒤로 미루고, 같은 조건 안에서는 무작위 순서로 —
 // 예전엔 항상 같은 순서(난이도 → 번호)로 골라서 같은 유형을 넣으면 매주 같은 문제가 나왔음
 function wkPrev(){ const ed=WK&&WK.edit, s=new Set(); WS.forEach(w=>{ if(!(w.opts||{}).wk||(ed&&w.id===ed.id)) return; (w.problemIds||[]).forEach(id=>{ s.add(id); const p=byId(id); if(p&&p.dg) s.add(p.dg); }); }); return s; }
 function wkOld(p){ if(!WK) return 0; if(!WK.prev) WK.prev=wkPrev(); return (WK.prev.has(p.id)||(p.dg&&WK.prev.has(p.dg)))?1:0; }
 function wkRk(p){ if(!WK.rk) WK.rk=new Map(); if(!WK.rk.has(p.id)) WK.rk.set(p.id,Math.random()); return WK.rk.get(p.id); }
+function wkOrigs(x){ const ts=new Set(x.types); const pri=l=>({'중':0,'상':1,'중하':2,'하':3,'최상':4}[l]??5);
+  return DB.filter(p=>!p.parent&&tidHit(ts,p)).sort((a,b)=>wkOld(a)-wkOld(b)||pri(a.level)-pri(b.level)||wkRk(a)-wkRk(b)); }
 function wkUsed(except){ const u=new Set(); WK.sets.forEach(x=>x.ids.forEach(id=>{ if(id&&id!==except) u.add(id); })); return u; }
 function wkSims(x){ const o=byId(x.ids[0]); if(!o) return []; const ts=new Set(x.types.length?x.types:[tidOf(o)]);
   const kids=kidsOf(o.id).slice().sort((a,b)=>wkOld(a)-wkOld(b)); const others=DB.filter(p=>!p.parent&&p.id!==o.id&&tidHit(ts,p)&&!(o.dg&&(p.dg||p.id)===o.dg)&&!(p.dg&&p.dg===o.id));
@@ -2784,6 +2786,9 @@ function asgRow(t,rs,names,scope){
 async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>idl.includes(r.testId)); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
   try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
+// (2026.12.16) 인쇄할 때는 미리보기 확대·축소를 잠시 풀어 A4 원래 크기로
+(function(){ let z=false; window.addEventListener('beforeprint',()=>{ const b=document.getElementById('printbody'); z=!!(b&&b.classList.contains('zoomed')); if(z) b.classList.remove('zoomed'); });
+  window.addEventListener('afterprint',()=>{ const b=document.getElementById('printbody'); if(z&&b) b.classList.add('zoomed'); z=false; }); })();
 // ── 출제 취소 창 (2026.12.16): 출제마다 학생 목록 + 학생별 「취소」, 출제 전체 취소 ──
 var CXQ=null;
 function cxOpenWs(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; CXQ={tids:[...new Set(RESULTS.filter(r=>w.px?r.pxPath===w.px.path:r.worksheetId===w.id).map(r=>r.testId))],title:w.title||''}; cxRender(); $('m_cancel').classList.add('on'); }
@@ -3182,11 +3187,6 @@ function bkAsgList(){ const q=($('ba_q').value||'').trim(); const list=STUDENTS.
   const recH=rec.length&&!q?`<div class="grp open rec"><div class="gh"><input type="checkbox" ${rec.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${rec.map(s=>s.id).join(',')}')">이 교재가 출제된 학생 <small>${rec.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${rec.map(s=>lab(s,clsOf(s)+(s.branch?' · '+s.branch:''))).join('')}</div></div>`:'';
   $('ba_list').innerHTML=recH+groups(list).map(([k,arr])=>`<div class="grp open"><div class="gh"><input type="checkbox" ${arr.every(s=>BA.sel.has(s.id))?'checked':''} onchange="bkAsgGrp(this.checked,'${arr.map(s=>s.id).join(',')}')">${esc(k)}<small>${arr.length}명</small></div><div class="gb" style="display:flex;flex-wrap:wrap;gap:4px 10px">${arr.map(s=>lab(s,(s.grade||'')+(s.branch?' · '+s.branch:''))).join('')}</div></div>`).join('')||'<div class="empty-note">학생이 없어요.</div>';
   $('ba_sel').textContent=BA.sel.size?`${BA.sel.size}명 선택: ${[...BA.sel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${BA.sel.size>8?' …':''}`:'선택된 학생 없음'; }
-async function bkSaveAssign(){
-  const ps=bkAsgPs(); if(!ps.length){ toast('낼 문제가 없어요'); return; } if(ps.length>200){ toast('한 번에 200문제까지만 낼 수 있어요. 쪽을 나눠 주세요'); return; }
-  if(!BA.sel.size){ toast('학생을 골라 주세요'); return; }
-  if(ps.some(p=>!p._full)){ toast('정답을 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
-  const stusAll=[...BA.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const date=$('ba_date').value||todayStr();
 
 // (2026.12.17) HCS 「교재 → 숙제 내기」도 선생님 페이지 숙제 입력과 똑같이 숙제 기록(homeworkLogs)을 반별로 남김
 //  books[{bookId,name,range,count}]·appBooks(이 숙제로 나간 앱 숙제)·sheets 를 함께 저장 → 선생님 페이지에서 고쳐도 같은 앱 숙제가 두 번 나가지 않음
@@ -3207,6 +3207,11 @@ async function bkHwLogs(own,stus,o){
     for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
   }
 }
+async function bkSaveAssign(){
+  const ps=bkAsgPs(); if(!ps.length){ toast('낼 문제가 없어요'); return; } if(ps.length>200){ toast('한 번에 200문제까지만 낼 수 있어요. 쪽을 나눠 주세요'); return; }
+  if(!BA.sel.size){ toast('학생을 골라 주세요'); return; }
+  if(ps.some(p=>!p._full)){ toast('정답을 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
+  const stusAll=[...BA.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const date=$('ba_date').value||todayStr();
   const answers=ps.map(p=>String(p.answer||'')); const kinds=answers.map(a=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a)?'o':'s');
   const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
   const range=bkRangeText(BA.pages.filter(g=>g.ps.some(p=>!BA.ex.has(p.id)))); const title=`${BK.book} ${range}`; const grade=bkGradeKey(); const book=BK.book;
@@ -3222,12 +3227,12 @@ async function bkHwLogs(own,stus,o){
     await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, source:'worksheet', kind:'book', book, worksheetId:'', teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade, classGroup:clsOf(s), testTitle:title, sessionId, sheetLabel:'A', total:ps.length, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
     try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:'', kind:'book', book, labels, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title, range, count:ps.length, kinds, ...subsF(answers), dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
+    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
   }
   stus=stusAll;
     // 이 교재가 아직 출제되지 않은 학생은 교재도 함께 출제해 둠
     try{ await Promise.all(stus.filter(s=>{ const d=bkDoc(book,s.id); return !d||d.assigned!==true; }).map(s=>FB.saveBookMark(bkMarkId(book,s.id),{ ...bkIdent(book,s.id), assigned:true, assignedAt:todayStr() }).then(()=>{ const d=bkDoc(book,s.id,true); d.assigned=true; d.assignedAt=todayStr(); }))); }catch(e){ console.warn(e); }
     $('m_bassign').classList.remove('on'); BK.sel.clear(); toast(`${stus.length}명에게 ${range} 숙제를 냈어요`); await loadAssignments(); bkRender();
-    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
   }catch(e){ console.warn(e); toast('숙제 내기 실패: '+e.message); }
   finally{ btn.disabled=false; }
 }
