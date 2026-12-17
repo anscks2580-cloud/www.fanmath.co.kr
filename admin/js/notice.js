@@ -59,7 +59,7 @@ function renderNoticeImages() {
     <div draggable="true" data-i="${i}" ondragstart="noticeImgDragStart(${i})" ondragover="event.preventDefault()" ondrop="noticeImgDrop(${i})"
       style="width:84px;border:1px solid rgba(30,24,56,0.12);border-radius:10px;padding:5px;background:#fff;cursor:grab;text-align:center;">
       <div style="position:relative;">
-        <img src="${f._url}" style="width:72px;height:72px;object-fit:cover;border-radius:7px;display:block;margin:0 auto;pointer-events:none;">
+        <img src="${f._url}" draggable="false" onclick="openNoticeImg(this.src)" title="크게 보기" style="width:72px;height:72px;object-fit:cover;border-radius:7px;display:block;margin:0 auto;cursor:zoom-in;">
         <span style="position:absolute;left:3px;top:3px;min-width:18px;height:18px;border-radius:9px;background:#5B3FA6;color:#fff;font-size:11px;font-weight:700;line-height:18px;">${i + 1}</span>
       </div>
       <div style="display:flex;justify-content:center;gap:4px;margin-top:5px;">
@@ -86,6 +86,23 @@ window.noticeImgDrop = function(i) {
   noticeFiles.splice(i, 0, f);
   noticeDragIdx = -1;
   renderNoticeImages();
+};
+// (2026.12.17) 첨부 사진 크게 보기 — 사진을 누르면 화면 가운데 크게, 바깥·닫기·Esc로 닫힘
+window.openNoticeImg = function(src) {
+  if (!src) return;
+  let ov = document.getElementById('notice-img-viewer');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'notice-img-viewer';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(20,16,36,0.82);display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
+    ov.innerHTML = '<img style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,0.4);background:#fff;">'
+      + '<button type="button" style="position:absolute;top:14px;right:16px;padding:7px 14px;border:none;border-radius:8px;background:#fff;color:#1E1838;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;">닫기</button>';
+    ov.addEventListener('click', (e) => { if (e.target.tagName !== 'IMG') ov.style.display = 'none'; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ov.style.display = 'none'; });
+    document.body.appendChild(ov);
+  }
+  ov.querySelector('img').src = src;
+  ov.style.display = 'flex';
 };
 function clearNoticeImages() {
   noticeFiles.forEach((f) => { if (f._url) URL.revokeObjectURL(f._url); });
@@ -184,7 +201,7 @@ window.showNoticePreview = function() {
 
   const files = noticeFiles.slice();
   const imgPreviewEl = document.getElementById('notice-preview-images');
-  imgPreviewEl.innerHTML = files.map(f => `<img src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(30,24,56,0.1);">`).join('');
+  imgPreviewEl.innerHTML = files.map(f => `<img src="${f._url || URL.createObjectURL(f)}" onclick="openNoticeImg(this.src)" title="크게 보기" style="cursor:zoom-in;width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(30,24,56,0.1);">`).join('');
 
   noticeRenderKakaoBox();
   document.getElementById('notice-preview-card').style.display = 'block';
@@ -289,7 +306,7 @@ async function loadNotices() {
           <span class="notice-item-target">${targetLabel}</span>
           <div style="font-weight:700;margin-bottom:4px;">${n.category && n.category !== '일반' ? `<span style="font-size:11px;background:#F3EFFC;color:#5B3FA6;padding:1px 8px;border-radius:999px;margin-right:6px;">${n.category}</span>` : ''}${n.title}</div>
           <div style="font-size:13px;color:var(--off-white);white-space:pre-wrap;margin-bottom:8px;">${n.body}</div>
-          ${(n.imageUrls && n.imageUrls.length) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${n.imageUrls.map(u => `<img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-soft);">`).join('')}</div>` : ''}
+          ${(n.imageUrls && n.imageUrls.length) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${n.imageUrls.map(u => `<img src="${u}" onclick="openNoticeImg(this.src)" title="크게 보기" style="cursor:zoom-in;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-soft);">`).join('')}</div>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:11px;color:var(--muted);">${dateStr}${typeof n.kakaoSent === 'number' ? ` · 앱 없는 학부모 카톡 ${n.kakaoSent}건${n.kakaoFail ? ` (못 보냄 ${n.kakaoFail})` : ''}` : ''}</span>
             <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="deleteNotice('${d.id}')">삭제</button>
