@@ -125,6 +125,14 @@ function pmBadge(r) {
   return `<span style="${st}background:rgba(30,24,56,0.06);color:var(--muted);">— ${pmEsc(r.why || '없음')}</span>`;
 }
 
+// (2026.12.17) 학생 명단이 바뀌면(JOIN에서 입학 등) 학부모 발송 화면 검색 · 목록도 바로 다시 그림
+window.addEventListener('swc-students', () => {
+  if (!pmInited) return;
+  try { const q = document.getElementById('pmPickQ'); if (q && q.value.trim()) pmSearch(); } catch (e) {}
+  try { pmRenderPickers(); } catch (e) {}
+  try { pmRenderStatus(); } catch (e) {}
+  try { if (document.getElementById('pmRouteList')) pmRenderRouteList(); } catch (e) {}
+});
 // ══ 탭 열기 ══
 window.initParentMsgTab = async function () {
   if (!studentsCache.length) await loadStudents();

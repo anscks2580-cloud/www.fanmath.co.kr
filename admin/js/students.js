@@ -6,17 +6,44 @@
 // ── 학생 로드 ──
 // 퇴원생(status '퇴원')은 기록은 남기되 모든 명단(studentsCache)에서 뺌 → withdrawnCache 에 따로 보관
 let withdrawnCache = [];
-async function loadStudents() {
-  const snap = await getDocs(collection(db, 'students'));
-  studentsCache = [];
-  withdrawnCache = [];
-  snap.forEach(d => { const s = {id: d.id, ...d.data()}; (s.status === '퇴원' ? withdrawnCache : studentsCache).push(s); });
-  if (typeof renderWithdrawnList === 'function') renderWithdrawnList();
-  loadRosterReview();
-  renderStudents();
-  renderAssignSelect();
+// (2026.12.17) 학생 명단 실시간 반영 — JOIN(학생 명단)에서 입학 · 전반 · 퇴원하면 관리자 페이지를 새로고침하지 않아도 바로 반영
+//   처음 한 번만 실시간 연결(onSnapshot)을 만들고, 그 뒤 loadStudents() 는 연결이 살아 있으면 바로 끝남
+//   명단이 바뀌면 'swc-students' 신호를 보내서 열려 있는 화면(학부모 발송 등)이 다시 그림
+let stuLive = null;
+function applyStudentsSnap(snap) {
+  const a = [], w = [];
+  snap.forEach(d => { const s = {id: d.id, ...d.data()}; (s.status === '퇴원' ? w : a).push(s); });
+  studentsCache = a;
+  withdrawnCache = w;
   const scEl = document.getElementById('studentCount');
   if (scEl) scEl.textContent = studentsCache.length;
+}
+async function loadStudents() {
+  if (stuLive) return stuLive;
+  stuLive = new Promise((resolve) => {
+    let first = true;
+    const fallback = async () => {   // 실시간 연결이 안 되면 예전처럼 한 번 불러오기 (다음 호출 때 다시 연결 시도)
+      stuLive = null;
+      try { applyStudentsSnap(await getDocs(collection(db, 'students'))); } catch (e) { console.warn('[학생 명단]', e.message); }
+      afterFirst(); resolve();
+    };
+    const afterFirst = () => {
+      if (typeof renderWithdrawnList === 'function') renderWithdrawnList();
+      loadRosterReview();
+      renderStudents();
+      renderAssignSelect();
+    };
+    try {
+      onSnapshot(collection(db, 'students'), (snap) => {
+        applyStudentsSnap(snap);
+        if (first) { first = false; afterFirst(); resolve(); return; }
+        // 바뀐 뒤: 입력 중인 칸이 없으면 학생 목록도 다시 그림
+        try { if (!document.querySelector('#tab-students input:focus, #tab-students textarea:focus')) { renderStudents(); if (typeof renderWithdrawnList === 'function') renderWithdrawnList(); } } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('swc-students')); } catch (e) {}
+      }, (err) => { console.warn('[학생 명단 실시간]', err.message); if (first) { first = false; fallback(); } else stuLive = null; });
+    } catch (e) { first = false; fallback(); }
+  });
+  return stuLive;
 }
 
 // ── 학생 명단 자동 동기화 확인 목록 (서버가 1시간마다 홈페이지·수납 명단을 대조, 자동으로 못 맞춘 학생만 여기 표시) ──
