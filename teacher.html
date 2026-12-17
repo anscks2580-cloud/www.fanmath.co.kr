@@ -468,7 +468,7 @@ select option:disabled { color:#6B6489; }
 <script src="session-limit.js?v=1794920000"></script>
 <script src="https://player.vimeo.com/api/player.js"></script>
 <script src="video-chapters.js?v=1794130000"></script>
-<script src="hw-books.js?v=1795270000"></script>
+<script src="hw-books.js?v=1797580000"></script>
 <!-- 앱 설치(PWA) -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#4B3391">
@@ -1935,7 +1935,7 @@ document.addEventListener('keydown', (e) => {
 <!-- ══════════ Firebase + 로직 ══════════ -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll, deleteObject }
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll, deleteObject, getBytes }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -3497,7 +3497,7 @@ function hwBookOptions(sel) {
   const list = window.HW_BOOKS || [];
   const grp = (kind) => {
     const by = {}; list.filter(b => b.kind === kind).forEach(b => { (by[b.grade] = by[b.grade] || []).push(b); });
-    return Object.keys(by).sort().map(g => `<optgroup label="${kind} · ${g}">${by[g].map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${hwEsc(b.name)}</option>`).join('')}</optgroup>`).join('');
+    return (kind === '자체교재' ? Object.keys(by) : Object.keys(by).sort()).map(g => `<optgroup label="${kind} · ${g}">${by[g].map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${hwEsc(b.name)}</option>`).join('')}</optgroup>`).join('');
   };
   return `<option value="">교재 선택</option>${grp('자체교재')}${grp('시중교재')}`;
 }
@@ -3598,6 +3598,104 @@ function hwRenderStudents(checkedIds) {
   hwRenderSheets();
 }
 
+// ══ (2026.12.17) 세쌍둥이(자체교재) 교재 숙제 → 학생 앱 답안 제출 숙제 ══
+// 숙제 입력에서 세쌍둥이 교재 + 쪽을 고르면, HCS 「교재 → 숙제 내기」와 똑같이
+// dailyTests(kind 'book') + dailyTestResults + sheetTasks 를 만들어 학생이 앱으로 답을 내고 서버가 바로 채점함.
+// 문제·정답은 HCS와 같은 Storage worksheetDB(선생님·관리자만 읽기)에서 받고, HCS 문항 수정(hcsFixes)도 반영.
+// 같은 숙제를 고칠 때 교재·쪽이 그대로면 다시 만들지 않음(homeworkLogs.appBooks 에 기록).
+const HWB_FILES = new Map(), HWB_FIX = { m: null };
+async function hwbText(path) {
+  if (HWB_FILES.has(path)) return HWB_FILES.get(path);
+  const pr = (async () => {
+    let buf = new Uint8Array(await getBytes(ref(storage, 'worksheetDB/' + path)));
+    if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const t = new TextDecoder().decode(buf).trim();
+    return JSON.parse(t.slice(t.indexOf('(') + 1, t.lastIndexOf(')')));
+  })();
+  HWB_FILES.set(path, pr); pr.catch(() => HWB_FILES.delete(path)); return pr;
+}
+async function hwbFixes() {
+  if (HWB_FIX.m) return HWB_FIX.m;
+  const m = {};
+  try { const sn = await getDocs(query(collection(db, 'hcsFixes'), where('active', '==', true))); sn.forEach(d => { const f = d.data(); if (f && f.fields && typeof f.fields === 'object') m[f.problemId || d.id] = f.fields; }); } catch (e) { console.warn('[hcsFixes]', e.message); }
+  return (HWB_FIX.m = m);
+}
+const hwbLabel = (p) => { const x = String(p.num || '').replace(/^[A-Za-z]+\d+-/, ''); const m = /^(\D+?)\s*(\d+)$/.exec(x); return m ? `${m[1]} ${m[2]}` : x; };
+async function hwbProblems(b, pages) {
+  const want = new Set(pages.map(Number)), fx = await hwbFixes();
+  const arrs = await Promise.all((b.files || []).map(hwbText));
+  const out = []; let i = 0;
+  arrs.forEach(a => a.forEach(p => { i++; if (p.source === '학원교재' && !p.parent && p.book === b.db && want.has(+p.page)) { const f = fx[p.id]; out.push({ ...p, ...(f ? { answer: f.answer !== undefined ? f.answer : p.answer, kind: f.kind || p.kind } : {}), _i: i }); } }));
+  return out.sort((x, y) => (+x.page || 0) - (+y.page || 0) || x._i - y._i);
+}
+function hwbSubs(ans) {
+  if (!SC.subCount) return {};
+  const a = ans.map(x => SC.subCount(x)); const fm = SC.formsOf ? ans.map(x => SC.formsOf(x)) : [];
+  return { ...(a.some(x => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: 1 };
+}
+async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
+  const fan = books.filter(x => { const b = (window.HW_BOOKS || []).find(y => y.id === x.bookId); return b && b.kind === '자체교재' && b.db && (b.files || []).length; });
+  const done = Array.isArray(prev.appBooks) ? prev.appBooks : [];
+  if (!fan.length && !done.length) return '';
+  const stus = ids.map(id => studentsCache.find(s => s.id === id)).filter(Boolean);
+  const keep = [], made = [];
+  for (const x of fan) {
+    const b = window.HW_BOOKS.find(y => y.id === x.bookId);
+    const pages = HW_parsePages(x.range).pages;
+    const same = done.find(d => d.bookId === x.bookId && d.range === x.range && d.testId);
+    if (same) { keep.push(same); continue; }
+    const ps = (await hwbProblems(b, pages)).slice(0, 200);
+    if (!ps.length) continue;
+    const answers = ps.map(p => String(p.answer || ''));
+    const kinds = answers.map(a => /^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a) ? 'o' : 's');
+    const labels = ps.map(p => `${p.page}쪽 ${hwbLabel(p)}`), pg = [...new Set(ps.map(p => +p.page))];
+    const range = pg.length === 1 ? `${pg[0]}쪽` : `${pg[0]}~${pg[pg.length - 1]}쪽`;
+    const title = `${b.db} ${range}`, gm = /^중(\d)/.exec(b.grade || ''), grade = gm ? '중' + gm[1] : '';
+    const cls = [...new Set(stus.map(hwClsOf))].join(', '), branches = [...new Set(stus.map(s => s.branch).filter(Boolean))].join(', ');
+    const tuid = currentTeacher.uid, tname = currentTeacher.name || '', sessionId = `${tuid}_${Date.now()}`;
+    const dueOf = (s) => dueDate || SC.nextClassDate(SC.daysOf(s), date);
+    const tref = await addDoc(collection(db, 'dailyTests'), { kinds, kind: 'book', book: b.db, labels, pages: pg, retakeOf: '', teacherUid: tuid, teacherName: tname, source: 'worksheet', worksheetId: '', date, grade, classGroup: cls, branch: branches, title, range, questionCount: ps.length,
+      items: ps.map((p, i) => ({ n: i + 1, type: p.type || '', unit: p.unitName || '', diff: '', kind: p.kind || '' })), itemsParsed: true, itemsSource: 'worksheet', problemIds: ps.map(p => p.id), answers,
+      fileName: '', filePath: '', downloadURL: '', fileSize: 0, sessionId, sheetLabel: 'A', logId, fromHomework: true, createdAt: serverTimestamp() });
+    const testId = tref.id, sub = hwbSubs(answers);
+    for (const s of stus) {
+      await setDoc(doc(db, 'dailyTestResults', `${testId}_${s.id}`), { testId, source: 'worksheet', kind: 'book', book: b.db, worksheetId: '', teacherUid: tuid, teacherName: tname, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', branch: s.branch || '', date, grade, classGroup: hwClsOf(s), testTitle: title, sessionId, sheetLabel: 'A', total: ps.length, wrong: [], absent: false, graded: false, score: null, percentage: null, submitted: false, dueDate: dueOf(s), logId, retakeOf: '', updatedAt: serverTimestamp() }, { merge: true });
+      await setDoc(doc(db, 'sheetTasks', `${testId}_${s.id}`), { testId, worksheetId: '', kind: 'book', book: b.db, labels, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', teacherUid: tuid, teacherName: tname, branch: s.branch || '', classGroup: hwClsOf(s), date, title, range, count: ps.length, kinds, ...sub, dueDate: dueOf(s), logId, answers: [], submitted: false, submittedAt: null, synced: false, retakeOf: '', createdAt: serverTimestamp() });
+    }
+    // HCS 교재 카드에도 이 교재가 출제된 것으로 표시
+    for (const s of stus) { try { await setDoc(doc(db, 'bookMarks', `${b.db.replace(/[\s\/]+/g, '_')}_${s.id}`), { book: b.db, studentId: s.id, studentName: s.name || '', branch: s.branch || '', teacherUid: tuid, assigned: true, assignedAt: date }, { merge: true }); } catch (e) {} }
+    made.push({ bookId: x.bookId, range: x.range, testId, title, count: ps.length });
+  }
+  const all = keep.concat(made);
+  const sheets = all.map(a => ({ testId: a.testId, title: a.title, count: a.count }));
+  const old = (prev.sheets || []).filter(o => !done.some(d => d.testId === o.testId));
+  if (ids.length) await updateDoc(doc(db, 'homeworkLogs', logId), { appBooks: all, sheets: old.concat(sheets) });
+  // 기존 앱 숙제에 학생이 더해졌으면 그 학생에게도 (교재·쪽 그대로인 것)
+  for (const a of keep) {
+    for (const s of stus) {
+      const id = `${a.testId}_${s.id}`;
+      try { const ex = await getDoc(doc(db, 'sheetTasks', id));
+        if (ex.exists()) { const pt = { logId, ...(dueDate ? { dueDate } : {}) }; await updateDoc(doc(db, 'sheetTasks', id), pt); await setDoc(doc(db, 'dailyTestResults', id), pt, { merge: true }); continue; }
+        const t = await getDoc(doc(db, 'dailyTests', a.testId)); if (!t.exists()) continue; const T = t.data(); const dd = dueDate || SC.nextClassDate(SC.daysOf(s), date);
+        await setDoc(doc(db, 'dailyTestResults', id), { testId: a.testId, source: 'worksheet', kind: 'book', book: T.book, worksheetId: '', teacherUid: T.teacherUid, teacherName: T.teacherName, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', branch: s.branch || '', date, grade: T.grade || '', classGroup: hwClsOf(s), testTitle: T.title, sessionId: T.sessionId, sheetLabel: 'A', total: T.questionCount, wrong: [], absent: false, graded: false, score: null, percentage: null, submitted: false, dueDate: dd, logId, retakeOf: '', updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(doc(db, 'sheetTasks', id), { testId: a.testId, worksheetId: '', kind: 'book', book: T.book, labels: T.labels || [], studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', teacherUid: T.teacherUid, teacherName: T.teacherName, branch: s.branch || '', classGroup: hwClsOf(s), date, title: T.title, range: T.range || '', count: T.questionCount, kinds: T.kinds, ...hwbSubs(T.answers || []), dueDate: dd, logId, answers: [], submitted: false, submittedAt: null, synced: false, retakeOf: '', createdAt: serverTimestamp() });
+      } catch (e) { console.warn('[교재 앱 숙제 학생 추가]', id, e.message); }
+    }
+  }
+  // 고치면서 뺀 교재(또는 쪽을 바꾼 교재)의 예전 앱 숙제: 아직 아무도 안 낸 학생 것은 지움(낸 학생 것은 그대로 둠)
+  for (const d of done) {
+    if (!d.testId || all.some(a => a.testId === d.testId)) continue;
+    try {
+      const sn = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', d.testId)));
+      let left = 0;
+      for (const t of sn.docs) { if (t.data().submitted) { left++; continue; } await deleteDoc(doc(db, 'sheetTasks', t.id)); try { await deleteDoc(doc(db, 'dailyTestResults', t.id)); } catch (e) {} }
+      if (!left) await deleteDoc(doc(db, 'dailyTests', d.testId));
+    } catch (e) { console.warn('[교재 앱 숙제 정리]', d.testId, e.message); }
+  }
+  const n = made.reduce((a, m) => a + m.count, 0);
+  return made.length ? ` · 학생 앱 답안 제출 숙제 ${made.length}개(${n}문제)도 함께 나감` : '';
+}
+
 // absent=true: 체크한 학생을 "결석"으로 기록 (숙제 내용 칸은 비워도 됨)
 window.hwSave = async function (absent) {
   absent = absent === true;
@@ -3633,7 +3731,9 @@ window.hwSave = async function (absent) {
     if (hwEditing) await updateDoc(doc(db, 'homeworkLogs', hwEditing), data);
     else logId = (await addDoc(collection(db, 'homeworkLogs'), { ...data, source: 'teacher', createdAt: new Date().toISOString() })).id;
     await hwLinkSheets(logId, date, ids, dueDate, sheetIds);
-    showAlert(ok, absent ? `${hwLabel(date)} ${hwCls} ${names.join(', ')} 결석으로 기록했습니다.` : hwEditing ? `${hwCls} 숙제를 수정했습니다.` : `${hwLabel(date)} ${hwCls} 숙제를 저장했습니다. (${ids.length}명) — 관리부 숙제표에 반영됨`, 'ok');
+    let appMsg = '';
+    if (!absent) { try { appMsg = await hwBookAppTasks(logId, date, ids, dueDate, books, { ...(hwEditing ? (hwRows.find(r => r.id === hwEditing) || {}) : {}), sheets }); } catch (e) { console.warn('[교재 앱 숙제]', e); appMsg = ' · 앱 답안 제출 숙제 만들기 실패: ' + e.message; } }
+    showAlert(ok, absent ? `${hwLabel(date)} ${hwCls} ${names.join(', ')} 결석으로 기록했습니다.` : hwEditing ? `${hwCls} 숙제를 수정했습니다.` : `${hwLabel(date)} ${hwCls} 숙제를 저장했습니다. (${ids.length}명) — 관리부 숙제표에 반영됨${appMsg}`, 'ok');
     const keepCls = hwCls;
     hwCancel();
     await hwLoad();
@@ -3680,6 +3780,8 @@ window.hwDelete = async function (id) {
   try {
     await deleteDoc(doc(db, 'homeworkLogs', id));
     await hwLinkSheets(id, r.date, [], '', []);   // 연결돼 있던 HCS 시험지는 연결만 풂(시험지 자체는 그대로)
+    // 이 숙제로 함께 나간 세쌍둥이 앱 숙제는 아직 안 낸 학생 것을 지움
+    if (Array.isArray(r.appBooks) && r.appBooks.length) { try { await hwBookAppTasks(id, r.date, [], '', [], { appBooks: r.appBooks, sheets: [] }); } catch (e) { console.warn('[교재 앱 숙제 정리]', e.message); } }
     if (hwEditing === id) hwCancel();
     await hwLoad();
   } catch (e) { alert('삭제 오류: ' + e.message); }

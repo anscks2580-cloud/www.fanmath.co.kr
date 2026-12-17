@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
 <script src="wk-concepts.js?v=1797500000"></script>
+<script src="../hw-books.js?v=1797580000"></script>
 <script type="module" src="lib.js?v=1797000000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -1495,6 +1496,8 @@ window.FB = {
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
   async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
+  // (2026.12.17) 교재 숙제 → 선생님 숙제 기록(homeworkLogs)도 같이: 관리부 숙제표·숙제 체크·학부모 앱 문제 수 집계에 그대로 들어감
+  async addHwLog(data) { const r = await addDoc(collection(db, 'homeworkLogs'), { ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return r.id; },
   async updateTest(testId, patch) { await updateDoc(doc(db, 'dailyTests', testId), patch); },
   // 교재 기록(bookMarks/{교재}_{학생uid}) — 교재 출제 여부, 선생님 직접 채점(○ ✕), 오답 학습지 범위
   async bookMarks(book) { const snap = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
@@ -3178,6 +3181,24 @@ async function bkSaveAssign(){
   if(!BA.sel.size){ toast('학생을 골라 주세요'); return; }
   if(ps.some(p=>!p._full)){ toast('정답을 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
   const stusAll=[...BA.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const date=$('ba_date').value||todayStr();
+
+// (2026.12.17) HCS 「교재 → 숙제 내기」도 선생님 페이지 숙제 입력과 똑같이 숙제 기록(homeworkLogs)을 반별로 남김
+//  books[{bookId,name,range,count}]·appBooks(이 숙제로 나간 앱 숙제)·sheets 를 함께 저장 → 선생님 페이지에서 고쳐도 같은 앱 숙제가 두 번 나가지 않음
+function bkPagesText(pg){ const a=[...new Set(pg.map(Number))].sort((x,y)=>x-y); const out=[]; for(let i=0;i<a.length;){ let j=i; while(j+1<a.length&&a[j+1]===a[j]+1) j++; out.push(i===j?`${a[i]}`:`${a[i]}-${a[j]}`); i=j+1; } return out.join(', '); }
+async function bkHwLogs(own,stus,o){
+  const hb=(window.HW_BOOKS||[]).find(b=>b.db===o.book||b.name===o.book);
+  const range=bkPagesText(o.ps.map(p=>p.page)); const n=o.ps.length;
+  const byCls=new Map(); stus.forEach(s=>{ const c=clsOf(s); (byCls.get(c)||byCls.set(c,[]).get(c)).push(s); });
+  for(const [cls,arr] of byCls){
+    const cnt={}; arr.forEach(s=>{ if(s.branch) cnt[s.branch]=(cnt[s.branch]||0)+1; }); const br=(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
+    const due=o.dueIn||o.dueOf(arr[0])||'';
+    const books=hb?[{ bookId:hb.id, name:hb.name, range, count:n }]:[];
+    const content=hb?`${hb.name} p.${range.replace(/\s+/g,'')} (${n}문제)`:`${o.title} (${n}문제)`;
+    const logId=await FB.addHwLog({ date:o.date, branch:br, teacherUid:own.uid, teacherName:own.name||'', ...own.by, classGroup:cls, studentIds:arr.map(s=>s.id), studentNames:arr.map(s=>s.name||''), content, absent:false, dueDate:due,
+      sheets:[{ testId:o.testId, title:o.title, count:n }], books, memo:'', problemCount:n, appBooks:hb?[{ bookId:hb.id, range, testId:o.testId, title:o.title, count:n }]:[], source:'hcs', updatedBy:(ME.name||'')+(ME.ta?' 조교':' 선생님')+' (HCS)' });
+    for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
+  }
+}
   const answers=ps.map(p=>String(p.answer||'')); const kinds=answers.map(a=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a)?'o':'s');
   const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
   const range=bkRangeText(BA.pages.filter(g=>g.ps.some(p=>!BA.ex.has(p.id)))); const title=`${BK.book} ${range}`; const grade=bkGradeKey(); const book=BK.book;
@@ -3198,6 +3219,7 @@ async function bkSaveAssign(){
     // 이 교재가 아직 출제되지 않은 학생은 교재도 함께 출제해 둠
     try{ await Promise.all(stus.filter(s=>{ const d=bkDoc(book,s.id); return !d||d.assigned!==true; }).map(s=>FB.saveBookMark(bkMarkId(book,s.id),{ ...bkIdent(book,s.id), assigned:true, assignedAt:todayStr() }).then(()=>{ const d=bkDoc(book,s.id,true); d.assigned=true; d.assignedAt=todayStr(); }))); }catch(e){ console.warn(e); }
     $('m_bassign').classList.remove('on'); BK.sel.clear(); toast(`${stus.length}명에게 ${range} 숙제를 냈어요`); await loadAssignments(); bkRender();
+    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
   }catch(e){ console.warn(e); toast('숙제 내기 실패: '+e.message); }
   finally{ btn.disabled=false; }
 }

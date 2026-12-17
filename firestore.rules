@@ -671,7 +671,9 @@ service cloud.firestore {
       allow read: if isTeacher() || isAdmin()
         || (isParent() && resource.data.studentIds.hasAny(parentKids()))
         || (isStudent() && resource.data.studentIds.hasAny([request.auth.uid]));
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid);
+      // (2026.12.17) 조교가 HCS 「교재 → 숙제 내기」로 낸 숙제는 학생 담당 선생님 이름으로 기록(assignedByUid = 조교)
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)
+        || (isTA() && request.resource.data.get('assignedByUid', '') == request.auth.uid);
       allow update: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid
                                     && request.resource.data.teacherUid == request.auth.uid);
       allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid);
