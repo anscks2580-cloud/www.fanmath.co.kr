@@ -1942,7 +1942,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPe
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import * as SC from "./sheet-core.js?v=1796700000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
+import * as SC from "./sheet-core.js?v=1797510000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
 const HCS_OPEN = false;   // HCS 공지 전 — 선생님 화면에서 HCS 관련(메뉴·숙제 연결·할 일)을 숨김. 공지할 때 true 로
 
 const firebaseConfig = {
@@ -3763,6 +3763,7 @@ async function hwbProblems(b, pages, ux) {
 function hwbSubs(ans) {
   if (!SC.subCount) return {};
   const a = ans.map(x => SC.subCount(x)); const fm = SC.formsOf ? ans.map(x => SC.formsOf(x)) : [];
+  if (SC.subsFormsOf) return SC.subsFormsOf(ans);   // (2026.12.17) 답안 틀 T
   return { ...(a.some(x => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: 1 };
 }
 async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {

@@ -53,8 +53,9 @@ export function kindsOf(test) {
   return ans.map((a) => (isChoiceAnswer(a) ? 'o' : 's'));
 }
 function texToPlain(s) {
-  s = String(s ?? '').replace(/\$/g, '');
+  s = String(s ?? '').replace(/\$\s+\/\s+\$/g, '$ ／ $').replace(/\$/g, '');   // (2026.12.17) 「$답1$ / $답2$」의 / 는 나눗셈이 아님
   s = s.replace(/\\left|\\right|\\displaystyle|\\,|\\;|\\!|\\quad|\\qquad/g, '').replace(/\\ /g, ' ').replace(/\\([{}|])/g, '$1');
+  s = s.replace(/(^|[^0-9a-zA-Z.^_{])(\d+)\s*\\[dt]?frac\{(\d+)\}\{(\d+)\}/g, '$1($2+($3)/($4))');   // 대분수 1⅒ (2026.12.17)
   s = s.replace(/\\[dt]?frac\s*(\d)\s*(\d)/g, '($1)/($2)');   // \dfrac38 처럼 중괄호 없이 쓴 분수
   s = s.replace(/\\(text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, '$2');
   for (let i = 0; i < 6; i++) {
@@ -68,7 +69,7 @@ function texToPlain(s) {
   return s.replace(/[{}]/g, '');
 }
 export function canon(s) {
-  return texToPlain(s).toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
+  return texToPlain(s).replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
     .replace(/<=|≦/g, '≤').replace(/>=|≧/g, '≥').replace(/!=/g, '≠').replace(/루트/g, '√').replace(/파이/g, 'π')
     .replace(/(^|[,=])\+/g, '$1').replace(/[.。]$/, '');
 }
@@ -123,12 +124,14 @@ function judgeBasic(correct, given) {   // 예전 채점(수·표기 비교). �
     if (/[×^]/.test(texToPlain(correct))) return null;
     return true;
   }
+  if (labelParts(correct)) return null;   // (2026.12.17) (가) … (나) … 처럼 이름표가 있는 답은 이름표마다 따로 봄
   // 단위·말만 다른 경우(「276명」 ↔ 「276」)
   const strip = (t) => t.replace(/[가-힣]/g, '').replace(/^[a-z]=/, '');
   const a2 = strip(a), b2 = strip(b);
   if (a2 && b2 && /\d/.test(a2) && (a2 === b2 || parts(a2) === parts(b2))) return true;
   // (2026.12.12) 단위를 뗀 정답·학생 답이 둘 다 수이기만 하면 값으로 비교해 확정 — 「49개」 ↔ 「999」는 선생님 확인 없이 오답
   const nums = (t) => t.split(',').filter(Boolean).map((x) => numVal(x));
+  if (!/\s\/\s/.test(texToPlain(correct))) { const x = numVal(a2), y = numVal(b2); if (!isNaN(x) && !isNaN(y)) return Math.abs(x - y) < 1e-9 * Math.max(1, Math.abs(x)); }   // (2026.12.17) 대분수 등
   if (/^[-\d.,/]+$/.test(a2) && /^[-\d.,/]+$/.test(b2)) { const A2 = nums(a2), B2 = nums(b2); if (A2.every((v) => !isNaN(v)) && B2.every((v) => !isNaN(v))) return same(A2.map((v) => String(Math.round(v * 1e9) / 1e9)), B2.map((v) => String(Math.round(v * 1e9) / 1e9))); }
   return null;
 }
@@ -178,6 +181,14 @@ export function sameValue(a, b) {
   let ok = 0;
   for (let t = 0; t < 8 && ok < 4; t++) {
     const env = {}; vs.forEach((v, k) => { env[v] = 0.31 + ((t * 7 + k * 5) % 13) * 0.23 + t * 0.071 + k * 0.017; });
+    const x = evalWith(A, env), y = evalWith(B, env);
+    if (!isFinite(x) || !isFinite(y)) continue;
+    if (Math.abs(x - y) > 1e-7 * Math.max(1, Math.abs(x), Math.abs(y))) return false;
+    ok++;
+  }
+  // (2026.12.17) (-5)^(n-1) 처럼 음수의 거듭제곱은 자연수를 넣어 봄
+  for (let t = 1; t <= 6 && ok < 4; t++) {
+    const env = {}; vs.forEach((v, k) => { env[v] = t + k; });
     const x = evalWith(A, env), y = evalWith(B, env);
     if (!isFinite(x) || !isFinite(y)) continue;
     if (Math.abs(x - y) > 1e-7 * Math.max(1, Math.abs(x), Math.abs(y))) return false;
@@ -272,8 +283,17 @@ function similarText(a, b) {
 const WHY_RANK = { diff: 3, form: 2, sim: 1, '': 0 };
 const worse = (a, b) => ((WHY_RANK[a] || 0) >= (WHY_RANK[b] || 0) ? a : b);
 // 채점 + 확인이 필요한 까닭: { ok: true|false|null, why: ''|'form'(꼴 다름)|'sim'(유사)|'diff'(다름) }
+export const DONT_KNOW = '모르겠어요';
 export function judgeWhy(correct, given) {
-  if (!canon(given)) return { ok: false, why: '' };
+  if (!canon(given) || String(given).trim() === DONT_KNOW) return { ok: false, why: '' };   // (2026.12.17) 「모르겠어요」는 바로 오답
+  // (2026.12.17) 행렬: 학생 답은 [a, b; c, d] 꼴 → 칸마다
+  const mc = matrixCells(correct);
+  if (mc) { const rows = /^\s*\[(.*)\]\s*$/.exec(String(given)); if (!rows) return judgeBasic(correct, given) === true ? { ok: true, why: '' } : { ok: null, why: 'diff' };
+    const g = rows[1].split(';').map((r) => topSplit(r, /,/));
+    if (g.length !== mc.length || g.some((r, k) => r.length !== mc[k].length)) return { ok: false, why: '' };
+    let ok = true, why = '';
+    for (let a = 0; a < mc.length; a++) for (let b = 0; b < mc[a].length; b++) { const r = judgeWhy(mc[a][b], g[a][b]); if (r.ok === false) return { ok: false, why: '' }; if (r.ok === null) { ok = null; why = worse(why, r.why); } }
+    return { ok, why: ok ? '' : why }; }
   const base = judgeBasic(correct, given);
   if (base !== null) return { ok: base, why: '' };
   // 이름표 답
@@ -282,9 +302,11 @@ export function judgeWhy(correct, given) {
     if (gv) { let ok = true, why = '';
       for (let k = 0; k < lp.values.length; k++) { const r = judgeWhy(lp.values[k], gv[k] || '');
         if (r.ok === false) return { ok: false, why: '' }; if (r.ok === null) { ok = null; why = worse(why, r.why); } }
-      return { ok, why: ok ? '' : why }; } }
+      return { ok, why: ok ? '' : why }; }
+    if (lp.values.every((v) => !isNaN(numVal(v)))) return { ok: false, why: '' }; }   // (2026.12.17) 이름표마다 수인데 칸 수가 안 맞으면 오답
   // 「x = 식」 하나
-  const one = (t) => { const m = /^\s*([a-zA-Z])\s*=(?!=)\s*(.+)$/.exec(texToPlain(t)); return m ? { l: m[1], v: m[2] } : null; };
+  // (2026.12.17) 왼쪽이 a_n · f(x) · y' 인 꼴도
+  const one = (t) => { const m = /^\s*([a-zA-Z](?:_\(?[a-z0-9]\)?|\([a-z]\)|')?)\s*=(?!=)\s*(.+)$/.exec(texToPlain(t)); return m ? { l: m[1].replace(/[()]/g, ''), v: m[2] } : null; };
   const c1 = one(correct), g1 = one(given);
   if (c1 && (!g1 || g1.l === c1.l)) { const r = judgeWhy(c1.v, g1 ? g1.v : given); if (r.ok !== null || r.why !== 'diff') return r; }
   // 여러 답 (또는 · 쉼표) — 순서 상관없이
@@ -326,8 +348,14 @@ export function formOf(answer) {
 // 문항 정답 → 소문제마다 틀을 ‖ 로 이은 글자열 (모두 보통 칸이면 '')
 export function formsOf(answer) {
   const list = splitSubs(answer) || [answer];
-  const f = list.map(formOf);
+  const f = list.map((a) => tFormOf(a) || formOf(a));   // (2026.12.17) 답안 틀 T 를 먼저
   return f.some(Boolean) ? f.join('‖') : '';
+}
+// 출제할 때 sheetTasks 에 넣는 소문제 수·입력 틀 (HCS·선생님 페이지 공용) — fv: 틀 만든 판
+export const FORM_VER = 2;   // 2: 답안 틀 T (2026.12.17)
+export function subsFormsOf(answers) {
+  const a = (answers || []).map((x) => subCount(x)), fm = (answers || []).map((x) => formsOf(x));
+  return { ...(a.some((x) => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: FORM_VER };
 }
 // 틀 풀기: { type, labels } 또는 { type:'P', toks:[{lit}|{blank:true,paren:bool,exp}] }
 export function parseForm(form) {
@@ -337,11 +365,13 @@ export function parseForm(form) {
     while ((m = re.exec(rest.join('|')))) toks.push(m[0] === '-' ? { lit: '-' } : m[0] === '#' ? { blank: true, paren: false } : { blank: true, paren: true, exp: m[1] || '' });
     return { type, toks, n: toks.filter((t) => t.blank).length }; }
   if (['E', 'C', 'M'].includes(type)) return { type, labels: rest, n: rest.length };
+  if (f[0] === 'T') { const nodes = parseT_(f); return nodes ? { type: 'T', nodes, n: tSlots(nodes).length } : null; }
   return null;
 }
 // 칸 값들 → 제출 글자열
 export function joinForm(form, vals) {
   const F = parseForm(form); if (!F) return String(vals[0] ?? '');
+  if (F.type === 'T') return tSlots(F.nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || !String(vals[k] ?? '').trim()) ? '' : joinT(F.nodes, vals);
   const v = vals.map((x) => String(x ?? '').trim()); if (v.every((x) => !x)) return '';
   if (F.type === 'E') return F.labels.map((l, k) => `${l}=${v[k]}`).join(', ');
   if (F.type === 'C') return F.labels.map((l, k) => `${l}: ${v[k]}`).join(', ');
@@ -351,6 +381,7 @@ export function joinForm(form, vals) {
 // 제출 글자열 → 칸 값들 (저장해 둔 답을 다시 칸에 넣을 때)
 export function splitForm(form, str) {
   const F = parseForm(form); const s = String(str ?? ''); if (!F) return [s];
+  if (F.type === 'T') return tSlots(F.nodes).map(() => '');   // T 틀은 칸 값을 따로 저장해 둠(sheet.html)
   const empty = Array(F.n).fill(''); if (!s.trim()) return empty;
   if (F.type !== 'P') { const v = valuesFor({ type: F.type, labels: F.labels }, s); return v ? v.map((x) => x || '') : empty; }
   const out = []; let i = (F.toks[0] && F.toks[0].lit === '-' && s.trim().startsWith('-')) ? s.indexOf('-') + 1 : 0, bare = '';
@@ -368,7 +399,8 @@ const choiceSet = (t) => { const s = new Set(); String(t || '').split('').forEac
 // ── 소문제 (2026.12.15) — 정답이 「(1) … (2) …」 꼴이면 소문제별로 답을 받고 따로 채점 ──
 // 소문제 번호는 맨 앞 (1)부터 차례대로, 수식($…$) 밖에 있는 것만 나눔 (f(1) 같은 식은 안 건드림)
 export function splitSubs(src) {
-  const s = String(src ?? '').trim();
+  // (2026.12.17) 「($1$) … ($2$) …」·「$(1)$ …」처럼 번호에 $ 가 붙은 꼴도 소문제로
+  const s = String(src ?? '').trim().replace(/\(\$\s*(\d+)\s*\$\)/g, '($1)').replace(/\$\((\d+)\)\$/g, '($1)');
   if (!s.startsWith('(1)')) return null;
   const marks = []; let inMath = false, next = 1;
   for (let i = 0; i < s.length; i++) {
@@ -419,13 +451,21 @@ export function gradeAnswers(test, given) {
 // ── 제출된 답안 자동 채점 ──
 // who: { teacherUid } 선생님(본인 출제분) / { admin:true } 관리자·원장(전체)
 // 돌려주는 값: 이번에 새로 채점한 건수
-export const GRADE_VER = 2;
+export const GRADE_VER = 3;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬
 export async function syncSubmitted(db, who) {
   let snap;
   try {
     snap = await getDocs(who.admin ? query(collection(db, 'sheetTasks'), where('submitted', '==', true))
       : query(collection(db, 'sheetTasks'), where('teacherUid', '==', who.teacherUid)));
   } catch (e) { console.warn('[시험지 연동] 목록', e.message); return 0; }
+  // (2026.12.17) 아직 안 낸 시험지는 새 답안 틀(T)로 바꿔 둠 — 틀 만든 판(fv)이 2보다 낮은 것만, 한 번
+  if (!who.admin) { const old = []; snap.forEach((d) => { const x = d.data(); if (!x.submitted && (x.fv || 0) < FORM_VER && (x.kinds || []).some((k) => k !== 'o')) old.push({ id: d.id, ...x }); });
+    const tc = {};
+    for (const t of old.slice(0, 300)) { try {
+      if (!(t.testId in tc)) { const s2 = await getDoc(doc(db, 'dailyTests', t.testId)); tc[t.testId] = s2.exists() ? s2.data() : null; }
+      const test = tc[t.testId]; if (!test || !(test.answers || []).length) continue;
+      await updateDoc(doc(db, 'sheetTasks', t.id), subsFormsOf(test.answers));
+    } catch (e) { console.warn('[답안 틀]', t.id, e.message); } } }
   // (2026.12.15) 채점 방식이 바뀌면(GRADE_VER) 이미 채점한 것도 다시 — 선생님이 손으로 고쳐 저장한 것(manual)은 그대로
   const todo = []; snap.forEach((d) => { const x = d.data(); if (x.submitted && (!x.synced || (x.gv || 0) < GRADE_VER)) todo.push({ id: d.id, ...x }); });
   if (!todo.length) return 0;
@@ -490,3 +530,215 @@ export function inSubmitPopupClass(stu) {
   const c = normCls(stu.classGroup);
   return !!c && SUBMIT_POPUP_CLASSES.some((x) => normCls(x) === c);
 }
+
+// ═══════════════════════════════════════════════════════════
+// (2026.12.17) 답안 틀 T — 정답 모양을 보고 학생이 「숫자(와 문자)만」 넣게 칸을 그려 줌. 기호판 없이 제출
+//   분수는 분자·분모 칸, 루트는 √ 아래 칸, 거듭제곱은 지수 칸, 인수분해는 ( □ )( □ ), (가)(나)·a=·몫: 은 이름표마다 칸,
+//   여러 답(또는·쉼표)은 답마다 칸, 부등식은 부등호 고르기, ㄱㄴㄷ 보기는 눌러 고르기, 단위(개·명·cm…)는 칸 옆에 미리 적어 둠.
+//   부호는 맨 앞 「±」 단추, 항 사이 「+/−」 단추로 고름(정답 부호가 틀에 드러나지 않게 늘 같은 단추).
+//   틀 글자열: 'T' + JSON 노드 배열. 노드
+//     {t:'b', w:'n'|'x'} 빈칸(n 수 / x 식)  {t:'l', v} 미리 적힌 글자(h:1 → 화면엔 안 보이고 제출 글자에만)
+//     {t:'sg'} 앞 부호(없음/−)  {t:'op'} 항 사이(+/−)  {t:'rel'} 부등호(< ≤ > ≥)  {t:'pk', o:[…]} 보기 고르기
+//     {t:'f', n:[], d:[]} 분수  {t:'r', a:[]} 루트  {t:'p', b:[], e:[]} 거듭제곱
+//   값(학생이 넣은 것)은 빈칸·단추 순서(앞에서부터 깊이 우선)대로 배열 — joinT(노드, 값들) → 채점에 쓰는 보통 글자열
+// ═══════════════════════════════════════════════════════════
+const UNIT_RE = /^(.*?[0-9πθ)ie])\s*((?:\(?(?:cm|mm|km|m|kg|g|L|mL|cm\^?\(?[23]\)?|m\^?\(?[23]\)?)\)?)|[가-힣]{1,4}(?:\s*[가-힣]{1,3})?|°|%)$/;
+const RELS = ['<', '≤', '>', '≥'];
+// 식(보통 글자) → 나무. 못 읽으면 null
+function parseT(src) {
+  const s = src; let i = 0;
+  const peek = () => s[i];
+  const FUN = /^(sin|cos|tan|log|ln)/;
+  const expr = () => { const terms = []; let sign = '+';
+    if (peek() === '-' || peek() === '+' || peek() === '±') { sign = s[i++]; }
+    terms.push({ sign, node: term() });
+    while (peek() === '+' || peek() === '-' || peek() === '±') { const op = s[i++]; terms.push({ sign: op, node: term() }); }
+    return terms.length === 1 && terms[0].sign === '+' ? terms[0].node : { k: 'add', terms }; };
+  const term = () => { let f = [factor()];
+    for (;;) { const c = peek();
+      if (c === '*') { i++; f.push(factor()); }
+      else if (c === '/') { i++; const d = factor(); const n = f.length === 1 ? f[0] : { k: 'mul', f }; f = [{ k: 'div', n, d }]; }
+      else if (c && (c === '(' || c === '√' || /[0-9.a-zA-Zπθ]/.test(c))) f.push(factor());
+      else break; }
+    return f.length === 1 ? f[0] : { k: 'mul', f }; };
+  const factor = () => { let b = atom();
+    while (peek() === '^') { i++; let e; if (peek() === '-') { i++; e = { k: 'neg', a: atom() }; } else e = atom(); b = { k: 'pow', b, e }; }
+    return b; };
+  const atom = () => { const c = peek();
+    if (c === '(') { i++; const a = expr(); if (peek() !== ')') throw 0; i++; return { k: 'paren', a }; }
+    if (c === '√') { i++; return { k: 'sqrt', a: atom() }; }
+    if (c === 'π' || c === 'θ') { i++; return { k: c === 'π' ? 'const' : 'var', v: c }; }
+    if (FUN.test(s.slice(i))) throw 0;
+    if (c && /[a-zA-Z]/.test(c)) { i++; let v = c; if (peek() === "'") { v += "'"; i++; } if (peek() === '_') { i++; const m = /^(\([^()]*\)|[0-9a-zA-Z])/.exec(s.slice(i)); if (!m) throw 0; v += '_' + m[1]; i += m[1].length; } return { k: 'var', v }; }
+    const m = /^\d+(\.\d+)?|^\.\d+/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return { k: 'num', v: m[0] }; };
+  try { const t = expr(); return i === s.length ? t : null; } catch (e) { return null; }
+}
+const unparen = (n) => (n && n.k === 'paren' ? n.a : n);
+const hasVar = (n) => !!n && (n.k === 'var' ? n.v !== 'i' : n.k === 'add' ? n.terms.some((t) => hasVar(t.node)) : n.k === 'mul' ? n.f.some(hasVar) : n.k === 'div' ? hasVar(n.n) || hasVar(n.d) : n.k === 'pow' ? hasVar(n.b) || hasVar(n.e) : ['paren', 'sqrt', 'neg'].includes(n.k) ? hasVar(n.a) : false);
+// 나무 → 보통 글자 (빈칸 x 의 정답 값으로 씀)
+function plainOf(n) {
+  switch (n.k) {
+    case 'num': case 'var': case 'const': return n.v;
+    case 'paren': return `(${plainOf(n.a)})`;
+    case 'sqrt': return `√${grp(n.a)}`;
+    case 'neg': return `-${plainOf(n.a)}`;
+    case 'pow': return `${grp(n.b)}^${grp(n.e)}`;
+    case 'div': return `${grp(n.n)}/${grp(n.d)}`;
+    case 'mul': return n.f.map((x, k) => (k && leadNum(x) ? '×' : '') + (x.k === 'add' ? `(${plainOf(x)})` : plainOf(x))).join('');
+    case 'add': return n.terms.map((t, k) => (k || t.sign === '-' ? t.sign : '') + plainOf(t.node)).join('');
+  } return '';
+}
+const leadNum = (x) => x.k === 'num' || x.k === 'pow' && leadNum(x.b) || x.k === 'div' && leadNum(x.n) || x.k === 'mul' && leadNum(x.f[0]);
+const grp = (n) => (['num', 'var', 'const', 'paren'].includes(n.k) ? plainOf(n) : `(${plainOf(n)})`);
+const B = (w, v) => ({ t: 'b', w, v });
+const L = (v, h) => (h ? { t: 'l', v, h: 1 } : { t: 'l', v });
+// 수식(문자 없음) → 틀: 수마다 칸, 구조(분수·루트·지수·π·i)는 그려 둠
+function numT(n) {
+  switch (n.k) {
+    case 'num': return [B('n', n.v)];
+    case 'const': return [L(n.v)];
+    case 'var': return [L(n.v)];                     // 허수 i
+    case 'paren': return [L('('), ...numT(n.a), L(')')];
+    case 'neg': return [{ t: 'sg', v: '-' }, ...numT(n.a)];
+    case 'sqrt': return [{ t: 'r', a: numT(unparen(n.a)) }];
+    case 'pow': return [{ t: 'p', b: numT(n.b), e: n.e.k === 'neg' ? [{ t: 'sg', v: '-' }, ...numT(unparen(n.e.a))] : numT(unparen(n.e)) }];
+    case 'div': return [{ t: 'f', n: numT(unparen(n.n)), d: numT(unparen(n.d)) }];
+    case 'mul': { const out = []; n.f.forEach((x, k) => { if (k && leadNum(x)) out.push(L('×')); if (x.k === 'add') out.push(L('('), ...numT(x), L(')')); else out.push(...numT(x)); }); return out; }
+    case 'add': { const out = []; n.terms.forEach((t, k) => { out.push(k ? { t: 'op', v: t.sign } : { t: 'sg', v: t.sign === '+' ? '' : t.sign }); out.push(...numT(t.node)); }); return out; }
+  } return null;
+}
+// 맨 앞 부호 단추를 꼭 하나 둠
+function withSign(nodes) { if (nodes[0] && nodes[0].t === 'sg') return nodes; return [{ t: 'sg', v: '' }, ...nodes]; }
+// 문자가 든 식 → 틀: 인수분해 꼴이면 ( □ )( □ )^□, 분수면 분자·분모 칸, 나머지는 식 칸 하나
+function varT(n) {
+  let neg = false; if (n.k === 'add' && n.terms.length === 1 && n.terms[0].sign === '-') { neg = true; n = n.terms[0].node; }
+  if (n.k === 'neg') { neg = true; n = n.a; }
+  const sgn = { t: 'sg', v: neg ? '-' : '' };
+  const isGroup = (x) => x.k === 'paren' && x.a.k === 'add' && hasVar(x.a) || x.k === 'pow' && x.b.k === 'paren' && hasVar(x.b) || x.k === 'pow' && !hasVar(x.b) && hasVar(x.e);   // 3^(n-1) 처럼 밑이 수
+  if (n.k === 'mul' && n.f.some(isGroup) && n.f.every((x) => isGroup(x) || !hasVar(x) || x.k === 'var')) {
+    const out = [sgn];
+    n.f.forEach((x, k) => { if (k && leadNum(x) && !isGroup(x)) out.push(L('×'));
+      if (x.k === 'pow' && !hasVar(x.b)) { if (k && leadNum(x)) out.push(L('×')); out.push({ t: 'p', b: numT(x.b), e: [B('x', plainOf(unparen(x.e)))] }); }
+      else if (x.k === 'paren' || x.k === 'pow') out.push(...grpT(x));
+      else if (!hasVar(x)) out.push(...numT(x).filter((y) => y.t !== 'sg'));
+      else out.push(B('x', plainOf(x))); });
+    return out;
+  }
+  if (isGroup(n) && n.k === 'pow' && !hasVar(n.b)) return [sgn, { t: 'p', b: numT(n.b), e: [B('x', plainOf(unparen(n.e)))] }];
+  function grpT(x) { return x.k === 'paren' ? [L('('), B('x', plainOf(x.a)), L(')')] : [{ t: 'p', b: [L('('), B('x', plainOf(x.b.a)), L(')')], e: [B(hasVar(x.e) ? 'x' : 'n', plainOf(unparen(x.e)))] }]; }
+  if (n.k === 'mul' && n.f.some(isGroup) || isGroup(n)) {
+    const fs = n.k === 'mul' ? n.f : [n]; const out = [sgn];
+    for (const x of fs) {
+      if (x.k === 'num') out.push(B('n', x.v));
+      else if (x.k === 'paren') out.push(L('('), B('x', plainOf(x.a)), L(')'));
+      else if (x.k === 'pow' && x.b.k === 'paren') out.push({ t: 'p', b: [L('('), B('x', plainOf(x.b.a)), L(')')], e: [B(hasVar(x.e) ? 'x' : 'n', plainOf(unparen(x.e)))] });
+      else out.push(B('x', plainOf(x)));
+    }
+    return out;
+  }
+  if (n.k === 'div') return [sgn, { t: 'f', n: part(unparen(n.n)), d: part(unparen(n.d)) }];
+  return [B('x', (neg ? '-' : '') + plainOf(n))];
+  function part(x) { return hasVar(x) ? [B('x', plainOf(x))] : withSign(numT(x)).filter((y, k) => !(k === 0 && y.t === 'sg' && !y.v)); }
+}
+// 값 하나(관계 기호 없음)
+function valueT(p) {
+  const s = p.trim(); if (!s) return null;
+  let core = s, unit = '', pre = '';
+  const pm = /^제\s*(.+)$/.exec(core); if (pm && /^[0-9]/.test(pm[1])) { pre = '제'; core = pm[1]; }
+  const um = UNIT_RE.exec(core); if (um && parseT(prepExpr(um[1]))) { core = um[1].trim(); unit = um[2]; }
+  const e = prepExpr(core); if (!e || /sin|cos|tan|log|ln|!|∞|[가-힣]/.test(e)) return null;
+  const t = parseT(e); if (!t) return null;
+  if (unit && hasVar(t)) return null;
+  let nodes = hasVar(t) ? varT(t) : withSign(numT(t)); if (!nodes) return null;
+  if (pre) nodes = [L(pre), ...nodes]; if (unit) nodes = [...nodes, L(unit)];
+  return nodes;
+}
+// 관계식 한 조각: x=3, -1<x<2, 3:5, (2, -3)
+function pieceT(p) {
+  const s = p.trim();
+  const co = /^\((.+)\)$/.exec(s); if (co) { const ps = topSplit(co[1], /,/); if (ps.length >= 2) { const out = [L('(')]; for (let k = 0; k < ps.length; k++) { const v = valueT(ps[k]); if (!v) return null; if (k) out.push(L(', ')); out.push(...v); } out.push(L(')')); return out; } }
+  const segs = s.split(/(<|>|≤|≥|=|≠|:)/); if (segs.length === 1) return valueT(s);
+  // 식을 그대로 쓰는 답(2x+y+8=0, 24÷8=3 …)은 틀 없이 한 칸: 등호는 왼쪽이 y · f(x) · a_n 같은 이름일 때만
+  if (segs.filter((x) => x === '=').length > 1 || segs.includes('=') && !/^(?:[a-zA-Z](?:'|_\(?[a-z0-9]\)?|\([a-z]\))?|[a-zA-Z]{1,2})$/.test(segs[0].trim())) return null;
+  const out = [];
+  for (let k = 0; k < segs.length; k++) { const g = segs[k].trim();
+    if (k % 2) { out.push(RELS.includes(g) ? { t: 'rel', v: g } : L(` ${g} `)); continue; }
+    const isLhs = k === 0 && segs[1] === '=' && /^(?:[a-zA-Z](?:'|_\(?[a-z0-9]\)?|\([a-z]\))?|[a-zA-Z]{1,2})$/.test(g);
+    if (isLhs || /^[a-zA-Z](?:'|_\(?[a-z0-9]\)?)?$|^[a-zA-Z]\([a-z]\)$|^[a-zA-Z]{1,2}$/.test(g) && !(segs.includes(':'))) { if (!g || /[가-힣]/.test(g) || g.length > 10) return null; out.push(L(g)); continue; }
+    if (/[a-zA-Z]/.test(g) && segs.length > 1 && !segs.includes(':') && segs[1] !== '=') return null;   // 부등식 양쪽에 식이 있으면 한 칸
+    const v = valueT(g); if (!v) return null; out.push(...v); }
+  return out;
+}
+const JAMO = 'ㄱㄴㄷㄹㅁㅂㅅㅇ';
+// 정답 하나(소문제 하나) → 노드 배열 (정답 값 v 포함). 틀로 못 만들면 null
+export function templateOf(answer) {
+  const t = templateOf0(answer); if (!t) return null;
+  if (/±|\\pm/.test(String(answer))) markPm(t);   // 정답에 ± 가 있으면 부호 단추에 ± 도 넣음
+  return t;
+}
+function markPm(ns) { ns.forEach((x) => { if (x.t === 'sg' || x.t === 'op') x.pm = 1; if (x.t === 'f') { markPm(x.n); markPm(x.d); } if (x.t === 'r') markPm(x.a); if (x.t === 'p') { markPm(x.b); markPm(x.e); } if (x.t === 'm') x.cells.forEach((r) => r.forEach(markPm)); }); }
+// 행렬 정답 → 칸 글자 [[…]]
+export function matrixCells(tex) {
+  const m = /^\$?\s*\\begin\{[pb]matrix\}([\s\S]*?)\\end\{[pb]matrix\}\s*\$?$/.exec(String(tex ?? '').trim()); if (!m) return null;
+  return m[1].split(/\\\\/).map((r) => r.split('&').map((c) => c.trim())).filter((r) => r.some(Boolean));
+}
+function templateOf0(answer) {
+  const raw = String(answer ?? '').trim(); if (!raw) return null;
+  const mc = matrixCells(raw);
+  if (mc) { if (mc.length > 4 || mc.some((r) => r.length !== mc[0].length || r.length > 4)) return null;
+    return [{ t: 'm', cells: mc.map((r) => r.map((c) => valueT(texToPlain(c)) || [B('x', texToPlain(c).trim())])) }]; }
+  const st = /^\$?\s*\\\{([^{}|]*)\\\}\s*\$?$/.exec(raw);
+  if (st) { const el = texToPlain(st[1]).split(',').map((x) => x.trim()).filter(Boolean); if (!el.length || el.length > 12) return null; const out = [L('{')];
+    for (let k = 0; k < el.length; k++) { const v = valueT(el[k]); if (!v) return null; if (k) out.push(L(', ')); out.push(...v); } out.push(L('}')); return out; }
+  if (/풀이|참조|그림|그래프|begin|cases|\\sqrt\[|\\\{|\\bigcirc|\\circ\s*표/.test(raw)) return null;
+  const p = texToPlain(raw).replace(/\s+/g, ' ').replace(/·/g, '×').replace(/[.。]$/, '').trim();
+  if (/^[ㄱ-ㅎ](\s*,\s*[ㄱ-ㅎ])*$/.test(p)) { const got = p.split(/\s*,\s*/); const last = Math.max(3, ...got.map((g) => JAMO.indexOf(g))); return [{ t: 'pk', o: JAMO.slice(0, last + 1).split(''), v: got.join(', ') }]; }
+  const lp = labelParts(raw);
+  if (lp) { const out = [];
+    for (let k = 0; k < lp.labels.length; k++) { const v = templateOf(lp.values[k]) || [B('x', texToPlain(lp.values[k]).trim())]; if (v.some((x) => x.t === 'pk')) return null;
+      const l = lp.labels[k];
+      if (k) out.push({ t: 'br' }, L(lp.type === 'M' ? ' ' : ', ', 1));
+      out.push(lp.type === 'E' ? { t: 'l', v: `${l} =`, s: `${l}=` } : lp.type === 'C' ? { t: 'l', v: `${l}:`, s: `${l}: ` } : { t: 'l', v: l, s: `${l} ` }, ...v); }
+    return out; }
+  const parts = topSplit(p, /\s*(?:,|，|또는)\s*/);
+  const seps = []; { let d = 0; for (let k = 0; k < p.length; k++) { const c = p[k]; if ('(['.includes(c)) d++; else if (')]'.includes(c)) d--; else if (!d && (c === ',' || p.startsWith('또는', k))) seps.push(c === ',' ? ', ' : ' 또는 '); } }
+  if (parts.length > 1) { if (parts.length > 8) return null; const out = [];
+    for (let k = 0; k < parts.length; k++) { const v = pieceT(parts[k]); if (!v) return null; if (k) out.push(L(seps[k - 1] || ', ')); out.push(...v); }
+    return out; }
+  return pieceT(p);
+}
+// 노드에서 정답 값 v 를 빼고 저장용 글자열로
+const stripV = (ns) => ns.map((x) => { const y = { ...x }; delete y.v; if (x.t === 'f') { y.n = stripV(x.n); y.d = stripV(x.d); } if (x.t === 'r') y.a = stripV(x.a); if (x.t === 'p') { y.b = stripV(x.b); y.e = stripV(x.e); } if (x.t === 'm') y.cells = x.cells.map((r) => r.map(stripV)); if (x.t === 'l') { if (x.v) y.v = x.v; } return y; });
+export function tFormOf(answer) { const t = templateOf(answer); return t ? 'T' + JSON.stringify(stripV(t)) : ''; }
+// 값을 받는 자리(빈칸·단추) 차례대로
+export function tSlots(nodes, out = []) {
+  for (const x of nodes) { if (['b', 'sg', 'op', 'rel', 'pk'].includes(x.t)) out.push(x);
+    else if (x.t === 'f') { tSlots(x.n, out); tSlots(x.d, out); } else if (x.t === 'r') tSlots(x.a, out); else if (x.t === 'p') { tSlots(x.b, out); tSlots(x.e, out); } else if (x.t === 'm') x.cells.forEach((r) => r.forEach((c) => tSlots(c, out))); }
+  return out;
+}
+// 식 칸: 문자 뒤에 바로 붙인 수는 지수 (x2 → x^2, (x+1)2 → (x+1)^2). sin·log 같은 함수 뒤는 그대로
+export function autoPow(v) {
+  return String(v ?? '').replace(/루트/g, '√').replace(/파이/g, 'π').replace(/([a-zA-Z]+|\))(\d+)/g, (m, w, d) => (/^(sin|cos|tan|log|ln)$/.test(w) || /_$/.test(w) ? m : `${w}^${d}`));
+}
+// 노드 + 값들 → 제출 글자열
+export function joinT(nodes, vals) {
+  let k = 0; const g = (x) => (/^-?[0-9a-zA-Zπθ.]+$/.test(x) || /^√[0-9a-zA-Zπ.]+$/.test(x) || /^\(.*\)$/.test(x) && !/\)\s*\(/.test(x) ? x : `(${x})`);
+  const run = (ns) => ns.map((x) => {
+    switch (x.t) {
+      case 'l': return x.s ?? x.v ?? '';
+      case 'br': return '';
+      case 'b': { const v = String(vals[k++] ?? '').trim(); return x.w === 'x' ? autoPow(v) : v.replace(/[−–]/g, '-'); }
+      case 'sg': { const v = vals[k++]; return v === '-' || v === '±' ? v : ''; }
+      case 'op': { const v = vals[k++]; return v === '-' || v === '±' ? v : '+'; }
+      case 'rel': return vals[k++] || '?';
+      case 'pk': return String(vals[k++] || '');
+      case 'f': { const n = run(x.n), d = run(x.d); return `(${g(n)}/${g(d)})`; }
+      case 'r': { const a = run(x.a); return `√${/^[0-9a-zA-Zπ.]+$/.test(a) ? a : `(${a})`}`; }
+      case 'm': return `[${x.cells.map((r) => r.map((c) => run(c)).join(', ')).join('; ')}]`;
+      case 'p': { const b = run(x.b), e = run(x.e); return `${/^\(.*\)$/.test(b) || /^[0-9a-zA-Z]$/.test(b) ? b : `(${b})`}^${/^[0-9a-zA-Z]+$/.test(e) ? e : `(${e})`}`; }
+    } return ''; }).join('');
+  return run(nodes);
+}
+// 틀이 다 채워졌는가 (부호 단추는 안 눌러도 됨)
+export function tFilled(nodes, vals) { return tSlots(nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || String(vals[k] ?? '').trim()); }
+export function parseT_(form) { try { return String(form || '').startsWith('T') ? JSON.parse(String(form).slice(1)) : null; } catch (e) { return null; } }
