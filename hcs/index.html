@@ -2045,9 +2045,13 @@ function updateSum(){
   const po=pool(), n=Math.min(po.length,+$('cnt').value||0);
   $('sumN').textContent=n; $('sumT').textContent=new Set(po.map(p=>p.type)).size; $('to2').disabled=!n; SEL=[];
   const want=+$('cnt').value||0, fresh=$('o_exclude').checked?po.filter(p=>!USED.has(p.id)).length:po.length;
-  $('sumNote').textContent=po.length<want&&po.length?'(고른 범위의 문제가 모자라 일부만 들어가요)':(fresh<n?`(안 낸 문제 ${fresh}개 + 전에 낸 문제 ${n-fresh}개)`:'');
+  $('sumNote').textContent=po.length<want&&po.length?'(고른 범위의 문제가 모자라 일부만 들어가요)':(fresh<n?`(안 낸 문제 ${fresh}개 + 전에 낸 문제 ${n-fresh}개)`:'')+lvShort(po,n);
   drawRatioBar();
 }
+// (2026.12.18) 고른 비율만큼 그 난이도 문제가 없으면 조용히 다른 난이도로 채우던 것 → 몇 개뿐인지 알려 줌
+function lvShort(po,n){ if(!n) return ''; const have={}, seen=new Set(); po.forEach(p=>{ const g=p.dg||p.id; if(seen.has(g)) return; seen.add(g); const l=LV.includes(lvOfSel(p))?lvOfSel(p):'중'; have[l]=(have[l]||0)+1; });
+  const r=RATIO[levelSel()]||[0,100,0,0], miss=LV.map((l,i)=>({l,want:Math.round(n*r[i]/100),has:have[l]||0})).filter(x=>x.want>x.has);
+  return miss.length?` (고른 범위에 ${miss.map(x=>x.has?`「${x.l}」 문제가 ${x.has}개뿐`:`「${x.l}」 문제가 없음`).join(', ')} — 모자란 만큼 다른 난이도로 채워요)`:''; }
 function drawRatioBar(){ const r=RATIO[levelSel()]||[0,100,0,0]; $('ratioBar').innerHTML=r.map((v,i)=>v?`<i class="l${i}" style="width:${v}%" title="${LV[i]} ${v}%">${v>=8?`${LV[i]} ${v}%`:''}</i>`:'').join(''); }
 document.querySelectorAll('#cntBtns button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cntBtns button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('cnt').value=b.dataset.n;updateSum();});
 $('cnt').oninput=()=>{ if(+$('cnt').value>150)$('cnt').value=150; updateSum(); };
@@ -2461,7 +2465,7 @@ function fitMath(root){
 }
 function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
-  const over=(c)=>{ const r=c.getBoundingClientRect(), l=c.lastElementChild; if(!l) return false; const lr=l.getBoundingClientRect(); return lr.left>=r.right-2||lr.bottom>r.bottom+2; };
+  const over=(c)=>{ const r=c.getBoundingClientRect(), l=c.lastElementChild; if(!l) return false; return [...l.getClientRects()].some(x=>x.left>=r.right-2||x.bottom>r.bottom+2); };   // (2026.12.18) 긴 해설이 오른쪽 단에서 시작해 세 번째 단으로 이어지면 조각마다 봐야 넘침을 앎 — 예전엔 뒷부분이 잘리고 인쇄 전체가 작게 줄었음
   const raws=[...doc.children].filter(x=>x.classList.contains('sheet')&&!x.classList.contains('pgd'));
   const pages=[];
   const keysol=doc.dataset.keysol==='1';
