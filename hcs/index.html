@@ -1307,6 +1307,14 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 <div id="dlbody" aria-hidden="true"></div>
 
 <!-- ===== 학습지 만들기 확인 ===== -->
+<div class="modal" id="m_rename"><div class="box" style="width:620px">
+  <div class="mh">이름 · 표지만 바꾸기<button class="sm ghost" onclick="$('m_rename').classList.remove('on')">✕</button></div>
+  <div class="mb"><label>학습지명</label><input id="rn_title"><label style="margin-top:14px">학습지 태그</label><div id="rn_tags" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    <label style="margin-top:14px">프린트 맨 앞 제목</label><div id="rn_prev" style="font-size:1.1em;font-weight:700"></div>
+    <div class="note" style="margin-top:12px">문제와 해설은 그대로예요. 이미 학생에게 낸 것은 낼 때의 이름으로 남아요.</div></div>
+  <div class="mf"><button onclick="$('m_rename').classList.remove('on')">취소</button><button onclick="saveRename(true)">저장하고 인쇄</button><button class="pri" onclick="saveRename(false)">저장</button></div>
+</div></div>
+
 <div class="modal" id="m_make"><div class="box" style="width:560px">
   <div class="mh">학습지 만들기<button class="sm ghost" onclick="$('m_make').classList.remove('on')">✕</button></div>
   <div class="mb"><div id="mk_msg" style="font-size:1.1em;font-weight:600;margin:4px 0 16px"></div>
@@ -1910,9 +1918,21 @@ function wsOf(i){ return WS[i]; }
 // ⋮ 메뉴: 수정 / 복제 후 수정 / 삭제
 function wsMenu(e,i){ e.stopPropagation(); const m=$('wsmenu'); const r=e.currentTarget.getBoundingClientRect();
   const rp=`<div class="rpm" onclick="openWsReport(${i})">🚨 문제 신고</div>`;
-  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div><div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}<div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}`;
+  m.innerHTML=wsMine(WS[i])?`<div onclick="editWS(${i},false)">수정</div>${(WS[i].opts||{}).wk?'':`<div onclick="openRename(${i})">이름 · 표지만 바꾸기</div>`}<div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}<div class="bad" onclick="delWS(${i})">삭제</div>`:`<div onclick="editWS(${i},true)">복제 후 수정</div>${wsAssigned(WS[i]).length?`<div onclick="cxOpenWs(${i})">출제 취소</div>`:''}${rp}`;
   m.style.top=(r.bottom+window.scrollY+4)+'px'; m.style.left=Math.max(8,r.right-180)+'px'; m.classList.add('on'); }
 document.addEventListener('click',()=>{ const m=document.getElementById('wsmenu'); if(m) m.classList.remove('on'); });
+// (2026.12.18) 이름 · 표지만 바꾸기: 문제는 그대로 두고 학습지명과 태그(클리닉 · 숙제 …)만 고쳐 저장하거나 바로 인쇄
+let RNW=null;
+function openRename(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(!wsMine(w)){ toast('다른 선생님 학습지는 「복제 후 수정」으로 고쳐 주세요'); return; }
+  RNW=w; $('rn_title').value=w.title||''; const base=[...document.querySelectorAll('#tagRow .chip')].map(c=>c.textContent), all=[...new Set([...base,...(w.tags||[])])];
+  $('rn_tags').innerHTML=all.map(t=>`<span class="chip ${(w.tags||[]).includes(t)?'on':''}">${esc(t)}</span>`).join('');
+  $('rn_tags').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{ c.classList.toggle('on'); rnPrev(); }); $('rn_title').oninput=rnPrev; rnPrev(); $('m_rename').classList.add('on'); }
+function rnTags(){ return [...document.querySelectorAll('#rn_tags .chip.on')].map(c=>c.textContent); }
+function rnPrev(){ const t=$('rn_title').value.trim(); $('rn_prev').textContent=tagPre(rnTags(),t)+t; }
+async function saveRename(print){ const w=RNW; if(!w) return; const title=$('rn_title').value.trim(); if(!title){ toast('학습지명을 넣어 주세요'); $('rn_title').focus(); return; }
+  const d={ title, tags:rnTags(), opts:{...(w.opts||{}),title}, updatedAtStr:todayStr() }, bs=[...document.querySelectorAll('#m_rename .mf button')]; bs.forEach(b=>b.disabled=true);
+  try{ if(ME&&w.id) await FB.updateWorksheet(w.id,d); }catch(e){ console.warn(e); toast('저장 실패: '+e.message); return; } finally{ bs.forEach(b=>b.disabled=false); }
+  const i=WS.findIndex(x=>x===w||(w.id&&x.id===w.id)); if(i>=0) Object.assign(WS[i],d); RNW=null; $('m_rename').classList.remove('on'); renderWS(); wsCachePut(); toast('이름 · 표지를 바꿨어요'); if(print&&i>=0) wsDownload([i]); }
 let EDIT=null; // {i, copy, w}
 function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(!copy&&!wsMine(w)){ toast('다른 선생님 학습지는 「복제 후 수정」으로 고쳐 주세요'); return; } if(REMOTE&&!DB.length){ whenCore(()=>editWS(i,copy)); return; }
   if((w.opts||{}).wk){ if(!ME||ME.role!=='admin'){ toast('위클리 테스트는 관리자만 고칠 수 있어요'); return; } openWeekly(w,copy); return; }
