@@ -11,6 +11,7 @@
    숙제       : homeworkLogs (선생님 · 관리부가 입력한 숙제) — 그 날 수업 기준 바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제
    숙제 확인  : hwStatus/{숙제id}_{학생uid}  { items:[{t,s,r,rt}] s: o 완료 · p 부분완료(r 이유: 일부 미완료 · 풀이과정 없음 · 기타 — rt 기타 이유) · x 미완료 } → 저장하면 학부모 앱 알림(서버 notifyHwStatus)
    반별 진도  : progressReports (선생님 반별 진도 제출분, 반 이름으로 연결)
+   반 정보    : classTimes 문서의 cap(정원) · note(상담 메모) — 상담 전화용 「반 정보」 화면 (2026.12.16)
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -199,6 +200,43 @@ const CSS_TEXT = `
 .ctt-ov .ft .msg{color:var(--mut);font-size:12px}
 .ctt-ov .pg{border:1px solid var(--ln);border-radius:6px;padding:8px 10px;margin-bottom:8px}
 .ctt-ov .pg .k{color:var(--mut);display:inline-block;min-width:64px}
+.ctt .q{font:inherit;border:1px solid var(--ln2);border-radius:5px;padding:4px 8px;width:170px;background:#fff}
+.ctt .tgl{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--tx);cursor:pointer}
+.ctt .tgl input{margin:0}
+.ctt table.it{width:100%;border-collapse:collapse;background:#fff;margin:0}
+.ctt table.it th,.ctt table.it td{border:1px solid var(--ln);padding:5px 7px;vertical-align:middle;text-align:center}
+.ctt table.it th{background:var(--bg2);font-size:11.5px;font-weight:700;white-space:nowrap}
+.ctt table.it td.l{text-align:left}
+.ctt table.it tr.r{cursor:pointer}
+.ctt table.it tr.r:hover td{background:#FAF6FC}
+.ctt table.it tr.gr td{background:#F2EEF6;font-weight:700;color:var(--m);text-align:left;font-size:12px;padding:3px 8px;cursor:default}
+.ctt table.it .cn{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:13px}
+.ctt table.it .cn i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.ctt table.it .tm{font-size:11.5px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ctt table.it .tm b{display:inline-block;min-width:34px;color:var(--m)}
+.ctt table.it .tm .cl{color:var(--mut)}
+.ctt table.it .num{font-variant-numeric:tabular-nums;font-size:13px}
+.ctt table.it .pr{font-size:11.5px;line-height:1.45;max-width:300px}
+.ctt table.it .pr span{color:var(--mut)}
+.ctt table.it .nt2{font-size:11.5px;color:var(--tx);max-width:220px;white-space:pre-wrap;word-break:keep-all}
+.ctt .rem{display:inline-block;min-width:54px;padding:2px 7px;border-radius:10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.ctt .rem.ok{background:#E6F5EC;color:#2A7F4B}
+.ctt .rem.few{background:#FFF3D6;color:#9A6A12}
+.ctt .rem.full{background:#FDECEC;color:#C0392B}
+.ctt .rem.na{background:#F0EEEA;color:var(--mut);font-weight:400}
+.ctt-ov .ib{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.ctt-ov .ib .bx{border:1px solid var(--ln);border-radius:6px;padding:9px 11px}
+.ctt-ov .ib .bx h5{margin:0 0 6px;font-size:12.5px;color:var(--m)}
+.ctt-ov .big{display:flex;gap:8px}
+.ctt-ov .big div{flex:1;border:1px solid var(--ln);border-radius:6px;padding:6px 8px;text-align:center;background:var(--bg2)}
+.ctt-ov .big small{display:block;color:var(--mut);font-size:11px}
+.ctt-ov .big b{font-size:19px;font-variant-numeric:tabular-nums}
+.ctt-ov .tagl{display:flex;flex-wrap:wrap;gap:4px}
+.ctt-ov .tagl span{border:1px solid var(--ln2);border-radius:4px;padding:1px 7px;font-size:11.5px;background:#fff}
+.ctt-ov .tagl span em{font-style:normal;color:var(--m);font-weight:700;margin-left:4px}
+.ctt-ov textarea.note2{font:inherit;width:100%;min-height:54px;border:1px solid var(--ln2);border-radius:4px;padding:5px 7px;resize:vertical}
+.ctt-ov input.capi{font:inherit;width:64px;border:1px solid var(--ln2);border-radius:4px;padding:3px 5px;text-align:right}
+@media (max-width:760px){.ctt-ov .ib{grid-template-columns:1fr}}
 `;
 
 export async function mountTimetable(el, opts = {}) {
@@ -229,7 +267,7 @@ export async function mountTimetable(el, opts = {}) {
   const S = {
     view: 'day', day: ymd(new Date()), branch: '', teacher: '', grade: '', week: mondayOf(ymd(new Date())),
     students: [], teachers: {}, classes: [], times: {}, tt: [], logs: [], status: {}, selfChk: new Set(), progress: [],
-    noRules: [], statusTeacher: '',
+    noRules: [], statusTeacher: '', infoGrade: '', infoOpen: false, infoQ: '',
   };
   try { const b = localStorage.getItem('ctt_branch'); if (b !== null) S.branch = b; } catch (e) {}
   if (me.role === 'ta' && (me.branch === '평촌관' || me.branch === '산본관')) S.branch = me.branch;
@@ -298,6 +336,8 @@ export async function mountTimetable(el, opts = {}) {
       c.color = S.colors[c.teacherName] || '#5B3FA6';
       const saved = S.times[c.id];
       c.hidden = !!(saved && saved.hidden);
+      c.cap = saved && +saved.cap > 0 ? +saved.cap : null;   // 정원 (안 정했으면 null)
+      c.note = (saved && saved.note) || '';                  // 상담 메모
       c.sdays = c.days.slice();          // 학생들 등원 요일
       c.times = {}; c.est = {};
       Object.entries((saved && saved.times) || {}).forEach(([d, v]) => { const g = normSeg(v); if (g.length) c.times[d] = g; });
@@ -316,6 +356,38 @@ export async function mountTimetable(el, opts = {}) {
     if (!t) return null;
     const segs = normSeg((t.blocks || []).filter((x) => x.grade === g && (day === '토' ? x.day === '토' : !x.day)).map((x) => ({ s: x.start, e: x.end, k: x.type === 'clinic' ? '클리닉' : '수업' })));
     return segs.length ? segs : null;
+  }
+
+  // ── 반 정보 도우미 (2026.12.16) ──
+  // 남은 자리: 정원 - 현재 인원
+  function remHtml(c) {
+    if (!c.cap) return '<span class="rem na">정원 미정</span>';
+    const r = c.cap - c.students.length;
+    if (r <= 0) return `<span class="rem full">${r < 0 ? `초과 ${-r}` : '마감'}</span>`;
+    return `<span class="rem ${r <= 2 ? 'few' : 'ok'}">${r}자리</span>`;
+  }
+  // 요일별 시간 — 같은 시간인 요일은 묶어서 (수금 수업 18:00~20:00 · 클리닉 20:00~21:00)
+  function weekTimeRows(c) {
+    const out = [];
+    c.days.forEach((d) => {
+      const g = slotOf(c, d); const txt = g ? g.map((x) => `${x.k === '클리닉' ? '<span class="cl">클리닉</span>' : '수업'} ${x.s}~${x.e}`).join(' · ') : '<span class="cl">시간 미정</span>';
+      const est = !c.times[d] && !!g;
+      const r = out.find((x) => x.txt === txt && x.est === est);
+      if (r) r.days += d; else out.push({ days: d, txt, est });
+    });
+    return out;
+  }
+  // 반별 진도 (선생님 제출분, 반 이름으로 연결) — 최신순
+  function progOf(c) {
+    const n = clsNorm(c.cls);
+    return S.progress.filter((p) => p.teacherUid === c.teacherUid && (() => { const k = clsNorm(p.classname); return k && (k === n || k.includes(n) || n.includes(k)); })());
+  }
+  const pDate = (p) => (p.submittedAt && p.submittedAt.seconds ? md(ymd(new Date(p.submittedAt.seconds * 1000))) : '');
+  // 반을 열 때 쓸 날짜: 오늘 수업이면 오늘, 아니면 이번 주의 가장 최근 수업일
+  function pickDate(c) {
+    const dates = weekDates(); const today = ymd(new Date());
+    const ds = c.days.map((w) => dates[WEEK.indexOf(w)]);
+    return ds.find((x) => x === today) || ds.filter((x) => x <= today).pop() || ds[0] || today;
   }
 
   // ── 보는 사람 · 선택에 맞는 반 ──
@@ -358,7 +430,7 @@ export async function mountTimetable(el, opts = {}) {
     let chkT = 0, chkD = 0; todayCls.forEach((c) => { const r = checkStat(c, today); if (r) { chkT++; if (r.done >= r.total) chkD++; } });
     const unset = visible.filter((c) => c.days.some((d) => !c.times[d]));
     const canBranch = me.role === 'admin' || (me.role === 'ta' && !(me.branch === '평촌관' || me.branch === '산본관'));
-    const views = [['day', '일별'], ['time', '주간 시간대별']].concat(me.role === 'teacher' ? [] : [['teacher', '선생님별']]).concat([['grade', '학년별'], ['status', '숙제 현황']]).concat(me.role === 'admin' ? [['set', '수업 시간 설정']] : []);
+    const views = [['day', '일별'], ['info', '반 정보'], ['time', '주간 시간대별']].concat(me.role === 'teacher' ? [] : [['teacher', '선생님별']]).concat([['grade', '학년별'], ['status', '숙제 현황']]).concat(me.role === 'admin' ? [['set', '수업 시간 설정']] : []);
     el.innerHTML = `
       ${S.noRules.length ? `<div class="warn">일부 자료를 불러오지 못했습니다 (${esc([...new Set(S.noRules)].join(' · '))}). 파이어베이스 규칙을 올렸는지 확인해 주세요.</div>` : ''}
       <div class="bar">
@@ -367,11 +439,12 @@ export async function mountTimetable(el, opts = {}) {
         ${S.view === 'set' ? '' : `<div class="kpis">
           <span class="kpi">반<b>${visible.length}</b></span><span class="kpi">학생<b>${stuCount(visible)}</b></span><span class="kpi">${isReal ? '오늘' : md(today)} 수업<b>${todayCls.length}반</b></span><span class="kpi ${chkT && chkD < chkT ? 'bad' : ''}">숙제 확인<b>${chkD}/${chkT}반</b></span>${unset.length ? `<span class="kpi bad">시간 미정<b>${unset.length}반</b></span>` : ''}
         </div>`}
-        ${S.view === 'set' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb"><b style="color:var(--tx)">${md(S.week)}(월) ~ ${md(addDays(S.week, 6))}(일)</b></span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
+        ${S.view === 'set' || S.view === 'info' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb"><b style="color:var(--tx)">${md(S.week)}(월) ~ ${md(addDays(S.week, 6))}(일)</b></span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
       </div>
       <div class="body"></div>`;
     const body = el.querySelector('.body');
     if (S.view === 'day') renderDay(body, visible);
+    else if (S.view === 'info') renderInfo(body, visible);
     else if (S.view === 'time') renderTime(body, visible);
     else if (S.view === 'teacher') renderTeacher(body, visible);
     else if (S.view === 'grade') renderGrade(body, visible);
@@ -424,6 +497,52 @@ export async function mountTimetable(el, opts = {}) {
     drawPanels(body.querySelector('.gslot'), [{ cols }], { px: 1.5, lmax: 176, names: true, showGroup: me.role !== 'teacher', empty: `${mdw(S.day)}에 시간이 정해진 수업이 없습니다.` });
     body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { S.grade = b.dataset.gr; render(); });
     bindNoTime(body);
+  }
+  // ═══ 반 정보 (상담 전화용, 2026.12.16) — 관 › 학년별 표: 시간 · 인원 · 정원 · 남은 자리 · 진도 · 상담 메모 ═══
+  function renderInfo(body, all) {
+    const base = all.filter((c) => !c.tutoring);   // 과외는 빼고, 학생 없는 새 반도 보여 줌 (자리 안내용)
+    const gs = GRADES.filter((g) => base.some((c) => c.grade === g));
+    if (S.infoGrade && !gs.includes(S.infoGrade)) S.infoGrade = '';
+    const q = S.infoQ.trim().replace(/\s+/g, '').toLowerCase();
+    const shown = base.filter((c) => (!S.infoGrade || c.grade === S.infoGrade)
+      && (!S.infoOpen || (c.cap && c.cap - c.students.length > 0))
+      && (!q || (c.cls + c.teacherName + c.grade).replace(/\s+/g, '').toLowerCase().includes(q)));
+    const nOpen = shown.filter((c) => c.cap && c.cap - c.students.length > 0).length;
+    const nFull = shown.filter((c) => c.cap && c.cap - c.students.length <= 0).length;
+    const nNa = shown.filter((c) => !c.cap).length;
+    const brs = [...new Set(shown.map((c) => c.branch))].sort(brSort);
+    const row = (c) => {
+      const p = progOf(c)[0];
+      const tm = weekTimeRows(c).map((r) => `<div><b>${esc(r.days)}</b>${r.txt}${r.est ? ' <span class="cl">(추정)</span>' : ''}</div>`).join('') || '<span class="cl">-</span>';
+      return `<tr class="r" data-ic="${esc(c.id)}">
+        <td class="l"><span class="cn" style="--c:${c.color}"><i></i>${esc(c.cls)}</span></td>
+        <td>${esc(c.teacherName)}</td>
+        <td class="l tm">${tm}</td>
+        <td class="num"><b>${c.students.length}</b></td>
+        <td class="num">${c.cap ? c.cap : '<span style="color:var(--mut)">-</span>'}</td>
+        <td>${remHtml(c)}</td>
+        <td class="l pr">${p ? `${esc(p.textbook || '')}${p.textbook && p.curprogress ? ' · ' : ''}${esc(p.curprogress || '')}${p.newprogress ? `<br><span>새 진도</span> ${esc(p.newprogress)}` : ''}<br><span>${esc(p.weekLabel || pDate(p))} 제출</span>` : '<span>제출된 진도 없음</span>'}</td>
+        <td class="l nt2">${esc(c.note)}</td></tr>`;
+    };
+    const table = (cs) => {
+      const grs = GRADES.filter((g) => cs.some((c) => c.grade === g));
+      return `<div class="gwrap"><table class="it" style="min-width:980px"><tr><th style="width:120px" class="l">반</th><th style="width:90px">선생님</th><th class="l" style="width:270px">수업 요일 · 시간</th><th style="width:52px">현재</th><th style="width:52px">정원</th><th style="width:76px">남은 자리</th><th class="l">교재 · 진도</th><th class="l" style="width:200px">상담 메모</th></tr>
+        ${grs.map((g) => { const gc = cs.filter((c) => c.grade === g).sort((a, b) => clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko') || a.teacherName.localeCompare(b.teacherName, 'ko')); return `<tr class="gr"><td colspan="8">${esc(g)} <span style="font-weight:400;color:var(--mut)">· 반 ${gc.length} · ${stuCount(gc)}명</span></td></tr>` + gc.map(row).join(''); }).join('')}
+      </table></div>`;
+    };
+    body.innerHTML = `${chipsHtml([['', '전체 학년']].concat(gs.map((g) => [g, g])), S.infoGrade, 'data-ig')}
+      <div class="bar">
+        <input class="q" placeholder="반 · 선생님 검색" value="${esc(S.infoQ)}">
+        <label class="tgl"><input type="checkbox" data-iopen ${S.infoOpen ? 'checked' : ''}>자리 있는 반만</label>
+        <span class="kpis"><span class="kpi">보이는 반<b>${shown.length}</b></span><span class="kpi">자리 있음<b style="color:#2A7F4B">${nOpen}</b></span><span class="kpi">마감<b style="color:#C0392B">${nFull}</b></span>${nNa ? `<span class="kpi">정원 미정<b>${nNa}</b></span>` : ''}</span>
+        <span class="note" style="margin:0 0 0 auto">줄을 누르면 반 상세 (시간표 · 학생 구성 · 진도)${me.role === 'admin' ? ' · 정원과 상담 메모는 상세 창 또는 「수업 시간 설정」에서 입력' : ''}</span>
+      </div>
+      ${shown.length ? (brs.length > 1 ? brs.map((b) => { const cs = shown.filter((c) => c.branch === b); return `<div class="bsec"><div class="bh">${esc(b || '(관 미정)')}<small>반 ${cs.length} · 학생 ${stuCount(cs)}명</small></div>${table(cs)}</div>`; }).join('') : `<div class="bsec"><div class="bh">${esc(brs[0] || '(관 미정)')}<small>반 ${shown.length} · 학생 ${stuCount(shown)}명</small></div>${table(shown)}</div>`) : '<div class="note">조건에 맞는 반이 없습니다.</div>'}`;
+    body.querySelectorAll('[data-ig]').forEach((b) => b.onclick = () => { S.infoGrade = b.dataset.ig; render(); });
+    const qi = body.querySelector('input.q');
+    qi.oninput = () => { S.infoQ = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { render(); const n = el.querySelector('.body input.q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    body.querySelector('[data-iopen]').onchange = (e) => { S.infoOpen = e.target.checked; render(); };
+    body.querySelectorAll('tr[data-ic]').forEach((tr) => tr.onclick = () => { const c = S.classes.find((x) => x.id === tr.dataset.ic); if (c) openClass(c, pickDate(c), 'info'); });
   }
   function renderTime(body, cls) {
     const ts = [...new Set(cls.map((c) => c.teacherName))];
@@ -612,7 +731,7 @@ export async function mountTimetable(el, opts = {}) {
         <div class="sub" style="margin-top:3px;line-height:1.5;color:var(--tx);">${(() => { const att = new Set(attending(c, date).map((s) => s.id)); return c.students.slice().sort((x, y) => (att.has(y.id) - att.has(x.id)) || x.name.localeCompare(y.name, 'ko')).map((s) => att.has(s.id) ? `<b style="font-weight:700;margin-right:7px;">${esc(s.name)}</b>` : `<span style="color:var(--mut);margin-right:7px;" title="이 날 수업 없음">${esc(s.name)}</span>`).join('') || '<span style="color:var(--mut)">학생 없음</span>'; })()}</div></div>
         <button class="btn sm" data-dd="-1" title="이 반 이전 수업">◀</button><button class="btn sm" data-dd="1" title="이 반 다음 수업">▶</button>
         <button class="x" title="닫기">×</button></div>
-      <div class="mt">${[['hw', '숙제 확인'], ['prog', '반별 진도'], ['stu', '학생 명단']].map(([v, l]) => `<button data-tab="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="mt">${[['info', '반 정보'], ['hw', '숙제 확인'], ['prog', '반별 진도'], ['stu', '학생 명단']].map(([v, l]) => `<button data-tab="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="mb"></div><div class="ft" hidden></div></div>`;
     document.body.appendChild(ov);
     const mb = ov.querySelector('.mb'), ft = ov.querySelector('.ft');
@@ -637,9 +756,63 @@ export async function mountTimetable(el, opts = {}) {
 
     function draw() {
       ft.hidden = true;
+      if (cur === 'info') return drawInfo();
       if (cur === 'prog') return drawProg();
       if (cur === 'stu') return drawStu();
       drawHw();
+    }
+    function drawInfo() {
+      const canEdit = me.role === 'admin';
+      const rows = WEEK.filter((d) => c.days.includes(d)).map((d) => {
+        const g = slotOf(c, d) || [];
+        const est = !c.times[d] && g.length;
+        const cl = g.filter((x) => x.k === '수업').map((x) => `${x.s}~${x.e}`).join(', ');
+        const ck = g.filter((x) => x.k === '클리닉').map((x) => `${x.s}~${x.e}`).join(', ');
+        return `<tr><td><b>${d}</b></td><td>${cl || '<span style="color:var(--mut)">-</span>'}</td><td>${ck || '<span style="color:var(--mut)">-</span>'}</td><td style="font-size:11px;color:var(--mut);white-space:nowrap">${g.length ? (est ? '추정' : '') : '시간 미정'}</td></tr>`;
+      }).join('');
+      const cnt = (key) => { const m = {}; c.students.forEach((s) => { const k = String(s[key] || '').trim() || '미입력'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')); };
+      const dayCnt = (() => { const m = {}; c.students.forEach((s) => { const k = daysOf(s).join('') || '미입력'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); })();
+      const tags = (arr) => arr.length ? `<div class="tagl">${arr.map(([k, n]) => `<span>${esc(k)}<em>${n}</em></span>`).join('')}</div>` : '<span style="color:var(--mut)">학생 없음</span>';
+      const ps = progOf(c).slice(0, 2);
+      const rem = c.cap ? c.cap - c.students.length : null;
+      mb.innerHTML = `<div class="ib">
+        <div>
+          <div class="bx" style="margin-bottom:12px"><h5>수업 시간표 <span style="font-weight:400;color:var(--mut);font-size:11px;">${esc(c.branch)} · ${esc(c.teacherName)}</span></h5>
+            <table class="tb"><tr><th style="width:40px">요일</th><th>수업</th><th>클리닉</th><th style="width:60px"></th></tr>${rows || '<tr><td colspan="4" style="color:var(--mut)">등원 요일이 없습니다.</td></tr>'}</table></div>
+          <div class="bx"><h5>진도</h5>
+            ${ps.length ? ps.map((p, i) => `<div class="pg" ${i ? 'style="opacity:.7;margin-bottom:0"' : 'style="margin-bottom:6px"'}><div style="margin-bottom:3px;"><b>${esc(p.weekLabel || pDate(p))}</b> <span style="color:var(--mut)">${i === 0 ? '최근 제출' : '이전'}</span></div>
+              <div><span class="k">교재</span>${esc(p.textbook || '-')}</div><div><span class="k">현 진도</span>${esc(p.curprogress || '-')}</div>${p.newprogress ? `<div><span class="k">새 진도</span>${esc(p.newprogress)}</div>` : ''}${p.classAchieveLabel ? `<div><span class="k">반 성취도</span>${esc(p.classAchieveLabel)}</div>` : ''}</div>`).join('') : '<div class="note">최근 10주 안에 제출된 반별 진도가 없습니다.</div>'}
+          </div>
+        </div>
+        <div>
+          <div class="bx" style="margin-bottom:12px"><h5>인원</h5>
+            <div class="big"><div><small>현재</small><b>${c.students.length}</b></div><div><small>정원</small><b>${c.cap || '-'}</b></div><div><small>남은 자리</small><b style="color:${rem == null ? 'var(--mut)' : rem <= 0 ? '#C0392B' : rem <= 2 ? '#9A6A12' : '#2A7F4B'}">${rem == null ? '-' : rem <= 0 ? (rem < 0 ? `+${-rem}` : '마감') : rem}</b></div></div>
+            ${canEdit ? `<div style="margin-top:8px;display:flex;align-items:center;gap:6px;">정원 <input class="capi" type="number" min="0" max="99" value="${c.cap || ''}" placeholder="미정">명</div>` : ''}
+          </div>
+          <div class="bx" style="margin-bottom:12px"><h5>학생 구성</h5>
+            <div style="margin-bottom:6px;"><div style="font-size:11px;color:var(--mut);margin-bottom:3px;">학교</div>${tags(cnt('school'))}</div>
+            <div style="margin-bottom:6px;"><div style="font-size:11px;color:var(--mut);margin-bottom:3px;">학년</div>${tags(cnt('grade'))}</div>
+            <div><div style="font-size:11px;color:var(--mut);margin-bottom:3px;">등원 요일</div>${tags(dayCnt)}</div>
+          </div>
+          <div class="bx"><h5>상담 메모 <span style="font-weight:400;color:var(--mut);font-size:11px;">반 특징 · 안내할 내용</span></h5>
+            ${canEdit ? `<textarea class="note2" maxlength="300" placeholder="예) 내신 대비 위주 · 1월부터 수2 시작 · 대기 1명">${esc(c.note)}</textarea>` : (c.note ? `<div style="white-space:pre-wrap">${esc(c.note)}</div>` : '<span style="color:var(--mut)">메모 없음</span>')}
+          </div>
+        </div></div>`;
+      if (!canEdit) return;
+      ft.hidden = false;
+      ft.innerHTML = '<button class="btn pri" data-isave>정원 · 메모 저장</button><span class="msg"></span>';
+      ft.querySelector('[data-isave]').onclick = async () => {
+        const v = mb.querySelector('input.capi').value.trim();
+        const cap = v === '' ? null : Math.max(0, Math.min(99, parseInt(v, 10) || 0)) || null;
+        const note = mb.querySelector('textarea.note2').value.trim().slice(0, 300);
+        const msg = ft.querySelector('.msg');
+        try {
+          await setDoc(doc(db, 'classTimes', c.id), { branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, cap, note, updatedAt: serverTimestamp(), updatedBy: me.name }, { merge: true });
+          S.times[c.id] = { ...(S.times[c.id] || { id: c.id, branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times: {} }), cap, note };
+          c.cap = cap; c.note = note;
+          drawInfo(); ft.querySelector('.msg').textContent = '저장했습니다.';
+        } catch (e) { msg.style.color = '#D64545'; msg.textContent = '저장 실패: ' + e.message; }
+      };
     }
     function drawStu() {
       const att = new Set(attending(c, date).map((s) => s.id));
@@ -798,9 +971,9 @@ export async function mountTimetable(el, opts = {}) {
         const cs = list.filter((c) => c.teacherName === t);
         const canFill = cs.some((c) => !Object.keys(c.times).length && Object.keys(c.est).length);
         return `<div class="sec"><h4 style="--c:${S.colors[t]}"><i></i>${esc(t)} <small>${esc([...new Set(cs.map((c) => c.branch))].join(' · '))}</small>${canFill ? `<button class="btn sm" data-fill="${esc(t)}" style="margin-left:8px;">시간 안 정한 반을 예전 시간표(수업 · 클리닉)로 한 번에 저장</button>` : ''}</h4>
-          <div class="gwrap"><table class="tb" style="min-width:760px"><tr><th class="l" style="width:140px">반</th><th style="width:56px">관</th><th style="width:44px">인원</th><th class="l">요일별 수업 · 클리닉</th><th style="width:44px">숨김</th><th style="width:90px"></th></tr>
-          ${cs.map((c) => `<tr data-id="${esc(c.id)}"><td class="l"><b>${esc(c.cls)}</b><br><small style="color:var(--mut)">학생 등원 ${esc((c.sdays || []).join('') || '-')}</small>${c.orphan ? '<br><small style="color:#D64545">학생 없음</small>' : ''}</td><td>${esc(c.branch)}</td><td>${c.students.length}</td>
-            <td class="l" data-days>${daysHtml(c.id)}</td>
+          <div class="gwrap"><table class="tb" style="min-width:1000px"><tr><th class="l" style="width:140px">반</th><th style="width:56px">관</th><th style="width:44px">인원</th><th style="width:58px">정원</th><th class="l">요일별 수업 · 클리닉</th><th class="l" style="width:170px">상담 메모</th><th style="width:44px">숨김</th><th style="width:90px"></th></tr>
+          ${cs.map((c) => `<tr data-id="${esc(c.id)}"><td class="l"><b>${esc(c.cls)}</b><br><small style="color:var(--mut)">학생 등원 ${esc((c.sdays || []).join('') || '-')}</small>${c.orphan ? '<br><small style="color:#D64545">학생 없음</small>' : ''}</td><td>${esc(c.branch)}</td><td>${c.students.length}</td><td><input class="capi" data-cap type="number" min="0" max="99" value="${c.cap || ''}" placeholder="미정" style="font:inherit;width:50px;border:1px solid var(--ln2);border-radius:4px;padding:2px 4px;text-align:right"></td>
+            <td class="l" data-days>${daysHtml(c.id)}</td><td class="l"><textarea data-note maxlength="300" rows="2" placeholder="상담 때 안내할 내용" style="font:inherit;font-size:11.5px;width:100%;border:1px solid var(--ln2);border-radius:4px;padding:3px 5px;resize:vertical">${esc(c.note)}</textarea></td>
             <td><input type="checkbox" data-hide ${c.hidden ? 'checked' : ''}></td>
             <td><button class="btn sm pri" data-save>저장</button><div class="msg" style="font-size:11px;color:var(--mut)"></div></td></tr>`).join('')}
           </table></div></div>`;
@@ -816,9 +989,10 @@ export async function mountTimetable(el, opts = {}) {
       });
       return { times: out, bad };
     };
-    async function saveOne(c, times, hidden) {
-      await setDoc(doc(db, 'classTimes', c.id), { branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden: !!hidden, updatedAt: serverTimestamp(), updatedBy: me.name });
-      S.times[c.id] = { id: c.id, branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden: !!hidden };
+    async function saveOne(c, times, hidden, ex) {
+      const cap = ex ? ex.cap : (c.cap || null), note = ex ? ex.note : (c.note || '');
+      await setDoc(doc(db, 'classTimes', c.id), { branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden: !!hidden, cap, note, updatedAt: serverTimestamp(), updatedBy: me.name });
+      S.times[c.id] = { id: c.id, branch: c.branch, teacherUid: c.teacherUid, teacherName: c.teacherName, classGroup: c.cls, times, hidden: !!hidden, cap, note };
     }
     body.querySelectorAll('tr[data-id]').forEach((tr) => {
       const id = tr.dataset.id, msg = tr.querySelector('.msg'), td = tr.querySelector('td[data-days]');
@@ -832,11 +1006,15 @@ export async function mountTimetable(el, opts = {}) {
         if (dl) { draft[id].days[dl.dataset.del].splice(+dl.dataset.j, 1); redraw(); dirty(); }
       });
       tr.querySelector('[data-hide]').onchange = dirty;
+      tr.querySelector('[data-cap]').oninput = () => { msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
+      tr.querySelector('[data-note]').oninput = () => { msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
       tr.querySelector('[data-save]').onclick = async () => {
         const c = S.classes.find((x) => x.id === id); if (!c) return;
         const { times, bad } = collect(id);
         if (bad) { msg.style.color = '#D64545'; msg.textContent = `${bad}요일 시간을 확인해 주세요 (끝이 시작보다 늦어야 하고, 칸끼리 겹치면 안 됩니다).`; return; }
-        try { await saveOne(c, times, tr.querySelector('[data-hide]').checked); buildClasses(); msg.style.color = '#2E9E5B'; msg.textContent = '저장했습니다.'; }
+        const cv = tr.querySelector('[data-cap]').value.trim();
+        const ex = { cap: cv === '' ? null : Math.max(0, Math.min(99, parseInt(cv, 10) || 0)) || null, note: tr.querySelector('[data-note]').value.trim().slice(0, 300) };
+        try { await saveOne(c, times, tr.querySelector('[data-hide]').checked, ex); buildClasses(); msg.style.color = '#2E9E5B'; msg.textContent = '저장했습니다.'; }
         catch (e) { msg.style.color = '#D64545'; msg.textContent = '저장 실패: ' + e.message; }
       };
     });

@@ -77,7 +77,7 @@ video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; t
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, query, where, onSnapshot, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { FIREBASE_CONFIG, DEFAULT_SETTINGS, loadHuman, startCamera, detectMainFace, bestMatch, samplesFromDoc, todayKST, nowKST, esc } from './face-common.js?v=1';
+import { FIREBASE_CONFIG, DEFAULT_SETTINGS, LEARN_MAX, LEARN_EXTRA, LEARN_MARGIN, LEARN_NOVEL, loadHuman, startCamera, detectMainFace, bestMatch, baseFromDoc, samplesFromDoc, maxSim, packEmbedding, todayKST, nowKST, esc } from './face-common.js?v=2';
 
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -87,7 +87,7 @@ const $ = (id) => document.getElementById(id);
 const panel = $('panel'), stage = $('stage');
 let kiosk = null;              // { uid, branch, label }
 let settings = { ...DEFAULT_SETTINGS };
-let profiles = [];             // [{ uid, name, samples }]
+let profiles = [];             // [{ uid, name, samples(처음 등록+자동 학습), base(처음 등록), learned(자동 학습 원본) }]
 let students = {};             // uid → 학생 문서 (이 관)
 let unsubs = [];
 let running = false;
@@ -141,7 +141,7 @@ async function start() {
       let first = true;
       unsubs.push(onSnapshot(query(collection(db, 'faceProfiles'), where('branch', '==', kiosk.branch)), (snap) => {
         profiles = [];
-        snap.forEach((d) => { const p = d.data(); const samples = samplesFromDoc(p); if (samples.length) profiles.push({ uid: d.id, name: p.name || '', samples }); });
+        snap.forEach((d) => { const p = d.data(); const samples = samplesFromDoc(p); if (samples.length) profiles.push({ uid: d.id, name: p.name || '', samples, base: baseFromDoc(p), learned: Array.isArray(p.learned) ? p.learned : [] }); });
         if (first) { first = false; resolve(); }
       }, (e) => { if (first) reject(e); }));
     });
@@ -193,13 +193,9 @@ async function loop() {
     if (!running) break;
     const f = r.face;
     if (!f || f.box[2] < video.videoWidth * settings.minFaceRatio) {
-      streak = { uid: null, n: 0 }; unknownSince = 0; idle(); await sleep(150); continue;
+      streak = { uid: null, n: 0 }; unknownSince = 0; idle(); await sleep(120); continue;
     }
     $('ring').className = 'ring seen';
-    if (settings.spoofCheck && ((typeof f.real === 'number' && f.real < settings.realMin) || (typeof f.live === 'number' && f.live < settings.liveMin))) {
-      $('msg').textContent = '실제 얼굴을 비춰 주세요'; $('sub').textContent = '사진이나 화면으로는 출석할 수 없어요';
-      streak = { uid: null, n: 0 }; await sleep(150); continue;
-    }
     if (!profiles.length) { $('msg').textContent = '등록된 얼굴이 없어요'; $('sub').textContent = '관리자 페이지에서 얼굴을 먼저 등록해 주세요'; await sleep(500); continue; }
     const { best, second } = bestMatch(f.embedding, profiles);
     const okMatch = best && best.sim >= settings.threshold && (!second || best.sim - second.sim >= settings.margin);
@@ -208,21 +204,54 @@ async function loop() {
       if (!unknownSince) unknownSince = Date.now();
       $('msg').textContent = Date.now() - unknownSince > 4000 ? '얼굴을 찾지 못했어요' : '확인 중…';
       $('sub').textContent = Date.now() - unknownSince > 4000 ? '정면을 바라봐 주세요 · 계속 안 되면 선생님께 말씀해 주세요' : '';
-      await sleep(100); continue;
+      continue;
     }
     unknownSince = 0;
     streak = streak.uid === best.uid ? { uid: best.uid, n: streak.n + 1 } : { uid: best.uid, n: 1 };
     $('msg').textContent = '확인 중…';
-    if (streak.n < settings.streak) { await sleep(60); continue; }
+    if (streak.n < settings.streak) continue;
     streak = { uid: null, n: 0 };
     // 같은 학생이 화면 앞에 계속 서 있을 때 반복 처리 방지 (40초)
     if (recent[best.uid] && Date.now() - recent[best.uid] < 40000) { await sleep(300); continue; }
+    // 확정 직전 한 번만 사진·화면 속임 방지 검사 (같은 학생인지도 다시 확인)
+    let conf = { face: f, best, second };
+    if (settings.spoofCheck) {
+      let r2; try { r2 = await detectMainFace(video, true); } catch (e) { continue; }
+      const g = r2 && r2.face;
+      if (!g) continue;
+      if ((typeof g.real === 'number' && g.real < settings.realMin) || (typeof g.live === 'number' && g.live < settings.liveMin)) {
+        $('msg').textContent = '실제 얼굴을 비춰 주세요'; $('sub').textContent = '사진이나 화면으로는 출석할 수 없어요';
+        await sleep(400); continue;
+      }
+      const m2 = bestMatch(g.embedding, profiles);
+      if (!m2.best || m2.best.uid !== best.uid || m2.best.sim < settings.threshold) continue;
+      conf = { face: g, best: m2.best, second: m2.second };
+    }
     recent[best.uid] = Date.now();
-    await act(best.uid, best.sim);
+    await act(best.uid, conf.best.sim, conf);
   }
 }
 
-async function act(uid, sim) {
+// ── 자동 학습: 확실하게 인식된 얼굴을 하루 1장씩 그 학생 얼굴 정보에 추가 (최대 10장, 오래된 것부터 교체)
+//  · 기준 점수보다 충분히 높고, 2등 학생과 차이가 크고, 처음 등록한 얼굴과도 맞을 때만 → 잘못 배우는 것 방지
+//  · 이미 저장된 얼굴과 거의 같으면 저장 안 함 (새로운 각도·조명·머리 모양일 때만 의미 있음)
+async function learn(uid, conf) {
+  if (!settings.autoLearn) return;
+  const p = profiles.find((x) => x.uid === uid); if (!p || !conf || !conf.face) return;
+  const emb = conf.face.embedding; if (!emb || !emb.length) return;
+  const sim = conf.best.sim, gap = conf.second ? sim - conf.second.sim : 1;
+  if (sim < settings.threshold + LEARN_EXTRA || gap < LEARN_MARGIN) return;
+  if (maxSim(emb, p.base) < settings.threshold) return;
+  const today = todayKST();
+  if (p.learned.some((x) => x && x.d === today)) return;
+  if (maxSim(emb, p.samples) >= LEARN_NOVEL) return;
+  const next = p.learned.concat([{ v: packEmbedding(emb), d: today }]).slice(-LEARN_MAX);
+  try {
+    await updateDoc(doc(db, 'faceProfiles', uid), { learned: next, learnedAt: serverTimestamp() });
+  } catch (e) { console.warn('자동 학습 저장 실패', e); }
+}
+
+async function act(uid, sim, conf) {
   busy = true;
   $('ring').className = 'ring ok';
   const s = students[uid] || {};
@@ -270,7 +299,8 @@ async function act(uid, sim) {
     <div class="kd" style="color:${look.c};">${look.k}</div><div class="tm">${esc(look.t)}</div>`;
   $('result').classList.add('on');
   try { if (kind === 'in' || kind === 'out') navigator.vibrate && navigator.vibrate(80); } catch (e) {}
-  await sleep(kind === 'error' ? 3500 : 2600);
+  if (kind === 'in' || kind === 'out') learn(uid, conf);
+  await sleep(kind === 'error' ? 3500 : 2200);
   $('result').classList.remove('on');
   idle();
   busy = false;

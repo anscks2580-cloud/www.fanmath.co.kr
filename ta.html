@@ -160,6 +160,7 @@ body { word-break:keep-all; overflow-wrap:break-word; }
 
   <div class="admin-tabs">
     <button class="admin-tab active" onclick="switchTab('clinicroom',this)">클리닉실 현황</button>
+    <button class="admin-tab" onclick="switchTab('timetable',this);initClassTimetable()">시간표 · 숙제 체크</button>
     <button class="admin-tab" onclick="switchTab('homework',this)">숙제 확인</button>
     <button class="admin-tab" onclick="switchTab('answerkeys',this);initTextbooksTab()">답지</button>
     <button class="admin-tab" onclick="switchTab('tasks',this)">작업물</button>
@@ -180,6 +181,11 @@ body { word-break:keep-all; overflow-wrap:break-word; }
       <h3 style="margin:0 0 14px;">⏭ 오늘 클리닉 예정 (<span id="crUpcomingCount">0</span>명)</h3>
       <div id="crUpcomingList"><div class="empty">불러오는 중...</div></div>
     </div>
+  </div>
+
+  <!-- 반별 시간표 · 숙제 체크 (2026.12.11) — class-timetable.js · 조교: 소속 관 전체 -->
+  <div class="tab-panel" id="tab-timetable">
+    <div class="card"><div id="cttTA"></div></div>
   </div>
 
   <!-- 숙제 확인 -->
@@ -856,5 +862,16 @@ onAuthStateChanged(auth, async (user) => {
 <!-- 정식 앱 안에서 열었을 때: 앱 설치·알림 허용 기록 (관리자·원장 페이지 「앱 설치 현황」) -->
 <script src="native-app.js?v=1796530000"></script>
 <script type="module" src="app-mark.js?role=ta&v=1796700000"></script>
+<script type="module">
+// 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
+let cttApi = null, cttBusy = false;
+window.initClassTimetable = async function () {
+  if (cttBusy) return; cttBusy = true;
+  try {
+    if (cttApi) await cttApi.reload();
+    else { const m = await import('/class-timetable.js?v=20261218a'); cttApi = await m.mountTimetable(document.getElementById('cttTA')); }
+  } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
+};
+</script>
 </body>
 </html>

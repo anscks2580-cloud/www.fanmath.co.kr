@@ -22,13 +22,18 @@ export const FACE_MODEL = 'human3-faceres';
 export const DEFAULT_SETTINGS = {
   threshold: 0.55,     // 이 점수 이상이어야 같은 사람으로 봄 (0~1)
   margin: 0.05,        // 1등과 2등 학생 점수 차이가 이만큼은 나야 함 (닮은 학생 헷갈림 방지)
-  streak: 3,           // 연속으로 같은 학생으로 인식돼야 하는 횟수
+  streak: 2,           // 연속으로 같은 학생으로 인식돼야 하는 횟수
   spoofCheck: true,    // 사진·영상 화면으로 속이는 것 막기
   realMin: 0.5,        // 실제 얼굴 점수 최소
   liveMin: 0.5,        // 살아있는 얼굴 점수 최소
   minOutMinutes: 30,   // 등원 후 이 시간(분)이 지나야 다음 인식을 하원으로 처리
   minFaceRatio: 0.18,  // 화면 너비 대비 얼굴 크기 최소 (너무 멀리 있으면 무시)
+  autoLearn: true,     // 자동 학습: 확실하게 인식된 얼굴을 하루 1장씩 추가 저장 (학생당 최대 10장)
 };
+export const LEARN_MAX = 10;
+export const LEARN_EXTRA = 0.07;   // 자동 학습은 기준 점수보다 이만큼 더 높을 때만
+export const LEARN_MARGIN = 0.10;  // 2등 학생과 이만큼 차이 날 때만 (헷갈린 인식은 학습 안 함)
+export const LEARN_NOVEL = 0.93;   // 이미 저장된 얼굴과 너무 똑같으면 저장 안 함 (새 정보가 있을 때만)
 
 let human = null;
 export async function loadHuman(onStatus) {
@@ -36,20 +41,20 @@ export async function loadHuman(onStatus) {
   onStatus && onStatus('얼굴 인식 엔진 불러오는 중…');
   human = new Human({
     modelBasePath: 'https://cdn.jsdelivr.net/npm/@vladmandic/human@3/models/',
-    backend: 'webgl',
+    backend: 'humangl',
     debug: false,
     cacheSensitivity: 0,
-    filter: { enabled: true, equalization: true, flip: false },
+    filter: { enabled: true, equalization: false, flip: false, width: 640, height: 0 },
     face: {
       enabled: true,
-      detector: { rotation: true, maxDetected: 3, minConfidence: 0.5, return: false },
+      detector: { rotation: false, maxDetected: 1, minConfidence: 0.5, return: false },
       mesh: { enabled: true },
       attention: { enabled: false },
       iris: { enabled: false },
       description: { enabled: true },
       emotion: { enabled: false },
-      antispoof: { enabled: true },
-      liveness: { enabled: true },
+      antispoof: { enabled: false },   // 속임 방지는 확정 직전 한 번만 켜서 검사 (매 장면마다 돌리면 느림)
+      liveness: { enabled: false },
     },
     body: { enabled: false },
     hand: { enabled: false },
@@ -58,7 +63,10 @@ export async function loadHuman(onStatus) {
     segmentation: { enabled: false },
   });
   await human.load();
+  // 속임 방지 모델도 미리 받아 둠 (첫 확인 때 멈칫하지 않게)
   onStatus && onStatus('엔진 준비 중…');
+  try { await human.load({ face: { antispoof: { enabled: true }, liveness: { enabled: true } } }); } catch (e) {}
+  human.config.face.antispoof.enabled = false; human.config.face.liveness.enabled = false;
   try { await human.warmup(); } catch (e) { /* 준비 실패해도 첫 인식 때 다시 준비됨 */ }
   return human;
 }
@@ -70,7 +78,7 @@ export async function startCamera(video) {
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
   });
   video.srcObject = stream;
   video.setAttribute('playsinline', '');
@@ -83,9 +91,10 @@ export function stopCamera(stream) {
   try { (stream && stream.getTracks() || []).forEach((t) => t.stop()); } catch (e) {}
 }
 
-// 화면에서 가장 큰 얼굴 1개 (여러 명이 잡히면 제일 앞사람)
-export async function detectMainFace(video) {
-  const res = await human.detect(video);
+// 화면에서 가장 큰 얼굴 1개
+//  spoof=true 일 때만 사진·화면 속임 방지 검사 (확정 직전 한 번)
+export async function detectMainFace(video, spoof = false) {
+  const res = await human.detect(video, { face: { antispoof: { enabled: !!spoof }, liveness: { enabled: !!spoof } } });
   const faces = (res && res.face || []).filter((f) => f.embedding && f.embedding.length);
   if (!faces.length) return { face: null, count: 0 };
   faces.sort((a, b) => (b.box[2] * b.box[3]) - (a.box[2] * a.box[3]));
@@ -97,7 +106,7 @@ export function similarity(a, b) {
 }
 
 // 등록된 얼굴들과 비교 → 1등·2등 학생
-//  profiles: [{ uid, name, samples: [[...], ...] }]
+//  profiles: [{ uid, name, samples: [[...], ...] }]  (samples = 처음 등록 + 자동 학습)
 export function bestMatch(embedding, profiles) {
   let best = null, second = null;
   for (const p of profiles) {
@@ -112,7 +121,10 @@ export function bestMatch(embedding, profiles) {
 // 저장용: 특징값 소수점 4자리로 줄이기 (용량 절약)
 export const packEmbedding = (e) => Array.from(e, (x) => Math.round(x * 10000) / 10000);
 // 파이어스토어는 배열 안에 배열을 못 넣어서 [{v:[...]}, ...] 형태로 저장
-export const samplesFromDoc = (d) => (Array.isArray(d.samples) ? d.samples : []).map((s) => s && s.v).filter((v) => Array.isArray(v) && v.length);
+export const baseFromDoc = (d) => (Array.isArray(d.samples) ? d.samples : []).map((s) => s && s.v).filter((v) => Array.isArray(v) && v.length);
+export const learnedFromDoc = (d) => (Array.isArray(d.learned) ? d.learned : []).map((s) => s && s.v).filter((v) => Array.isArray(v) && v.length);
+export const samplesFromDoc = (d) => baseFromDoc(d).concat(learnedFromDoc(d));
+export function maxSim(embedding, list) { let m = 0; for (const v of list) { const x = human.match.similarity(embedding, v); if (x > m) m = x; } return m; }
 
 export function todayKST() {
   const k = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
