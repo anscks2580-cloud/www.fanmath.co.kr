@@ -2210,12 +2210,13 @@ function renderS2Left(){
     const p=byId(curQ);
     if(!p){ $('s2body').innerHTML='<div class="empty-note">오른쪽 문제 카드를 누르면<br>그 문제의 변형 문제와 유사 문제가 여기에 떠요.</div>'; return; }
     const base=p.parent?byId(p.parent):p;
-    const fam=kidsOf(base.id); const sim=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id&&!sameDG(x,base));
+    // (2026.12.18) 이미 학습지에 들어간 문제는 왼쪽에 안 보여 줌
+    const inS=new Set(SEL); const fam=kidsOf(base.id).filter(x=>!inS.has(x.id)); const simA=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id&&!sameDG(x,base)), sim=simA.filter(x=>!inS.has(x.id));
     const idx=SEL.indexOf(p.id)+1;
     $('s2body').innerHTML=`<div class="twinlist"><div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><b style="font-size:17px">${idx}번 변형 · 유사문제</b><span style="color:var(--sub);font-size:14px">문제를 교체하거나, 추가할 수 있어요.</span></div>
-      ${p.parent?`<div class="tcard" style="border-color:var(--p3)"><div class="qh"><b>원본</b>${esc(base.type)}<div class="acts"><span onclick="replaceQ('${p.id}','${base.id}')">⇄ 원본으로 교체</span><span class="${SEL.includes(base.id)?'added':''}" onclick="addQ('${base.id}')">${SEL.includes(base.id)?'✓ 추가됨':'＋ 추가'}</span></div></div><div class="qb"><div class="meta"><span class="badge-lv">${lvOfSel(base)}</span></div><div style="flex:1">${qK(base)}</div></div></div>`:''}
+      ${p.parent&&!inS.has(base.id)?`<div class="tcard" style="border-color:var(--p3)"><div class="qh"><b>원본</b>${esc(base.type)}<div class="acts"><span onclick="replaceQ('${p.id}','${base.id}')">⇄ 원본으로 교체</span><span onclick="addQ('${base.id}','${p.id}')">＋ 추가</span></div></div><div class="qb"><div class="meta"><span class="badge-lv">${lvOfSel(base)}</span></div><div style="flex:1">${qK(base)}</div></div></div>`:''}
       ${twinGroup(p,fam,'1','변형 문제','(같은 난이도 · 수치만 바꾼 문제)')}
-      <h5>● 유사 문제</h5>${sim.length?sim.slice(0,30).map((t,j)=>tcard(p,t,j)).join(''):'<div class="empty-note" style="padding:14px">같은 유형의 다른 문항이 없어요.</div>'}</div>`;
+      <h5>● 유사 문제</h5>${sim.length?sim.slice(0,30).map((t,j)=>tcard(p,t,j)).join(''):'<div class="empty-note" style="padding:14px">'+(simA.length?'유사 문제가 모두 학습지에 들어갔어요.':'같은 유형의 다른 문항이 없어요.')+'</div>'}</div>`;
   } else renderAddTab();
 }
 // 새 문제 추가 — 범위 선택과 같은 「초·중·고 → 과목 → 대·중·소단원 → 유형」 트리에서 고름
@@ -2247,10 +2248,17 @@ function adList(cand,loaded){ if(cand===undefined){ renderAddTab(); const i=$('a
   $('adlist').innerHTML=!AD.node?'<div class="note">단원이나 유형 이름을 누르면 그 범위의 문제가 아래에 떠요.</div>':(!loaded?'<div class="note">문제를 불러오는 중…</div>':`${cand.slice(0,40).map((t,j)=>tcard(null,t,j)).join('')}${cand.length>40?`<div class="empty-note">더 있어요 — 검색으로 좁혀 주세요.</div>`:''}`); }
 function adTog(id){ AD.open.has(id)?AD.open.delete(id):AD.open.add(id); renderAddTab(); }
 function adPick(id){ AD.node=AD.node===id?'':id; AD.open.add(id); renderAddTab(); }
-function tcard(p,t,j){ return `<div class="tcard"><div class="qh"><b>${j+1}</b><span style="color:var(--acc);font-weight:600">${esc(mfOf(t))}</span><span class="note">${esc(t.type)}</span><span class="badge-lv l${LV.indexOf(lvOfSel(t))}" style="margin-left:4px">${lvOfSel(t)}</span><div class="acts"><span class="rpspan" onclick="openReport('${t.id}')">🚨 신고</span>${p?`<span onclick="replaceQ('${p.id}','${t.id}')">⇄ 교체</span>`:''}<span class="${SEL.includes(t.id)?'added':''}" onclick="addQ('${t.id}')">${SEL.includes(t.id)?'✓ 추가됨':'＋ 추가'}</span></div></div>
+function tcard(p,t,j){ return `<div class="tcard"><div class="qh"><b>${j+1}</b><span style="color:var(--acc);font-weight:600">${esc(mfOf(t))}</span><span class="note">${esc(t.type)}</span><span class="badge-lv l${LV.indexOf(lvOfSel(t))}" style="margin-left:4px">${lvOfSel(t)}</span><div class="acts"><span class="rpspan" onclick="openReport('${t.id}')">🚨 신고</span>${p?`<span onclick="replaceQ('${p.id}','${t.id}')">⇄ 교체</span>`:''}<span class="${SEL.includes(t.id)?'added':''}" onclick="addQ('${t.id}'${p?`,'${p.id}'`:''})">${SEL.includes(t.id)?'✓ 추가됨':'＋ 추가'}</span></div></div>
   <div class="qb"><div class="meta"><span class="badge-lv">${t.kind}</span></div><div style="flex:1">${qK(t)}</div>${t.figure?`<img src="${t.figure}" style="max-width:90px">`:''}</div></div>`; }
 function twinGroup(p,fam,v,title,desc){ const l=fam.filter(x=>x.variant===v&&x.id!==p.id); if(!l.length) return ''; return `<h5>● ${title} <span style="color:var(--sub);font-weight:400">${desc}</span></h5>${l.length?l.map((t,j)=>tcard(p,t,j)).join(''):'<div class="empty-note" style="padding:14px">아직 없어요.</div>'}`; }
-function addQ(id){ if(SEL.includes(id)) return; SEL.push(id); const p=byId(id); if(p){ const d=document.createElement('div'); d.innerHTML=cardHTML(p,SEL.length-1); const c=d.firstElementChild; c.classList.add('newin'); $('qlist').appendChild(c); } s2Footer(); renderS2Left(); toast('추가했어요'); }
+// (2026.12.18) under: 「변형 · 유사」를 누른 문제 → 그 문제 바로 아래에 끼워 넣음(여러 개를 추가하면 추가한 차례대로). 없으면 맨 끝
+const ADDED_UNDER=new Map();   // 추가한 문제 → 누른 문제
+function addQ(id,under){ if(SEL.includes(id)) return; const p=byId(id); let at=under?SEL.indexOf(under):-1;
+  if(at>=0){ at++; while(at<SEL.length&&ADDED_UNDER.get(SEL[at])===under) at++; ADDED_UNDER.set(id,under); } else { at=SEL.length; ADDED_UNDER.delete(id); }
+  SEL.splice(at,0,id);
+  if(p){ const d=document.createElement('div'); d.innerHTML=cardHTML(p,at); const c=d.firstElementChild, q=$('qlist'); c.classList.add('newin'); const nx=SEL[at+1]&&q.querySelector(`.qcard[data-id="${CSS.escape(SEL[at+1])}"]`); flip(()=>q.insertBefore(c,nx||null)); renumber(); if(under) c.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+  if(at<SEL.length-1){ QSORT=''; qsortMark(); }
+  s2Footer(); renderS2Left(); toast(under?`${at+1}번으로 추가했어요`:'추가했어요'); }
 function replaceQ(oldId,newId){ const i=SEL.indexOf(oldId); if(i>=0){ SEL[i]=newId; curQ=newId; } renderStep2(); }
 // --- STEP 3
 document.querySelectorAll('#colors i').forEach(i=>i.onclick=()=>{document.querySelectorAll('#colors i').forEach(x=>x.textContent='');i.textContent='✓';color=i.dataset.c;savePrefs();renderPreview();});
