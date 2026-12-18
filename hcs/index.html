@@ -1122,6 +1122,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
           <div class="btnrow" id="kindBtns"><button class="on" data-k="">전체</button><button data-k="객관식">객관식</button><button data-k="주관식">주관식</button></div>
           <h4>추가 옵션</h4>
           <div class="chk"><input type="checkbox" id="o_exclude"> 기존 출제 문제 제외 <span class="tag" style="background:var(--y2);color:#9a6b00;border-color:#f3e3a3">내가 출제했던 문제는 빼요</span></div>
+          <div class="chk"><input type="checkbox" id="o_nosub" checked> 소문제 있는 문제 빼기 <span class="note">((1) (2)로 나뉜 문제)</span></div>
           <div class="chk"><input type="checkbox" id="o_even" checked> 유형별 문제 수 균등 배분</div>
           <div class="chk"><input type="checkbox" id="o_shuffle" checked> 문제 무작위로 뽑기 <span class="note">(끄면 교재 번호 순)</span></div>
         </div>
@@ -1432,7 +1433,7 @@ const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", auth
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()); const storage = getStorage(app);
 // (2026.11.15) 여기서 로그인 저장 방식을 다시 정하면 같은 브라우저에 열려 있는 선생님·관리자 페이지가 로그아웃됨 → 홈페이지 로그인 상태를 그대로 이어 씀
 // HCS ↔ 학원 시스템 연동 공용 모듈(답 비교·자동 채점·기한 계산). 로컬(file://)에서는 홈페이지 것을 불러옴
-let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1797520000'); } catch (e) { console.warn('sheet-core', e); }
+let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1797587000'); } catch (e) { console.warn('sheet-core', e); }
 window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -1834,7 +1835,8 @@ function wsRowClick(e,i){ if(e.target.closest('button,input,a,select,label,.keba
 function wsPick(i,on){ const w=WS[i]; if(!w) return; on?WSSEL.add(w):WSSEL.delete(w); renderWS(); }
 function wsAllPick(on){ WS_VIS.forEach(w=>on?WSSEL.add(w):WSSEL.delete(w)); renderWS(); }
 function wsClearSel(){ WSSEL.clear(); renderWS(); }
-function wsBar(){ [...WSSEL].forEach(w=>{ if(!WS.includes(w)) WSSEL.delete(w); }); const n=WSSEL.size, b=$('wsbar'); if(!b) return;
+// (2026.12.18) 검색·학년·선생님으로 목록을 좁히면 화면에서 안 보이게 된 학습지는 선택에서 뺌 — 안 보이는 선택이 합치기·인쇄·삭제에 딸려 가지 않게
+function wsBar(){ [...WSSEL].forEach(w=>{ if(!WS_VIS.includes(w)) WSSEL.delete(w); }); const n=WSSEL.size, b=$('wsbar'); if(!b) return;
   b.classList.toggle('on',n>0); $('wsbarN').textContent=`학습지 ${n}개 선택됨`;
   b.querySelectorAll('[data-one]').forEach(x=>{ x.disabled=n!==1; x.title=n!==1?'학습지를 하나만 골라 주세요':''; });
   b.querySelectorAll('[data-multi]').forEach(x=>{ x.disabled=n<2; x.title=n<2?'합칠 학습지를 두 개 이상 골라 주세요':''; });
@@ -2061,10 +2063,13 @@ function mode(){return 'both';}
 function variants(){return ['easy','similar','hard','1'];}
 function kindSel(){return document.querySelector('#kindBtns button.on').dataset.k;}
 let USED=new Set(); // 내가 출제했던 문항 id(기존 출제 문제 제외용)
+// (2026.12.18) 정답이 「(1) … (2) …」인 문제 — 학생이 답을 여러 번 내야 해서 기본으로 뺌
+const isSubQ=p=>/^\s*\(\$?\s*1\s*\$?\)[\s\S]*\(\$?\s*2\s*\$?\)/.test(String(p.answer||''));
 function pool(){
-  const k=kindSel(), m=mode(), vs=variants(), ex=$('o_exclude').checked;
+  const nosub=$('o_nosub').checked, k=kindSel(), m=mode(), vs=variants(), ex=$('o_exclude').checked;
   return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='book'||p.parent||p.book.split(' (')[0]===curBook)
     &&(!k||p.kind===k||(k==='주관식'&&p.kind==='서술형'))
+    &&!(nosub&&isSubQ(p))
     &&(p.parent ? (m!=='orig'&&vs.includes(p.variant)) : (m!=='var')));
 }
 function updateSum(){
@@ -2084,7 +2089,7 @@ document.querySelectorAll('#cntBtns button').forEach(b=>b.onclick=()=>{document.
 $('cnt').oninput=()=>{ if(+$('cnt').value>150)$('cnt').value=150; updateSum(); };
 document.querySelectorAll('#lvBtns button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#lvBtns button').forEach(x=>x.classList.remove('on'));b.classList.add('on');updateSum();});
 document.querySelectorAll('#kindBtns button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#kindBtns button').forEach(x=>x.classList.remove('on'));b.classList.add('on');updateSum();});
-['o_exclude','o_even','o_shuffle'].forEach(id=>$(id).onchange=()=>{ if(id==='o_exclude'&&$('o_exclude').checked&&!USED.size&&ME) loadUsed().then(updateSum); updateSum(); });
+['o_exclude','o_even','o_shuffle','o_nosub'].forEach(id=>$(id).onchange=()=>{ if(id==='o_exclude'&&$('o_exclude').checked&&!USED.size&&ME) loadUsed().then(updateSum); updateSum(); });
 async function loadUsed(){ if(!ME) return; try{ const ts=TESTS.length?TESTS:await FB.tests(ME); TESTS=ts; USED=new Set(ts.flatMap(t=>t.problemIds||[])); }catch(e){ console.warn(e); } }
 // --- 난이도 비율
 function openRatio(){ const rows=LV.map(sel=>`<tr><th>${sel} 선택시</th>${LV.map((l,i)=>`<td><input type="number" min="0" max="100" value="${RATIO[sel][i]}" data-s="${sel}" data-i="${i}" oninput="ratioSum()"></td>`).join('')}<td class="sum" id="rs_${sel}">100</td></tr>`).join('');

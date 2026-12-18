@@ -356,11 +356,11 @@ export function formOf(answer) {
 // 문항 정답 → 소문제마다 틀을 ‖ 로 이은 글자열 (모두 보통 칸이면 '')
 export function formsOf(answer) {
   const list = splitSubs(answer) || [answer];
-  const f = list.map((a) => tFormOf(a) || formOf(a));   // (2026.12.17) 답안 틀 T 를 먼저
+  const f = list.map((a) => pickFormOf(a) || tFormOf(a) || formOf(a));   // (2026.12.18) 골라서 누르기 B → 답안 틀 T → 예전 틀
   return f.some(Boolean) ? f.join('‖') : '';
 }
 // 출제할 때 sheetTasks 에 넣는 소문제 수·입력 틀 (HCS·선생님 페이지 공용) — fv: 틀 만든 판
-export const FORM_VER = 2;   // 2: 답안 틀 T (2026.12.17)
+export const FORM_VER = 3;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18)
 export function subsFormsOf(answers) {
   const a = (answers || []).map((x) => subCount(x)), fm = (answers || []).map((x) => formsOf(x));
   return { ...(a.some((x) => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: FORM_VER };
@@ -368,6 +368,7 @@ export function subsFormsOf(answers) {
 // 틀 풀기: { type, labels } 또는 { type:'P', toks:[{lit}|{blank:true,paren:bool,exp}] }
 export function parseForm(form) {
   const f = String(form || ''); if (!f) return null;
+  if (f[0] === 'B') { try { const list = JSON.parse(f.slice(1)); return Array.isArray(list) && list.length ? { type: 'B', list, n: 1 } : null; } catch (e) { return null; } }
   const [type, ...rest] = f.split('|');
   if (type === 'P') { const toks = []; const re = /\(#\)(?:\^(\d+))?|#|-/g; let m;
     while ((m = re.exec(rest.join('|')))) toks.push(m[0] === '-' ? { lit: '-' } : m[0] === '#' ? { blank: true, paren: false } : { blank: true, paren: true, exp: m[1] || '' });
@@ -439,7 +440,7 @@ export function gradeAnswers(test, given) {
       if (A && G) {
         const sw = [], sr = [];
         A.forEach((aj, j) => { const gj = String(G[j] ?? '').trim(); if (!gj) { sw.push(j + 1); return; }
-          const r = judgeWhy(aj, gj); if (r.ok === false) sw.push(j + 1); else if (r.ok === null) { sw.push(j + 1); sr.push(j + 1); why[`${n}.${j + 1}`] = r.why || 'diff'; } });
+          const r = judgePick(aj, gj); if (r.ok === false) sw.push(j + 1); else if (r.ok === null) { sw.push(j + 1); sr.push(j + 1); why[`${n}.${j + 1}`] = r.why || 'diff'; } });
         subWrong[n] = sw; subReview[n] = sr;   // 빈 칸도 적어 둬야 다시 채점할 때 예전 값을 덮어씀
         if (sw.length) wrong.push(n);
         if (sr.length && sw.every((x) => sr.includes(x))) review.push(n);   // 확실히 틀린 소문제가 있으면 확인 없이 오답
@@ -449,7 +450,7 @@ export function gradeAnswers(test, given) {
     }
     if (!g) { wrong.push(n); return; }
     if (kinds[i] === 'o') { if (choiceSet(a) !== choiceSet(g)) wrong.push(n); return; }
-    const j = judgeWhy(a, g);
+    const j = judgePick(a, g);
     if (j.ok === false) wrong.push(n);                       // 값이 다름 → 확실한 오답
     else if (j.ok === null) { wrong.push(n); review.push(n); why[n] = j.why || 'diff'; }   // 자동 판정 못 함 → 선생님 확인
   });
@@ -750,3 +751,109 @@ export function joinT(nodes, vals) {
 // 틀이 다 채워졌는가 (부호 단추는 안 눌러도 됨)
 export function tFilled(nodes, vals) { return tSlots(nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || String(vals[k] ?? '').trim()); }
 export function parseT_(form) { try { return String(form || '').startsWith('T') ? JSON.parse(String(form).slice(1)) : null; } catch (e) { return null; } }
+
+// ═══════════════════════════════════════════════════════════
+// (2026.12.18) 주관식 「골라서 누르기」 — 정답과 헷갈리는 보기 4개를 섞어 5개 중 하나를 누르게 함 (틀 B)
+//   정답의 숫자·부호·부등호를 조금씩 바꿔 만듦. 같은 정답이면 언제 만들어도 보기가 똑같음(정답 글자로 정한 순서)
+//   두 군데를 바꿀 때는 (가,나)(가',나)(가,나')(가',나')로 고르게 섞어 「가장 많이 나온 수」로 정답을 짐작하지 못하게 함
+//   숫자가 없는 글 답 · ㄱㄴㄷ 고르기 · 풀이 참조 등 보기를 못 만드는 답은 예전 입력 칸 그대로
+// ═══════════════════════════════════════════════════════════
+const OK_TEX = /^(left|right|displaystyle|quad|qquad|d?frac|tfrac|text|mathrm|mathbf|textbf|sqrt|times|div|pm|mp|pi|leq?|geq?|neq?|cdot|circ|sin|cos|tan|log|ln|theta|alpha|beta|gamma|infty|overline|in|to|rightarrow)$/;
+function plainOfAnswer(a) {
+  let raw = String(a ?? '').trim(); if (!raw) return '';
+  raw = raw.replace(/\\([dt]?frac)\s*(\d|\\pi)(?=\s*[\d{])/g, '\\$1{$2}').replace(/\\([dt]?frac)(\{[^{}]*\})\s*(\d)/g, '\\$1$2{$3}').replace(/\^\s*\{?\s*\\prime\s*\}?/g, "'").replace(/\\sqrt\s*(\d)/g, '\\sqrt{$1}').replace(/\^\s*\{?\s*\\circ\s*\}?/g, '°').replace(/\\middle\s*/g, '').replace(/\\(lvert|vert|mid)(?![a-zA-Z])/g, '|').replace(/\\(left|right)\s*(\.)/g, '').replace(/\\(left|right)(?![a-zA-Z])\s*/g, '');
+  const mc = matrixCells(raw);
+  if (mc) return mc.some((r) => r.length !== mc[0].length) ? '' : `[${mc.map((r) => r.map((c) => texToPlain(c).trim()).join(', ')).join('; ')}]`;
+  if (/풀이|참조|그림|그래프|증명|begin|cases|\\sqrt\s*\[|\\bigcirc|[①-⑮]|[ㄱ-ㅎ]/.test(raw)) return '';
+  const st = /^\$?\s*\\\{((?:(?!\\[{}])[\s\S])*)\\\}\s*\$?$/.exec(raw);
+  if (!st) { if (/\|/.test(raw) || /\\\{[^}]*[|,]/.test(raw)) return ''; raw = raw.replace(/\\\{/g, '(').replace(/\\\}/g, ')'); }
+  if ((raw.match(/\\([a-zA-Z]+)/g) || []).some((x) => !OK_TEX.test(x.slice(1)))) return '';
+  const p = texToPlain(st ? st[1] : raw).replace(/\s+/g, ' ').replace(/·/g, '×').replace(/[−–—]/g, '-').replace(/[.。]$/, '').trim();
+  if ((raw.match(/frac/g) || []).length > (p.match(/\//g) || []).length) return '';
+  // 보기 글자를 짧게: (10)/(7) → 10/7, √(13) → √13, x^(2) → x^2
+  const q = p.replace(/(?<![\w)√.])\((\d+)\)\/\((\d+)\)(?!\d)/g, '$1/$2').replace(/√\((\d+)\)(?![\d.])/g, '√$1').replace(/([\^_])\(([0-9]+|[a-zA-Z])\)(?!\d)/g, '$1$2');
+  return st ? `{${q}}` : q;
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+// 보기로 쓰기에 어색한 꼴(약분 안 된 분수 · 제곱수가 남은 루트 · 1x · 뒤집힌 범위)의 개수 — 정답보다 많아지면 안 씀
+function oddForms(s) { let n = 0;
+  for (const m of s.matchAll(/\/\(?[01]\)?(?![\d.a-zA-Zπ√+\-])/g)) n++;
+  if (/\(([^()]+)\)\/\(\1\)/.test(s)) n++;
+  for (const m of s.matchAll(/(?<![\d.])\(?(\d+)\)?\/\(?(\d+)\)?(?![\d.])/g)) if (+m[2] < 2 || +m[1] === 0 || gcd(+m[1], +m[2]) > 1) n++;
+  for (const m of s.matchAll(/(?<![\d.√)])\(?(\d+)[√π][^/()]*(?:\([^()]*\))?\)?\/\(?(\d+)\)?(?![\d.])/g)) if (gcd(+m[1], +m[2]) > 1) n++;
+  for (const m of s.matchAll(/√\(?(\d+)/g)) { const v = +m[1]; let bad = v < 2; for (let k = 2; k * k <= v; k++) if (v % (k * k) === 0) bad = true; if (bad) n++; }
+  for (const m of s.matchAll(/(?<![\d.^_])[01](?=\s*[a-zA-Zπ√(])/g)) n++;
+  if (/(?:[5-9]|\d\d)\s*사분면/.test(s)) n++;
+  const num = '(-?[\\d./()√π-]+)'; const r1 = new RegExp(`${num}\\s*[<≤]\\s*[a-zA-Zθ]\\s*[<≤]\\s*${num}`).exec(s);
+  if (r1) { const a = numVal(r1[1]), b = numVal(r1[2]); if (!isNaN(a) && !isNaN(b) && a >= b) n += 5; }
+  const r2 = new RegExp(`^[a-zA-Z]\\s*[<≤]\\s*${num}\\s*(?:또는|,)\\s*[a-zA-Z]\\s*[>≥]\\s*${num}$`).exec(s);
+  if (r2) { const a = numVal(r2[1]), b = numVal(r2[2]); if (!isNaN(a) && !isNaN(b) && a >= b) n += 5; }
+  return n; }
+const sameChoice = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '') || judgeBasic(a, b) === true || judgeBasic(b, a) === true || sameValue(a, b) === true || judgeWhy(a, b).ok === true || judgeWhy(a, b).why === 'form';
+const PICK_MEMO = new Map();
+// 정답 → { list:[보기], at:정답 자리 } / 못 만들면 null
+export function pickOf(answer) {
+  const key = String(answer ?? ''); if (PICK_MEMO.has(key)) return PICK_MEMO.get(key);
+  let r = null; try { r = pickOf0(key); } catch (e) { r = null; }
+  PICK_MEMO.set(key, r); return r;
+}
+function pickOf0(answer) {
+  const p = plainOfAnswer(answer); if (!p || p.length > 70 || !/\d/.test(p)) return null;
+  let h = 2166136261; for (const c of p) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = (n) => Math.floor(rnd() * n), shuf = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const finish = (L) => { const v = L.map((x) => numVal(x)); const list = v.every((x) => !isNaN(x)) ? L.map((x, k) => [x, v[k]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]) : shuf(L); return { list, at: list.indexOf(p) }; };
+  // 수 하나(단위가 붙어도 됨): 정답이 어느 자리에나 올 수 있게 이웃한 수 5개
+  const one = /^([a-zA-Z]\s*=\s*)?(-?)(\d+)((?:\.\d+)?)(\s*[가-힣a-zA-Z%°³²/^0-9]*)$/.exec(p);
+  if (one && !/[\d/]/.test(one[5].replace(/\^[23]/g, '')) && !(one[5].startsWith('^')) && !/[xyabnk]/.test(one[5])) {
+    const dec = one[4].length ? one[4].length - 1 : 0, u = Math.pow(10, dec), v = Math.round(+(one[2] + one[3] + one[4]) * u), unit = one[5];
+    const abs = Math.abs(v); let step = 1; if (abs >= 1000 && abs % 100 === 0) step = 100; else if (abs >= 20 && abs % 10 === 0) step = 10; else if (abs >= 15 && abs % 5 === 0) step = 5; else if (abs >= 12 && abs % 2 === 0) step = 2;
+    const limit = /사분면/.test(unit) ? 4 : /월/.test(unit) ? 12 : Infinity;
+    let pos = ri(5); const lo0 = /[가-힣%°]|cm|km|kg|mm|mL/.test(unit) || abs > 20 ? 1 : 0;
+    let vals = []; for (let k = 0; k < 5; k++) vals.push(abs + (k - pos) * step);
+    while (vals[0] < lo0 && !vals.includes(v === 0 ? NaN : 0.5)) vals = vals.map((x) => x + step);
+    if (!vals.includes(abs)) { vals = [0, 1, 2, 3, 4].map((k) => lo0 + k); if (!vals.includes(abs)) vals[4] = abs; }
+    vals = vals.filter((x) => x <= limit);
+    const sg = v < 0 ? -1 : 1; let out = vals.map((x) => x * sg);
+    if (abs && abs <= 20 && !unit.trim() && (v < 0 || rnd() < 0.5)) { const oth = shuf(out.filter((x) => x && x !== v)); if (oth.length >= 3) { const [a, b, c] = oth; out = out.filter((x) => x !== b && x !== c).concat([-v, -a]); } }
+    out = [...new Set(out)]; if (out.length < 4) return null;
+    const fmt = (x) => `${one[1] || ''}${(x / u).toFixed(dec).replace(/^-0(\.0*)?$/, '0$1')}${unit}`;
+    const L = out.map((x) => (x === v ? p : fmt(x))); if (new Set(L).size !== L.length) return null;
+    return finish(L);
+  }
+  // 바꿀 자리 찾기
+  const sites = [], exps = [];
+  for (const m of p.matchAll(/\d+(?:\.\d+)?/g)) { const i = m.index, s = m[0], before = p.slice(0, i), after = p.slice(i + s.length);
+    if (/_\(?$/.test(before)) continue; const isExp = /\^\(?-?$/.test(before);
+    if (isExp && !/[\d)]\^\(?-?$/.test(before)) { exps.push({ i, s, t: 'n' }); continue; }
+    if (/^\^\(?-?\d/.test(after)) continue;
+    if (/^!/.test(after) || /^차/.test(after)) continue;
+    if (/^0\d/.test(s)) continue;
+    sites.push({ i, s, t: 'n' }); }
+  for (const m of p.matchAll(/[+-]/g)) { if (/\^\(?[^)]*$/.test(p.slice(0, m.index)) && /\^\([^)]*$|\^$/.test(p.slice(0, m.index))) continue; sites.push({ i: m.index, s: m[0], t: 's' }); }
+  for (const m of p.matchAll(/[<>≤≥]/g)) sites.push({ i: m.index, s: m[0], t: 'r' });
+  if (!sites.some((x) => x.t === 'n')) sites.push(...exps);   // a^3 b^10 처럼 지수에만 수가 있는 답
+  if (!sites.some((x) => x.t === 'n') && sites.length < 2) return null;
+  const altsOf = (x) => {
+    if (x.t === 's') return [x.s === '+' ? '-' : /(^|[=(,[;{<>≤≥]\s*|또는\s*|\([가-하]\)\s*|:\s*)$/.test(p.slice(0, x.i)) ? '' : '+'];
+    if (x.t === 'r') return [{ '<': '≤', '≤': '<', '>': '≥', '≥': '>' }[x.s]];
+    const d = (x.s.split('.')[1] || '').length, u = Math.pow(10, d), v = Math.round(+x.s * u); const st = v >= 20 && v % 10 === 0 ? 10 : v >= 15 && v % 5 === 0 ? 5 : 1;
+    return shuf([1, -1, 2, -2, 3, -3, 4].map((k) => v + k * st).filter((y) => y > 0)).map((y) => (y / u).toFixed(d)); };
+  const apply = (chg) => { let o = p; [...chg].sort((a, b) => b[0].i - a[0].i).forEach(([x, r]) => { o = o.slice(0, x.i) + r + o.slice(x.i + x.s.length); }); return o; };
+  const odd0 = oddForms(p), pv = numVal(p), prob = /^\(?\d+\)?\/\(?\d+\)?$/.test(p) && pv > 0 && pv < 1;
+  const good = (c) => { if (oddForms(c) > odd0 || sameChoice(p, c) || judgeWhy(answer, c).ok === true || judgeWhy(answer, c).why === 'form') return false; if (prob) { const v = numVal(c); if (!(v > 0 && v < 1)) return false; } return true; };
+  const add = (L, c) => { if (good(c) && !L.some((x) => sameChoice(x, c))) { L.push(c); return true; } return false; };
+  let best = [p];
+  if (sites.length >= 2) for (let t = 0; t < 40 && best.length < 5; t++) {
+    const [A, B] = shuf(sites); const a = altsOf(A), b = altsOf(B); const L = [p];
+    if (!add(L, apply([[A, a[0]]])) || !add(L, apply([[B, b[0]]])) || !add(L, apply([[A, a[0]], [B, b[0]]]))) continue;
+    for (const [x, al, y, be] of shuf([[A, a, B, b], [B, b, A, a]])) { if (L.length >= 5) break; for (const z of al.slice(1)) if (add(L, apply(rnd() < 0.5 ? [[x, z]] : [[x, z], [y, be[0]]]))) break; }
+    if (L.length < 5) for (const C of shuf(sites.filter((x) => x !== A && x !== B))) { if (add(L, apply([[C, altsOf(C)[0]], [A, a[0]]]))) break; }
+    if (L.length > best.length) best = L;
+  }
+  for (let t = 0; t < 60 && best.length < 5; t++) { const x = sites[ri(sites.length)]; const al = altsOf(x); add(best, apply([[x, al[ri(al.length)]]])); }
+  return best.length >= 4 ? finish(best) : null;
+}
+// 고른 보기로 낸 답이면 맞고 틀림이 바로 정해짐(선생님 확인 필요 없음)
+function judgePick(a, g) { const k = pickOf(a); const t = String(g ?? '').trim(); if (k) { const j = k.list.indexOf(t); if (j >= 0) return { ok: j === k.at, why: '' }; } return judgeWhy(a, g); }
+export function pickFormOf(answer) { const k = pickOf(answer); return k ? 'B' + JSON.stringify(k.list) : ''; }

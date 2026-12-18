@@ -82,6 +82,13 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 .btn { border:0; background:var(--p); color:#fff; border-radius:12px; padding:13px 22px; font-size:15px; font-weight:800; font-family:inherit; } .btn:disabled { opacity:.5; }
 .center { text-align:center; padding:70px 20px; color:var(--ink2); line-height:1.8; } .center .em { font-size:44px; }
 .done-card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px 18px; text-align:center; margin:14px 0; } .done-card .em { font-size:40px; } .done-card b { font-size:17px; }
+/* 골라서 누르기 B (2026.12.18) */
+.pkc { display:flex; flex-wrap:wrap; gap:6px; } .fr i:first-child { align-self:stretch; text-align:center; }
+.pkc button { min-width:50px; min-height:50px; padding:8px 10px; border:1.5px solid var(--line); border-radius:13px; background:#fff; color:var(--ink); font-size:18px; font-family:inherit; line-height:1.35; max-width:100%; }
+.pkc.long button { flex:1 1 100%; text-align:left; font-size:17px; }
+.pkc button.on { background:var(--p); border-color:var(--p); color:#fff; font-weight:700; }
+.pkc .fr i:first-child, .pkc .rt u { border-color:currentColor; } .pkc sub, .pkc sup { font-size:.72em; line-height:0; }
+.sq.dkon .pkc { opacity:.35; }
 /* 답안 틀 T (2026.12.17) */
 .tf { display:flex; flex-wrap:wrap; align-items:center; gap:6px 4px; font-size:18px; }
 .tf .tl { font-size:18px; color:var(--ink); white-space:pre; } .tf .tl.lab { font-weight:800; color:var(--p); font-size:15px; margin-right:2px; }
@@ -132,7 +139,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, tFilled, DONT_KNOW } from "./sheet-core.js?v=1797520000";
+import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, tFilled, sameAnswer, DONT_KNOW } from "./sheet-core.js?v=1797587000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -152,11 +159,11 @@ function formsFor(i, k) { const f = String((task.forms || [])[i] || ''); if (!f)
 function buildSlots(saved) { SL = []; sv = []; mv = []; dk = [];
   ans.forEach((a, i) => { if (kindOf(i) === 'o') return; const k = subN(i); const parts = k > 1 ? (splitSubs(a) || [a]) : [a]; const fs = formsFor(i, k);
     for (let j = 0; j < k; j++) { const F = parseForm(fs[j]); const form = F ? fs[j] : ''; const v = String(parts[j] ?? ''); const s = SL.length;
-      SL.push({ i, j, k, form, T: F && F.type === 'T' ? F.nodes : null });
+      SL.push({ i, j, k, form, T: F && F.type === 'T' ? F.nodes : null, B: F && F.type === 'B' ? F.list : null });
       const sm = saved && saved.mv && Array.isArray(saved.mv[s]) ? saved.mv[s] : null;
       const kn = v.trim() === DONT_KNOW || !!(saved && saved.dk && saved.dk[s]);
-      dk.push(kn); sv.push(kn ? DONT_KNOW : v);
-      mv.push(!form ? null : sm && sm.length === F.n ? sm.map((x) => String(x ?? '')) : F.type === 'T' ? Array(F.n).fill('') : splitForm(form, kn ? '' : v)); } }); }
+      const B = SL[s].B; dk.push(kn); sv.push(kn ? DONT_KNOW : B ? (v.trim() && B.find((c) => c === v.trim() || sameAnswer(c, v))) || '' : v);
+      mv.push(!form || B ? null : sm && sm.length === F.n ? sm.map((x) => String(x ?? '')) : F.type === 'T' ? Array(F.n).fill('') : splitForm(form, kn ? '' : v)); } }); }
 const slotsOf = (i) => SL.map((x, s) => (x.i === i ? s : -1)).filter((s) => s >= 0);
 const slotFilled = (s) => dk[s] || (SL[s].T ? tFilled(SL[s].T, mv[s]) : mv[s] ? mv[s].every((x) => String(x).trim()) : !!sv[s].trim());
 const qFilled = (i) => (kindOf(i) === 'o' ? !!String(ans[i]).trim() : slotsOf(i).every(slotFilled));
@@ -180,6 +187,22 @@ function pretty(src) {
   }).join('');
 }
 
+// (2026.12.18) 보기(틀 B) 글자 → 수학 모양. 괄호 짝을 맞춰 분수 안의 식 · 지수 · 첨자까지 그림
+function pm(src) { const s = String(src || ''); let i = 0;
+  const grp = () => { let d = 0; const a = i; for (; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) { i++; break; } } return s.slice(a + 1, i - 1); };
+  const atom = () => { while (s[i] === ' ') i++; const c = s[i];
+    if (c === '(') { const g = grp(); return { p: 1, h: pm(g) }; }
+    if (c === '√') { i++; const a = atom(); return { h: `<span class="rt">√<u>${a.h}</u></span>` }; }
+    const m = /^(\d+(?:\.\d+)?|sin|cos|tan|log|ln)/.exec(s.slice(i)); if (m) { i += m[0].length; return { h: m[0] }; }
+    if (c === undefined) return { h: '' }; i++; return { h: c === '-' ? '−' : esc(c) }; };
+  const full = (a) => (a.p ? `(${a.h})` : a.h); const out = [];
+  while (i < s.length) { const c = s[i];
+    if (c === ' ') { i++; out.push({ h: ' ' }); continue; }
+    if ((c === '^' || c === '_') && out.length) { i++; const neg = s[i] === '-' ? (i++, '−') : ''; const e = atom(); const b = out.pop(); const t = c === '^' ? 'sup' : 'sub'; out.push({ h: `${full(b)}<${t}>${neg}${e.h}</${t}>` }); continue; }
+    if (c === '/' && out.length) { i++; const n = out.pop(), d = atom(); out.push({ h: `<span class="fr"><i>${n.h}</i><i>${d.h}</i></span>` }); continue; }
+    out.push(atom()); }
+  return out.map(full).join(''); }
+const matHtml = (v) => { const m = /^\[(.*)\]$/.exec(v); if (!m || !m[1].includes(',') && !m[1].includes(';')) return pm(v); const r = m[1].split(';').map((x) => x.split(',')); return `<span class="tf mat" style="display:inline-grid;gap:4px 14px;padding:4px 10px;border-left:2px solid;border-right:2px solid;border-radius:10px;font-size:inherit;grid-template-columns:repeat(${r[0].length},auto)">${r.map((x) => x.map((c) => `<span>${pm(c.trim())}</span>`).join('')).join('')}</span>`; };
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); }
 window.goBack = () => { if (from === 'app') location.href = 'app.html#hw'; else if (from === 'my') location.href = 'mypage.html'; else if (history.length > 1) history.back(); else location.href = 'app.html#hw'; };
 const fail = (msg) => { $('body').innerHTML = `<div class="center"><div class="em">😥</div>${msg}<br><br><button class="btn" onclick="goBack()">돌아가기</button></div>`; };
@@ -223,13 +246,13 @@ function render() {
     // (2026.12.18) 선생님이 직접 채점해 「제출 완료」가 된 것 — 앱으로 적은 답이 없으므로 답 목록은 안 보여 줌
     if (task.byTeacher && !ans.some((a) => String(a || '').trim())) { $('body').innerHTML = '<div class="done-card"><div class="em">✅</div><b>제출 완료</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">선생님이 직접 확인했어요.<br>앱에서 답을 따로 적지 않아도 돼요.</div></div>'; return; }
     $('body').innerHTML = `<div class="done-card"><div class="em">✅</div><b>답안을 제출했어요</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">${when ? when + ' 제출 · ' : ''}선생님이 확인하고 수업 시간에 알려 주세요.<br>제출한 답은 고칠 수 없어요.</div></div>` +
-      ans.map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null;
-        const body = !a ? '답 없음' : kindOf(i) === 'o' ? `<span style="font-size:28px;line-height:1.2;letter-spacing:4px">${esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' '))}</span>` : sp ? sp.map((x, j) => `<span class="sr"><b>(${j + 1})</b>${x ? pretty(x) : '<span style="color:#B9B4C8">답 없음</span>'}</span>`).join('') : pretty(a);
+      ans.map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null; const fb = formsFor(i, subN(i)); const pretty1 = (x, j) => (String(fb[j] || '')[0] === 'B' ? matHtml(x) : pretty(x));
+        const body = !a ? '답 없음' : kindOf(i) === 'o' ? `<span style="font-size:28px;line-height:1.2;letter-spacing:4px">${esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' '))}</span>` : sp ? sp.map((x, j) => `<span class="sr"><b>(${j + 1})</b>${x ? pretty1(x, j) : '<span style="color:#B9B4C8">답 없음</span>'}</span>`).join('') : pretty1(a, 0);
         return `<div class="q filled"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ro ${a ? '' : 'empty'}">${body}</div></div></div>`; }).join('');
     return;
   }
   $('foot').style.display = '';
-  $('body').innerHTML = `<div class="note">${task.kind === 'book' ? '교재에서 아래 <b>쪽 · 번호</b>의 문제를 푼 다음' : '프린트(시험지)를 푼 다음'} <b>답만</b> 적어 제출하세요. 객관식은 번호를 누르고(답이 두 개면 두 개 다), 주관식은 답 모양대로 칸이 그려져 있으니 <b>칸에 수(와 문자)만</b> 넣으면 돼요. 음수는 칸 앞 <b>±</b> 단추를 한 번 눌러 <b>−</b>로 바꿔요.<br>모르는 문제는 <b>「모르겠어요」</b>를 눌러 주세요. 중간에 나가도 적은 답은 이 기기에 남아 있어요.</div>` +
+  $('body').innerHTML = `<div class="note">${task.kind === 'book' ? '교재에서 아래 <b>쪽 · 번호</b>의 문제를 푼 다음' : '프린트(시험지)를 푼 다음'} <b>답만</b> 적어 제출하세요. 객관식은 번호를 누르고(답이 두 개면 두 개 다), 주관식은 <b>보기 중에서 내 답을 누르면</b> 돼요. 내가 구한 답이 보기에 없으면 다시 풀어 보세요. 보기가 없는 문제만 칸에 답을 적어요.<br>모르는 문제는 <b>「모르겠어요」</b>를 눌러 주세요. 중간에 나가도 적은 답은 이 기기에 남아 있어요.</div>` +
     ans.map((a, i) => qHtml(i)).join('');
   count();
 }
@@ -276,7 +299,14 @@ function tHtml(s) { const m = mv[s]; let k = 0;
   return `<div class="tf ${dk[s] ? 'dis' : ''}" id="tf${s}">${body}</div>${tips.length ? `<div class="th">${tips.join(' · ')}</div>` : ''}`;
 }
 const hasX = (s) => SL[s].T && tSlots(SL[s].T).some((x) => x.t === 'b' && x.w === 'x');
-function slotHtml(s, multi) { const v = sv[s], j = SL[s].j, T = !!SL[s].T;
+// 보기 5개 중 누르기
+window.pickB = (s, n) => { const v = SL[s].B[n], same = !dk[s] && sv[s] === v; dk[s] = false; sv[s] = same ? '' : v;
+  const q = $('sq' + s); q.classList.remove('dkon'); q.querySelector('.dk').classList.remove('on'); q.querySelectorAll('.pkc button').forEach((b, k) => b.classList.toggle('on', !same && k === n)); focusQ(s); refresh(s); };
+function pickHtml(s, multi) { const L = SL[s].B, long = L.some((x) => x.length > 22);
+  return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''}" id="sq${s}">${multi ? `<span class="sl">(${SL[s].j + 1})</span>` : ''}
+    <div class="pkc ${long ? 'long' : ''}">${L.map((x, n) => `<button type="button" class="${!dk[s] && sv[s] === x ? 'on' : ''}" onclick="pickB(${s},${n})">${matHtml(x)}</button>`).join('')}</div>
+    <div class="dkrow"><button type="button" class="dk ${dk[s] ? 'on' : ''}" onclick="dkS(${s})">모르겠어요</button></div></div>`; }
+function slotHtml(s, multi) { if (SL[s].B) return pickHtml(s, multi); const v = sv[s], j = SL[s].j, T = !!SL[s].T;
   const plain = !T && !mv[s];
   return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''} ${active === s ? 'on' : ''}" id="sq${s}">${multi ? `<span class="sl">(${j + 1})</span>` : ''}
     ${T ? tHtml(s) : mv[s] ? formHtml(s) : `<input type="text" id="in${s}" data-s="${s}" value="${esc(dk[s] ? '' : v)}" ${INP} placeholder="${multi ? `(${j + 1})의 답` : '답을 적으세요'}" onfocus="focusIn(this)" oninput="typeIn(this)">`}
@@ -318,7 +348,7 @@ window.tPk = (s, k, o) => { const got = new Set(String(mv[s][k] || '').split(/\s
   mv[s][k] = [...got].sort((a, b) => JAMO.indexOf(a) - JAMO.indexOf(b)).join(', ');
   $('tf' + s).querySelectorAll('.pk button').forEach((b) => b.classList.toggle('on', got.has(b.textContent))); focusQ(s); refresh(s); };
 // 모르겠어요: 주관식 칸 / 객관식 문항
-window.dkS = (s) => { dk[s] = !dk[s]; if (!dk[s]) sv[s] = mv[s] ? '' : (($('in' + s) || {}).value || '');
+window.dkS = (s) => { dk[s] = !dk[s]; if (SL[s].B) { sv[s] = ''; $('sq' + s).querySelectorAll('.pkc button').forEach((b) => b.classList.remove('on')); } if (!dk[s]) sv[s] = mv[s] ? '' : (($('in' + s) || {}).value || '');
   const q = $('sq' + s); q.classList.toggle('dkon', dk[s]); q.querySelector('.dk').classList.toggle('on', dk[s]);
   const tf = $('tf' + s); if (tf) tf.classList.toggle('dis', dk[s]); q.querySelectorAll('.frm input').forEach((x) => { x.disabled = dk[s]; });
   const pin = $('in' + s); if (pin) pin.disabled = dk[s];
