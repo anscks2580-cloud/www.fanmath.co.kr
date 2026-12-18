@@ -220,6 +220,8 @@ function render() {
     let when = ''; const t = task.submittedAt; const d = t && t.toDate ? t.toDate() : (t ? new Date(t) : null);
     if (d && !isNaN(d)) when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     $('progBar').style.display = 'none'; $('foot').style.display = 'none';
+    // (2026.12.18) 선생님이 직접 채점해 「제출 완료」가 된 것 — 앱으로 적은 답이 없으므로 답 목록은 안 보여 줌
+    if (task.byTeacher && !ans.some((a) => String(a || '').trim())) { $('body').innerHTML = '<div class="done-card"><div class="em">✅</div><b>제출 완료</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">선생님이 직접 확인했어요.<br>앱에서 답을 따로 적지 않아도 돼요.</div></div>'; return; }
     $('body').innerHTML = `<div class="done-card"><div class="em">✅</div><b>답안을 제출했어요</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">${when ? when + ' 제출 · ' : ''}선생님이 확인하고 수업 시간에 알려 주세요.<br>제출한 답은 고칠 수 없어요.</div></div>` +
       ans.map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null;
         const body = !a ? '답 없음' : kindOf(i) === 'o' ? `<span style="font-size:28px;line-height:1.2;letter-spacing:4px">${esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' '))}</span>` : sp ? sp.map((x, j) => `<span class="sr"><b>(${j + 1})</b>${x ? pretty(x) : '<span style="color:#B9B4C8">답 없음</span>'}</span>`).join('') : pretty(a);

@@ -509,11 +509,11 @@ table.gt tr.absent td.cell{background:#f3f3f3;color:#bbb;cursor:default}
 table.gv{border-collapse:separate;border-spacing:0;font-size:13.5px}
 table.gv th,table.gv td{border-bottom:1px solid var(--line2);border-right:1px solid var(--line);padding:0;height:32px;background:#fff}
 table.gv thead th{position:sticky;top:0;z-index:3;background:#f8f9fa;border-bottom:1px solid var(--line);vertical-align:top;font-weight:600}
-table.gv .qa{position:sticky;left:0;z-index:2;text-align:left;padding:0 6px 0 10px;min-width:150px;max-width:260px;white-space:nowrap;cursor:pointer}
+table.gv .qa{position:sticky;left:0;z-index:2;text-align:left;padding:0 6px 0 10px;min-width:150px;max-width:360px;white-space:nowrap;cursor:pointer}
 table.gv thead .qa{z-index:4;cursor:default;vertical-align:middle;padding:8px 10px}
-table.gv td.qa .n{display:inline-block;width:38px;color:var(--sub);font-size:12.5px}
+table.gv td.qa .n{display:inline-block;min-width:38px;margin-right:10px;vertical-align:middle;font-variant-numeric:tabular-nums;color:var(--sub);font-size:12.5px}
 table.gv td.qa .a{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:14px}
-table.gv td.qa .pv{float:right;margin-left:6px;color:#b9bdc6;font-size:11px;line-height:32px}
+table.gv td.qa{vertical-align:middle}table.gv td.qa .pv{display:inline-block;vertical-align:middle;margin-right:6px;color:#b9bdc6;font-size:11px;line-height:32px}
 table.gv tr:hover td.qa,table.gv tr.sel td.qa{background:var(--p2)}table.gv tr.sel td.qa .pv{color:var(--acc)}
 table.gv th.stu{min-width:92px;padding:6px 4px 5px;text-align:center}
 table.gv th.stu .nm{font-size:13.5px;white-space:nowrap}table.gv th.stu .cg{font-size:11px;color:var(--sub);font-weight:400;white-space:nowrap}
@@ -536,8 +536,8 @@ table.gv tr:nth-child(5n) td{border-bottom-color:var(--line)}
 .gpick .gch b{font-weight:600}.gpick .gch.on{border-color:var(--acc);background:var(--p2);box-shadow:0 0 0 1px var(--acc) inset}
 .gpick .gch.all{color:var(--sub)}.gpick .gnav{width:30px;height:30px;padding:0;border-radius:50%;font-size:18px;line-height:28px}
 .gpick .gs{font-style:normal;font-size:11.5px;font-weight:600}.gpick .gs.ok{color:#1a56db}.gpick .gs.no{color:var(--sub);font-weight:500}.gpick .gs.ab{color:#999}.gpick .gs.ap{color:#1b7a3e}
-table.gv.one{font-size:15px}table.gv.one th,table.gv.one td{height:46px}table.gv.one td{vertical-align:middle}table.gv.one td.qa .pv{float:none;margin-left:8px}
-table.gv.one .qa{min-width:260px;max-width:460px}table.gv.one td.qa .a{max-width:380px;font-size:15.5px}table.gv.one td.qa .n{width:46px;font-size:13.5px}table.gv.one td.qa .pv{line-height:46px}
+table.gv.one{font-size:15px}table.gv.one th,table.gv.one td{height:46px}table.gv.one td{vertical-align:middle}table.gv.one td.qa .pv{margin-left:8px}
+table.gv.one .qa{min-width:260px;max-width:560px}table.gv.one td.qa .a{max-width:380px;font-size:15.5px}table.gv.one td.qa .n{min-width:46px;margin-right:14px;font-size:13.5px}table.gv.one td.qa .pv{margin-right:6px}table.gv.one td.qa .pv{line-height:46px}
 table.gv.one th.stu{min-width:220px;padding:10px 10px 8px}table.gv.one th.stu .nm{font-size:16px}table.gv.one th.stu .sc{font-size:15px}
 table.gv.one th.stu .bt button{padding:6px 14px;font-size:13px}table.gv.one th.stu .bt2 button{padding:4px 10px;font-size:12px}
 table.gv.one td.oc button{width:72px;height:38px;font-size:20px;line-height:38px;margin:0 4px}
@@ -634,7 +634,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   #a_list .gb{grid-template-columns:1fr 1fr!important}
   .grade .top{height:auto;padding:8px 12px;flex-wrap:wrap;gap:6px}.grade .top h2{width:100%}.grade .top .r{margin-left:0;flex-wrap:wrap}
   .grade .body{padding:8px;flex-direction:column}.grade .body #gprev{width:100%!important;position:static!important}
-  table.gv .qa{min-width:112px;max-width:150px}table.gv td.qa .a{max-width:84px}table.gv th.stu{min-width:86px}.gvwrap{max-height:none}
+  table.gv .qa{min-width:112px;max-width:260px}table.gv td.qa .a{max-width:84px}table.gv th.stu{min-width:86px}.gvwrap{max-height:none}
   table.gt td.nm,table.gt th.nm{min-width:100px;padding:0 6px;white-space:nowrap}table.gt td.act{min-width:0;white-space:nowrap}
   .db{flex-direction:column;height:auto}.db .list{width:100%;height:40vh}.db .pv{width:100%}.g3{grid-template-columns:1fr}
   .toast{width:90vw;text-align:center}
@@ -1524,6 +1524,13 @@ window.FB = {
   async createTasks(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'sheetTasks', id), { ...data, createdAt: serverTimestamp() })); await b.commit(); },
   async tasks(me) { return byOwner(me, 'sheetTasks', []); },
   async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
+  // (2026.12.18) 선생님이 직접 채점하면 학생 앱에 「제출 완료」 — 그새 학생이 직접 낸 것은 건드리지 않음. byTeacher: 선생님이 처리한 표시
+  // synced·gv를 같이 넣어 빈 답안이 자동 채점되지 않게 함. on=false(채점을 지움)면 선생님이 처리한 것만 다시 「답안 입력」으로
+  async teacherDone(id, on, gv) { const r = doc(db, 'sheetTasks', id); const d = await getDoc(r); if (!d.exists()) return null; const x = d.data();
+    const own = (x.answers || []).some((a) => String(a || '').trim());
+    if (on ? x.submitted : !(x.submitted && x.byTeacher && !own)) return null;
+    const p = on ? { submitted: true, submittedAt: new Date(), synced: true, gv, byTeacher: true } : { submitted: false, submittedAt: null, synced: false, byTeacher: false };
+    await updateDoc(r, p); return p; },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   // (2026.12.17) 교재 숙제 → 선생님 숙제 기록(homeworkLogs)도 같이: 관리부 숙제표·숙제 체크·학부모 앱 문제 수 집계에 그대로 들어감
   async hwLogDrop(logId, sids) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return; const x = d.data();
@@ -2708,6 +2715,7 @@ async function loadAssignments(){ if(!ME) return;
   try{ TASKS=await FB.tasks(ME); }catch(e){ TASKS=[]; }
   await dropOut();
   try{ const n=await backfillTasks(); if(n){ TASKS=(await FB.tasks(ME)).filter(t=>!OUT.has(t.studentId)); toast(`학생 앱 답안 제출칸 ${n}건을 채웠어요`); } }catch(e){ console.warn('[답안 제출칸]',e); }
+  backfillDone();
   renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
 // (2026.12.15) 퇴원생 빼기 — 학생 명단(JOIN)에서 퇴원하면 출제 목록·채점·교재 숙제에서 사라짐
 //   기록(dailyTestResults·sheetTasks)은 지우지 않으므로 「복귀」하면 다시 보임. 퇴원생만 받은 출제는 목록에서 통째로 빠짐
@@ -2955,8 +2963,18 @@ async function saveGrading(){
   G.rows.forEach(r=>{ if(!r.manualN) return; r.manualN.forEach(n=>{ const sw=r.res.subWrong=r.res.subWrong||{}, sr=r.res.subReview=r.res.subReview||{};
     if(!(n in sw)&&!(n in sr)) return; sr[n]=[]; if(!r.wrong.has(n)) sw[n]=[]; else if(!(sw[n]||[]).length){ const A=SC.splitSubs?SC.splitSubs((t.answers||[])[n-1]||''):null; sw[n]=A?A.map((_,j)=>j+1):[]; } }); });
   const rows=G.rows.map(r=>{ const wrong=r.absent?[]:[...r.wrong].sort((a,b)=>a-b); const score=r.absent?null:N-wrong.length; return { id:r.res.id, data:{ wrong, absent:r.absent, graded:r.graded, score, percentage:r.absent?null:Math.round(score/N*100), total:N, needReview:[...r.review].sort((a,b)=>a-b), subWrong:r.res.subWrong||{}, subReview:r.res.subReview||{}, manual:true } }; });
-  try{ await FB.writeResults(rows); rows.forEach(x=>{ const r=RESULTS.find(y=>y.id===x.id); if(r) Object.assign(r,x.data); }); toast('저장했어요'); closeGrade(); renderAsg(); autoWrongSheets(); }catch(e){ toast('저장 실패: '+e.message); }
+  try{ await FB.writeResults(rows); rows.forEach(x=>{ const r=RESULTS.find(y=>y.id===x.id); if(r) Object.assign(r,x.data); }); toast('저장했어요'); closeGrade(); renderAsg(); autoWrongSheets(); }catch(e){ toast('저장 실패: '+e.message); return; }
+  const bad=await markDone(rows.map(x=>({ id:x.id, on:!!(x.data.graded&&!x.data.absent) }))); if(bad) toast(`채점은 저장했지만 학생 앱 「제출 완료」 표시 ${bad}건을 바꾸지 못했어요`);
 }
+// (2026.12.18) 선생님이 채점한 학생 → 학생 앱 「제출 완료」. 돌려주는 값: 실패 건수
+async function markDone(list){ let bad=0; const gv=(SC&&SC.GRADE_VER)||1;
+  await Promise.all(list.map(async({id,on})=>{ const k=TASKS.find(x=>x.id===id); if(!k) return;
+    try{ const p=await FB.teacherDone(id,on,gv); if(p) Object.assign(k,p); }catch(e){ bad++; console.warn('[제출 완료 표시]',id,e.message); } }));
+  return bad; }
+// 예전에 이미 손으로 채점해 둔 것도 「제출 완료」로 (「다시 제출 허용」으로 연 것은 제출 시각이 남아 있어 제외)
+async function backfillDone(){ if(!ME) return; const R=new Map(RESULTS.map(r=>[r.id,r]));
+  const L=TASKS.filter(k=>{ const r=R.get(k.id); return r&&r.manual&&r.graded&&!r.absent&&!k.submitted&&!k.submittedAt; }).slice(0,200);
+  if(L.length) await markDone(L.map(k=>({ id:k.id, on:true }))); }
 // 오답학습지: 채점한 학생들이 틀린 문제의 변형·유사 문제로 새 학습지 구성 (학생별로)
 function makeWrongSheet(){
   const t=G.test; const cand=G.rows.filter(r=>r.graded&&!r.absent&&r.wrong.size); if(!cand.length){ toast('오답이 입력된 학생이 없어요'); return; }

@@ -144,7 +144,7 @@ function sheetHtml(s) {
   return `<div class="hw" style="display:flex;gap:12px;align-items:center;">
     <div style="flex:1;min-width:0;"><div class="t"><span>📄 ${esc(s.title || '시험지')}</span><small>${s.count || 0}문제 · ${shMdw(s.date)} 출제</small>${s.submitted ? '<small style="font-weight:800;padding:1px 8px;border-radius:99px;margin-left:6px;background:#E6F7EE;color:#2E9E5B;">제출 완료</small>' : dueTag(s.dueDate, false)}</div>
     <div class="c" style="font-size:12.5px;opacity:.8;">${esc(s.teacherName || '')}${s.teacherName ? ' 선생님 · ' : ''}프린트를 풀고 답만 제출하면 돼요.</div></div>
-    <a href="sheet.html?id=${encodeURIComponent(s.id)}&from=my" style="flex-shrink:0;text-decoration:none;font-weight:800;font-size:13px;padding:9px 13px;border-radius:10px;${s.submitted ? 'background:#EEF8F2;color:#2E9E5B;' : 'background:#5B3FA6;color:#fff;'}">${s.submitted ? '내 답 보기' : '답안 입력'}</a></div>`;
+    <a href="sheet.html?id=${encodeURIComponent(s.id)}&from=my" style="flex-shrink:0;text-decoration:none;font-weight:800;font-size:13px;padding:9px 13px;border-radius:10px;${s.submitted ? 'background:#EEF8F2;color:#2E9E5B;' : 'background:#5B3FA6;color:#fff;'}">${s.submitted ? (s.byTeacher && !(s.answers || []).some((a) => String(a || '').trim()) ? '제출 완료' : '내 답 보기') : '답안 입력'}</a></div>`;
 }
 function pendingSheetsHtml() {
   const lim = new Date(); lim.setDate(lim.getDate() - 28); const from = `${lim.getFullYear()}-${p2(lim.getMonth() + 1)}-${p2(lim.getDate())}`;

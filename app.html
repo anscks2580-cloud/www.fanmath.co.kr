@@ -619,7 +619,7 @@ function dueChip(due, done) { const di = dueInfo(due, done); return di ? `<span 
 function sheetRow(s) {
   return `<div class="sht"><div class="ic">📄</div><div class="bd"><div class="t">${esc(s.title || '시험지')}</div>
     <div class="m"><span>${esc(s.teacherName || '')}${s.teacherName ? ' 선생님' : ''}</span><span>${mdw(s.date)} 출제</span><span>${s.count || 0}문제</span>${s.submitted ? '<span class="due ok">제출 완료</span>' : dueChip(s.dueDate, false)}</div></div>
-    <a class="go ${s.submitted ? 'done' : ''}" href="sheet.html?id=${encodeURIComponent(s.id)}&from=app">${s.submitted ? '내 답 보기' : '답안 입력'}</a></div>`;
+    <a class="go ${s.submitted ? 'done' : ''}" href="sheet.html?id=${encodeURIComponent(s.id)}&from=app">${s.submitted ? (s.byTeacher && !(s.answers || []).some((a) => String(a || '').trim()) ? '제출 완료' : '내 답 보기') : '답안 입력'}</a></div>`;
 }
 function renderBadges() {
   const n = pendingHw().length + pendingSheets().length;
