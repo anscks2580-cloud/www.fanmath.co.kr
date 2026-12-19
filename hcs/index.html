@@ -1485,6 +1485,9 @@ window.FB = {
     snap.forEach((d) => { const s = { id: d.id, ...d.data() }; if (s.status !== '퇴원') out.push(s); });
     return out;
   },
+  // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생(예전 id → 새 계정 mergedFrom) 찾기 — 있으면 그대로(null), 통합됐으면 새 학생, 없으면 false
+  async freshStudent(id) { const d = await getDoc(doc(db, 'students', id)); if (d.exists()) return null;
+    const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', id))); let s = false; sn.forEach((x) => { s = { id: x.id, ...x.data() }; }); return s; },
   async worksheets(me) { const snap = await getDocs((me.role === 'admin' || me.ta) ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자·조교는 선생님들이 만든 학습지까지 전부 (2026.12.10 조교 추가) */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async teacherList() { const snap = await getDocs(collection(db, 'teachers')); const m = {}; snap.forEach((d) => { const x = d.data(); m[d.id] = { name: x.name || '', branch: x.branch || '', ta: x.role === 'ta' }; }); return m; },
   async saveWorksheet(data) { const r = await addDoc(collection(db, 'worksheets'), { ...data, createdAt: serverTimestamp() }); return r.id; },
@@ -2634,6 +2637,11 @@ document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.
 // 출제 종류: 'hw' 숙제 / 'class' 수업 테스트(당일 학원에서 풀고 끝 — 학생 앱·숙제 목록에 안 뜸). 둘 다 학부모에게 결과는 안 보임, 월말보고서에는 둘 다 들어감
 let assignMode=null;
 // 출제 기록의 주인: 선생님·관리자는 본인. 조교는 선생님이 깜빡한 숙제를 대신 내는 것이라 학생 담당 선생님 이름으로 나눠 저장 (2026.12.10)
+// (2026.12.19) 출제 직전에 학생 계정을 다시 확인 — 그새 통합된 학생은 새 계정으로 바꿔서 냄 (예전 계정으로 나가 학생 앱에 숙제가 안 뜨던 문제)
+async function freshStus(arr){ const r=await Promise.all(arr.map(s=>FB.freshStudent(s.id))); const gone=[]; const out=arr.map((s,i)=>{ if(r[i]===null) return s; if(!r[i]){ gone.push(s.name); return null; }
+    const k=STUDENTS.findIndex(x=>x.id===s.id); if(k>=0){ if(STUDENTS.some(x=>x.id===r[i].id)) STUDENTS.splice(k,1); else STUDENTS[k]=r[i]; } return r[i]; });
+  if(gone.length) throw new Error(`${gone.join(', ')} 학생이 명단에 없어요. 새로고침한 뒤 다시 내 주세요`);
+  return [...new Map(out.map(s=>[s.id,s])).values()]; }
 function asgOwners(stus){ if(!(ME&&(ME.ta||(window.isDualAdmin&&isDualAdmin(ME))))) return [{uid:ME.uid,name:ME.name,stus,by:{}}]; const m=new Map(); stus.forEach(s=>{ const u=s.teacherUid||ME.uid; const o=m.get(u)||{uid:u,name:s.teacherUid?(s.teacherName||''):ME.name,stus:[],by:{assignedByUid:ME.uid,assignedByName:ME.name}}; o.stus.push(s); m.set(u,o); }); return [...m.values()]; }
 function setAssignMode(m){ assignMode=m; document.querySelectorAll('#m_assign .amode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); const d=$('a_dueBox'); if(d) d.style.display=m==='class'?'none':''; const g=document.querySelector('#m_assign .mf button.pri'); if(g) g.textContent=m==='class'?'수업 테스트로 출제':m==='hw'?'숙제로 출제':'출제하기'; }
 
@@ -2690,7 +2698,7 @@ async function saveAssign(){
   if(LBL&&!w.px) PXF.labels=LBL;   // 기출문제 PDF 출제: 문제 데이터 없이 정답만
   const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
   try{
-  for(const own of asgOwners(stus0)){ const stus=own.stus;
+  for(const own of asgOwners(await freshStus(stus0))){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
   // (2026.12.12) 추가 출제: 같은 날·같은 학습지·같은 반·같은 종류로 이미 낸 출제가 있으면 새로 만들지 않고 그 출제에 학생만 더함 → 목록에 한 줄로
   const prev=!w.sourceResultId&&w.id?TESTS.find(x=>asgKey(x)===asgKey({worksheetId:w.id,title:w.title,date,mode,teacherUid:own.uid,classGroup:cls,kind:''})):null;
@@ -3389,7 +3397,7 @@ async function bkAssignCore(book,ps,stusAll,date,dueIn,range){
   const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
   const title=`${book} ${range}`; const grade=bkGradeKey(book);
   const dueOf=s=>dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
-  for(const own of asgOwners(stusAll)){ const stus=own.stus;
+  for(const own of asgOwners(await freshStus(stusAll))){ const stus=own.stus;
     const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', '); const sessionId=`${own.uid}_${Date.now()}`;
     const test={ kinds, kind:'book', book, labels, pages, retakeOf:'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:'', date, grade, classGroup:cls, branch:branches, title, range, questionCount:ps.length,
       items:ps.map((p,i)=>({n:i+1,type:mfOf(p)||p.type||'',unit:unitNameOf(p),diff:diffOf(levelOf(p)),kind:p.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:ps.map(p=>p.id), answers,
@@ -3431,7 +3439,7 @@ async function bkSaveAssign(){
   const dueIn=$('ba_due').value; const dueOf=s=>dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
   const btn=$('ba_go'); btn.disabled=true; let stus=stusAll;
   try{
-  for(const own of asgOwners(stusAll)){ stus=own.stus;
+  for(const own of asgOwners(await freshStus(stusAll))){ stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', '); const sessionId=`${own.uid}_${Date.now()}`;
   const test={ kinds, kind:'book', book, labels, pages, retakeOf:'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:'', date, grade, classGroup:cls, branch:branches, title, range, questionCount:ps.length,
     items:ps.map((p,i)=>({n:i+1,type:mfOf(p)||p.type||'',unit:unitNameOf(p),diff:diffOf(levelOf(p)),kind:p.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:ps.map(p=>p.id), answers,

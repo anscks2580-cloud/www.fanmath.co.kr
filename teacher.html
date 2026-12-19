@@ -3847,6 +3847,17 @@ window.hwSave = async function (absent) {
   if (!hwCls)       { showAlert(err, '반을 골라주세요.', 'err'); return; }
   if (!ids.length)  { showAlert(err, '학생을 한 명 이상 체크해주세요.', 'err'); return; }
   if (!content)     { showAlert(err, '교재 숙제를 고르거나 숙제 내용을 적어주세요.', 'err'); return; }
+  // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생은 새 계정으로 바꿔서 저장 (예전 계정으로 들어가 학생 앱에 숙제가 안 뜨던 문제)
+  try {
+    for (let i = 0; i < ids.length; i++) {
+      if ((await getDoc(doc(db, 'students', ids[i]))).exists()) continue;
+      const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', ids[i])));
+      if (sn.empty) continue;
+      const n = { id: sn.docs[0].id, ...sn.docs[0].data() }, k = studentsCache.findIndex(s => s.id === ids[i]);
+      if (k >= 0) studentsCache[k] = n;
+      ids[i] = n.id;
+    }
+  } catch (e) { console.warn('[학생 계정 확인]', e.message); }
   const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || '');
   const data = {
     date, branch: hwBranchOf(ids), teacherUid: currentTeacher.uid, teacherName: currentTeacher.name || '',
