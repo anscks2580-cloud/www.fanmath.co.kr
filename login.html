@@ -189,13 +189,14 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
       <div class="error-msg" id="s-err"></div>
 
       <!-- 간편 로그인 · 회원가입 (새로 온 학생 · 학부모 본인 가입 → 관리자 승인) -->
-      <div class="sns-or">간편 로그인</div>
-      <div class="sns-row">
+      <div class="sns-or" id="snsOr">간편 로그인</div>
+      <div class="sns-row" id="snsRow">
         <a class="k" href="signup.html?sns=kakao">카카오</a>
         <a class="n" href="signup.html?sns=naver">네이버</a>
         <a class="g" href="#" onclick="loginGoogle();return false;">구글</a>
       </div>
       <a class="btn-join" href="signup.html">회원가입</a>
+      <div class="join-hint" id="snsApp" style="display:none;margin-top:12px;"><a href="signup.html?appid=1" style="color:var(--purple, #5B3FA6);font-weight:700;">카카오 · 네이버 · 구글로 가입했었나요?</a></div>
       <div class="join-hint">새로 등록한 학생 · 학부모님은 회원가입 후 학원 승인을 받아 주세요</div>
 
       <!-- 비밀번호 변경 폼 (로그인 버튼 아래 펼쳐짐) -->
@@ -227,7 +228,7 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
 
     <div class="login-footer">
       로그인 문의: <span class="nw">평촌관 <a href="tel:031-386-8899">031-386-8899</a></span> · <span class="nw">산본관 <a href="tel:031-346-8899">031-346-8899</a></span><br>
-      <a href="index.html">← 홈으로 돌아가기</a>
+      <a href="index.html" id="goHome">← 홈으로 돌아가기</a>
     </div>
   </div>
 </div>
@@ -263,6 +264,11 @@ try {
 // ── 앱(홈 화면 아이콘)으로 실행 중인지 ──
 const IN_APP = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 
+
+// (2026.12.19) 정식 앱은 카카오 · 네이버 · 구글 화면을 열면 사파리(크롬)로 넘어가서 앱으로 못 돌아옴 → 앱에서는 아이디 로그인만 보이게
+const NATIVE = /SongmathApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+if (NATIVE) { document.getElementById('snsOr').style.display = 'none'; document.getElementById('snsRow').style.display = 'none'; document.getElementById('snsApp').style.display = ''; }
+if (IN_APP) document.getElementById('goHome').style.display = 'none';
 
 // 앱(홈 화면 아이콘)으로 로그인하면 「앱 설치」로 기록 → 관리자 페이지 학생 출결 탭에서 설치 현황 확인
 async function markApp(uid, role, studentId) {
@@ -361,7 +367,7 @@ if (IN_APP) {
   const unsub = onAuthStateChanged(auth, async (user) => {
     unsub();
     if (!user) return;
-    try { if (await routeUser(user)) return; } catch (e) {}
+    try { if (await routeUser(user)) return; window.location.replace('signup.html'); } catch (e) {} // 가입만 하고 승인 전이면 승인 대기 화면으로
   });
 }
 

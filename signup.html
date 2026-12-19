@@ -78,20 +78,22 @@ body { display:flex; align-items:flex-start; justify-content:center; min-height:
 
     <!-- 1단계: 가입 방법 -->
     <div class="scr" id="scr-start">
-      <div class="su-title">회원가입</div>
-      <div class="su-sub">새로 등록한 학생 · 학부모님은 직접 가입해 주세요.<br>학원에서 확인 후 승인하면 바로 쓸 수 있어요.</div>
+      <div class="su-title" id="st-title">회원가입</div>
+      <div class="su-sub" id="st-sub">새로 등록한 학생 · 학부모님은 직접 가입해 주세요.<br>학원에서 확인 후 승인하면 바로 쓸 수 있어요.</div>
       <div class="sns">
         <button type="button" class="sns-k" data-sns="kakao"><b>K</b>카카오로 시작하기</button>
         <button type="button" class="sns-n" data-sns="naver"><b>N</b>네이버로 시작하기</button>
         <button type="button" class="sns-g" data-sns="google"><b>G</b>구글로 시작하기</button>
       </div>
+      <div id="st-id">
       <div class="or">또는 아이디로 가입</div>
       <div class="fg"><label>아이디 (영문 소문자 · 숫자 4~20자)</label><input id="u-id" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
       <div class="fg"><label>비밀번호 (6자 이상)</label><input type="password" id="u-pw" autocomplete="new-password"></div>
       <div class="fg"><label>비밀번호 확인</label><input type="password" id="u-pw2" autocomplete="new-password"></div>
       <button class="btn-main" id="u-btn">다음</button>
+      </div>
       <div class="msg" id="m-start"></div>
-      <div class="links">이미 계정이 있나요? <a href="login.html">로그인</a><br><a href="index.html">← 홈으로</a></div>
+      <div class="links">이미 계정이 있나요? <a href="login.html">로그인</a><span class="web-only"><br><a href="index.html">← 홈으로</a></span></div>
     </div>
 
     <!-- 2단계: 가입 정보 + 휴대폰 인증 -->
@@ -133,7 +135,31 @@ body { display:flex; align-items:flex-start; justify-content:center; min-height:
       <div class="su-title">가입 승인을 기다리고 있어요</div>
       <div class="info" id="w-info"></div>
       <div class="su-sub" style="margin-bottom:0;">학원에서 확인 후 승인하면 로그인해서 바로 쓸 수 있어요.<br>문의: <span id="w-tel"></span></div>
-      <div class="links"><a href="index.html">홈으로</a> · <button type="button" class="b-logout">로그아웃</button></div>
+      <div class="links"><span class="web-only"><a href="index.html">홈으로</a> · </span><button type="button" class="b-logout">로그아웃</button></div>
+    </div>
+
+    <!-- 간편 가입 계정 → 앱에서 쓸 아이디 만들기 (2026.12.19) -->
+    <div class="scr" id="scr-appguide">
+      <div class="su-title">앱에서 쓸 아이디 만들기</div>
+      <div class="su-sub">카카오 · 네이버 · 구글로 가입한 계정은<br>아이디와 비밀번호를 한 번만 만들면<br>앱에서 바로 로그인할 수 있어요.</div>
+      <div class="info">1. 아래 버튼을 누르면 인터넷 창이 열려요.<br>2. 가입했던 카카오 · 네이버 · 구글로 로그인해요.<br>3. 아이디와 비밀번호를 만들고 앱으로 돌아와 로그인해요.</div>
+      <button class="btn-main" id="g-btn">아이디 만들러 가기</button>
+      <div class="links"><a href="login.html">로그인으로 돌아가기</a></div>
+    </div>
+    <div class="scr" id="scr-appid">
+      <div class="su-title">앱에서 쓸 아이디 만들기</div>
+      <div class="su-sub">지금 계정 그대로, 앱에서 로그인할 때 쓸<br>아이디와 비밀번호를 정해 주세요.</div>
+      <div class="fg"><label>아이디 (영문 소문자 · 숫자 4~20자)</label><input id="a-id" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+      <div class="fg"><label>비밀번호 (6자 이상)</label><input type="password" id="a-pw" autocomplete="new-password"></div>
+      <div class="fg"><label>비밀번호 확인</label><input type="password" id="a-pw2" autocomplete="new-password"></div>
+      <button class="btn-main" id="a-btn">아이디 만들기</button>
+      <div class="msg" id="m-appid"></div>
+      <div class="links"><button type="button" class="b-logout">다른 계정으로 하기 (로그아웃)</button></div>
+    </div>
+    <div class="scr" id="scr-appdone">
+      <div class="su-title" id="d-title">아이디를 만들었어요</div>
+      <div class="info">앱 로그인 아이디 <b id="d-id"></b></div>
+      <div class="su-sub">이제 이 창을 닫고 <b>송우찬수학학원 앱</b>을 열어<br>이 아이디와 비밀번호로 로그인해 주세요.</div>
     </div>
 
     <!-- 거절됨 -->
@@ -148,8 +174,8 @@ body { display:flex; align-items:flex-start; justify-content:center; min-height:
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithCustomToken, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, signOut, deleteUser } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithCustomToken, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, signOut, deleteUser, EmailAuthProvider, linkWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
 const firebaseConfig = {
@@ -176,6 +202,38 @@ phoneAuth.languageCode = 'ko';
 
 const IN_APP = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || /SongmathApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const $ = (id) => document.getElementById(id);
+// ── 정식 앱 (2026.12.19) ──
+//   앱에서 카카오 · 네이버 · 구글 화면을 열면 사파리(크롬)로 넘어가고, 거기서 로그인이 끝나 홈페이지가 떠 버림
+//   → 앱에서는 아이디 가입만 보이게. 이미 간편 가입한 사람은 인터넷 창에서 앱용 아이디를 한 번 만들게 함(appid)
+const NATIVE = /SongmathApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const APPID_URL = 'https://anscks2580-cloud.github.io/www.fanmath.co.kr/signup.html?appid=1';   // 앱 밖 기본 인터넷으로 열리는 주소 → www.fanmath.co.kr 로 자동 이동
+if (IN_APP) document.querySelectorAll('.web-only').forEach((e) => { e.style.display = 'none'; });
+if (NATIVE) {
+  document.querySelector('#scr-start .sns').style.display = 'none';
+  document.querySelector('#st-id .or').style.display = 'none';
+  // 약관 · 개인정보 링크는 새 창(사파리) 대신 앱 안에서 겹쳐 보여 줌 — 입력하던 내용이 그대로 남음
+  document.querySelectorAll('.agree a').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const w = document.createElement('div');
+    w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)';
+    w.innerHTML = '<button type="button" style="flex-shrink:0;border:0;border-bottom:1px solid rgba(30,24,56,.1);background:#fff;color:#5B3FA6;font:700 15px/1 inherit;padding:16px;text-align:right">닫기</button><iframe style="flex:1;border:0;width:100%"></iframe>';
+    const f = w.querySelector('iframe');
+    f.addEventListener('load', () => { try { const s = f.contentDocument.createElement('style'); s.textContent = '.top,nav,.mobile-menu,footer,.kakao-float,.swc-back{display:none!important}'; f.contentDocument.head.appendChild(s); } catch (x) {} });
+    f.src = a.getAttribute('href');
+    w.querySelector('button').addEventListener('click', () => w.remove());
+    document.body.appendChild(w);
+  }));
+}
+// 앱용 아이디 만들기 중인지 (인터넷 창) — 카카오 · 네이버에 다녀와도 30분 동안 기억
+const AK = 'swcAppId';
+if (!NATIVE && new URLSearchParams(location.search).get('appid') === '1') { try { localStorage.setItem(AK, String(Date.now())); } catch (e) {} history.replaceState(null, '', location.pathname); }
+const appIdMode = () => { try { return !NATIVE && Date.now() - Number(localStorage.getItem(AK) || 0) < 30 * 60 * 1000; } catch (e) { return false; } };
+if (appIdMode()) {
+  $('st-title').textContent = '앱에서 쓸 아이디 만들기';
+  $('st-sub').innerHTML = '가입할 때 쓴 방법으로 먼저 로그인해 주세요.';
+  $('st-id').style.display = 'none';
+}
+let waitUnsub = null;
 const digits = (v) => String(v || '').replace(/[^0-9]/g, '');
 const fmtPhone = (v) => { const d = digits(v); return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : d.length === 10 ? d.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : d; };
 const e164 = (v) => { const d = digits(v); return d.startsWith('0') ? '+82' + d.slice(1) : '+' + d; };
@@ -190,6 +248,7 @@ let LOGIN_ID = '';         // 아이디로 가입한 경우 그 아이디
 // ── 로그인된 계정을 보고 어디로 보낼지 ──
 async function route(user) {
   const uid = user.uid;
+  if (appIdMode()) { openAppId(user); return; }
   const get = async (c) => { try { return await getDoc(doc(db, c, uid)); } catch (e) { return null; } };
   const ad = await get('admins'); if (ad && ad.exists()) { location.replace('admin.html'); return; }
   const te = await get('teachers'); if (te && te.exists()) { location.replace(te.data().role === 'ta' ? 'ta.html' : 'teacher.html'); return; }
@@ -201,10 +260,40 @@ async function route(user) {
     if (d.status === 'rejected') { show('scr-reject'); return; }
     $('w-info').innerHTML = `구분 <b>${d.want === 'parent' ? '학부모' : '학생'}</b> · ${esc(d.branch)}<br>${d.want === 'parent' ? '자녀' : '학생'} 이름 <b>${esc(d.name)}</b> (${esc(d.school)} ${esc(d.grade)})<br>휴대폰 ${esc(fmtPhone(d.phone))}`;
     $('w-tel').innerHTML = `${esc(d.branch)} <a href="tel:${TEL[d.branch] || ''}">${TEL[d.branch] || ''}</a>`;
-    show('scr-wait'); return;
+    show('scr-wait');
+    // 승인되면 이 화면에서 바로 내 화면으로 이동
+    if (!waitUnsub) waitUnsub = onSnapshot(doc(db, 'signups', uid), (s) => {
+      if (!s.exists() || s.data().status === 'pending') return;
+      waitUnsub(); waitUnsub = null;
+      setTimeout(() => { if (auth.currentUser && auth.currentUser.uid === uid) route(auth.currentUser).catch(() => {}); }, 500);
+    }, () => {});
+    return;
   }
   openProfile(user);
 }
+
+// ── 간편 가입 계정에 앱용 아이디 · 비밀번호 붙이기 (계정 · 학습 기록은 그대로) ──
+function appIdDone(id, made) { $('d-title').textContent = made ? '아이디를 만들었어요' : '이미 아이디가 있는 계정이에요'; $('d-id').textContent = id; show('scr-appdone'); try { localStorage.removeItem(AK); } catch (e) {} }
+function openAppId(user) {
+  const pv = (user.providerData || []).find((p) => p.providerId === 'password');
+  if (pv) { appIdDone(String(pv.email || user.email || '').replace(/@songmath\.kr$/, ''), false); return; }
+  show('scr-appid');
+}
+$('g-btn').addEventListener('click', () => { location.href = APPID_URL; });
+$('a-btn').addEventListener('click', async () => {
+  const id = $('a-id').value.trim().toLowerCase(), pw = $('a-pw').value, pw2 = $('a-pw2').value, u = auth.currentUser;
+  if (!u) { show('scr-start'); return; }
+  if (!/^[a-z0-9]{4,20}$/.test(id)) { msg('m-appid', '아이디는 영문 소문자 · 숫자 4~20자로 만들어 주세요.'); return; }
+  if (pw.length < 6) { msg('m-appid', '비밀번호는 6자 이상이에요.'); return; }
+  if (pw !== pw2) { msg('m-appid', '비밀번호 확인이 달라요.'); return; }
+  const b = $('a-btn'); b.disabled = true; msg('m-appid', '');
+  try { await linkWithCredential(u, EmailAuthProvider.credential(id + '@songmath.kr', pw)); appIdDone(id, true); }
+  catch (e) {
+    msg('m-appid', e.code === 'auth/email-already-in-use' || e.code === 'auth/credential-already-in-use' ? '이미 있는 아이디예요. 다른 아이디로 해 주세요.'
+      : e.code === 'auth/weak-password' ? '비밀번호가 너무 쉬워요.'
+      : e.code === 'auth/requires-recent-login' ? '로그아웃한 뒤 다시 로그인해서 만들어 주세요.' : '만들지 못했어요. (' + (e.code || '오류') + ')');
+  } finally { b.disabled = false; }
+});
 
 function openProfile(user) {
   if (user && user.displayName && !$('p-name').value) $('p-name').value = user.displayName.replace(/\s*학부모\s*$/, '');
@@ -213,7 +302,7 @@ function openProfile(user) {
 
 onAuthStateChanged(auth, async (user) => {
   if (BUSY) return;
-  if (!user) { if (!handlingReturn) show('scr-start'); return; }
+  if (!user) { if (!handlingReturn) show(NATIVE && new URLSearchParams(location.search).get('appid') === '1' ? 'scr-appguide' : 'scr-start'); return; }
   try { await route(user); } catch (e) { console.error(e); show('scr-start'); }
 });
 
@@ -258,7 +347,7 @@ document.querySelectorAll('[data-sns]').forEach((b) => b.addEventListener('click
     : `https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=${encodeURIComponent(key)}&redirect_uri=${encodeURIComponent(REDIRECT)}&state=naver`;
 }));
 // 로그인 화면의 카카오 · 네이버 버튼에서 넘어온 경우 (signup.html?sns=kakao) — 바로 그 로그인 화면으로 이동
-{ const s = new URLSearchParams(location.search).get('sns'); if (s === 'kakao' || s === 'naver') { history.replaceState(null, '', location.pathname); const b = document.querySelector(`[data-sns="${s}"]`); if (b) b.click(); } }
+{ const s = new URLSearchParams(location.search).get('sns'); if (!NATIVE && (s === 'kakao' || s === 'naver')) { history.replaceState(null, '', location.pathname); const b = document.querySelector(`[data-sns="${s}"]`); if (b) b.click(); } }
 
 // ── 아이디로 가입 ──
 $('u-btn').addEventListener('click', async () => {
@@ -361,7 +450,7 @@ $('p-btn').addEventListener('click', async () => {
   } catch (e) { console.error(e); b.disabled = false; msg('m-profile', '가입 신청을 저장하지 못했어요. (' + (e.code || '오류') + ')'); }
 });
 
-document.querySelectorAll('.b-logout').forEach((b) => b.addEventListener('click', async () => { await signOut(auth); location.replace('signup.html'); }));
+document.querySelectorAll('.b-logout').forEach((b) => b.addEventListener('click', async () => { if (waitUnsub) { waitUnsub(); waitUnsub = null; } await signOut(auth); location.replace('signup.html'); }));
 </script>
 </body>
 </html>

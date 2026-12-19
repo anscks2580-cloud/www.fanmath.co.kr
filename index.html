@@ -45,7 +45,9 @@
 <script>
 (function(){try{
   var sa=window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-  if(sa&&/(^|[?&])source=pwa(&|$)/.test(location.search)){location.replace('/login.html?app=1');}
+  // (2026.12.19) 앱 안에서는 어떤 경로로 와도 홈페이지 첫 화면 대신 내 화면으로 — 정식 앱 · 휴대폰 홈 화면 앱 모두 (컴퓨터에 설치한 앱은 기존대로 시작할 때만)
+  var mob=/SongmathApp|iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+  if(sa&&(mob||/(^|[?&])source=pwa(&|$)/.test(location.search))){window.stop&&window.stop();location.replace('/login.html?app=1');}
 }catch(e){}})();
 </script>
 <!-- 앱 시작 로딩 화면 (앱으로 실행했을 때만, 처음 한 번) -->
