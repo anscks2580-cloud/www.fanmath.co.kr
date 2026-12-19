@@ -20,7 +20,7 @@
     } catch (e) {}
   }
   function show() {
-    shown = true;
+    if (shown) return; shown = true;
     var b = document.createElement('div');
     b.id = 'swcNewVer'; b.setAttribute('role', 'status');
     b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147482000;background:#1E1838;color:#fff;padding:12px 14px 12px 18px;border-radius:10px;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:calc(100vw - 36px);';
