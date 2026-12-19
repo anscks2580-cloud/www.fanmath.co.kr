@@ -112,6 +112,7 @@ details.lb-grp[open]>summary::before{content:'▾'}
 .lb-vh .pg{font-size:13px;color:var(--sub)}
 .lb-vh button{padding:6px 12px;font-size:13px}
 .lb-vh .lock{font-size:12px;color:#8a5d00;background:var(--y2);border-radius:4px;padding:3px 8px}
+@media (max-width:700px){.lb-vh{flex-wrap:wrap;gap:6px;padding:8px 10px}.lb-vh .t{flex:1 1 70%}.lb-vh button{flex:1 1 auto;white-space:nowrap;padding:9px 8px}.lb-vp{padding:10px 6px 40px!important}}
 .lb-vp{flex:1;overflow:auto;padding:18px 12px 40px;-webkit-overflow-scrolling:touch}
 .lb-vp .pgx{margin:0 auto 14px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.3);position:relative}
 .lb-vp canvas,.lb-vp img{display:block;margin:0 auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -211,8 +212,9 @@ async function enter(v, t) {
 // ═════════ 미리보기 · 다운로드 ═════════
 const V = { pdf: null, scale: 1, token: 0, lock: false, io: null };
 let pdfjsP = null;
+// 2026.12.19 구형 휴대폰에서도 열리는 판(legacy)을 우리 서버에 두고 씀 — 글꼴 자료만 바깥에서 받음
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/';
-function pdfjs() { if (!pdfjsP) pdfjsP = import(PDFJS + 'pdf.min.mjs').then((lib) => { lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return lib; }); return pdfjsP; }
+function pdfjs() { if (!pdfjsP) pdfjsP = import('/assets/pdfjs/pdf.min.js').then((lib) => { lib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js'; return lib; }); return pdfjsP; }
 // opt: { title, path, lock(다운로드 막기), dlName }
 async function view(opt) {
   const my = ++V.token; V.lock = !!opt.lock; V.scale = 1;
@@ -234,7 +236,7 @@ async function view(opt) {
     if (my !== V.token) { pdf.destroy(); return; }
     V.pdf = pdf; $('lbVP').textContent = `${pdf.numPages}쪽`;
     await drawPages();
-  } catch (e) { if (my === V.token) $('lbVB').innerHTML = `<div class="wait">파일을 열지 못했어요 (${esc(e.code || e.message)})</div>`; }
+  } catch (e) { if (my === V.token) $('lbVB').innerHTML = `<div class="wait">미리보기를 열지 못했어요 (${esc(e.code || e.message)})${V.lock ? '' : '<br>위 「다운로드」를 누르면 볼 수 있어요.'}</div>`; }
 }
 async function drawPages() {
   const my = V.token, box = $('lbVB'), pdf = V.pdf; if (!pdf) return;
@@ -266,6 +268,7 @@ async function download(path, name, btn) {
   let url = '';
   try {
     url = await getDownloadURL(ref(storage, path));
+    if (window.SWCFile && SWCFile.need) { SWCFile.link(url, name || path.split('/').pop()); if (btn) btn.textContent = label; return; }   // 휴대폰 앱 · 아이폰
     const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
     const blob = await r.blob(); const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name || path.split('/').pop();
@@ -278,6 +281,7 @@ async function download(path, name, btn) {
 }
 // 미리보기 화면에서 바로 인쇄 — 파일을 받아 보이지 않는 창에 띄운 뒤 인쇄 창을 엶 (안 되는 브라우저는 새 탭으로 열어 줌)
 async function printFile(path, btn) {
+  if (window.SWCFile && SWCFile.need) return download(path, '', btn);   // 휴대폰은 파일을 연 화면에서 인쇄
   const label = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '준비 중...'; }
   let obj = '';
   try {

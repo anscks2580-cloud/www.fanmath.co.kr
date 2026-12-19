@@ -483,6 +483,7 @@ select option:disabled { color:#6B6489; }
 <script src="portal-v2.js?v=1795120000"></script>
 <script defer src="teacher-v2-dash.js?v=1795120000"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
+<script src="/mobile-file.js?v=20261219a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <style>
 /* HCS 바로가기 (상단 오른쪽 큰 버튼) — 2026.12.09 */
@@ -1822,8 +1823,8 @@ function render() {
 let pdfjsPromise = null;
 function loadPdfjs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs').then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+    pdfjsPromise = import('/assets/pdfjs/pdf.min.js').then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js';
       return lib;
     });
   }
@@ -1943,7 +1944,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPe
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import * as SC from "./sheet-core.js?v=1797587000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
+import * as SC from "./sheet-core.js?v=1797659000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
 const HCS_OPEN = false;   // HCS 공지 전 — 선생님 화면에서 HCS 관련(메뉴·숙제 연결·할 일)을 숨김. 공지할 때 true 로
 
 const firebaseConfig = {
@@ -5159,6 +5160,7 @@ window.tbDownload = async function (btn) {
   let url = '';
   try {
     url = await getDownloadURL(ref(storage, path));
+    if (window.SWCFile && SWCFile.need) { SWCFile.link(url, name); btn.textContent = label; return; }   // 휴대폰 앱 · 아이폰
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const blob = await res.blob();
@@ -6509,8 +6511,8 @@ window.dtRemoveSheet = async function (key) {
 let pdfjsLibPromise = null;
 function loadPdfjs() {
   if (!pdfjsLibPromise) {
-    pdfjsLibPromise = import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs').then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+    pdfjsLibPromise = import('/assets/pdfjs/pdf.min.js').then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js';
       return lib;
     });
   }
@@ -7982,6 +7984,7 @@ window.smDownload = async function (btn) {
   let url = '';
   try {
     url = await getDownloadURL(ref(storage, it.path));
+    if (window.SWCFile && SWCFile.need) { SWCFile.link(url, `${it.school}_${it.grade}_${it.fileName || it.title}`); btn.textContent = label; return; }   // 휴대폰 앱 · 아이폰
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const blob = await res.blob();
@@ -8190,6 +8193,7 @@ window.eoDownload = async function (btn) {
   let url = '';
   try {
     url = await getDownloadURL(ref(storage, it.path));
+    if (window.SWCFile && SWCFile.need) { SWCFile.link(url, `${it.school}_${it.grade}_기말원본_${it.fileName || it.title}`); btn.textContent = label; return; }   // 휴대폰 앱 · 아이폰
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const blob = await res.blob();

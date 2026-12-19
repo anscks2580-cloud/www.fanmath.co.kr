@@ -28,6 +28,7 @@
 <!-- 디자인 V2 (유리 질감·모션·화면 설정) — 이 두 줄을 지우면 예전 모습 -->
 <link rel="stylesheet" href="portal-v2.css?v=1796250000">
 <script src="portal-v2.js?v=1795120000"></script>
+<script src="/mobile-file.js?v=20261219a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <script src="/fresh.js?v=20261219b" defer></script>
 </head>
@@ -56,6 +57,17 @@
 
 <!-- ══════════ 관리자 화면 ══════════ -->
 <div id="portalScreen">
+<style>
+/* HCS 바로가기 (상단 오른쪽 큰 버튼) — 선생님 포털과 같은 버튼, 2026.12.19 */
+.hcs-portal{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:12px;text-decoration:none!important;
+  background:linear-gradient(135deg,#5B3FA6,#3E2A7E);color:#fff!important;font-weight:800;font-size:15px;letter-spacing:-.2px;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(91,63,166,.35),inset 0 0 0 2px rgba(245,197,24,.55);transition:transform .15s,box-shadow .15s}
+.hcs-portal:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(91,63,166,.45),inset 0 0 0 2px #F5C518}
+.hcs-portal .hp-ic{width:26px;height:26px;border-radius:8px;background:#F5C518;color:#2A1E55;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
+.hcs-portal .hp-sub{font-size:11px;font-weight:600;opacity:.8}
+@media (max-width:1023px){.hcs-portal{padding:7px 12px;font-size:14px}.hcs-portal .hp-sub{display:none}}
+@media (max-width:600px){.hcs-portal{padding:6px 9px}.hcs-portal .hp-ic{width:22px;height:22px}}
+</style>
 <nav class="ad-top">
   <button class="ad-menu-btn" id="adMenuBtn" type="button" aria-label="메뉴 열기" aria-controls="adSide">☰</button>
   <a href="admin.html" class="ad-brand" title="관리자 페이지 첫 화면" onclick="event.preventDefault();if(window.adminOpenMenu)adminOpenMenu('home');">
@@ -64,6 +76,7 @@
   </a>
   <div class="ad-top-title" id="adTopTitle">오늘</div>
   <div class="ad-top-right">
+    <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <span id="adminName" class="ad-top-who"></span>
     <a href="index.html" class="btn btn-sm btn-secondary" style="text-decoration:none;">홈으로</a>
     <button class="btn btn-sm btn-secondary" onclick="doLogout()">로그아웃</button>

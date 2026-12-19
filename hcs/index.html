@@ -8,7 +8,7 @@
 <script src="fan-types.js?v=1795270000"></script>
 <script src="wk-concepts.js?v=1797500000"></script>
 <script src="../hw-books.js?v=1797660000"></script>
-<script type="module" src="lib.js?v=1797000000"></script>
+<script type="module" src="lib.js?v=1797659000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -967,6 +967,7 @@ table.asgt td.a4 .ib.del:hover{background:#fdeceb;color:var(--bad);border-color:
 table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 .mtag.bkh{background:#fdf0dc;color:#9a6b00}   /* (2026.12.17) .bk(교재 화면 틀)과 겹쳐 꼬리표가 화면 높이로 늘어나던 것 */
 </style>
+<script src="/mobile-file.js?v=20261219a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <script src="/fresh.js?v=20261219b" defer></script>
 </head>
@@ -1434,7 +1435,7 @@ const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", auth
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()); const storage = getStorage(app);
 // (2026.11.15) 여기서 로그인 저장 방식을 다시 정하면 같은 브라우저에 열려 있는 선생님·관리자 페이지가 로그아웃됨 → 홈페이지 로그인 상태를 그대로 이어 씀
 // HCS ↔ 학원 시스템 연동 공용 모듈(답 비교·자동 채점·기한 계산). 로컬(file://)에서는 홈페이지 것을 불러옴
-let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1797587000'); } catch (e) { console.warn('sheet-core', e); }
+let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1797659000'); } catch (e) { console.warn('sheet-core', e); }
 window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -1866,6 +1867,8 @@ function wsDownload(ix){ if(REMOTE&&!DB.length){ whenCore(()=>wsDownload(ix)); r
 // ── 학습지 PDF 바로 다운로드 (인쇄 창 없이) — 문제지·빠른정답·정답해설·교사용을 골라 하나의 PDF 또는 따로 ──
 let DLWS=[];
 function openDown(ix){ DLWS=ix.map(i=>WS[i]).filter(Boolean); if(!DLWS.length) return; dlOpenModal(); }
+// 앱 안에서는 인쇄 창이 없어서 「인쇄하기」를 누르면 PDF 받기로 이어 줌 (2026.12.19)
+if(window.SWCFile&&SWCFile.app) window.print=()=>pvDown();
 function pvDown(){ if(!PVWS.length) return; DLWS=PVWS.slice(); dlOpenModal(); }
 function dlOpenModal(){
   $('dl_name').textContent=DLWS.length===1?DLWS[0].title:`학습지 ${DLWS.length}개`;
@@ -1886,7 +1889,7 @@ async function dlPages(w,kinds){
   await renderSheets(box,sheetHTMLFrom({...w,opts}));
   return [...box.querySelectorAll('.sheet.pgd')].filter(pg=>{ const sec=pg.dataset.sec||'q'; return sec==='q'?k.has('q'):sec==='key'?(k.has('key')||k.has('sol')):sec==='sol'?k.has('sol'):sec==='t'?k.has('t'):true; });
 }
-const DL_SCALES=(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?[3,2]:[4,3,2];
+const DL_SCALES=(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?[3,2]:/Android/.test(navigator.userAgent)?[3,2]:[4,3,2];
 async function dlAddPages(pdf,pages,first){ let k=0; const msg=$('dl_msg'), base=msg.textContent.replace(/\s*\(\d+\/\d+쪽\)$/,'');
   for(const pg of pages){
     msg.textContent=`${base} (${++k}/${pages.length}쪽)`; if(k%2===1) await new Promise(r=>setTimeout(r,0));

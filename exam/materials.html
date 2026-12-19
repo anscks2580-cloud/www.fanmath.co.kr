@@ -601,6 +601,7 @@
   }
 
 </style>
+<script src="/mobile-file.js?v=20261219a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -1076,6 +1077,7 @@ document.addEventListener('click', async (e)=>{
   if(!a) return;
   e.preventDefault();
   const url = a.getAttribute('href'), old = a.textContent;
+  if (window.SWCFile && SWCFile.need) { SWCFile.link(new URL(url, location.href).href, a.dataset.pdfName + '.pdf'); return; }   // 휴대폰 앱 · 아이폰
   a.textContent = '받는 중...';
   try{
     const blob = await (await fetch(url)).blob();

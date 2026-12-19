@@ -771,7 +771,7 @@ function plainOfAnswer(a) {
   const p = texToPlain(st ? st[1] : raw).replace(/\s+/g, ' ').replace(/·/g, '×').replace(/[−–—]/g, '-').replace(/[.。]$/, '').trim();
   if ((raw.match(/frac/g) || []).length > (p.match(/\//g) || []).length) return '';
   // 보기 글자를 짧게: (10)/(7) → 10/7, √(13) → √13, x^(2) → x^2
-  const q = p.replace(/(?<![\w)√.])\((\d+)\)\/\((\d+)\)(?!\d)/g, '$1/$2').replace(/√\((\d+)\)(?![\d.])/g, '√$1').replace(/([\^_])\(([0-9]+|[a-zA-Z])\)(?!\d)/g, '$1$2');
+  const q = lbReplace(p, /\((\d+)\)\/\((\d+)\)(?!\d)/g, /[\w)√.]/, (m) => m[1] + '/' + m[2]).replace(/√\((\d+)\)(?![\d.])/g, '√$1').replace(/([\^_])\(([0-9]+|[a-zA-Z])\)(?!\d)/g, '$1$2');
   return st ? `{${q}}` : q;
 }
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -779,10 +779,10 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 function oddForms(s) { let n = 0;
   for (const m of s.matchAll(/\/\(?[01]\)?(?![\d.a-zA-Zπ√+\-])/g)) n++;
   if (/\(([^()]+)\)\/\(\1\)/.test(s)) n++;
-  for (const m of s.matchAll(/(?<![\d.])\(?(\d+)\)?\/\(?(\d+)\)?(?![\d.])/g)) if (+m[2] < 2 || +m[1] === 0 || gcd(+m[1], +m[2]) > 1) n++;
-  for (const m of s.matchAll(/(?<![\d.√)])\(?(\d+)[√π][^/()]*(?:\([^()]*\))?\)?\/\(?(\d+)\)?(?![\d.])/g)) if (gcd(+m[1], +m[2]) > 1) n++;
+  for (const m of lbAll(s, /\(?(\d+)\)?\/\(?(\d+)\)?(?![\d.])/g, /[\d.]/)) if (+m[2] < 2 || +m[1] === 0 || gcd(+m[1], +m[2]) > 1) n++;
+  for (const m of lbAll(s, /\(?(\d+)[√π][^/()]*(?:\([^()]*\))?\)?\/\(?(\d+)\)?(?![\d.])/g, /[\d.√)]/)) if (gcd(+m[1], +m[2]) > 1) n++;
   for (const m of s.matchAll(/√\(?(\d+)/g)) { const v = +m[1]; let bad = v < 2; for (let k = 2; k * k <= v; k++) if (v % (k * k) === 0) bad = true; if (bad) n++; }
-  for (const m of s.matchAll(/(?<![\d.^_])[01](?=\s*[a-zA-Zπ√(])/g)) n++;
+  for (const m of lbAll(s, /[01](?=\s*[a-zA-Zπ√(])/g, /[\d.^_]/)) n++;
   if (/(?:[5-9]|\d\d)\s*사분면/.test(s)) n++;
   const num = '(-?[\\d./()√π-]+)'; const r1 = new RegExp(`${num}\\s*[<≤]\\s*[a-zA-Zθ]\\s*[<≤]\\s*${num}`).exec(s);
   if (r1) { const a = numVal(r1[1]), b = numVal(r1[2]); if (!isNaN(a) && !isNaN(b) && a >= b) n += 5; }
@@ -857,3 +857,18 @@ function pickOf0(answer) {
 // 고른 보기로 낸 답이면 맞고 틀림이 바로 정해짐(선생님 확인 필요 없음)
 function judgePick(a, g) { const k = pickOf(a); const t = String(g ?? '').trim(); if (k) { const j = k.list.indexOf(t); if (j >= 0) return { ok: j === k.at, why: '' }; } return judgeWhy(a, g); }
 export function pickFormOf(answer) { const k = pickOf(answer); return k ? 'B' + JSON.stringify(k.list) : ''; }
+
+// 「바로 앞 글자가 bad 이면 안 됨」을 직접 확인 — 예전 문법(?<!)은 구형 아이폰(16.3 이하)에서 이 파일 전체가 안 열려서 바꿈 (2026.12.19)
+function lbAll(s, re, bad) {
+  const out = []; let m; re.lastIndex = 0;
+  while ((m = re.exec(s))) {
+    if (m.index > 0 && bad.test(s[m.index - 1])) { re.lastIndex = m.index + 1; continue; }
+    out.push(m); if (!m[0]) re.lastIndex++;
+  }
+  return out;
+}
+function lbReplace(s, re, bad, fn) {
+  let o = '', at = 0;
+  for (const m of lbAll(String(s), re, bad)) { o += s.slice(at, m.index) + fn(m); at = m.index + m[0].length; }
+  return o + s.slice(at);
+}
