@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="portal-v2.css?v=1796250000">
 <script src="portal-v2.js?v=1795120000"></script>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="/fresh.js?v=20261219" defer></script>
 </head>
 <body>
 
@@ -3228,6 +3229,7 @@
 <script type="module">
 // 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
 let cttApi = null, cttBusy = false;
+window.addEventListener('swc-fresh', () => { if (cttApi && !cttBusy && !document.querySelector('input:focus, textarea:focus')) cttApi.reload().catch(() => {}); });   // (2026.12.19) 돌아오면 시간표 · 숙제 다시 받기
 window.initClassTimetable = async function () {
   if (window.placeRosterTab) { window.placeRosterTab(); setTimeout(window.placeRosterTab, 300); }
   if (cttBusy) return; cttBusy = true;

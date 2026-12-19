@@ -968,6 +968,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 .mtag.bkh{background:#fdf0dc;color:#9a6b00}   /* (2026.12.17) .bk(교재 화면 틀)과 겹쳐 꼬리표가 화면 높이로 늘어나던 것 */
 </style>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="/fresh.js?v=20261219" defer></script>
 </head>
 <body>
 
@@ -1488,6 +1489,10 @@ window.FB = {
   // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생(예전 id → 새 계정 mergedFrom) 찾기 — 있으면 그대로(null), 통합됐으면 새 학생, 없으면 false
   async freshStudent(id) { const d = await getDoc(doc(db, 'students', id)); if (d.exists()) return null;
     const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', id))); let s = false; sn.forEach((x) => { s = { id: x.id, ...x.data() }; }); return s; },
+  // (2026.12.19) 학생 명단 실시간 — 통합 · 퇴원 · 반 이동이 열어 둔 화면에도 바로 반영
+  watchStudents(me, cb) {
+    const q = (me.role === 'admin' || me.ta) ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
+    return onSnapshot(q, (sn) => { if (sn.metadata.fromCache) return; const out = [], gone = []; sn.forEach((d) => { const s = { id: d.id, ...d.data() }; (s.status === '퇴원' ? gone : out).push(s); }); cb(out, gone.map((s) => s.id)); }, (e) => console.warn('[학생 명단 실시간]', e.message)); },
   async worksheets(me) { const snap = await getDocs((me.role === 'admin' || me.ta) ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자·조교는 선생님들이 만든 학습지까지 전부 (2026.12.10 조교 추가) */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async teacherList() { const snap = await getDocs(collection(db, 'teachers')); const m = {}; snap.forEach((d) => { const x = d.data(); m[d.id] = { name: x.name || '', branch: x.branch || '', ta: x.role === 'ta' }; }); return m; },
   async saveWorksheet(data) { const r = await addDoc(collection(db, 'worksheets'), { ...data, createdAt: serverTimestamp() }); return r.id; },
@@ -2783,12 +2788,24 @@ async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0; back
   return rows.length; }
 // (2026.12.19) 학생이 앱으로 제출하면 새로고침 없이 바로 반영 — 목록 · 교재 화면 · 열려 있는 채점 화면
 //   채점 화면에서 선생님이 이미 손댄 학생(채점됨 · 오답 표시 · 결석)은 건드리지 않음
-let liveOff=null, liveT=0;
+let liveOff=null, liveT=0, liveStuOff=null, liveNewT=0;
 window.liveFail=()=>{ liveOff=null; };
-function liveStop(){ if(liveOff){ try{ liveOff(); }catch(e){} liveOff=null; } }
-function liveStart(){ liveStop(); if(!ME||!FB.watchResults) return; try{ liveOff=FB.watchResults(liveApply); }catch(e){ console.warn('[채점 실시간]',e.message); } }
+function liveStop(){ if(liveStuOff){ try{ liveStuOff(); }catch(e){} liveStuOff=null; } clearTimeout(liveNewT); if(liveOff){ try{ liveOff(); }catch(e){} liveOff=null; } }
+function liveStart(){ liveStop(); if(!ME||!FB.watchResults) return; try{ liveOff=FB.watchResults(liveApply); }catch(e){ console.warn('[채점 실시간]',e.message); }
+  try{ liveStuOff=FB.watchStudents(ME,liveStudents); }catch(e){ console.warn('[학생 명단 실시간]',e.message); } }
+// 명단이 바뀌면: 통합된 학생은 골라 둔 표시까지 새 계정으로 바꾸고 목록을 다시 그림
+const liveStuSig=l=>l.map(s=>[s.id,s.name,s.grade,s.classGroup,s.branch,s.teacherUid,String(s.days||'')].join('|')).sort().join('\n');
+function liveStudents(list,gone){ if(liveStuSig(list)===liveStuSig(STUDENTS)) return; const moved=new Map(list.filter(s=>s.mergedFrom).map(s=>[s.mergedFrom,s.id]));
+  const had=new Set(STUDENTS.map(s=>s.id)); STUDENTS=list.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')); gone.forEach(id=>OUT.add(id));
+  let re=false; moved.forEach((n,o)=>{ if(!had.has(o)) return; re=true; [assignSel,BH&&BH.sel,BA&&BA.sel].forEach(S=>{ if(S&&S.has&&S.has(o)){ S.delete(o); S.add(n); } }); if(BK.stu===o) BK.stu=n; if(LSEL&&LSEL.id===o) LSEL.id=n; });
+  renderStudents(); if($('v_book').classList.contains('on')) bkRenderStu(); if($('m_assign').classList.contains('on')) renderAssignList();
+  if(re) liveReload(); }
+// 다른 화면(선생님 페이지 · 다른 컴퓨터)에서 낸 숙제도 목록에 들어오게 — 채점 중이면 끝난 뒤에
+function liveReload(){ clearTimeout(liveNewT); liveNewT=setTimeout(()=>{ if(!ME) return; if(G){ liveReload(); return; } loadAssignments().then(()=>{ if($('v_book').classList.contains('on')) bkRender(); }).catch(()=>{}); },2500); }
+const liveMine=d=>{ const u=(ME.uids&&ME.uids.length)?ME.uids:[ME.uid]; return d.source==='worksheet'&&!OUT.has(d.studentId)&&(u.includes(ME.ta?d.assignedByUid:d.teacherUid)||(window.isDualAdmin&&isDualAdmin(ME)&&u.includes(d.assignedByUid))); };
+window.addEventListener('swc-fresh',()=>{ if(ME&&!liveOff) liveReload(); });
 function liveApply(ch){ const news=[]; let hit=false, gHit=false; const sids=new Set();
-  ch.forEach(c=>{ if(c.type==='removed') return; const r=RESULTS.find(x=>x.id===c.id); if(!r) return;
+  ch.forEach(c=>{ if(c.type==='removed') return; const r=RESULTS.find(x=>x.id===c.id); if(!r){ if(liveMine(c.data)) liveReload(); return; }
     const was=!!r.submitted, wasG=!!r.graded; Object.assign(r,c.data); hit=true; sids.add(r.studentId);
     const k=TASKS.find(x=>x.id===r.id); if(k&&r.submitted) k.submitted=true;
     if(r.submitted&&(!was||(!wasG&&r.graded))) news.push(r);

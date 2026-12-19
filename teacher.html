@@ -495,6 +495,7 @@ select option:disabled { color:#6B6489; }
 @media (max-width:1023px){.hcs-portal{padding:7px 12px;font-size:14px}.hcs-portal .hp-sub{display:none}}
 @media (max-width:600px){.hcs-portal{padding:6px 9px}.hcs-portal .hp-ic{width:22px;height:22px}}
 </style>
+<script src="/fresh.js?v=20261219" defer></script>
 </head>
 <body>
 
@@ -3454,6 +3455,20 @@ window.hwInit = async function () {
 };
 window.hwOnDate = function () { hwCancel(); hwRenderClasses(); hwRenderList(); };
 document.addEventListener('change', (e) => { if (e.target && e.target.closest && e.target.closest('#hwStudents')) { hwRenderSheets(); try { hwBookRender(); } catch (er) {} } });
+
+// (2026.12.19) 다른 창을 보다 돌아오면 학생 명단 · 숙제 · 시험지를 조용히 다시 받음 — 숙제를 쓰는 중이면 입력 칸은 건드리지 않음
+window.addEventListener('swc-fresh', async () => {
+  if (!currentTeacher) return;
+  try {
+    const sn = await getDocs(collection(db, 'students')), l = [];
+    sn.forEach(d => { if (d.data().status !== '퇴원') l.push({ id: d.id, ...d.data() }); });
+    l.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+    studentsCache = l; myStudents = l.filter(s => s.teacherUid === currentTeacher.uid);
+    const busy = hwEditing || document.querySelector('#hwStudents input:checked') || (document.getElementById('hwContent') || {}).value;
+    if (!busy && hwRows.length) await hwLoad();
+    if (shTasks.length) await shInit('quiet');
+  } catch (e) { console.warn('[다시 받기]', e.message); }
+});
 
 async function hwLoad() {
   try {
