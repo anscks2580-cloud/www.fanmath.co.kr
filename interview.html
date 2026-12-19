@@ -420,6 +420,16 @@ function toggleIv(idx) {
   }
 }
 
+// 팝업에서 interview.html#iv6 처럼 들어오면 그 후기를 바로 펼침
+(function() {
+  var m = /^#iv(\d+)$/.exec(location.hash);
+  if (!m || !document.getElementById('iv' + m[1])) return;
+  toggleIv(m[1]);
+  var el = document.getElementById('iv' + m[1]);
+  el.style.scrollMarginTop = '90px';
+  el.scrollIntoView();
+})();
+
 function toggleMenu() {
   var btn = document.getElementById('hamburger');
   var menu = document.getElementById('mobileMenu');

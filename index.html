@@ -970,11 +970,17 @@ async function syncSeminarBanner() {
 }
 syncSeminarBanner();
 
+// 코드에 넣어 둔 팝업(합격 축하) — 기간이 지나면 자동으로 안 뜸
+const FIXED_POPUPS = [
+  { id: 'pass-cau-2027', title: '중앙대학교 경영학과 합격 축하', imageUrl: 'assets/interview/popup-cau-2027.jpg', linkUrl: 'interview.html#iv6', endDate: '2027-01-31', order: -1000, fit: true, bg: 'linear-gradient(to top,#F5C518 9.33%,#4B3391 9.33%)' }
+];
+
 async function loadNoticePopups() {
   try {
-    const snap = await getDocs(collection(db, 'homePopups'));
     const t = noticeToday();
-    const list = [];
+    const list = FIXED_POPUPS.filter(x => t <= x.endDate);
+    let snap = [];
+    try { snap = await getDocs(collection(db, 'homePopups')); } catch (e) { console.error('팝업 불러오기 실패', e); }
     snap.forEach(d => {
       const x = d.data();
       if (!x.enabled || !x.imageUrl) return;
@@ -995,11 +1001,11 @@ async function loadNoticePopups() {
     noticeCount = list.length;
     noticeIdx = 0;
     document.getElementById('noticeSlides').innerHTML = list.map((x, i) => {
-      const img = `<img src="${noticeEsc(x.imageUrl)}" alt="${noticeEsc(x.title)}">`;
+      const img = `<img src="${noticeEsc(x.imageUrl)}" alt="${noticeEsc(x.title)}"${x.fit ? ' style="width:auto;max-width:100%;max-height:calc(90vh - 90px);margin:0 auto;"' : ''}>`;
       const link = x.linkUrl
         ? `<a href="${noticeEsc(x.linkUrl)}"${/^https?:\/\//i.test(x.linkUrl) && !x.linkUrl.includes(location.host) ? ' target="_blank" rel="noopener"' : ''}>${img}</a>`
         : img;
-      return `<div class="notice-slide${i === 0 ? ' active' : ''}">${link}</div>`;
+      return `<div class="notice-slide${i === 0 ? ' active' : ''}"${x.bg ? ` style="background:${x.bg}"` : ''}>${link}</div>`;
     }).join('');
 
     const multi = noticeCount > 1;
