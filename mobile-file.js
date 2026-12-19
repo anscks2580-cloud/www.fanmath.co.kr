@@ -91,6 +91,14 @@
     busy = true;
     name = clean(name);
     var w = open(name), f = shareable(blob, name);
+    // (2026.12.19) 아이폰 학원 앱: 앱 안의 공유 창에는 에어드랍이 안 나와서 사파리로 넘겨 여는 버튼을 먼저 둠
+    if (app && ios) {
+      w.msg('「사파리에서 열기」를 누르면 사파리에서 파일이 열립니다. 거기서 공유 버튼으로 에어드랍 · 파일에 저장을 할 수 있습니다.');
+      try { var u = await upload(blob, name, true); if (!w.live()) return; linkBtn(w, u, '사파리에서 열기 (에어드랍)'); }
+      catch (e) { console.warn('[휴대폰 파일]', e); if (w.live()) w.msg('사파리로 넘기지 못했습니다. 아래 「저장 · 공유」를 눌러 주세요.'); }
+      if (f && w.live()) shareBtn(w, f, '저장 · 공유', false);
+      return;
+    }
     if (f) { w.msg('누른 다음 「파일에 저장」이나 보낼 곳을 고르면 됩니다.'); shareBtn(w, f, '저장 · 공유', true); return; }
     try {
       var url = await upload(blob, name);
@@ -98,7 +106,7 @@
       w.msg('누르면 휴대폰 인터넷 창에서 파일을 받습니다.'); linkBtn(w, url, '파일 받기');
     } catch (e) { console.warn('[휴대폰 파일]', e); if (w.live()) w.msg('이 화면에서는 파일을 저장하지 못했습니다. 크롬이나 사파리에서 www.fanmath.co.kr 로 들어와 다시 받아 주세요.'); }
   };
-  async function upload(blob, name) {
+  async function upload(blob, name, inline) {
     var V = 'https://www.gstatic.com/firebasejs/10.12.0/';
     var A = await import(V + 'firebase-app.js'), U = await import(V + 'firebase-auth.js'), S = await import(V + 'firebase-storage.js');
     var fb = A.getApps()[0]; if (!fb) throw new Error('연결 없음');
@@ -106,7 +114,7 @@
     var st = S.getStorage(fb), dir = S.ref(st, 'mobileTemp/' + user.uid);
     S.listAll(dir).then(function (l) { l.items.forEach(function (it) { if (Date.now() - parseInt(it.name, 10) > 86400000) S.deleteObject(it).catch(function () {}); }); }).catch(function () {});
     var r = S.ref(st, 'mobileTemp/' + user.uid + '/' + Date.now() + '_' + name);
-    await S.uploadBytes(r, blob, { contentType: blob.type || 'application/octet-stream', contentDisposition: "attachment; filename*=UTF-8''" + encodeURIComponent(name) });
+    await S.uploadBytes(r, blob, { contentType: blob.type || 'application/octet-stream', contentDisposition: (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(name) });
     return S.getDownloadURL(r);
   }
   function handle(href, name) {
