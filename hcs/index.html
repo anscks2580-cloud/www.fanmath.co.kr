@@ -1427,7 +1427,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 // =================== Firebase (학원 홈페이지와 같은 프로젝트) ===================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref, getBytes, getMetadata } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" };
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()); const storage = getStorage(app);
@@ -1496,6 +1496,9 @@ window.FB = {
   async saveTeacherSetting(uid, patch) { await updateDoc(doc(db, 'teachers', uid), patch); },
   async tests(me) { return byOwner(me, 'dailyTests', [where('source', '==', 'worksheet')]); },
   async results(me) { return (await byOwner(me, 'dailyTestResults', [])).filter((r) => r.source === 'worksheet'); },
+  // (2026.12.19) 채점 결과 실시간 — 화면을 연 뒤 바뀐 것만 받음 (학생 앱 제출 → 서버 자동 채점)
+  watchResults(cb) { return onSnapshot(query(collection(db, 'dailyTestResults'), where('updatedAt', '>', new Date(Date.now() - 10 * 60000))),
+    (sn) => cb(sn.docChanges().map((c) => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))), (e) => { console.warn('[채점 실시간]', e.message); if (window.liveFail) liveFail(); }); },
   async createTest(data) { const r = await addDoc(collection(db, 'dailyTests'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   // 문항 이상 신고 (2026.12.12) — hcsReports. 새 신고가 들어오면 서버 함수 notifyOnHcsReport 가 원장 앱으로 알림
   async report(data) { const r = await addDoc(collection(db, 'hcsReports'), { ...data, createdAt: serverTimestamp() }); return r.id; },
@@ -1781,13 +1784,13 @@ window.onLogin=async function(me){
   const pW=loadWorksheets();
   if(REMOTE) setTimeout(()=>loadCore().catch(e=>{ console.warn(e); toast('문제 데이터를 못 받았어요: '+e.message); }),400);
   const pS=FB.students(me).then(l=>{ STUDENTS=l.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')); renderStudents(); }).catch(e=>{ console.warn(e); toast('학생 목록 오류: '+e.message); });
-  await Promise.all([pW,pS,loadAssignments()]); renderAsg();
+  await Promise.all([pW,pS,loadAssignments()]); renderAsg(); liveStart();
   if($('v_book').classList.contains('on')) bkEnter();
 };
 // 문항 DB 관리 메뉴: 관리자만 보임. 선생님이면 숨기고, 그 화면이 열려 있었으면 수업 준비로 돌림
 function dbMenuShow(on){ const m=$('dbMenu'); if(!m) return; m.style.display=on?'':'none'; if(!on&&$('v_db').classList.contains('on')) document.querySelector('.nav .menu span[data-v="ws"]').click(); }
 if(!REMOTE) dbMenuShow(true);   // 문제DB 폴더에서 바로 여는 작업용 화면은 그대로 보임
-window.onLogout=function(){ dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
+window.onLogout=function(){ liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
 function openLogin(){ $('m_login').classList.add('on'); $('l_err').textContent=''; setTimeout(()=>$('l_email').focus(),50); }
 async function doLogin(){ $('l_err').textContent=''; const id=$('l_email').value.trim(); const email=id.includes('@')?id:id+'@songmath.kr'; // 홈페이지 login.html과 같은 규칙: 이름 → 이름@songmath.kr
   try{ await FB.login(email,$('l_pw').value); }catch(e){ $('l_err').textContent='로그인 실패: 아이디(이름)·비밀번호를 확인해 주세요.'; } }
@@ -2778,9 +2781,26 @@ async function backfillTasks(){ if(!ME||!SC||!SC.canSubmitSheets) return 0; back
   });
   for(let i=0;i<rows.length;i+=400) await FB.createTasks(rows.slice(i,i+400));
   return rows.length; }
+// (2026.12.19) 학생이 앱으로 제출하면 새로고침 없이 바로 반영 — 목록 · 교재 화면 · 열려 있는 채점 화면
+//   채점 화면에서 선생님이 이미 손댄 학생(채점됨 · 오답 표시 · 결석)은 건드리지 않음
+let liveOff=null, liveT=0;
+window.liveFail=()=>{ liveOff=null; };
+function liveStop(){ if(liveOff){ try{ liveOff(); }catch(e){} liveOff=null; } }
+function liveStart(){ liveStop(); if(!ME||!FB.watchResults) return; try{ liveOff=FB.watchResults(liveApply); }catch(e){ console.warn('[채점 실시간]',e.message); } }
+function liveApply(ch){ const news=[]; let hit=false, gHit=false; const sids=new Set();
+  ch.forEach(c=>{ if(c.type==='removed') return; const r=RESULTS.find(x=>x.id===c.id); if(!r) return;
+    const was=!!r.submitted, wasG=!!r.graded; Object.assign(r,c.data); hit=true; sids.add(r.studentId);
+    const k=TASKS.find(x=>x.id===r.id); if(k&&r.submitted) k.submitted=true;
+    if(r.submitted&&(!was||(!wasG&&r.graded))) news.push(r);
+    if(G){ const g=G.rows.find(x=>x.res.id===r.id); if(g&&!g.graded&&!g.absent&&!g.wrong.size&&r.submitted){ g.res=r; g.wrong=new Set(r.wrong||[]); g.graded=!!r.graded; g.review=new Set(r.needReview||[]); g.sa=r.studentAnswers||[]; gHit=true; } } });
+  if(!hit) return; bkRI=null;
+  if(news.length) toast([...new Set(news.map(r=>r.studentName))].slice(0,3).join(', ')+' 학생이 앱으로 답안을 냈어요');
+  clearTimeout(liveT); liveT=setTimeout(()=>{ renderAsg(); if($('v_book').classList.contains('on')&&(BK.cls||sids.has(BK.stu))) bkRenderBody(); if(gHit&&G) renderGrade(); if(news.length) autoWrongSheets(); },300); }
 // 오답 입력 화면을 열 때: 그새 학생이 앱으로 낸 답안이 있으면 먼저 채점해서 오답이 채워진 채로 열리게
 async function syncFresh(){ if(!ME||ME.ta) return 0; let n=0; try{ n=await FB.syncSheets(ME); }catch(e){ console.warn(e); }
-  if(n){ try{ RESULTS=(await FB.results(ME)).filter(r=>!OUT.has(r.studentId)); bkRI=null; }catch(e){ console.warn(e); } toast(`학생이 앱으로 낸 답안 ${n}건을 채점했어요`); } return n; }
+  // 서버가 먼저 채점해 두면 n이 0이라 예전 목록이 그대로 남던 문제 → 실시간 연결이 없으면 항상 새로 받음
+  if(n||!liveOff){ try{ RESULTS=(await FB.results(ME)).filter(r=>!OUT.has(r.studentId)); bkRI=null; }catch(e){ console.warn(e); } }
+  if(n) toast(`학생이 앱으로 낸 답안 ${n}건을 채점했어요`); return n; }
 // 오답 시험지에 넣을 문제: 틀린 문제마다 변형(없으면 같은 주제유형의 다른 문제) 1개 + 유사 1개
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
   const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
