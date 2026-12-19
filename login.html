@@ -367,7 +367,22 @@ if (IN_APP) {
   const unsub = onAuthStateChanged(auth, async (user) => {
     unsub();
     if (!user) return;
-    try { if (await routeUser(user)) return; window.location.replace('signup.html'); } catch (e) {} // 가입만 하고 승인 전이면 승인 대기 화면으로
+    // (2026.12.19) 저장된 로그인으로 들어가는 동안 입력 칸 대신 「자동 로그인 중」을 보이고, 인터넷이 잠깐 안 되면 다시 시도
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#F7F6FB;color:#1E1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:15px;font-weight:700;text-align:center;line-height:1.7;';
+    const wait = () => { ov.innerHTML = '<img src="/assets/icons/icon-192.png" alt="" style="width:84px;height:84px;"><div>자동 로그인 중이에요</div>'; };
+    document.body.appendChild(ov);
+    const go = async () => {
+      wait();
+      for (let i = 0; i < 4; i++) {
+        try { if (await routeUser(user)) return; window.location.replace('signup.html'); return; } // 가입만 하고 승인 전이면 승인 대기 화면으로
+        catch (e) { if (i < 3) await new Promise((r) => setTimeout(r, 1500)); }
+      }
+      ov.innerHTML = '<div>인터넷 연결이 불안정해요.<br>로그인은 그대로 유지돼 있어요.</div><button type="button" style="border:0;background:#5B3FA6;color:#fff;border-radius:12px;padding:13px 26px;font:800 15px inherit;">다시 시도</button><a href="#" style="font-size:13px;color:#6B6489;">다른 계정으로 로그인</a>';
+      ov.querySelector('button').onclick = go;
+      ov.querySelector('a').onclick = (e) => { e.preventDefault(); ov.remove(); };
+    };
+    go();
   });
 }
 
