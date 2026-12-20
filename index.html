@@ -343,6 +343,7 @@ h2.card-title { margin-top: 0; }
   <a href="consult.html" style="color:var(--on-gold, #2A1E55);text-decoration:none;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;">🖊️ 처음 오시나요? 상담 신청서 온라인으로 작성하기 →</a>
 </div>
 
+<style>@media (max-width:520px) { .notice-box:has(.notice-slide.hall.active) .notice-nav { display:none !important; } }</style><!-- 휴대폰 명예의 전당: 화살표가 대학 이름을 가려서 숨김(밀기 · 점 · 자동 넘김으로 이동) -->
 <!-- 공지 팝업: 관리자 페이지 > 홈페이지 팝업에서 등록·관리 -->
 <div class="notice-overlay hidden" id="noticePopup">
   <div class="notice-box">
@@ -783,6 +784,7 @@ h2.card-title { margin-top: 0; }
           <div id="hofTrack" style="display:flex;transition:transform 0.4s ease;align-items:flex-start;"></div>
         </div>
         <div id="hofDots" style="display:flex;justify-content:center;gap:4px;margin-top:10px;"></div>
+        <a href="interview.html#hof" class="card-arrow" style="display:inline-block;margin-top:14px;text-decoration:none;">합격 선배들 보기 →</a>
       </div>
 
     </div>
@@ -974,6 +976,7 @@ syncSeminarBanner();
 
 // 코드에 넣어 둔 팝업(합격 축하) — 기간이 지나면 자동으로 안 뜸
 const FIXED_POPUPS = [
+  { id: 'hall-of-fame', title: '송우찬수학학원 명예의 전당', imageUrl: 'assets/interview/popup-hall.jpg', cls: 'hall', linkUrl: 'interview.html#hof', endDate: '2027-01-31', order: -1002, fit: true, bg: 'linear-gradient(to top,#F5C518 9.33%,#4B3391 9.33%)' },
   { id: 'pass-kma-2027', title: '육군사관학교 87기 합격 축하', imageUrl: 'assets/interview/popup-kma-2027.jpg', linkUrl: 'interview.html#iv7', endDate: '2027-01-31', order: -1001, fit: true, bg: 'linear-gradient(to top,#F5C518 9.33%,#4B3391 9.33%)' },
   { id: 'pass-cau-2027', title: '중앙대학교 경영학과 합격 축하', imageUrl: 'assets/interview/popup-cau-2027.jpg', linkUrl: 'interview.html#iv6', endDate: '2027-01-31', order: -1000, fit: true, bg: 'linear-gradient(to top,#F5C518 9.33%,#4B3391 9.33%)' }
 ];
@@ -1008,7 +1011,7 @@ async function loadNoticePopups() {
       const link = x.linkUrl
         ? `<a href="${noticeEsc(x.linkUrl)}"${/^https?:\/\//i.test(x.linkUrl) && !x.linkUrl.includes(location.host) ? ' target="_blank" rel="noopener"' : ''}>${img}</a>`
         : img;
-      return `<div class="notice-slide${i === 0 ? ' active' : ''}"${x.bg ? ` style="background:${x.bg}"` : ''}>${link}</div>`;
+      return `<div class="notice-slide${i === 0 ? ' active' : ''}${x.cls ? ' ' + x.cls : ''}"${x.bg ? ` style="background:${x.bg}"` : ''}>${link}</div>`;
     }).join('');
 
     const multi = noticeCount > 1;
@@ -1018,6 +1021,12 @@ async function loadNoticePopups() {
       ? list.map((_, i) => `<button class="notice-dot${i === 0 ? ' active' : ''}" onclick="moveNoticeSlide(${i} - window.__noticeIdx())" aria-label="${i + 1}번 팝업"></button>`).join('')
       : '';
     document.getElementById('noticePopup').classList.remove('hidden');
+    // (2026.12.20) 명예의 전당 → 합격 축하 → 공지 순으로 5초마다 저절로 넘어감 · 누르거나 만지면 멈춤
+    if (multi && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const box = document.querySelector('#noticePopup .notice-box');
+      const auto = setInterval(() => { if (!document.hidden) moveNoticeSlide(1); }, 5000);
+      ['pointerdown', 'mouseenter', 'touchstart', 'focusin'].forEach(k => box.addEventListener(k, () => clearInterval(auto), { once: true, passive: true }));
+    }
 
     // 모바일 스와이프로 넘기기
     if (multi) {
@@ -1080,9 +1089,10 @@ document.addEventListener('DOMContentLoaded', function() {
         { univ: '중앙대', name: '최○아' },
         { univ: '한국외대', name: '이○혁' },
         { univ: '동국대', name: '김○현' },
-        { univ: '동국대', name: '윤○형' },
+        { univ: '동국대', name: '윤○현' },
         { univ: '아주대', name: '심○민' },
         { univ: '아주대', name: '이○훈' },
+        { univ: '아주대', name: '최○연' },
         { univ: '세종대', name: '이○학' },
         { univ: '세종대', name: '임○훈' },
         { univ: '세종대', name: '최○아' },
