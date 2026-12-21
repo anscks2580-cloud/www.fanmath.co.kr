@@ -562,7 +562,8 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('sheets',this);shInit()">HCS 시험지 현황</button> -->
     <button class="teacher-tab" onclick="switchTab('weekly',this)">주간성취도</button>
     <button class="teacher-tab" onclick="switchTab('monthly',this)">월말보고서</button>
-    <button class="teacher-tab" onclick="switchTab('tests',this)">누적테스트</button>
+    <!-- 2026.12.22 누적테스트 메뉴 없앰(원장 결정, 미시행) — 화면 코드·기존 기록은 그대로 둠. 다시 열 때 이 줄 주석 해제 + 사이드바 GROUPS 줄 주석 해제
+    <button class="teacher-tab" onclick="switchTab('tests',this)">누적테스트</button> -->
     <button class="teacher-tab" onclick="switchTab('examscore',this);esInit()">시험 점수 입력</button>
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
@@ -573,7 +574,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('weeklyclear',this);loadWeeklyClear()">주간 클리어</button>
     <button class="teacher-tab" onclick="switchTab('myroom',this);mrLoad()">보충강의실 영상 업로드</button>
     <button class="teacher-tab" onclick="switchTab('meetingdocs',this);initMeetingDocsTab()">회의 자료</button>
-    <button class="teacher-tab" onclick="switchTab('dailytest',this);dtInit()">일일테스트</button>   <!-- 2026.12.11 12월분 입력 위해 다시 열어 둠(12월까지만) -->
+    <button class="teacher-tab" onclick="switchTab('dailytest',this);dtInit()">일일테스트</button>   <!-- 2026.12.11 12월분 입력 위해 다시 열어 둠 — 2027.1.1(한국 시간)부터 사이드바에서 자동으로 숨김(GROUPS의 until) -->
     <!-- 2026.12.10 일일테스트 없앰, 기출문제·시중교재·부교재 프린트·변형문제 요청·기말고사 원본은 HCS 「자료실」「변형」으로 옮김 (화면 코드는 그대로 둠) -->
     <button class="teacher-tab" onclick="switchTab('hcslib',this)">HCS 자료실</button>
     <button class="teacher-tab" onclick="switchTab('watchstatus',this);initTeacherWatchStatus()">학생 시청현황</button>
@@ -7136,8 +7137,8 @@ window.csReopen = async function (id) {
     { id: 'reports', label: '보고서',    icon: '', items: [
       { id: 'weekly',   label: '주간성취도', desc: '중등부 · 월요일 작성 · 화요일까지 수정', middleOnly: true },
       { id: 'monthly',  label: '월말보고서', desc: '다음 달 3일까지' },
-      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 12월분까지만 · 시험지 등록 · 오답 입력', middleOnly: true },   // 2026.12.11 12월 중간 HCS 전환이라 12월분 입력용으로 다시 엶 — 1월에 다시 숨김
-      { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },
+      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 12월분까지만 · 시험지 등록 · 오답 입력', middleOnly: true, until: '2027-01-01T00:00:00+09:00' },   // 2026.12.11 12월분 입력용으로 다시 엶 → 2026.12.22 원장 결정: 2027.1.1부터 자동 숨김 (기존 기록은 그대로, 12월 월간보고서에 쓰임)
+      // { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },   // 2026.12.22 원장 결정으로 없앰(미시행)
       { id: 'reportreview', label: '보고서 검수', desc: '월간 학습보고서 의견 확인 · 확정', middleOnly: true },
       { id: 'parentcomments', label: '학부모 댓글', desc: '주간성취도·보고서에 달린 학부모 댓글 · 답글' },
     ] },
@@ -7174,7 +7175,9 @@ window.csReopen = async function (id) {
   let current = 'calendar';
   let weeklyAllowed = true;
   const legacyBtn = (id) => legacy.querySelector('.teacher-tab[onclick*="\'' + id + '\'"]');
-  const visible = (m) => !(m.middleOnly && !weeklyAllowed);
+  // until: 이 시각(한국 시간)부터 메뉴를 숨김 — 화면 코드·기록은 그대로
+  const expired = (m) => !!m.until && Date.now() >= new Date(m.until).getTime();
+  const visible = (m) => !(m.middleOnly && !weeklyAllowed) && !expired(m);
 
   function render() {
     groupsEl.innerHTML = '';

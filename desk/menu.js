@@ -85,11 +85,11 @@ export const TEACHER_GROUPS = [
   { id: 'reports', label: '보고서', color: '#159A8C', items: [
     { id: 'hwlog', label: '숙제 입력', k: '숙제 과제' },
     { id: 'weekly', label: '주간성취도', k: '성취도 중등' },
-    { id: 'dailytest', label: '일일테스트', k: '시험지 오답' },
+    { id: 'dailytest', label: '일일테스트', k: '시험지 오답', until: '2027-01-01T00:00:00+09:00' },   // 2027.1.1(한국 시간)부터 숨김
     { id: 'reportreview', label: '보고서 검수', k: '학습보고서' },
     { id: 'parentcomments', label: '학부모 댓글', k: '댓글 답글' },
     { id: 'monthly', label: '월말보고서', k: '월말' },
-    { id: 'tests', label: '누적테스트', k: '테스트 점수' },
+    // { id: 'tests', label: '누적테스트', k: '테스트 점수' },   // 2026.12.22 없앰
     { id: 'examscore', label: '시험 점수 입력', k: '기말고사 점수 내신' },
     { id: 'progress', label: '반별 진도', k: '진도' },
     { id: 'clinic', label: '토요클리닉', k: '토요 클리닉' },
