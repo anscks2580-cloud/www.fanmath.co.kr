@@ -305,9 +305,12 @@ async function loadChild(studentId) {
       getDocs(viewer.role === 'teacher' && viewer.isTeacher
         ? query(collection(db, 'reportComments'), where('studentId', '==', studentId), where('teacherUid', '==', user.uid))
         : query(collection(db, 'reportComments'), where('studentId', '==', studentId))),
-      getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', studentId))),
+      // (2026.12.21) 선생님(조교 · 관리자 제외)은 본인 이름의 숙제 기록만 읽을 수 있음 → 내 기록에서 이 학생 것만 고름
+      getDocs(viewer.role === 'teacher' && viewer.isTeacher
+        ? query(collection(db, 'homeworkLogs'), where('teacherUid', '==', user.uid))
+        : query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', studentId))),
     ]);
-    homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() }));
+    homework = []; hs.forEach((d) => { const x = d.data(); if ((x.studentIds || []).includes(studentId)) homework.push({ id: d.id, ...x }); });
     // 학생이 학원 앱에서 누른 숙제 완료 체크 (homeworkChecks)
     hwChecks = {};
     try { const hc = await getDocs(query(collection(db, 'homeworkChecks'), where('studentId', '==', studentId))); hc.forEach((d) => { const x = d.data(); if (x.logId && x.done) hwChecks[x.logId] = x; }); } catch (e) { console.warn('[숙제 체크]', e.message); }
