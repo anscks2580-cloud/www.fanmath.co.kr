@@ -242,13 +242,13 @@
       const daysSinceSat = Math.round((now - sat) / 86400000);
 
       el.innerHTML = '<div class="hm-sub">' +
-        (wkTeachers.length ? `<div class="hm-sub-box"><div class="hd"><span>주간성취도 (${esc(lastRange)})</span><span class="st ${wkCnt >= wkTotal ? 'ok' : 'bad'}">${wkCnt >= wkTotal ? '전원 제출' : `${wkTotal - wkCnt}명분 남음 · ${esc(weeklyDue)}`}</span></div>
+        (wkTeachers.length ? `<div class="hm-sub-box"><div class="hd"><span>주간성취도 (${esc(lastRange)})</span><span class="st ${wkCnt >= wkTotal ? 'ok' : 'bad'}">${wkCnt >= wkTotal ? '전원 제출' : `${wkTotal - wkCnt}명분 남음 · ${esc(window.swcWeeklyRule('').due)}`}</span></div>
             <div class="bar"><i class="${wkCnt >= wkTotal ? 'full' : ''}" style="width:${wkTotal ? Math.round(wkCnt / wkTotal * 100) : 100}%"></i></div>
             <div class="names">학생 ${wkCnt}/${wkTotal}명 제출${wkMissing.length ? ' · 미제출: <b>' + wkMissing.map(esc).join(', ') + '</b>' : ''} <span class="hm-link" data-open="weekly">열기</span></div></div>` : '') +
         box(`반별 진도 (${lastRange})`, weeklyDue, active.length - pgMissing.length, active.length, pgMissing, 'progress') +
         box(`${prev.getMonth() + 1}월 월말보고서`, monthlyDue, active.length - moMissing.length, active.length, moMissing, 'monthly') +
         (daysSinceSat <= 4 ? box(`토요클리닉 (${md(sat)})`, daysSinceSat === 0 ? '오늘' : '다음 주 수요일까지', active.length - scMissing.length, active.length, scMissing, 'satclinic') : '') +
-        '</div><div class="hm-foot">기준: 주간성취도·반별 진도는 지난주분(금요일 마감), 월말보고서는 전월분(매달 3일 마감). 담당 학생이 있는 선생님만 집계 (조교 제외).</div>';
+        '</div><div class="hm-foot">기준: 주간성취도는 지난주분(월요일 작성 · 화요일까지 수정, 12/28부터), 반별 진도는 지난주분(금요일 마감), 월말보고서는 전월분(매달 3일 마감). 담당 학생이 있는 선생님만 집계 (조교 제외).</div>';
     } catch (e) {
       el.innerHTML = `<div class="hm-empty">제출 현황을 불러오지 못했습니다 (${esc(e.message)})</div>`;
     }

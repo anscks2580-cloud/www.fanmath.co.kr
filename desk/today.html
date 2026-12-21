@@ -53,6 +53,7 @@ th.pc,td.pc{color:var(--pc)} th.sb,td.sb{color:var(--sb)}
 .foot{padding:0 14px 14px;color:var(--mut);font-size:11px}
 </style>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="/weekly-rule.js?v=20261221a"></script>
 </head>
 <body>
 <div class="tb">
@@ -307,7 +308,7 @@ function teacherPanels() {
   const today = new Date(); const dd = D.d.getDate();
   const todo = (lb, ok, txt, go) => `<tr><th>${esc(lb)}</th><td class="big ${ok ? 'ok' : 'warn'}">${ok ? '완료' : '할 일'}</td><td class="names">${txt}</td><td><button class="go" data-go="${go}">열기</button></td></tr>`;
   out.push(panel('해야 할 일', `<table><tbody>
-      ${mid.length ? todo('주간성취도 (지난주)', wkDone >= mid.length, `${wkDone} / ${mid.length}명 제출 · 금요일까지`, 'teacher.html#weekly') : ''}
+      ${mid.length ? todo('주간성취도 (지난주)', wkDone >= mid.length, `${wkDone} / ${mid.length}명 제출 · ${swcWeeklyRule(P.name).due}`, 'teacher.html#weekly') : ''}
       ${todo('반별 진도 (지난주)', D.pg.length > 0, D.pg.length ? '제출 완료' : '금요일까지', 'teacher.html#progress')}
       ${todo(`${D.prevMonth}월 월말보고서`, D.mo.length > 0, D.mo.length ? '제출 완료' : dd <= 3 ? `${D.d.getMonth() + 1}/3까지` : '<b>마감 지남</b>', 'teacher.html#monthly')}
       ${todo(`토요클리닉 (${D.nextSat.slice(5).replace('-', '/')})`, D.scNext.length > 0, D.scNext.length ? '입력 완료' : '이번 주 토요일 것 미리 입력', 'teacher.html#clinic')}

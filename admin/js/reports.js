@@ -32,18 +32,34 @@ window.downloadPDF = async (url, teacherName, month, fileName) => {
 };
 
 // ── 주간성취도 엑셀 다운로드 ──
-// 기간·선생님 조건으로 제출 문서를 가져옴
-async function fetchWeeklyDocs(fromVal, toVal, teacherUid) {
-  const fromTs = new Date(fromVal + 'T00:00:00');
-  const toTs   = new Date(toVal   + 'T23:59:59');
-  const constraints = [
-    where('submittedAt', '>=', Timestamp.fromDate(fromTs)),
-    where('submittedAt', '<=', Timestamp.fromDate(toTs))
-  ];
-  if (teacherUid) constraints.push(where('teacherUid', '==', teacherUid));
-  const snap = await getDocs(query(collection(db, 'weeklyReports'), ...constraints));
+// (2026.12.21) 제출한 날짜가 아니라 「주차」 기준 — 모든 선생님이 같은 기간 것만 나옴. 기본은 지난주, 그 전 주차는 골라서 조회
+function weeklyWeekList() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const pad = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return Array.from({ length: 53 }, (_, i) => {
+    const m = new Date(now); m.setDate(now.getDate() - (now.getDay() || 7) + 1 - 7 * (i + 1));
+    const e = new Date(m); e.setDate(m.getDate() + 6);
+    const start = new Date(m.getFullYear(), 0, 1);   // 선생님 페이지 getWeekKey 와 같은 계산
+    const w = Math.ceil(((m - start) / 86400000 + start.getDay() + 1) / 7);
+    return { key: `${m.getFullYear()}-W${pad(w)}`, from: ymd(m), to: ymd(e),
+      label: `${m.getFullYear()}년 ${m.getMonth() + 1}월 ${m.getDate()}일~${e.getMonth() + 1}월 ${e.getDate()}일` };
+  });
+}
+function weeklyFillWeeks() {
+  const sel = document.getElementById('excelWeek'); if (!sel) return;
+  sel.innerHTML = weeklyWeekList().map((w, i) => `<option value="${w.key}" data-from="${w.from}" data-to="${w.to}">${w.label}${i === 0 ? ' (지난주)' : ''}</option>`).join('');
+}
+function weeklyPicked() {
+  const sel = document.getElementById('excelWeek');
+  if (!sel.options.length) weeklyFillWeeks();
+  const o = sel.selectedOptions[0];
+  return { key: o.value, from: o.dataset.from, to: o.dataset.to };
+}
+window.weeklyBackToLast = () => { weeklyFillWeeks(); loadWeeklyPreview(); };
+async function fetchWeeklyDocs(weekKey, teacherUid) {
+  const snap = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', weekKey)));
   const docs = [];
-  snap.forEach(d => docs.push(d.data()));
+  snap.forEach(d => { const x = d.data(); if (!teacherUid || x.teacherUid === teacherUid) docs.push(x); });
   return docs;
 }
 
@@ -88,23 +104,13 @@ function buildWeeklyWorkbook(docs) {
 // 파일 이름에 못 쓰는 글자 정리
 const safeFileName = (t) => String(t || '').replace(/[\\/:*?"<>|]/g, '_').trim() || '이름없음';
 
-// 기간 확인 (오류 문구 or null)
-function weeklyRangeError(fromVal, toVal) {
-  if (!fromVal || !toVal) return '시작일과 종료일을 모두 선택해주세요.';
-  if (fromVal > toVal)    return '시작일이 종료일보다 늦습니다.';
-  return null;
-}
-
 window.downloadWeeklyExcel = async () => {
-  const fromVal    = document.getElementById('excelDateFrom').value;
-  const toVal      = document.getElementById('excelDateTo').value;
+  const { key: weekKey, from: fromVal, to: toVal } = weeklyPicked();
   const teacherUid = document.getElementById('excelTeacher').value;
-  const err = weeklyRangeError(fromVal, toVal);
-  if (err) { showMsg('excelWeeklyMsg', err, 'error'); return; }
 
   showMsg('excelWeeklyMsg', '데이터 조회 중...', 'success');
   try {
-    const docs = await fetchWeeklyDocs(fromVal, toVal, teacherUid);
+    const docs = await fetchWeeklyDocs(weekKey, teacherUid);
     if (!docs.length) { showMsg('excelWeeklyMsg', `${fromVal} ~ ${toVal} 제출된 성취도가 없습니다.`, 'error'); return; }
     const { wb, count } = buildWeeklyWorkbook(docs);
     const tName = teacherUid ? safeFileName(teachersCache.find(t=>t.id===teacherUid)?.name||'') + '_' : '';
@@ -117,12 +123,9 @@ window.downloadWeeklyExcel = async () => {
 
 // 한 선생님 것만 엑셀로 (아래 제출 현황의 선생님별 버튼)
 window.downloadWeeklyTeacherExcel = async (teacherUid, teacherName) => {
-  const fromVal = document.getElementById('excelDateFrom').value;
-  const toVal   = document.getElementById('excelDateTo').value;
-  const err = weeklyRangeError(fromVal, toVal);
-  if (err) { showMsg('excelWeeklyMsg', err, 'error'); return; }
+  const { key: weekKey, from: fromVal, to: toVal } = weeklyPicked();
   try {
-    let docs = await fetchWeeklyDocs(fromVal, toVal, teacherUid || '');
+    let docs = await fetchWeeklyDocs(weekKey, teacherUid || '');
     if (!teacherUid) docs = docs.filter(d => (d.teacherName || '(이름없음)') === teacherName);
     if (!docs.length) { showMsg('excelWeeklyMsg', `${teacherName} 선생님의 제출 내역이 없습니다.`, 'error'); return; }
     const { wb, count } = buildWeeklyWorkbook(docs);
@@ -135,17 +138,14 @@ window.downloadWeeklyTeacherExcel = async (teacherUid, teacherName) => {
 
 // 선생님별로 나눈 엑셀 파일들을 ZIP 하나로
 window.downloadWeeklyByTeacherZip = async () => {
-  const fromVal    = document.getElementById('excelDateFrom').value;
-  const toVal      = document.getElementById('excelDateTo').value;
+  const { key: weekKey, from: fromVal, to: toVal } = weeklyPicked();
   const teacherUid = document.getElementById('excelTeacher').value;
-  const err = weeklyRangeError(fromVal, toVal);
-  if (err) { showMsg('excelWeeklyMsg', err, 'error'); return; }
 
   const btn = document.getElementById('weeklyZipBtn');
   if (btn) { btn.disabled = true; btn.textContent = '압축 중...'; }
   showMsg('excelWeeklyMsg', '데이터 조회 중...', 'success');
   try {
-    const docs = await fetchWeeklyDocs(fromVal, toVal, teacherUid);
+    const docs = await fetchWeeklyDocs(weekKey, teacherUid);
     if (!docs.length) { showMsg('excelWeeklyMsg', `${fromVal} ~ ${toVal} 제출된 성취도가 없습니다.`, 'error'); return; }
 
     const byTeacher = {};
@@ -301,20 +301,12 @@ window.initWeeklyTab = () => {
       sel.appendChild(opt);
     });
   }
-  // 기본값: 이번 주 월~일
-  if (!document.getElementById('excelDateFrom').value) {
-    const today = new Date();
-    const mon = new Date(today); mon.setDate(today.getDate() - today.getDay() + 1);
-    const sun = new Date(mon);   sun.setDate(mon.getDate() + 6);
-    const fmt = d => d.toISOString().slice(0,10);
-    document.getElementById('excelDateFrom').value = fmt(mon);
-    document.getElementById('excelDateTo').value   = fmt(sun);
-  }
+  weeklyFillWeeks();   // 들어올 때마다 지난주로
   loadWeeklyPreview();
 };
 
-// 날짜/선생님 필터 변경 시 자동으로 아래 목록 갱신
-['excelDateFrom','excelDateTo','excelTeacher'].forEach(id => {
+// 주차/선생님 필터 변경 시 자동으로 아래 목록 갱신
+['excelWeek','excelTeacher'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('change', () => loadWeeklyPreview());
 });
@@ -324,34 +316,18 @@ window.loadWeeklyPreview = async () => {
   const el = document.getElementById('weeklyPreviewList');
   if (!el) return;
 
-  const fromVal    = document.getElementById('excelDateFrom').value;
-  const toVal      = document.getElementById('excelDateTo').value;
+  const { key: weekKey, from: fromVal, to: toVal } = weeklyPicked();
   const teacherUid = document.getElementById('excelTeacher').value;
-
-  if (!fromVal || !toVal) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;">시작일과 종료일을 선택해주세요.</div>'; return; }
-  if (fromVal > toVal)    { el.innerHTML = '<div style="color:#D64545;font-size:13px;">시작일이 종료일보다 늦습니다.</div>'; return; }
 
   el.innerHTML = '<div style="color:var(--muted);font-size:13px;">불러오는 중...</div>';
 
-  const fromTs = new Date(fromVal + 'T00:00:00');
-  const toTs   = new Date(toVal   + 'T23:59:59');
-
   try {
-    let constraints = [
-      where('submittedAt', '>=', Timestamp.fromDate(fromTs)),
-      where('submittedAt', '<=', Timestamp.fromDate(toTs))
-    ];
-    if (teacherUid) constraints.push(where('teacherUid', '==', teacherUid));
-    const q = query(collection(db, 'weeklyReports'), ...constraints);
-    const snap = await getDocs(q);
-
-    if (snap.empty) {
-      el.innerHTML = `<div style="color:var(--muted);font-size:13px;">${fromVal} ~ ${toVal} 기간에 제출된 성취도가 없습니다.</div>`;
+    const docs = await fetchWeeklyDocs(weekKey, teacherUid);
+    if (document.getElementById('excelWeek').value !== weekKey || document.getElementById('excelTeacher').value !== teacherUid) return;   // 그사이 다른 주차를 고름
+    if (!docs.length) {
+      el.innerHTML = `<div style="color:var(--muted);font-size:13px;">${fromVal} ~ ${toVal} 주차에 작성된 성취도가 없습니다.</div>`;
       return;
     }
-
-    let docs = [];
-    snap.forEach(d => docs.push(d.data()));
 
     // 선생님별 그룹핑
     const byTeacher = {};
