@@ -194,6 +194,28 @@ const auth = getAuth(app), db = getFirestore(app, (() => { try { return localSto
 const $app = document.getElementById('app');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let hwChecks = {};
+// 관리부·조교·선생님이 확인한 숙제 결과 (hwStatus/{숙제id}_{학생uid}) — 숙제 id → 확인 문서 (2026.12.21)
+let hwResults = {};
+async function loadHwResults(studentId) {
+  hwResults = {};
+  try { const r = await getDocs(query(collection(db, 'hwStatus'), where('studentId', '==', studentId))); r.forEach((d) => { const x = d.data(); if (x.logId && Array.isArray(x.items) && x.items.some((i) => i && i.s)) hwResults[x.logId] = x; }); } catch (e) { console.warn('[숙제 확인 결과]', e.message); }
+}
+const HW_ST = { o: { t: '완료', c: '#2E8B57', bg: '#E6F5EC' }, p: { t: '부분완료', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '미완료', c: '#D64545', bg: '#FDECEC' } };
+function hwResultHtml(r) {
+  if (!r) return '';
+  const items = (r.items || []).filter((i) => i && i.s);
+  const done = items.filter((i) => i.s === 'o').length;
+  const allDone = items.length && done === items.length;
+  const t = r.updatedAt?.toDate ? r.updatedAt.toDate() : null;
+  const when = t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  const rows = items.map((i) => { const st = HW_ST[i.s] || HW_ST.x; const why = i.s === 'p' ? (i.r === '기타' ? (i.rt || '기타') : (i.r || '')) : '';
+    return `<div style="display:flex;align-items:flex-start;gap:8px;margin-top:5px;font-size:13px;"><span style="flex:none;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;color:${st.c};background:${st.bg};">${st.t}</span><span style="color:var(--ink);">${esc(i.t || '숙제')}${why ? ` <span style="color:var(--muted);">(${esc(why)})</span>` : ''}</span></div>`; }).join('');
+  return `<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:${allDone ? '#F1FAF4' : '#FFF9EC'};border:1px solid ${allDone ? '#CBE9D6' : '#F2DFB0'};">
+    <div style="font-size:13px;font-weight:800;color:${allDone ? '#2E8B57' : '#9A6510'};">🔎 학원 숙제 확인 결과 · ${done}/${items.length} 완료${when}</div>
+    ${rows}
+    ${r.memo ? `<div style="margin-top:7px;font-size:12.5px;color:var(--ink);white-space:pre-wrap;">💬 ${esc(r.memo)}</div>` : ''}
+  </div>`;
+}
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
 let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
 let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
@@ -290,6 +312,7 @@ async function loadChild(studentId) {
     hwChecks = {};
     try { const hc = await getDocs(query(collection(db, 'homeworkChecks'), where('studentId', '==', studentId))); hc.forEach((d) => { const x = d.data(); if (x.logId && x.done) hwChecks[x.logId] = x; }); } catch (e) { console.warn('[숙제 체크]', e.message); }
     homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    await loadHwResults(studentId);
     pSheets = [];
     try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', studentId))); sh.forEach((d) => pSheets.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[시험지]', e.message); }
     pSheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -344,6 +367,7 @@ async function pRefreshHw() {
   try {
     const hs = await getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', child.id)));
     homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() })); homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    await loadHwResults(child.id);
     try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', child.id))); pSheets = []; sh.forEach((d) => pSheets.push({ id: d.id, ...d.data() })); pSheets.sort((a, b) => (b.date || '').localeCompare(a.date || '')); } catch (e) {}
     if (!document.querySelector('textarea:focus, input:focus')) render();
     pNewHwPopup();
@@ -978,6 +1002,7 @@ function render() {
           ${!h.absent && h.problemCount ? `<div style="margin-top:6px;"><span class="pill" style="font-size:12px;">📘 교재 숙제 ${h.problemCount}문제</span></div>` : ''}
           ${!h.absent && h.dueDate ? `<div style="margin-top:6px;font-size:12.5px;color:var(--muted);">기한 <b style="color:var(--ink);">${dueInfo(h.dueDate, true).text}</b></div>` : ''}
           ${h.absent ? '' : hwChecks[h.id] ? (() => { const t = hwChecks[h.id].checkedAt?.toDate ? hwChecks[h.id].checkedAt.toDate() : null; return `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">✅ 학생이 완료 체크했어요${t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''}</div>`; })() : '<div style="margin-top:8px;font-size:12.5px;color:var(--muted);">⏳ 아직 완료 체크 안 함</div>'}
+          ${h.absent ? '' : hwResultHtml(hwResults[h.id])}
         </div>`; }).join('') : '<div class="empty">아직 등록된 숙제가 없습니다.</div>'}</div>` : ''}
     ${cur === 'monthly' ? `<div class="card"><h2>월간 학습보고서</h2>${monthly.length ? monthly.map((r, i) => { const open = i === 0 || openReports.has(r.id); return `
         <div class="item-wrap ${i === 0 ? 'latest' : ''}">
