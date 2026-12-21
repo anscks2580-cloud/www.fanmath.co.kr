@@ -2124,8 +2124,9 @@ window.logoutTeacher = async function() {
 };
 
 // ── 학생 목록 로드 ──
+// (2026.12.21) 선생님은 담당 학생만 읽을 수 있음 (보안 규칙) — 처음부터 내 담당 학생만 불러옴
 async function loadStudents() {
-  const snap = await getDocs(collection(db, 'students'));
+  const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid)));
   studentsCache = [];
   snap.forEach(d => { if (d.data().status !== '퇴원') studentsCache.push({ id: d.id, ...d.data() }); }); // 퇴원생 제외 (기록은 보존)
   studentsCache.sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ko'));
@@ -2890,14 +2891,15 @@ window.loadTeacherWatchStatus = async function(force) {
   const el = document.getElementById('tws-list');
   el.innerHTML = '<div style="color:var(--muted);font-size:13px;">불러오는 중...</div>';
   try {
-    const [videoSnap, progressSnap] = await Promise.all([
+    // (2026.12.21) 시청 기록도 담당 학생 것만 (학생마다 따로 읽음)
+    const [videoSnap, progressSnaps] = await Promise.all([
       getDocs(collection(db, 'videos')),
-      getDocs(collection(db, 'videoProgress'))
+      Promise.all([...new Set(myStudents.map(s => s.id))].map(sid => getDocs(query(collection(db, 'videoProgress'), where('studentUid', '==', sid))).catch(() => null)))
     ]);
     twsAllVideosCache = [];
     videoSnap.forEach(d => twsAllVideosCache.push({ id: d.id, ...d.data() }));
     twsProgressCache = [];
-    progressSnap.forEach(d => twsProgressCache.push({ id: d.id, ...d.data() }));
+    progressSnaps.forEach(sn => sn && sn.forEach(d => twsProgressCache.push({ id: d.id, ...d.data() })));
 
     const progressMap = new Map();
     twsProgressCache.forEach(p => progressMap.set(`${p.studentUid}_${p.videoId}`, p));
@@ -3348,6 +3350,12 @@ let hwCls = '';
 let hwRows = [];
 let hwChecked = new Set();   // '숙제id_학생id' — 학생이 앱에서 완료 체크한 것
 // 관: 숙제 받는 학생들이 속한 관(다수) — 관리부 숙제표가 평촌관·산본관 따로 나뉨
+// (2026.12.21) 수정 중인 숙제 기록에 적힌 학생 이름 (담당이 아닌 학생은 학생 정보를 읽을 수 없음)
+function hwRecName(id) {
+  const r = hwRows.find(x => x.id === hwEditing) || hwRows.find(x => (x.studentIds || []).includes(id)) || {};
+  const i = (r.studentIds || []).indexOf(id);
+  return (i >= 0 && (r.studentNames || [])[i]) || '';
+}
 function hwBranchOf(ids) {
   const cnt = {};
   ids.forEach(id => { const b = studentsCache.find(s => s.id === id)?.branch; if (b) cnt[b] = (cnt[b] || 0) + 1; });
@@ -3416,7 +3424,7 @@ document.addEventListener('change', (e) => { if (e.target && e.target.closest &&
 window.addEventListener('swc-fresh', async () => {
   if (!currentTeacher) return;
   try {
-    const sn = await getDocs(collection(db, 'students')), l = [];
+    const sn = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))), l = [];
     sn.forEach(d => { if (d.data().status !== '퇴원') l.push({ id: d.id, ...d.data() }); });
     l.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
     studentsCache = l; myStudents = l.filter(s => s.teacherUid === currentTeacher.uid);
@@ -3477,12 +3485,9 @@ const hwCheckedIds = () => [...document.querySelectorAll('#hwStudents input:chec
 async function hwLoadBookMarks() {
   HWBM.clear();
   const ids = [...new Set(myStudents.map(s => s.id))];
-  for (let i = 0; i < ids.length; i += 30) {
-    try {
-      const sn = await getDocs(query(collection(db, 'bookMarks'), where('studentId', 'in', ids.slice(i, i + 30))));
-      sn.forEach(d => { const x = d.data(); if (!x.book || !x.studentId || x.assigned === false) return; (HWBM.get(x.book) || HWBM.set(x.book, new Set()).get(x.book)).add(x.studentId); });
-    } catch (e) { console.warn('[교재 출제 기록]', e.message); }
-  }
+  // (2026.12.21) 담당 학생마다 따로 읽음 (보안 규칙이 학생 한 명씩 담당 여부를 확인)
+  const sns = await Promise.all(ids.map(sid => getDocs(query(collection(db, 'bookMarks'), where('studentId', '==', sid))).catch(e => { console.warn('[교재 출제 기록]', e.message); return null; })));
+  sns.forEach(sn => sn && sn.forEach(d => { const x = d.data(); if (!x.book || !x.studentId || x.assigned === false) return; (HWBM.get(x.book) || HWBM.set(x.book, new Set()).get(x.book)).add(x.studentId); }));
 }
 const hwHasBook = (b, sid) => !!(b && HWBM.get(b.db || b.name) && HWBM.get(b.db || b.name).has(sid));
 function hwBookOptions(sel) {
@@ -3690,7 +3695,8 @@ function hwRenderStudents(checkedIds) {
   if (!hwCls) { el.innerHTML = '<span style="font-size:12px;color:var(--muted);">반을 고르면 학생이 나옵니다.</span>'; hwRenderExisting(); hwRenderSheets(); return; }
   const list = myStudents.filter(s => hwClsOf(s) === hwCls).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
   // 수정 중인 기록에 내 담당이 아닌 학생이 들어 있으면 그대로 유지되도록 함께 표시
-  const extra = (checkedIds || []).filter(id => !list.some(s => s.id === id)).map(id => studentsCache.find(s => s.id === id)).filter(Boolean);
+  //  (2026.12.21) 다른 선생님 학생 정보는 읽을 수 없으므로 이름은 숙제 기록에 적힌 이름으로
+  const extra = (checkedIds || []).filter(id => !list.some(s => s.id === id)).map(id => studentsCache.find(s => s.id === id) || { id, name: hwRecName(id) });
   const all = list.concat(extra);
   if (!all.length) { el.innerHTML = '<span style="font-size:12px;color:var(--muted);">이 반 학생이 없습니다.</span>'; return; }
   const date = document.getElementById('hwDate').value;
@@ -3788,7 +3794,7 @@ async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
   for (const d of done) {
     if (!d.testId || all.some(a => a.testId === d.testId)) continue;
     try {
-      const sn = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', d.testId)));
+      const sn = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', d.testId), where('teacherUid', '==', currentTeacher.uid)));
       let left = 0;
       for (const t of sn.docs) { if (t.data().submitted) { left++; continue; } await deleteDoc(doc(db, 'sheetTasks', t.id)); try { await deleteDoc(doc(db, 'dailyTestResults', t.id)); } catch (e) {} }
       if (!left) await deleteDoc(doc(db, 'dailyTests', d.testId));
@@ -3819,17 +3825,18 @@ window.hwSave = async function (absent) {
   if (!ids.length)  { showAlert(err, '학생을 한 명 이상 체크해주세요.', 'err'); return; }
   if (!content)     { showAlert(err, '교재 숙제를 고르거나 숙제 내용을 적어주세요.', 'err'); return; }
   // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생은 새 계정으로 바꿔서 저장 (예전 계정으로 들어가 학생 앱에 숙제가 안 뜨던 문제)
-  try {
-    for (let i = 0; i < ids.length; i++) {
+  //  (2026.12.21) 내 담당이 아닌 학생(예전 기록에 들어 있던 학생)은 읽을 수 없으므로 그대로 둠
+  for (let i = 0; i < ids.length; i++) {
+    try {
       if ((await getDoc(doc(db, 'students', ids[i]))).exists()) continue;
-      const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', ids[i])));
+      const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', ids[i]), where('teacherUid', '==', currentTeacher.uid)));
       if (sn.empty) continue;
       const n = { id: sn.docs[0].id, ...sn.docs[0].data() }, k = studentsCache.findIndex(s => s.id === ids[i]);
       if (k >= 0) studentsCache[k] = n;
       ids[i] = n.id;
-    }
-  } catch (e) { console.warn('[학생 계정 확인]', e.message); }
-  const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || '');
+    } catch (e) { if (e.code !== 'permission-denied') console.warn('[학생 계정 확인]', e.message); }
+  }
+  const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || hwRecName(id));
   const data = {
     date, branch: hwBranchOf(ids), teacherUid: currentTeacher.uid, teacherName: currentTeacher.name || '',
     classGroup: hwCls, studentIds: ids, studentNames: names, content, absent, dueDate, sheets,
@@ -6811,7 +6818,7 @@ window.dtOpenTest = async function (id) {
   dtRenderSheets(); dtRenderClassBtns();
   $('dtGridBody').innerHTML = '<tr><td colspan="5" class="empty-state" style="padding:20px;">불러오는 중...</td></tr>';
   for (const sh of dtSheets) {
-    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', sh.test.id)));
+    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', sh.test.id), where('teacherUid', '==', me.uid)));
     snap.forEach((d) => {
       const r = d.data();
       dtEntered[r.studentId] = { wrong: new Set(r.wrong || []), absent: !!r.absent };
@@ -6832,7 +6839,7 @@ window.dtOpenTest = async function (id) {
 // ── 시험지 문서·오답·PDF 삭제 ──
 async function dtDeleteTestDocs(tests) {
   for (const t of tests) {
-    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', t.id)));
+    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', t.id), where('teacherUid', '==', me.uid)));
     const batch = writeBatch(db);
     snap.forEach((d) => batch.delete(d.ref));
     batch.delete(doc(db, 'dailyTests', t.id));
@@ -7797,7 +7804,7 @@ window.smInit = async function () {
 // 학교 이름 자동완성: 학생 명단의 학교 + 이미 올라온 자료의 학교
 async function smFillSchools() {
   const set = new Set();
-  try { const snap = await getDocs(collection(db, 'students')); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
+  try { const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
   (smItems || []).forEach((it) => it.school && set.add(it.school));
   $('smSchoolList').innerHTML = Array.from(set).sort(ko).map((s) => `<option value="${esc(s)}">`).join('');
 }
@@ -8031,7 +8038,7 @@ window.eoGradeChanged = function () {
 };
 async function eoFillSchools() {
   const set = new Set();
-  try { const snap = await getDocs(collection(db, 'students')); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
+  try { const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
   (eoItems || []).forEach((it) => it.school && set.add(it.school));
   $('eoSchoolList').innerHTML = Array.from(set).sort(ko).map((s) => `<option value="${esc(s)}">`).join('');
 }

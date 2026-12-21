@@ -483,7 +483,7 @@ const upOne = (path, f, key) => new Promise((res, rej) => { const task = uploadB
 let schoolsDone = false;
 async function fillSchools(extra) {
   const set = new Set((extra || []).filter(Boolean));
-  if (!schoolsDone) { schoolsDone = true; try { const snap = await getDocs(collection(db, 'students')); snap.forEach((d) => { const s = normSc(d.data().school); if (s) set.add(s); }); } catch (e) {} fillSchools.base = set; }
+  if (!schoolsDone) { schoolsDone = true; try { const snap = await getDocs(window.HCS_SCOPE ? query(collection(db, 'students'), where('teacherUid', '==', window.HCS_SCOPE)) : collection(db, 'students'));   /* (2026.12.21) 선생님은 담당 학생만 */ snap.forEach((d) => { const s = normSc(d.data().school); if (s) set.add(s); }); } catch (e) {} fillSchools.base = set; }
   const all = new Set([...(fillSchools.base || []), ...set]); fillSchools.base = all;
   $('lbSchools').innerHTML = [...all].sort(ko).map((s) => `<option value="${esc(s)}">`).join('');
 }
