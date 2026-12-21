@@ -231,7 +231,8 @@ a.lk:hover { text-decoration:underline; }
 .oc-ev .l3.memo { white-space:pre-wrap; color:var(--off-white); }
 </style>
 <script src="session-limit.js?v=1794920000"></script>
-<script src="/weekly-rule.js?v=20261221a"></script>
+<script src="/off-days.js?v=20261222a"></script>
+<script src="/weekly-rule.js?v=20261222a"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <script src="/fresh.js?v=20261219b" defer></script>
@@ -475,6 +476,7 @@ async function loadBase() {
   S.students = []; S.allStudents = []; st.forEach((d) => { const s = { id: d.id, ...d.data() }; S.allStudents.push(s); if (s.status !== '퇴원') S.students.push(s); }); // 퇴원생은 명단에서 제외
   S.teachers = []; te.forEach((d) => { const t = d.data(); if (t.role !== 'ta') S.teachers.push({ id: d.id, ...t }); });
   S.events = []; if (ev) ev.forEach((d) => S.events.push(d.data()));
+  try { window.swcOff.setEvents(S.events); } catch (e) {}   // (2026.12.22) 휴원일 → 쉬는 날 달력 (주간성취도 마감일 계산)
 }
 async function loadComments() {
   if (S.comments) return S.comments;
@@ -728,7 +730,7 @@ window.drJumpSat = () => { if (S.alerts.satDate) { S.satMon = mondayOf(parseYmd(
 let weekToken = 0;
 async function renderWeek() {
   const token = ++weekToken;
-  const mon = S.weekMon, sun = addDays(mon, 6), sat = addDays(mon, 5), due = addDays(mon, swcWeeklyDueDays(mon));
+  const mon = S.weekMon, sun = addDays(mon, 6), sat = addDays(mon, 5), due = addDays(mon, swcWeeklyDueDays(mon, S.branch));
   const key = weekKeyOf(mon), satStr = ymd(sat);
   const thisMon = mondayOf(new Date());
   const rel = Math.round((thisMon - mon) / (7 * 86400000));
