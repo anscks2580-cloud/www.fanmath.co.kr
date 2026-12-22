@@ -217,7 +217,7 @@ function hwResultHtml(r) {
   </div>`;
 }
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
-let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [], makeups = [];
+let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
 let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
 // (2026.12.17) 알림을 눌러 들어왔는데 주소에 화면 정보가 없으면(로그인 화면 거쳐 옴) 기억해 둔 알림 주소로 한 번 이동
 { try {
@@ -433,6 +433,7 @@ function markNoticesSeen() { try { const top = notices[0]?.createdAt?.seconds ||
 // ══ 결석 사유서 (학부모만 제출) ══
 //  · absences 컬렉션: { studentId, dates:[YYYY-MM-DD...], reason, detail, source:'parent'|'phone', ... }
 //  · 제출하면 관리자 출결 체크에 자동으로 결석 표시 + 관리자 홈 · 담당 선생님 「오늘 할 일」에 바로 보임
+let makeups = [];   // 선생님이 확정한 보충 일정 (2026.12.22)
 async function loadAbsences() {
   absences = [];
   try {
@@ -440,7 +441,7 @@ async function loadAbsences() {
     qs.forEach((d) => absences.push({ id: d.id, ...d.data() }));
     absences.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   } catch (e) { /* 규칙 반영 전이면 조용히 */ }
-  makeups = [];   // 선생님이 확정한 보충 일정 (2026.12.22)
+  makeups = [];
   try { (await getDocs(query(collection(db, 'makeupClasses'), where('studentId', '==', child.id)))).forEach((d) => { const m = d.data(); if (m.status === 'confirmed') makeups.push({ id: d.id, ...m }); }); } catch (e) {}
 }
 // 결석 사유서 카드 안의 보충 안내
