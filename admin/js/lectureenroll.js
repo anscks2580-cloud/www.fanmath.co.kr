@@ -151,6 +151,10 @@
     async power(v) {
       const on = v === '1';
       if (!confirm(on ? `신청제를 시작할까요?\n\n고등부 학생은 이제부터 자체 교재 해설 강의를 신청해야 볼 수 있습니다. (${cfgDays()}일 · 한 번에 ${cfgMax()}개)\n평촌관 · 산본관 모두 적용됩니다.` : '신청제를 멈출까요?\n\n배정된 강의가 다시 모두 기간 제한 없이 열립니다. 신청 기록은 남습니다.')) return;
+      if (on) {   // 서버 기능이 올라가기 전에 시작하면 학생이 신청도 못 하고 강의만 잠기므로 먼저 확인
+        try { await httpsCallable(functionsInstance, 'lectureEnroll')({ ping: true }); }
+        catch (e) { console.warn('[강의 수강 신청] 서버 확인', e); throw new Error('서버에 신청 기능이 아직 올라가지 않아 시작하지 않았습니다. 서버 함수를 배포한 뒤 다시 눌러 주세요.'); }
+      }
       const d = { on, days: cfgDays(), max: cfgMax(), updatedAt: Timestamp.now(), updatedBy: who() };
       await setDoc(doc(db, 'settings', 'lectureEnroll'), d, { merge: true }); Object.assign(cfg, d); drawCfg(); say(on ? '신청제를 시작했습니다.' : '신청제를 멈췄습니다.');
     },
