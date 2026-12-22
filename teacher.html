@@ -4797,7 +4797,7 @@ function tRenderNotices() {
   const fresh = tNotices.filter((n) => (n.createdAt?.seconds || 0) > seen).length;
   document.getElementById('tNoticeNew').textContent = fresh ? `새 공지 ${fresh}건` : '';
   document.getElementById('tNoticeMore').textContent = tNotices.length > 3 ? (tNoticeAll ? '접기' : `전체 ${tNotices.length}건 보기`) : '';
-  const target = (n) => n.target === 'all' ? '전체' : n.target === 'branch' ? (n.branches || []).join(' · ') : [...(n.classGroups || []), (n.studentIds || []).length ? `학생 ${(n.studentIds || []).length}명` : ''].filter(Boolean).join(', ');
+  const target = (n) => n.target === 'all' ? '전체' : n.target === 'branch' ? (n.branches || []).join(' · ') : n.targetLabel ? n.targetLabel : [...(n.classGroups || []), (n.studentIds || []).length ? `학생 ${(n.studentIds || []).length}명` : ''].filter(Boolean).join(', ');
   document.getElementById('tNoticeList').innerHTML = (tNoticeAll ? tNotices : tNotices.slice(0, 3)).map((n) => {
     const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null, open = tNoticeOpen === n.id, isNew = (n.createdAt?.seconds || 0) > seen;
     return `<div style="padding:10px 2px;border-bottom:1px solid var(--border-soft, rgba(30,24,56,0.08));">

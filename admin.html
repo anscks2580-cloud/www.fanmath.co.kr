@@ -1457,9 +1457,9 @@
   <!-- 공지사항 (학부모 앱 발송) -->
   <div class="tab-panel" id="tab-notice">
     <div class="card">
-      <h3>학부모 앱 공지 작성</h3>
+      <h3>공지 작성</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:20px;">
-        여기서 작성한 공지는 학부모 앱 「공지」 탭 · 학생 앱 첫 화면 · 선생님 화면 「공지」에 바로 올라갑니다(받는 사람에서 고른 곳만). 대상은 전체 / 관 전체 / 특정 반 / 특정 학생 중에서 고를 수 있어요.<br>
+        여기서 작성한 공지는 학부모 앱 「공지」 탭 · 학생 앱 첫 화면 · 선생님 화면 「공지」에 바로 올라갑니다(받는 사람에서 고른 곳만). 대상은 전체 / 관 전체 / 특정 반 / 특정 학생 중에서 고를 수 있어요(중등부 · 고등부 모두).<br>
         학부모 · 학생 앱 알림은 <b>다음 날 오전 10시</b>에 다른 알림과 함께 갑니다. 당일 휴원 · 시간 변경처럼 급한 공지는 아래 「바로 보내기」를 켜세요. 선생님 알림은 올리는 즉시 갑니다.
       </div>
 
@@ -1486,25 +1486,37 @@
 
       <div class="form-group" style="margin-bottom:14px;">
         <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">제목</label>
-        <input type="text" id="notice-title" placeholder="예: 8월 여름 특강 안내"
+        <input type="text" id="notice-title" placeholder="예: 예비고1 공통수학1 과정 마무리 안내"
           style="width:100%;padding:10px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.3);border-radius:8px;color:var(--off-white);font-size:14px;font-family:inherit;outline:none;">
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
         <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">내용</label>
-        <textarea id="notice-body" rows="4" placeholder="학부모님께 전달할 내용을 입력하세요."
+        <textarea id="notice-body" rows="4" placeholder="예: 예비고1 공통수학1 7주 과정이 마무리되었습니다."
           style="width:100%;padding:10px 14px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.3);border-radius:8px;color:var(--off-white);font-size:14px;font-family:inherit;outline:none;resize:vertical;"></textarea>
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
         <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">보낼 대상</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <button type="button" class="notice-target-btn active" id="notice-all-btn" onclick="toggleNoticeAll()">전체 학부모</button>
+          <button type="button" class="notice-target-btn active" id="notice-all-btn" onclick="toggleNoticeAll()">전체</button>
           <button type="button" class="notice-target-btn" id="notice-br-평촌관" onclick="toggleNoticeBranch('평촌관')" style="color:#5B3FA6;">평촌관 전체</button>
           <button type="button" class="notice-target-btn" id="notice-br-산본관" onclick="toggleNoticeBranch('산본관')" style="color:#C99A0A;">산본관 전체</button>
+          <button type="button" class="notice-target-btn" id="notice-pick-btn" onclick="pickNoticeTargets()">반 · 학생 골라서</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);">
-          관 전체에 보내려면 「평촌관 전체」·「산본관 전체」를, 특정 반이나 학생만 보내려면 "전체 학부모"를 눌러 끈 뒤 아래에서 반/학생을 고르세요.
+      </div>
+
+      <!-- 반 · 학생 목록 거르기 (2026.12.22) -->
+      <div class="form-group" id="notice-filter-wrap" style="display:none;margin-bottom:14px;">
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">아래 목록에서 볼 반 · 학생 (이미 고른 것은 그대로 남아요)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="notice-target-btn active" data-nf="branch" data-v="" onclick="setNoticeFilter('branch','')">두 관 모두</button>
+          <button type="button" class="notice-target-btn" data-nf="branch" data-v="평촌관" onclick="setNoticeFilter('branch','평촌관')">평촌관</button>
+          <button type="button" class="notice-target-btn" data-nf="branch" data-v="산본관" onclick="setNoticeFilter('branch','산본관')">산본관</button>
+          <span style="width:10px;"></span>
+          <button type="button" class="notice-target-btn active" data-nf="level" data-v="" onclick="setNoticeFilter('level','')">전 학년</button>
+          <button type="button" class="notice-target-btn" data-nf="level" data-v="mid" onclick="setNoticeFilter('level','mid')">초 · 중등부</button>
+          <button type="button" class="notice-target-btn" data-nf="level" data-v="high" onclick="setNoticeFilter('level','high')">고등부</button>
         </div>
       </div>
 
@@ -1523,6 +1535,7 @@
         </label>
         <input type="text" id="notice-student-search" placeholder="학생 이름 검색" oninput="renderNoticeStudentList()"
           style="width:100%;padding:10px 14px;margin-bottom:8px;background:#FFFFFF;border:1px solid rgba(245,197,24,0.3);border-radius:8px;color:var(--off-white);font-size:14px;font-family:inherit;outline:none;">
+        <div id="notice-student-picked" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;"></div>
         <div id="notice-student-list" style="max-height:260px;overflow-y:auto;"></div>
       </div>
 
@@ -1537,9 +1550,9 @@
       <div id="notice-msg" class="msg"></div>
     </div>
 
-    <!-- 미리보기 카드 (학부모 앱에 보일 실제 모습) -->
+    <!-- 미리보기 카드 (앱에 보일 실제 모습) -->
     <div class="card" id="notice-preview-card" style="display:none;border:1px solid rgba(245,197,24,0.5);">
-      <h3>학부모 앱에 이렇게 보여요</h3>
+      <h3>앱에 이렇게 보여요</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:14px;" id="notice-preview-target"></div>
       <div style="background:rgba(30,24,56,0.03);border-radius:12px;padding:16px 18px;">
         <div style="font-weight:700;font-size:15px;margin-bottom:6px;" id="notice-preview-title"></div>
@@ -3252,7 +3265,7 @@
 <script defer src="admin/js/records.js?v=1794700000"></script>
 <script defer src="admin/js/adminmgmt.js"></script>
 <script defer src="admin/js/apex-promo.js"></script>
-<script defer src="admin/js/notice.js?v=20261222a"></script>
+<script defer src="admin/js/notice.js?v=20261222b"></script>
 <script defer src="admin/js/consult.js?v=1796371200"></script>
 <script defer src="admin/js/homepopup.js"></script>
 <script defer src="admin/js/consult-qr.js"></script>
@@ -3279,7 +3292,7 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261222a"></script>
+<script defer src="admin/js/nav.js?v=20261222b"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261221a"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
