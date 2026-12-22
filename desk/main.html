@@ -161,7 +161,7 @@ body{display:flex;height:100vh;overflow:hidden;background:#fff}
 <script type="module">
 import { auth, db, APP, IN_PROGRAM, requireStaff, signOut, collection, doc, getDocs, query, where, onSnapshot,
   esc, ymd, pad, normBr, openWork, openDeskWindow, toast } from './desk-fb.js?v=4';
-import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=5';
+import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 let P = null, GROUPS = [], PAGE = 'admin.html', view = 'all';
@@ -189,6 +189,8 @@ requireStaff((p, user) => {
     GROUPS = ADMIN_GROUPS.filter((g) => g.id === 'home' || !vis || vis.includes(g.id))
       .map((g) => ({ ...g, items: g.items.filter((m) => !m.emails || m.emails.includes(p.email)) }));
   } else GROUPS = p.kind === 'ta' ? TA_GROUPS : TEACHER_GROUPS;
+  // until: 이 시각(한국 시간)부터 메뉴를 숨김
+  GROUPS = GROUPS.map((g) => ({ ...g, items: g.items.filter((m) => !m.until || Date.now() < new Date(m.until).getTime()) }));
   $('who').innerHTML = `${esc(p.name)} ${p.kind === 'admin' ? '' : '선생님'}<small>${esc(p.roleLabel)}</small>`;
   $('webSub').textContent = p.kind === 'admin' ? '관리자 페이지를 메뉴째 열기' : p.kind === 'ta' ? '조교 페이지를 메뉴째 열기' : '선생님 페이지를 메뉴째 열기';
   $('cardDirector').hidden = !p.director;

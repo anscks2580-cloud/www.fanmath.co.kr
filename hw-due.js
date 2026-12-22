@@ -3,7 +3,7 @@
    · 기준은 반별 시간표(class-timetable.js)와 같음
        그 날 수업 기준 바로 전 수업에 낸 숙제 + 그 날이 기한(dueDate)인 숙제
    · 숙제 확인 저장 : hwStatus/{숙제id}_{학생uid} — 시간표 「숙제 확인」과 같은 문서
-       → 저장하면 서버(notifyHwStatus)가 학부모 앱으로 바로 알림
+       → 저장하면 서버(notifyHwStatus)가 학부모 앱 알림을 예약 (2026.12.22: 다음 날 오전 10시에 다른 알림과 함께)
    · 관리부 출결 화면 : attendance.js 가 반마다 <div class="att-hw-slot"> 을 만들고 window.attHwFill(날짜) 를 부름
    · TV 숙제판       : hw-board.html 이 loadDueData · classesOfDay 를 씀
    ═══════════════════════════════════════════════════════════ */
@@ -222,7 +222,7 @@ function fillSlot(slot, date) {
         ${rows.map((s) => {
           const k = stId(l.id, s.id), st = stateOf(k, l.id, s.id, items.length), old = D.status[k];
           const a = attSt(s.id), off = a === 'absent';
-          const note = old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B;">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'fail' ? '<span style="color:#D64545;">보내기 실패</span>' : '저장됨 · 알림 보내는 중'}` : '<span style="color:#B7791F;">미확인</span>';
+          const note = old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B;">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'fail' ? '<span style="color:#D64545;">보내기 실패</span>' : old.pushRes === 'wait' ? '저장됨 · 내일 오전 10시 알림' : '저장됨'}` : '<span style="color:#B7791F;">미확인</span>';
           return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''} ${off ? 'off' : ''}">
             <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}</td>
             ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
@@ -230,7 +230,7 @@ function fillSlot(slot, date) {
             <td style="font-size:11px;color:#8A8699;line-height:1.4;">${note}<br><button type="button" class="obtn" data-one="${k}" ${st.dirty ? '' : 'disabled'}>이 학생만 보내기</button></td></tr>`;
         }).join('')}
         </table></div>
-        <div class="ah-f"><button type="button" class="sbtn" data-save="1" disabled>바뀐 학생 모두 보내기</button><span class="msg">항목마다 완료 · 부분완료 · 미완료를 누르고 학생별 「이 학생만 보내기」 또는 「모두 보내기」를 누르면 학부모님 앱으로 바로 알림이 갑니다.</span></div>
+        <div class="ah-f"><button type="button" class="sbtn" data-save="1" disabled>바뀐 학생 모두 보내기</button><span class="msg">항목마다 완료 · 부분완료 · 미완료를 누르고 학생별 「이 학생만 보내기」 또는 「모두 보내기」를 누르면 학부모님 앱으로 다음 날 오전 10시에 알림이 갑니다.</span></div>
       </div>`;
     });
     if (todays.length) html += `<div class="att-hw"><div class="ah-t"><b style="color:#5B3FA6;">오늘 낸 숙제</b> ${todays.map((l) => esc(itemsOf(l).join(' / '))).join(' · ')} <span>— 다음 수업 때 확인 · 학부모 알림은 마감 후 다음 날 오전</span></div></div>`;
@@ -316,7 +316,7 @@ async function saveBox(box, date, onlyK) {
   const slot = box.closest('.att-hw-slot');
   if (slot) fillSlot(slot, date);
   const nb = slot && slot.querySelector(`.att-hw[data-log="${log.id}"] .msg`);
-  if (nb) { nb.textContent = fail ? `${ok}명 저장 · ${fail}명 실패 (권한 확인)` : `${ok}명 저장했습니다. 학부모님 앱으로 바로 알림이 갑니다.`; nb.style.color = fail ? '#D64545' : '#2E9E5B'; }
+  if (nb) { nb.textContent = fail ? `${ok}명 저장 · ${fail}명 실패 (권한 확인)` : `${ok}명 저장했습니다. 학부모님 앱으로 다음 날 오전 10시에 알림이 갑니다.`; nb.style.color = fail ? '#D64545' : '#2E9E5B'; }
   // 알림 결과(앱 알림 보냄 / 앱 미설치)를 몇 초 뒤 다시 읽어 표시
   setTimeout(async () => { if (H.date !== date) return; await ensureData(date, true); document.querySelectorAll('.att-hw-slot').forEach((s) => fillSlot(s, date)); }, 6000);
 }

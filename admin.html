@@ -147,6 +147,7 @@
     <button class="admin-tab" onclick="switchTab('pwissue',this);initPwIssueTab()">비밀번호 발급</button>
     <button class="admin-tab" onclick="switchTab('signups',this);initSignupsTab()">가입 승인</button>
     <button class="admin-tab" onclick="switchTab('appstatus',this);initAppStatusTab()">앱 설치 현황</button>
+    <button class="admin-tab" onclick="switchTab('phoneconsult',this);initPhoneConsultTab()">전화상담 요청</button>
     <button class="admin-tab" onclick="switchTab('varreq',this);initVarReqTab()">변형문제 요청</button>
     <button class="admin-tab" onclick="switchTab('taatt',this);initTaAttTab()">조교 출근부</button>
     <button class="admin-tab" onclick="switchTab('tapay',this);initTaPayTab()">조교 월급 정산</button>
@@ -834,6 +835,15 @@
   </div>
 
   <!-- ══ 가입 승인 (signup.html 에서 직접 가입한 학생·학부모 → 승인 · admin/js/signups.js) ══ -->
+  <!-- ══ 전화상담 요청 조회 (2026.12.22 · admin/js/phoneconsult.js) — 학부모가 담당 선생님께 보낸 요청과 답했는지를 관리부가 봄. 답은 선생님이 ══ -->
+  <div class="tab-panel" id="tab-phoneconsult">
+    <div class="card">
+      <h3>전화상담 요청 <span style="font-size:12px;color:var(--muted);font-weight:400;">학부모 앱 → 담당 선생님 (평촌관 · 산본관) · 조회 전용</span>
+        <button class="btn btn-secondary btn-sm" style="float:right;" onclick="initPhoneConsultTab()">새로 고침</button></h3>
+      <div id="pcsBody"></div>
+    </div>
+  </div>
+
   <!-- ══ 앱 설치 현황 (선생님·관리부·조교·학생·학부모 — 정식 앱 설치·알림 · app-status-board.js, 원장 페이지와 같은 화면) ══ -->
   <div class="tab-panel" id="tab-appstatus">
     <div class="card">
@@ -1449,7 +1459,18 @@
     <div class="card">
       <h3>학부모 앱 공지 작성</h3>
       <div style="font-size:13px;color:var(--muted);margin-bottom:20px;">
-        여기서 작성한 공지는 학부모 앱 「공지」 탭에 바로 올라가고, 앱 알림을 켠 학부모님 휴대폰으로 푸시 알림이 갑니다. 대상은 전체 / 관 전체 / 특정 반 / 특정 학생 중에서 고를 수 있어요.
+        여기서 작성한 공지는 학부모 앱 「공지」 탭 · 학생 앱 첫 화면 · 선생님 화면 「공지」에 바로 올라갑니다(받는 사람에서 고른 곳만). 대상은 전체 / 관 전체 / 특정 반 / 특정 학생 중에서 고를 수 있어요.<br>
+        학부모 · 학생 앱 알림은 <b>다음 날 오전 10시</b>에 다른 알림과 함께 갑니다. 당일 휴원 · 시간 변경처럼 급한 공지는 아래 「바로 보내기」를 켜세요. 선생님 알림은 올리는 즉시 갑니다.
+      </div>
+
+      <div class="form-group" style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:6px;">받는 사람 (여러 개 가능)</label>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="notice-aud-parent" checked> 학부모 앱</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="notice-aud-student" checked> 학생 앱</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="notice-aud-teacher" checked> 선생님 화면</label>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13.5px;margin-top:10px;"><input type="checkbox" id="notice-push-now"> <b>바로 보내기</b> <span style="color:var(--muted);font-weight:400;">— 급한 공지만. 끄면 학부모 · 학생 알림은 다음 날 오전 10시</span></label>
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
@@ -1458,7 +1479,9 @@
           <button type="button" class="notice-target-btn active" data-cat="일반" onclick="setNoticeCategory('일반')">일반</button>
           <button type="button" class="notice-target-btn" data-cat="학원 일정" onclick="setNoticeCategory('학원 일정')">학원 일정</button>
           <button type="button" class="notice-target-btn" data-cat="반 배정" onclick="setNoticeCategory('반 배정')">반 배정</button>
+          <button type="button" class="notice-target-btn" data-cat="휴원" onclick="setNoticeCategory('휴원')">휴원</button>
         </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">분류를 「휴원」으로 올리면 선생님들에게 그 주에 바뀌는 작성 기한(주간 성취도 · 토요 추가클리닉)을 함께 알려 줍니다. 휴원일은 먼저 「학원 일정」에 종류 「휴무」로 등록해 두세요.</div>
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
@@ -2073,7 +2096,7 @@
       <h3>알림 마감 <span style="font-size:12px;color:var(--muted);font-weight:400;">숙제 입력 · HCS 시험지 출제 → 반별 확인 후 학생 · 학부모 앱 알림</span></h3>
       <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px;">
         선생님이 숙제를 입력하거나 HCS에서 시험지를 출제해도 <b>바로 알림이 가지 않습니다.</b> 반별로 확인하고 「마감」을 누르면 학생별로 묶어서 한 번에 갑니다.<br>
-        등원 · 하원 · 주간성취도 · 월말보고서 · 댓글 · 결석 사유서 · 공지는 지금처럼 바로 갑니다.
+        (2026.12.22) 학부모 알림은 등원 · 하원만 바로 가고, 주간성취도 · 월말보고서 · 숙제 확인 결과 · 선생님 답글 · 결석 사유서 확인 · 공지는 다음 날 오전 10시에 숙제 안내와 함께 갑니다(급한 공지는 「바로 보내기」).
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <select id="pcBranch" class="form-input" style="width:auto;" onchange="pcSetBranch(this.value)"><option value="평촌관">평촌관</option><option value="산본관">산본관</option></select>
@@ -2513,7 +2536,7 @@
         <button class="btn btn-sm btn-primary" onclick="openHwBoard((document.getElementById('attBranchFilter')||{}).value||'평촌관')">로비 TV 숙제판 열기</button>
       </div>
       <p style="font-size:12px;color:var(--muted);margin:-6px 0 12px;line-height:1.6;">
-        반마다 <b>오늘까지 해 와야 하는 숙제</b>(바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제)가 나와요. 항목마다 완료 · 부분완료 · 미완료를 누르고 <b>[저장하고 학부모 알림]</b>을 누르면 학부모님 앱으로 바로 알림이 갑니다. 오늘 낸 숙제 알림은 지금처럼 마감 후 다음 날 오전에 갑니다.
+        반마다 <b>오늘까지 해 와야 하는 숙제</b>(바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제)가 나와요. 항목마다 완료 · 부분완료 · 미완료를 누르고 <b>[저장하고 학부모 알림]</b>을 누르면 학부모님 앱으로 다음 날 오전 10시에 알림이 갑니다. 오늘 낸 숙제 알림도 마감 후 다음 날 오전에 함께 갑니다.
       </p>
       <div style="display:flex;gap:14px;margin-bottom:16px;font-size:12px;color:var(--muted);">
         <span style="display:flex;align-items:center;gap:5px;"><span style="width:13px;height:13px;border-radius:3px;background:#3B82F6;display:inline-block;"></span>출석</span>
@@ -2791,7 +2814,11 @@
       <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:14px;">
         여기 등록한 일정은 선생님 페이지의 <b style="color:var(--purple, #5B3FA6);">달력</b>과 로그인 시 뜨는 <b style="color:var(--purple, #5B3FA6);">오늘 할 일 팝업</b>에 바로 표시됩니다.
         특정 선생님에게 업무를 맡길 때는 종류를 <b style="color:var(--off-white);">할 일</b>로, 대상을 <b style="color:var(--off-white);">선생님 지정</b>으로 선택하세요.
-        종류를 <b style="color:#D64545;">휴무</b>로 등록한 토요일은 토요클리닉 보고 알림이 뜨지 않아요.
+      </div>
+      <div style="font-size:13px;line-height:1.75;margin-bottom:14px;padding:11px 14px;border:1px solid rgba(214,69,69,0.3);border-radius:8px;background:rgba(214,69,69,0.05);">
+        <b style="color:#D64545;">휴원일 등록</b> — 학원이 쉬는 날은 종류를 <b style="color:#D64545;">휴무</b>로, 대상을 <b>전체</b>(두 관 모두) · <b>평촌관</b> · <b>산본관</b> 가운데 골라 등록하세요. 공휴일은 따로 등록하지 않아도 쉬는 날로 들어가 있습니다.<br>
+        휴원일을 등록하면 선생님 작성 기한이 자동으로 움직입니다 — 월요일이 쉬면 주간 성취도는 다음 근무일에 작성, 금요일이 쉬면 토요 추가클리닉은 수요일부터 목요일까지 작성, 토요일이 쉬면 그 주 토요클리닉은 없음.
+        쉬는 날 일주일 전에는 관리부 앱으로 「휴원 공지 올릴 날」 알림이 갑니다. 대상을 「선생님 지정」으로 고른 휴무는 개인 휴무라 학원 쉬는 날로 보지 않습니다.
       </div>
       <div class="form-row">
         <div class="form-group"><label>제목</label><input type="text" id="sc-title" placeholder="예: 2학기 기말 대비 강사 회의"></div>
@@ -2803,7 +2830,7 @@
             <option value="설명회">설명회</option>
             <option value="시험기간">시험기간</option>
             <option value="행사">행사</option>
-            <option value="휴무">휴무 (휴강·학원 쉬는 날)</option>
+            <option value="휴무">휴무 (휴원일 · 학원 쉬는 날)</option>
             <option value="기타">기타</option>
           </select>
         </div>
@@ -3187,7 +3214,8 @@
 <!-- ══ 스크립트: Firebase 초기화(모듈) → 메뉴별 파일(문서 순서대로 실행, 같은 전역 범위) ══
      메뉴를 고치려면 admin/js/ 안의 해당 파일만 열면 됩니다. -->
 <script type="module" src="admin/js/00-firebase.js?v=1792760000"></script>
-<script src="/weekly-rule.js?v=20261221a"></script>
+<script src="/off-days.js?v=20261222a"></script>
+<script src="/weekly-rule.js?v=20261222a"></script>
 <script defer src="admin/js/01-core.js?v=20261213a"></script>
 <script defer src="admin/js/consultdeck.js"></script>
 <script defer src="admin/js/consultmaterials.js?v=1795350000"></script>
@@ -3210,8 +3238,9 @@
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261216a"></script>
 <script defer src="admin/js/attendance.js?v=20261217a"></script>
-<script type="module">import('/hw-due.js?v=20261216a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
+<script type="module">import('/hw-due.js?v=20261222a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
+<script defer src="admin/js/phoneconsult.js?v=20261222a"></script>
 <script defer src="admin/js/absentsync.js?v=20261216a"></script>
 <script defer src="admin/js/checkinout.js?v=20261217a"></script>
 <script defer src="admin/js/parentmsg.js?v=1797469000"></script>
@@ -3223,13 +3252,13 @@
 <script defer src="admin/js/records.js?v=1794700000"></script>
 <script defer src="admin/js/adminmgmt.js"></script>
 <script defer src="admin/js/apex-promo.js"></script>
-<script defer src="admin/js/notice.js?v=1797467000"></script>
+<script defer src="admin/js/notice.js?v=20261222a"></script>
 <script defer src="admin/js/consult.js?v=1796371200"></script>
 <script defer src="admin/js/homepopup.js"></script>
 <script defer src="admin/js/consult-qr.js"></script>
 <script defer src="admin/js/seminar.js?v=20261216a"></script>
 <script defer src="admin/js/videocode.js"></script>
-<script defer src="admin/js/schedule.js?v=1793701000"></script>
+<script defer src="admin/js/schedule.js?v=20261222a"></script>
 <script defer src="admin/js/meetings.js"></script>
 <script defer src="admin/js/pastexams.js?v=1794000000"></script>
 <script defer src="admin/js/textbooks.js"></script>
@@ -3246,11 +3275,11 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261218a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261222a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261216a"></script>
+<script defer src="admin/js/nav.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261221a"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>

@@ -8,7 +8,7 @@
 <script src="fan-types.js?v=1795270000"></script>
 <script src="wk-concepts.js?v=1797500000"></script>
 <script src="../hw-books.js?v=1797660000"></script>
-<script type="module" src="lib.js?v=1797659000"></script>
+<script type="module" src="lib.js?v=1797700000"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -1447,6 +1447,10 @@ const DUAL_ADMIN = ['송문찬', '송우찬', '조현주'];
 window.isDualAdmin = (me) => !!me && me.role === 'admin' && DUAL_ADMIN.some((n) => String(me.name || '').replace(/\s/g, '').includes(n));
 // (2026.12.15) 같은 사람의 두 계정(송문찬 선생님 ↔ smc1823@nate.com 관리자)은 HCS에서 완전히 같은 화면 — 누가 출제했든 양쪽에 다 뜸
 const TWIN_ADMIN = { 'smc1823@nate.com': '송문찬' };   // 관리자 계정 이메일 → 같은 사람의 선생님 계정 이름
+// (2026.12.21) 선생님(조교 · 관리자 제외)은 담당 학생 자료만 읽을 수 있음 (보안 규칙) → 목록을 읽을 때 「teacherUid == 나」 조건을 꼭 붙임
+//  관리자 · 조교 · 같은 사람의 선생님 계정은 '' (전체)
+window.HCS_SCOPE = '';
+const scoped = () => (window.HCS_SCOPE ? [where('teacherUid', '==', window.HCS_SCOPE)] : []);
 async function byOwner(me, coll, extra) {
   const fields = me.ta ? ['assignedByUid'] : window.isDualAdmin(me) ? ['teacherUid', 'assignedByUid'] : ['teacherUid'];
   const uids = (me.uids && me.uids.length) ? me.uids : [me.uid];
@@ -1480,7 +1484,7 @@ window.FB = {
     return null;
   },
   // (2026.12.15) 퇴원생 id — JOIN(학생 명단)에서 퇴원 처리한 학생은 HCS 출제·채점·교재 화면에서 뺌(기록은 지우지 않음)
-  async outIds() { const snap = await getDocs(query(collection(db, 'students'), where('status', '==', '퇴원'))); const s = new Set(); snap.forEach((d) => s.add(d.id)); return s; },
+  async outIds() { const snap = await getDocs(query(collection(db, 'students'), where('status', '==', '퇴원'), ...scoped())); const s = new Set(); snap.forEach((d) => s.add(d.id)); return s; },
   async students(me) {
     const q = (me.role === 'admin' || me.ta) ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
     const snap = await getDocs(q); const out = [];
@@ -1488,8 +1492,9 @@ window.FB = {
     return out;
   },
   // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생(예전 id → 새 계정 mergedFrom) 찾기 — 있으면 그대로(null), 통합됐으면 새 학생, 없으면 false
-  async freshStudent(id) { const d = await getDoc(doc(db, 'students', id)); if (d.exists()) return null;
-    const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', id))); let s = false; sn.forEach((x) => { s = { id: x.id, ...x.data() }; }); return s; },
+  //  (2026.12.21) 담당이 다른 선생님으로 바뀐 학생은 읽을 수 없음 → 내 명단에서 빠진 것(false)으로 처리
+  async freshStudent(id) { let d; try { d = await getDoc(doc(db, 'students', id)); } catch (e) { if (window.HCS_SCOPE && e.code === 'permission-denied') return false; throw e; } if (d.exists()) return null;
+    const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', id), ...scoped())); let s = false; sn.forEach((x) => { s = { id: x.id, ...x.data() }; }); return s; },
   // (2026.12.19) 학생 명단 실시간 — 통합 · 퇴원 · 반 이동이 열어 둔 화면에도 바로 반영
   watchStudents(me, cb) {
     const q = (me.role === 'admin' || me.ta) ? collection(db, 'students') : query(collection(db, 'students'), where('teacherUid', '==', me.uid));
@@ -1503,8 +1508,9 @@ window.FB = {
   async tests(me) { return byOwner(me, 'dailyTests', [where('source', '==', 'worksheet')]); },
   async results(me) { return (await byOwner(me, 'dailyTestResults', [])).filter((r) => r.source === 'worksheet'); },
   // (2026.12.19) 채점 결과 실시간 — 화면을 연 뒤 바뀐 것만 받음 (학생 앱 제출 → 서버 자동 채점)
-  watchResults(cb) { return onSnapshot(query(collection(db, 'dailyTestResults'), where('updatedAt', '>', new Date(Date.now() - 10 * 60000))),
-    (sn) => cb(sn.docChanges().map((c) => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))), (e) => { console.warn('[채점 실시간]', e.message); if (window.liveFail) liveFail(); }); },
+  //  (2026.12.21) 선생님은 내 채점 기록만 지켜봄 (처음 한 번 받은 목록은 건너뜀 — 이미 화면에 있음)
+  watchResults(cb) { let first = !!window.HCS_SCOPE; return onSnapshot(window.HCS_SCOPE ? query(collection(db, 'dailyTestResults'), ...scoped()) : query(collection(db, 'dailyTestResults'), where('updatedAt', '>', new Date(Date.now() - 10 * 60000))),
+    (sn) => { if (first) { first = false; return; } cb(sn.docChanges().map((c) => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))); }, (e) => { console.warn('[채점 실시간]', e.message); if (window.liveFail) liveFail(); }); },
   async createTest(data) { const r = await addDoc(collection(db, 'dailyTests'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   // 문항 이상 신고 (2026.12.12) — hcsReports. 새 신고가 들어오면 서버 함수 notifyOnHcsReport 가 원장 앱으로 알림
   async report(data) { const r = await addDoc(collection(db, 'hcsReports'), { ...data, createdAt: serverTimestamp() }); return r.id; },
@@ -1528,15 +1534,15 @@ window.FB = {
   // 기출문제 정답: 같은 PDF를 예전에 누가 출제했으면 그때 넣은 정답을 그대로 불러옴(선생님 모두 공유)
   async pxKey(path) { const snap = await getDocs(query(collection(db, 'dailyTests'), where('pxPath', '==', path))); let best = null; snap.forEach((d) => { const x = d.data(); const t = (x.createdAt && x.createdAt.seconds) || 0; if ((x.answers || []).length && (!best || t > best.t)) best = { t, answers: x.answers, kinds: x.kinds || [], labels: x.labels || [] }; }); return best; },
   async writeResults(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'dailyTestResults', id), { ...data, updatedAt: serverTimestamp() }, { merge: true })); await b.commit(); },
-  async deleteTest(testId) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId))); const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); b.delete(doc(db, 'dailyTests', testId)); await b.commit(); },
+  async deleteTest(testId) { const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId), ...scoped())); const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); b.delete(doc(db, 'dailyTests', testId)); await b.commit(); },
   // (2026.12.16) 학생 한 명만 출제 취소 — 그 학생의 채점 기록·앱 시험지만 지우고, 남은 학생이 없으면 출제도 지움
-  async cancelOne(testId, sid) { const rs = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId))); const b = writeBatch(db); let left = 0; rs.forEach((d) => { if ((d.data() || {}).studentId === sid) b.delete(d.ref); else left++; }); if (!left) b.delete(doc(db, 'dailyTests', testId)); await b.commit();
-    try { const ts = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); const b2 = writeBatch(db); let n = 0; ts.forEach((d) => { if ((d.data() || {}).studentId === sid) { b2.delete(d.ref); n++; } }); if (n) await b2.commit(); } catch (e) { console.warn(e); } return left; },
+  async cancelOne(testId, sid) { const rs = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', testId), ...scoped())); const b = writeBatch(db); let left = 0; rs.forEach((d) => { if ((d.data() || {}).studentId === sid) b.delete(d.ref); else left++; }); if (!left) b.delete(doc(db, 'dailyTests', testId)); await b.commit();
+    try { const ts = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId), ...scoped())); const b2 = writeBatch(db); let n = 0; ts.forEach((d) => { if ((d.data() || {}).studentId === sid) { b2.delete(d.ref); n++; } }); if (n) await b2.commit(); } catch (e) { console.warn(e); } return left; },
   async deleteResult(id) { await deleteDoc(doc(db, 'dailyTestResults', id)); },
   // 학생별 시험지(sheetTasks): 학생 앱 답안 제출 · 학부모 확인 · 선생님 숙제 연결 — 정답은 넣지 않음
   async createTasks(rows) { const b = writeBatch(db); rows.forEach(({ id, data }) => b.set(doc(db, 'sheetTasks', id), { ...data, createdAt: serverTimestamp() })); await b.commit(); },
   async tasks(me) { return byOwner(me, 'sheetTasks', []); },
-  async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId))); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
+  async deleteTasks(testId) { const snap = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', testId), ...scoped())); if (snap.empty) return; const b = writeBatch(db); snap.forEach((d) => b.delete(d.ref)); await b.commit(); },
   // (2026.12.18) 선생님이 직접 채점하면 학생 앱에 「제출 완료」 — 그새 학생이 직접 낸 것은 건드리지 않음. byTeacher: 선생님이 처리한 표시
   // synced·gv를 같이 넣어 빈 답안이 자동 채점되지 않게 함. on=false(채점을 지움)면 선생님이 처리한 것만 다시 「답안 입력」으로
   async teacherDone(id, on, gv) { const r = doc(db, 'sheetTasks', id); const d = await getDoc(r); if (!d.exists()) return null; const x = d.data();
@@ -1554,7 +1560,12 @@ window.FB = {
   async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
   async updateTest(testId, patch) { await updateDoc(doc(db, 'dailyTests', testId), patch); },
   // 교재 기록(bookMarks/{교재}_{학생uid}) — 교재 출제 여부, 선생님 직접 채점(○ ✕), 오답 학습지 범위
-  async bookMarks(book) { const snap = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
+  //  (2026.12.21) 선생님은 담당 학생 것만 — 학생마다 문서 하나씩(교재_학생id) 바로 읽음
+  async bookMarks(book) { if (window.HCS_SCOPE) { const ids = (typeof STUDENTS !== 'undefined' ? STUDENTS : []).map((s) => s.id);
+      if (!ids.length) { const sn = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book), ...scoped())); const o = []; sn.forEach((d) => o.push(d.data())); return o; }
+      const ds = await Promise.all(ids.map((sid) => getDoc(doc(db, 'bookMarks', bkMarkId(book, sid))).catch(() => null)));
+      return ds.filter((d) => d && d.exists()).map((d) => d.data()).filter((x) => x.book === book); }
+    const snap = await getDocs(query(collection(db, 'bookMarks'), where('book', '==', book))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
   async bookMarksOf(studentId) { const snap = await getDocs(query(collection(db, 'bookMarks'), where('studentId', '==', studentId))); const out = []; snap.forEach((d) => out.push(d.data())); return out; },
   // 넘긴 칸만 통째로 바꿈(marks를 넘기면 지운 번호도 지워지고, 안 넘긴 칸은 그대로)
   async saveBookMark(id, data) { await setDoc(doc(db, 'bookMarks', id), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] }); },
@@ -1565,6 +1576,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!info) { toast('선생님·조교·관리자 계정이 아니에요'); await signOut(auth); return; }
   if (info.role === 'admin' && !info.uids) { try { const tu = await window.FB.linkTwin({ uid: user.uid, email: user.email }); if (tu) info.uids = [user.uid, tu]; } catch (e) { console.warn(e); } }
   window.ME_UIDS = info.uids || [user.uid];
+  window.HCS_SCOPE = (info.role === 'teacher' && !info.ta) ? user.uid : '';
   window.onLogin && onLogin({ uid: user.uid, email: user.email, ...info });
 });
 </script>

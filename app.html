@@ -304,6 +304,10 @@ button { font-family:inherit; cursor:pointer; }
         <div id="hGoal"></div>
       </div>
       <div class="quick" id="hQuick"></div>
+      <div class="sec" id="hNoticeSec" style="display:none;">
+        <div class="sec-h"><h2>학원 공지</h2><button class="more" id="hNoticeMore" onclick="toggleNoticeAll()"></button></div>
+        <div class="card" id="hNotice" style="padding-top:4px;padding-bottom:4px;"></div>
+      </div>
       <div class="sec">
         <div class="sec-h"><h2>2학기 기말고사 내신</h2><button class="more" onclick="openExam()">자료실 열기 ›</button></div>
         <div id="hExam"></div>
@@ -422,7 +426,7 @@ button { font-family:inherit; cursor:pointer; }
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, increment }
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, orderBy, limit, serverTimestamp, increment }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1797659000";   // HCS 시험지 연동(기한 표시)
@@ -460,6 +464,8 @@ let examProg = [];          // 기말고사 내신 자료실(/exam)에서 본 �
 let examAll = false;
 let classView = { course: null, filter: '전체' };
 let hwView = 'todo';
+let notices = [];           // (2026.12.22) 학원 공지 — 받는 사람에 「학생」이 들어간 공지 가운데 나에게 해당하는 것
+let noticeAll = false, noticeOpen = '';
 
 // ══════════════════════════════════════
 // 시작
@@ -477,6 +483,7 @@ onAuthStateChanged(auth, async (user) => {
     $('tabbar').style.display = '';
     const want = (location.hash || '').replace('#', '');
     go(['home', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
+    if (want === 'notice' && notices.length) { noticeOpen = notices[0].id; renderNotices(); setTimeout(() => { try { $('hNoticeSec').scrollIntoView({ block: 'start' }); } catch (e) {} }, 200); }   // 공지 알림을 누르고 들어온 경우
     pushInit();
     setTimeout(newHwPopup, 400);
   } catch (e) {
@@ -496,6 +503,18 @@ async function loadAll() {
     getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', uid))).catch(() => null),
   ]);
   sheets = []; if (sh) sh.forEach((d) => sheets.push({ id: d.id, ...d.data() }));
+  // (2026.12.22) 학원 공지 — 관리자가 받는 사람을 「학생」까지 고른 공지만. 대상: 전체 / 우리 관 / 우리 반 / 나
+  notices = [];
+  try {
+    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40)));
+    ns.forEach((d) => {
+      const n = d.data();
+      if (!(Array.isArray(n.audience) && n.audience.includes('student'))) return;
+      const mine = n.target === 'all' || (n.target === 'branch' && (n.branches || []).includes(stu.branch))
+        || (n.target === 'custom' && ((n.classGroups || []).includes(stu.classGroup) || (n.studentIds || []).includes(stu.id)));
+      if (mine) notices.push({ id: d.id, ...n });
+    });
+  } catch (e) { console.warn('[공지]', e.message); }
   if (!canSubmitSheets(stu)) sheets = [];   // (2026.12.15) 앱 답안 제출은 고1·고2만
   sheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   groupNames = {}; if (gs) gs.forEach((d) => { groupNames[d.id] = d.data().displayName || ''; });
@@ -663,6 +682,7 @@ function renderHome() {
     <button class="qk" onclick="go('my')"><div class="ic">⏱</div><div class="k">이번 주 학습</div><div class="v">${wt.h ? wt.h + '시간 ' : ''}${wt.m}분</div></button>`;
 
   renderExam();
+  renderNotices();
 
   // 최근 수강 강의
   const recent = myVideos.filter((v) => prog.has(v.id)).sort((a, b) => (prog.get(b.id).updatedAt || 0) - (prog.get(a.id).updatedAt || 0)).slice(0, 6);
@@ -690,6 +710,27 @@ function renderHome() {
   const ps = pendingSheets().slice(0, 3);
   $('hHw').innerHTML = (list.length ? list.map(hwRow).join('') : (ps.length ? '' : '<div class="empty">오늘은 등록된 숙제가 없어요 🙌</div>')) + ps.map(sheetRow).join('');
 }
+// ── 학원 공지 (2026.12.22) — 제목을 누르면 내용이 펼쳐짐 ──
+window.toggleNoticeAll = function () { noticeAll = !noticeAll; renderNotices(); };
+window.toggleNotice = function (id) { noticeOpen = noticeOpen === id ? '' : id; renderNotices(); };
+function renderNotices() {
+  const sec = $('hNoticeSec'); if (!sec) return;
+  sec.style.display = notices.length ? '' : 'none';
+  if (!notices.length) return;
+  const list = noticeAll ? notices : notices.slice(0, 3);
+  $('hNoticeMore').textContent = notices.length > 3 ? (noticeAll ? '접기' : `전체 ${notices.length}건 ›`) : '';
+  $('hNotice').innerHTML = list.map((n) => {
+    const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null, open = noticeOpen === n.id;
+    return `<div style="padding:12px 2px;border-bottom:1px solid var(--line, rgba(30,24,56,.08));">
+      <div onclick="toggleNotice('${esc(n.id)}')" style="cursor:pointer;display:flex;gap:8px;align-items:baseline;">
+        <div style="flex:1;min-width:0;font-size:14.5px;font-weight:800;">${n.category && n.category !== '일반' ? `<span style="font-size:11px;font-weight:700;color:var(--p);margin-right:6px;">${esc(n.category)}</span>` : ''}${esc(n.title || '')}</div>
+        <div style="font-size:11.5px;color:var(--mute);flex-shrink:0;">${dt ? `${dt.getMonth() + 1}/${dt.getDate()}` : ''}</div>
+      </div>
+      ${open ? `<div style="font-size:13.5px;line-height:1.65;white-space:pre-wrap;margin-top:8px;">${esc(n.body || '')}</div>${(n.imageUrls || []).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" style="width:100%;border-radius:10px;margin-top:8px;display:block;"></a>`).join('')}` : ''}
+    </div>`;
+  }).join('');
+}
+
 // ── 2학기 기말고사 내신 자료실 (/exam) ──
 //   학원 학생은 인증번호 없이 바로 들어가고, 거기서 본 영상은 시청 기록(videoProgress · studyLogs)에 남음 (exam/app-bridge.js)
 window.openExam = function () {

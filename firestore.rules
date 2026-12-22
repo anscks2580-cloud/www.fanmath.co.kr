@@ -137,6 +137,22 @@ service cloud.firestore {
     function kioskBranch() {
       return get(/databases/$(database)/documents/kiosks/$(request.auth.uid)).data.branch;
     }
+    // (2026.12.21) 선생님은 담당 학생(students.teacherUid == 나) 자료만 — 다른 선생님 학생 정보는 아예 못 봄
+    //   관리자(원장·관리부·같은 사람의 선생님 계정)와 조교는 지금처럼 전체
+    function seesAll() {
+      return isAdmin() || isTA();
+    }
+    function isMyStudent(sid) {
+      return sid is string && sid != '' &&
+        get(/databases/$(database)/documents/students/$(sid)).data.get('teacherUid', '') == request.auth.uid;
+    }
+    // 선생님이 이 기록을 볼 수 있는지: 없는 문서인지 확인 · 본인 이름으로 된 기록 · 지금 담당 학생 기록
+    //   sidField: 기록 안에서 학생 id가 들어 있는 칸 이름 (studentId · studentUid · uid)
+    function teacherCanSee(sidField) {
+      return isTeacher() && (resource == null
+        || resource.data.get('teacherUid', '') == request.auth.uid
+        || isMyStudent(resource.data.get(sidField, '')));
+    }
 
     // ── admins: 관리자만 접근 (자기 자신 문서 읽기만 예외적으로 허용) ──
     match /admins/{uid} {
@@ -161,7 +177,7 @@ service cloud.firestore {
 
     // ── parents: 학부모 계정 ↔ 학생 연결. 본인 문서 읽기, 생성·수정은 관리자만 ──
     match /parents/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isTeacher() || isAdmin());
+      allow read: if isSignedIn() && (request.auth.uid == uid || seesAll() || teacherCanSee('studentId'));
       allow write: if isAdmin();
       // 학부모 앱 푸시 토큰은 본인이 그 필드만 수정 가능 (fcmTokens: 같은 계정 휴대폰 여러 대 — 2026.12.05, 최대 10대)
       allow update: if isSignedIn() && request.auth.uid == uid &&
@@ -173,11 +189,13 @@ service cloud.firestore {
         request.resource.data.pwChanged == true;
     }
 
-    // ── students: 학생 본인·학부모 읽기, 선생님/관리자는 전체 조회 및 관리 ──
+    // ── students: 학생 본인·학부모 읽기, 관리자·조교는 전체, 선생님은 담당 학생만 (2026.12.21) ──
+    //    수정은 관리자만 (선생님 화면은 학생 정보를 고치지 않음)
     match /students/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isParentOf(uid) || isTeacher() || isAdmin()
+      allow read: if isSignedIn() && (request.auth.uid == uid || isParentOf(uid) || seesAll()
+        || (isTeacher() && (resource == null || resource.data.get('teacherUid', '') == request.auth.uid))
         || isKiosk());   // (2026.12.12) 출결 패드는 평촌관 · 산본관 학생 모두 (다른 관에서 찍는 경우)
-      allow write: if isAdmin() || isTeacher();
+      allow write: if isAdmin();
       // 앱 푸시 토큰: 본인 계정이 parentFcmToken(예전 학부모 방식)·fcmToken(학생 마이페이지 숙제 알림) 필드만 수정하는 건 허용
       // + 학생 앱(app.html)에서 학생이 직접 쓰는 목표 대학(goalUniv·goalDept·goalMsg, 각 40자 이내)
       allow update: if isSignedIn() && request.auth.uid == uid &&
@@ -237,22 +255,39 @@ service cloud.firestore {
     }
 
     // ── 각종 업무 리포트: 선생님 본인 작성분 생성/수정, 관리자는 전체 관리 ──
+    //    (2026.12.21) 선생님은 본인이 쓴 것 · 지금 담당 학생 것만 읽음
+    function teacherWritesOwn() {
+      return isTeacher() && request.resource.data.get('teacherUid', '') == request.auth.uid
+        && (resource == null || resource.data.get('teacherUid', '') == request.auth.uid);
+    }
+    function teacherDeletesOwn() {
+      return isTeacher() && resource.data.get('teacherUid', '') == request.auth.uid;
+    }
+    // dailyDrafts: 관리부 출결 체크 저장본 (반 전체 학생) — 관리자·조교만
     match /dailyDrafts/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read, write: if seesAll();
     }
     match /weeklyReports/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
+      allow create, update: if seesAll() || teacherWritesOwn();
+      allow delete: if seesAll() || teacherDeletesOwn();
       // 학부모: 자기 아이 주간성취도 읽기
       allow read: if isParent() && resource != null && resource.data.studentId in parentKids();
     }
     match /monthlyReports/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
+      allow create, update: if seesAll() || teacherWritesOwn();
+      allow delete: if seesAll() || teacherDeletesOwn();
     }
     match /progressReports/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
+      allow create, update: if seesAll() || teacherWritesOwn();
+      allow delete: if seesAll() || teacherDeletesOwn();
     }
     match /satClinicReports/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
+      allow create, update: if seesAll() || teacherWritesOwn();
+      allow delete: if seesAll() || teacherDeletesOwn();
     }
 
     // ── 일일테스트(초·중등 월말보고서 원본): 시험지 메타·문항별 유형(dailyTests), 학생별 오답(dailyTestResults).
@@ -265,7 +300,7 @@ service cloud.firestore {
         || (isTA() && resource.data.get('assignedByUid', '') == request.auth.uid);
     }
     match /dailyTestResults/{docId} {
-      allow read: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
       allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)
         || (isTA() && request.resource.data.assignedByUid == request.auth.uid);
       allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
@@ -281,7 +316,7 @@ service cloud.firestore {
     // ── studentReports: 월말 학습 보고서(생성본). 관리자가 생성, 담당 선생님 검수·수정,
     // 발송 확정된 보고서(status == 'sent')는 해당 학생(=학부모 계정)이 본인 것만 열람 ──
     match /studentReports/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll() || teacherCanSee('studentId')
         || (isSignedIn() && resource != null && resource.data.status == 'sent'
             && (resource.data.studentId == request.auth.uid || isParentOf(resource.data.studentId)));
       allow create, delete: if isAdmin();
@@ -309,7 +344,7 @@ service cloud.firestore {
     // ── videoProgress: 학생 본인 시청기록만 생성/수정(대리 조작 방지 위해 studentUid·문서ID 검증),
     // 삭제는 불가(관리자만), 선생님/관리자는 전체 조회, 학생은 본인 기록만 조회 ──
     match /videoProgress/{docId} {
-      allow read: if isTeacher() || isAdmin() ||
+      allow read: if seesAll() || teacherCanSee('studentUid') ||
         (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid);
       allow create, update: if isSignedIn() &&
         request.resource.data.studentUid == request.auth.uid &&
@@ -359,8 +394,8 @@ service cloud.firestore {
               && docId == request.resource.data.uid + '_' + request.resource.data.date
               && exists(/databases/$(database)/documents/students/$(request.resource.data.uid))));
       allow read: if isSignedIn() &&
-        (resource == null || resource.data.uid == request.auth.uid || isParentOf(resource.data.uid) || isTeacher() || isAdmin()
-          || isKiosk());
+        (resource == null || resource.data.uid == request.auth.uid || isParentOf(resource.data.uid) || seesAll()
+          || teacherCanSee('uid') || isKiosk());
       allow update: if isAdmin() ||
         (isSignedIn() && resource.data.uid == request.auth.uid
           && resource.data.get('outTime', null) == null
@@ -426,7 +461,7 @@ service cloud.firestore {
     //  · 관리자: 전체 조회·전화 접수 입력·확인·삭제
     //  · 선생님: 조회, 「확인」 표시(readByTeacher)만 수정
     match /absences/{docId} {
-      allow read: if isAdmin() || isTeacher() || (isParent() && resource.data.studentId in parentKids());
+      allow read: if seesAll() || teacherCanSee('studentId') || (isParent() && resource.data.studentId in parentKids());
       allow create: if isAdmin() || (isParent()
         && request.resource.data.studentId in parentKids()
         && request.resource.data.source == 'parent'
@@ -436,14 +471,14 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
         && request.resource.data.detail is string && request.resource.data.detail.size() <= 1000);
       allow update: if isAdmin() ||
-        (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher']));
+        ((isTA() || teacherCanSee('studentId')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher']));
       allow delete: if isAdmin() ||
         (isParent() && resource.data.studentId in parentKids() && resource.data.source == 'parent');
     }
 
     // appStatus: 앱(홈 화면 아이콘) 설치·알림 현황 — 본인이 앱으로 로그인할 때 기록, 관리자·선생님 조회
     match /appStatus/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isTeacher() || isAdmin());
+      allow read: if isSignedIn() && (request.auth.uid == uid || seesAll() || teacherCanSee('studentId'));
       allow create, update: if isSignedIn() && request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['role', 'studentId', 'name', 'platform', 'native', 'installed', 'pushOn', 'firstSeen', 'lastSeen']);
       allow delete: if isAdmin();
@@ -669,7 +704,8 @@ service cloud.firestore {
     //    관리자 전체 입력·수정, 선생님은 본인(teacherUid) 반 숙제만 입력·수정·삭제,
     //    학부모·학생은 자기(아이)가 포함된 것만 읽기 ──
     match /homeworkLogs/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll()
+        || (isTeacher() && (resource == null || resource.data.get('teacherUid', '') == request.auth.uid))
         || (isParent() && resource.data.studentIds.hasAny(parentKids()))
         || (isStudent() && resource.data.studentIds.hasAny([request.auth.uid]));
       // (2026.12.17) 조교가 HCS 「교재 → 숙제 내기」로 낸 숙제는 학생 담당 선생님 이름으로 기록(assignedByUid = 조교)
@@ -773,7 +809,7 @@ service cloud.firestore {
     // ── hwStatus/{숙제id}_{학생uid} (2026.12.11): 숙제 항목별 확인(완료·미흡·안 함) — 관리부·조교·담당 선생님이 저장
     //   저장하면 서버(notifyHwStatus)가 학부모 앱으로 알림. 읽기는 선생님·관리자·자기 아이 학부모·학생 본인 ──
     match /hwStatus/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll() || teacherCanSee('studentId')
         || (isParent() && resource.data.studentId in parentKids())
         || (isStudent() && resource.data.studentId == request.auth.uid);
       allow create, update: if (isAdmin() || isTA() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid))
@@ -786,7 +822,7 @@ service cloud.firestore {
     // ── homeworkChecks/{숙제id}_{학생uid}: 학생 앱에서 누르는 숙제 완료 체크 → 선생님(숙제 입력 목록)·학부모(숙제 탭)에 표시
     // 학생 본인만 쓰기, 읽기는 본인·자기 아이 학부모·선생님·관리자 ──
     match /homeworkChecks/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll() || teacherCanSee('studentId')
         || (isSignedIn() && resource.data.studentId == request.auth.uid)
         || (isParent() && resource.data.studentId in parentKids());
       allow create, update: if isStudent()
@@ -800,7 +836,7 @@ service cloud.firestore {
     // ── studyLogs/{학생uid}_{날짜}: 하루 강의 들은 시간(초) — 학생 앱·동영상강의 화면에서 실제 재생된 시간만 누적
     // 학생 본인만 쓰기(하루 24시간 이내), 읽기는 본인·자기 아이 학부모·선생님·관리자 ──
     match /studyLogs/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll() || teacherCanSee('studentUid')
         || (isSignedIn() && resource.data.studentUid == request.auth.uid)
         || (isParent() && resource.data.studentUid in parentKids());
       allow create, update: if isSignedIn()
@@ -816,7 +852,10 @@ service cloud.firestore {
     // { book, studentId, studentName, branch, teacherUid, assigned(교재 출제 여부), marks: { 문항id: 'o' | 'x' }, wrongSheets: [오답 학습지 범위] }
     // 숙제로 내서 학생이 앱으로 제출한 것은 여기가 아니라 dailyTestResults에 있음. 선생님·관리자만 읽고 씀(학생·학부모는 못 봄)
     match /bookMarks/{docId} {
-      allow read, write: if isTeacher() || isAdmin();
+      allow read: if seesAll() || teacherCanSee('studentId');
+      // (2026.12.21) 선생님은 지금 담당 학생 것만 저장
+      allow create, update: if seesAll() || (isTeacher() && isMyStudent(request.resource.data.get('studentId', '')));
+      allow delete: if seesAll() || teacherCanSee('studentId');
     }
 
     // ── sheetTasks/{시험id}_{학생uid}: HCS에서 출제한 시험지(학생별 1건, 정답 없음) — 2026.11 HCS ↔ 학원 시스템 연동
@@ -824,7 +863,7 @@ service cloud.firestore {
     // 학생 본인은 아직 제출하지 않은 시험지에 답(answers)을 적어 제출(submitted, submittedAt)하는 것만 가능 — 제출 뒤에는 못 고침
     // (채점 결과는 여기 없고 dailyTestResults에만 있어 학생·학부모는 맞고 틀림을 볼 수 없음)
     match /sheetTasks/{docId} {
-      allow read: if isTeacher() || isAdmin()
+      allow read: if seesAll() || teacherCanSee('studentId')
         || (isSignedIn() && resource.data.studentId == request.auth.uid)
         || (isParent() && resource.data.studentId in parentKids());
       allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherUid == request.auth.uid)

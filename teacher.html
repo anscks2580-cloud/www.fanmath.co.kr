@@ -466,7 +466,8 @@ select option:disabled { color:#6B6489; }
 }
 </style>
 <script src="session-limit.js?v=1794920000"></script>
-<script src="/weekly-rule.js?v=20261221a"></script>
+<script src="/off-days.js?v=20261222a"></script>
+<script src="/weekly-rule.js?v=20261222a"></script>
 <script src="https://player.vimeo.com/api/player.js"></script>
 <script src="video-chapters.js?v=1794130000"></script>
 <script src="hw-books.js?v=1797660000"></script>
@@ -562,7 +563,8 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('sheets',this);shInit()">HCS 시험지 현황</button> -->
     <button class="teacher-tab" onclick="switchTab('weekly',this)">주간성취도</button>
     <button class="teacher-tab" onclick="switchTab('monthly',this)">월말보고서</button>
-    <button class="teacher-tab" onclick="switchTab('tests',this)">누적테스트</button>
+    <!-- 2026.12.22 누적테스트 메뉴 없앰(원장 결정, 미시행) — 화면 코드·기존 기록은 그대로 둠. 다시 열 때 이 줄 주석 해제 + 사이드바 GROUPS 줄 주석 해제
+    <button class="teacher-tab" onclick="switchTab('tests',this)">누적테스트</button> -->
     <button class="teacher-tab" onclick="switchTab('examscore',this);esInit()">시험 점수 입력</button>
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
@@ -573,7 +575,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('weeklyclear',this);loadWeeklyClear()">주간 클리어</button>
     <button class="teacher-tab" onclick="switchTab('myroom',this);mrLoad()">보충강의실 영상 업로드</button>
     <button class="teacher-tab" onclick="switchTab('meetingdocs',this);initMeetingDocsTab()">회의 자료</button>
-    <button class="teacher-tab" onclick="switchTab('dailytest',this);dtInit()">일일테스트</button>   <!-- 2026.12.11 12월분 입력 위해 다시 열어 둠(12월까지만) -->
+    <button class="teacher-tab" onclick="switchTab('dailytest',this);dtInit()">일일테스트</button>   <!-- 2026.12.11 12월분 입력 위해 다시 열어 둠 — 2027.1.1(한국 시간)부터 사이드바에서 자동으로 숨김(GROUPS의 until) -->
     <!-- 2026.12.10 일일테스트 없앰, 기출문제·시중교재·부교재 프린트·변형문제 요청·기말고사 원본은 HCS 「자료실」「변형」으로 옮김 (화면 코드는 그대로 둠) -->
     <button class="teacher-tab" onclick="switchTab('hcslib',this)">HCS 자료실</button>
     <button class="teacher-tab" onclick="switchTab('watchstatus',this);initTeacherWatchStatus()">학생 시청현황</button>
@@ -582,6 +584,17 @@ select option:disabled { color:#6B6489; }
 
   <!-- ══ 일정 ══ -->
   <div class="tab-panel active" id="tab-calendar">
+    <!-- 학원 공지 (2026.12.22) — 관리자가 받는 사람에 「선생님 화면」을 넣어 올린 공지. 나에게 해당하는 것만 -->
+    <div class="card" id="tNoticeCard" style="display:none;">
+      <div class="card-title">학원 공지 <span id="tNoticeNew" style="font-size:12px;color:#C8541F;font-weight:700;"></span>
+        <button type="button" id="tNoticeMore" onclick="tNoticeToggleAll()" style="float:right;border:0;background:none;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;"></button></div>
+      <div id="tNoticeList"></div>
+    </div>
+    <!-- 담당 학생의 목표 (2026.12.22) — 학생이 학생 앱 「나의 목표」에 적은 목표 대학 · 학과. 보기만 하고 고치는 것은 학생만 -->
+    <details class="card" id="tGoalCard" style="display:none;">
+      <summary style="cursor:pointer;font-size:14px;font-weight:700;list-style:none;">담당 학생의 목표 <span id="tGoalCount" style="font-size:12px;color:var(--muted);font-weight:400;"></span> <span style="float:right;font-size:12px;color:var(--muted);font-weight:400;">눌러서 펼치기</span></summary>
+      <div id="tGoalList" style="margin-top:12px;"></div>
+    </details>
     <div class="cal-layout">
       <div class="card" style="margin-bottom:0;">
         <div class="cal-head">
@@ -1311,8 +1324,11 @@ select option:disabled { color:#6B6489; }
   <!-- ══ 탭 6: 토요 추가클리닉 ══ -->
   <div class="tab-panel" id="tab-clinic">
 
+    <!-- 작성 기간 안내 (2026.12.22) — 목요일부터 작성, 금요일 마감. 쉬는 날이 끼면 off-days.js 규칙대로 움직임 -->
+    <div class="card" id="clinicRuleCard" style="display:none;"><div id="clinicRuleBanner" style="font-size:13.5px;line-height:1.7;"></div></div>
+
     <!-- 입력 카드 -->
-    <div class="card">
+    <div class="card" id="clinicFormCard">
       <div class="card-title">토요 추가클리닉 입력
         <span style="font-size:12px;color:var(--muted);font-weight:400;" id="clinicDateLabel"></span>
       </div>
@@ -1365,7 +1381,7 @@ select option:disabled { color:#6B6489; }
     </div>
 
     <!-- 이번 주 클리닉 없음 -->
-    <div class="card">
+    <div class="card" id="clinicNoneCard">
       <div class="card-title">토요클리닉 없음</div>
       <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.6;">
         진행한 클리닉이 없었던 토요일을 고르고 버튼을 눌러 제출해주세요.
@@ -2010,7 +2026,7 @@ function getWeekKey(d = new Date(), offsetWeeks = 1) {
 }
 
 // ── 주간성취도: 대상 주차는 항상 지난주 하나 · 작성 기간은 weekly-rule.js (2026.12.21) ──
-const weeklyRule = () => window.swcWeeklyRule(currentTeacher?.name);
+const weeklyRule = () => window.swcWeeklyRule(currentTeacher?.name, undefined, currentTeacher?.branch);   // 월요일이 쉬는 날이면 작성일이 밀림 (off-days.js)
 const weeklyTargetKey = () => getWeekKey(new Date(), 1);
 const weeklyIsTarget = (d) => !!d && d.weekKey === weeklyTargetKey();
 function weekShort(offset) {
@@ -2124,8 +2140,9 @@ window.logoutTeacher = async function() {
 };
 
 // ── 학생 목록 로드 ──
+// (2026.12.21) 선생님은 담당 학생만 읽을 수 있음 (보안 규칙) — 처음부터 내 담당 학생만 불러옴
 async function loadStudents() {
-  const snap = await getDocs(collection(db, 'students'));
+  const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid)));
   studentsCache = [];
   snap.forEach(d => { if (d.data().status !== '퇴원') studentsCache.push({ id: d.id, ...d.data() }); }); // 퇴원생 제외 (기록은 보존)
   studentsCache.sort((a,b) => (a.name||'').localeCompare(b.name||'', 'ko'));
@@ -2890,14 +2907,15 @@ window.loadTeacherWatchStatus = async function(force) {
   const el = document.getElementById('tws-list');
   el.innerHTML = '<div style="color:var(--muted);font-size:13px;">불러오는 중...</div>';
   try {
-    const [videoSnap, progressSnap] = await Promise.all([
+    // (2026.12.21) 시청 기록도 담당 학생 것만 (학생마다 따로 읽음)
+    const [videoSnap, progressSnaps] = await Promise.all([
       getDocs(collection(db, 'videos')),
-      getDocs(collection(db, 'videoProgress'))
+      Promise.all([...new Set(myStudents.map(s => s.id))].map(sid => getDocs(query(collection(db, 'videoProgress'), where('studentUid', '==', sid))).catch(() => null)))
     ]);
     twsAllVideosCache = [];
     videoSnap.forEach(d => twsAllVideosCache.push({ id: d.id, ...d.data() }));
     twsProgressCache = [];
-    progressSnap.forEach(d => twsProgressCache.push({ id: d.id, ...d.data() }));
+    progressSnaps.forEach(sn => sn && sn.forEach(d => twsProgressCache.push({ id: d.id, ...d.data() })));
 
     const progressMap = new Map();
     twsProgressCache.forEach(p => progressMap.set(`${p.studentUid}_${p.videoId}`, p));
@@ -3347,7 +3365,14 @@ const hwLabel = (ymd) => { const d = new Date(ymd + 'T00:00:00'); return `${d.ge
 let hwCls = '';
 let hwRows = [];
 let hwChecked = new Set();   // '숙제id_학생id' — 학생이 앱에서 완료 체크한 것
+let hwOffice = {};            // (2026.12.22) '숙제id_학생id' → 관리부 · 조교 · 선생님이 확인한 숙제 결과(hwStatus: 완료 · 부분완료 · 미완료)
 // 관: 숙제 받는 학생들이 속한 관(다수) — 관리부 숙제표가 평촌관·산본관 따로 나뉨
+// (2026.12.21) 수정 중인 숙제 기록에 적힌 학생 이름 (담당이 아닌 학생은 학생 정보를 읽을 수 없음)
+function hwRecName(id) {
+  const r = hwRows.find(x => x.id === hwEditing) || hwRows.find(x => (x.studentIds || []).includes(id)) || {};
+  const i = (r.studentIds || []).indexOf(id);
+  return (i >= 0 && (r.studentNames || [])[i]) || '';
+}
 function hwBranchOf(ids) {
   const cnt = {};
   ids.forEach(id => { const b = studentsCache.find(s => s.id === id)?.branch; if (b) cnt[b] = (cnt[b] || 0) + 1; });
@@ -3416,7 +3441,7 @@ document.addEventListener('change', (e) => { if (e.target && e.target.closest &&
 window.addEventListener('swc-fresh', async () => {
   if (!currentTeacher) return;
   try {
-    const sn = await getDocs(collection(db, 'students')), l = [];
+    const sn = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))), l = [];
     sn.forEach(d => { if (d.data().status !== '퇴원') l.push({ id: d.id, ...d.data() }); });
     l.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
     studentsCache = l; myStudents = l.filter(s => s.teacherUid === currentTeacher.uid);
@@ -3426,6 +3451,22 @@ window.addEventListener('swc-fresh', async () => {
   } catch (e) { console.warn('[다시 받기]', e.message); }
 });
 
+// (2026.12.22) 관리부 숙제 확인 결과 — 학생별 완료 · 부분완료 · 미완료 (항목이 여러 개면 「완료 2 · 미완료 1」처럼, 부분완료 이유 · 메모 포함)
+function hwOfficeHtml(r) {
+  const ids = r.studentIds || [], names = r.studentNames || [];
+  const rows = ids.map((id, i) => ({ nm: names[i] || '', x: hwOffice[r.id + '_' + id] })).filter(v => v.x);
+  if (!rows.length) return '';
+  const C = { o: ['완료', '#2E9E5B'], p: ['부분완료', '#B7791F'], x: ['미완료', '#D64545'] };
+  const one = (v) => {
+    const its = (v.x.items || []).filter(i => i && i.s);
+    let txt, col;
+    if (its.length === 1) { const i = its[0]; txt = C[i.s][0] + (i.s === 'p' && (i.rt || i.r) ? `(${i.r === '기타' ? (i.rt || '기타') : i.r})` : ''); col = C[i.s][1]; }
+    else { const n = { o: 0, p: 0, x: 0 }; its.forEach(i => { n[i.s]++; }); txt = ['o', 'p', 'x'].filter(k => n[k]).map(k => `${C[k][0]} ${n[k]}`).join(' · '); col = n.x ? C.x[1] : n.p ? C.p[1] : C.o[1]; }
+    return `<span style="white-space:nowrap;">${hwEsc(v.nm)} <b style="color:${col};">${hwEsc(txt)}</b>${v.x.memo ? ` <span style="color:var(--muted);">(${hwEsc(v.x.memo)})</span>` : ''}</span>`;
+  };
+  return `<div style="font-size:11.5px;margin-top:4px;padding:5px 9px;border-radius:7px;background:rgba(30,24,56,0.035);line-height:1.8;"><span style="color:var(--muted);font-weight:700;margin-right:6px;">숙제 확인 결과 ${rows.length}/${ids.length}</span>${rows.map(one).join(' · ')}</div>`;
+}
+
 async function hwLoad() {
   try {
     const snap = await getDocs(query(collection(db, 'homeworkLogs'), where('teacherUid', '==', currentTeacher.uid)));
@@ -3433,6 +3474,9 @@ async function hwLoad() {
     // 학생이 학원 앱에서 누른 완료 체크 (homeworkChecks — 숙제id_학생id)
     hwChecked = new Set();
     try { const cs = await getDocs(query(collection(db, 'homeworkChecks'), where('teacherUid', '==', currentTeacher.uid))); cs.forEach(d => { const x = d.data(); if (x.done) hwChecked.add(x.logId + '_' + x.studentId); }); } catch (e) { console.warn('[숙제 체크]', e.message); }
+    // (2026.12.22) 관리부가 확인한 숙제 결과 (hwStatus — 내 반 것). 학생이 누른 완료 체크와 따로 보여 줌
+    hwOffice = {};
+    try { const hs = await getDocs(query(collection(db, 'hwStatus'), where('teacherUid', '==', currentTeacher.uid))); hs.forEach(d => { const x = d.data(); if (x.logId && x.studentId && Array.isArray(x.items) && x.items.some(i => i && i.s)) hwOffice[x.logId + '_' + x.studentId] = x; }); } catch (e) { console.warn('[숙제 확인 결과]', e.message); }
     // HCS에서 내가 출제한 시험지(학생별) — 같은 날짜 것을 숙제에 추천·연결
     hwTasks = [];
     try { const ts = await getDocs(query(collection(db, 'sheetTasks'), where('teacherUid', '==', currentTeacher.uid))); ts.forEach(d => hwTasks.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[HCS 시험지]', e.message); }
@@ -3477,12 +3521,9 @@ const hwCheckedIds = () => [...document.querySelectorAll('#hwStudents input:chec
 async function hwLoadBookMarks() {
   HWBM.clear();
   const ids = [...new Set(myStudents.map(s => s.id))];
-  for (let i = 0; i < ids.length; i += 30) {
-    try {
-      const sn = await getDocs(query(collection(db, 'bookMarks'), where('studentId', 'in', ids.slice(i, i + 30))));
-      sn.forEach(d => { const x = d.data(); if (!x.book || !x.studentId || x.assigned === false) return; (HWBM.get(x.book) || HWBM.set(x.book, new Set()).get(x.book)).add(x.studentId); });
-    } catch (e) { console.warn('[교재 출제 기록]', e.message); }
-  }
+  // (2026.12.21) 담당 학생마다 따로 읽음 (보안 규칙이 학생 한 명씩 담당 여부를 확인)
+  const sns = await Promise.all(ids.map(sid => getDocs(query(collection(db, 'bookMarks'), where('studentId', '==', sid))).catch(e => { console.warn('[교재 출제 기록]', e.message); return null; })));
+  sns.forEach(sn => sn && sn.forEach(d => { const x = d.data(); if (!x.book || !x.studentId || x.assigned === false) return; (HWBM.get(x.book) || HWBM.set(x.book, new Set()).get(x.book)).add(x.studentId); }));
 }
 const hwHasBook = (b, sid) => !!(b && HWBM.get(b.db || b.name) && HWBM.get(b.db || b.name).has(sid));
 function hwBookOptions(sel) {
@@ -3690,7 +3731,8 @@ function hwRenderStudents(checkedIds) {
   if (!hwCls) { el.innerHTML = '<span style="font-size:12px;color:var(--muted);">반을 고르면 학생이 나옵니다.</span>'; hwRenderExisting(); hwRenderSheets(); return; }
   const list = myStudents.filter(s => hwClsOf(s) === hwCls).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
   // 수정 중인 기록에 내 담당이 아닌 학생이 들어 있으면 그대로 유지되도록 함께 표시
-  const extra = (checkedIds || []).filter(id => !list.some(s => s.id === id)).map(id => studentsCache.find(s => s.id === id)).filter(Boolean);
+  //  (2026.12.21) 다른 선생님 학생 정보는 읽을 수 없으므로 이름은 숙제 기록에 적힌 이름으로
+  const extra = (checkedIds || []).filter(id => !list.some(s => s.id === id)).map(id => studentsCache.find(s => s.id === id) || { id, name: hwRecName(id) });
   const all = list.concat(extra);
   if (!all.length) { el.innerHTML = '<span style="font-size:12px;color:var(--muted);">이 반 학생이 없습니다.</span>'; return; }
   const date = document.getElementById('hwDate').value;
@@ -3788,7 +3830,7 @@ async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
   for (const d of done) {
     if (!d.testId || all.some(a => a.testId === d.testId)) continue;
     try {
-      const sn = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', d.testId)));
+      const sn = await getDocs(query(collection(db, 'sheetTasks'), where('testId', '==', d.testId), where('teacherUid', '==', currentTeacher.uid)));
       let left = 0;
       for (const t of sn.docs) { if (t.data().submitted) { left++; continue; } await deleteDoc(doc(db, 'sheetTasks', t.id)); try { await deleteDoc(doc(db, 'dailyTestResults', t.id)); } catch (e) {} }
       if (!left) await deleteDoc(doc(db, 'dailyTests', d.testId));
@@ -3819,17 +3861,18 @@ window.hwSave = async function (absent) {
   if (!ids.length)  { showAlert(err, '학생을 한 명 이상 체크해주세요.', 'err'); return; }
   if (!content)     { showAlert(err, '교재 숙제를 고르거나 숙제 내용을 적어주세요.', 'err'); return; }
   // (2026.12.19) 화면을 열어 둔 사이 계정이 통합된 학생은 새 계정으로 바꿔서 저장 (예전 계정으로 들어가 학생 앱에 숙제가 안 뜨던 문제)
-  try {
-    for (let i = 0; i < ids.length; i++) {
+  //  (2026.12.21) 내 담당이 아닌 학생(예전 기록에 들어 있던 학생)은 읽을 수 없으므로 그대로 둠
+  for (let i = 0; i < ids.length; i++) {
+    try {
       if ((await getDoc(doc(db, 'students', ids[i]))).exists()) continue;
-      const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', ids[i])));
+      const sn = await getDocs(query(collection(db, 'students'), where('mergedFrom', '==', ids[i]), where('teacherUid', '==', currentTeacher.uid)));
       if (sn.empty) continue;
       const n = { id: sn.docs[0].id, ...sn.docs[0].data() }, k = studentsCache.findIndex(s => s.id === ids[i]);
       if (k >= 0) studentsCache[k] = n;
       ids[i] = n.id;
-    }
-  } catch (e) { console.warn('[학생 계정 확인]', e.message); }
-  const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || '');
+    } catch (e) { if (e.code !== 'permission-denied') console.warn('[학생 계정 확인]', e.message); }
+  }
+  const names = ids.map(id => studentsCache.find(s => s.id === id)?.name || hwRecName(id));
   const data = {
     date, branch: hwBranchOf(ids), teacherUid: currentTeacher.uid, teacherName: currentTeacher.name || '',
     classGroup: hwCls, studentIds: ids, studentNames: names, content, absent, dueDate, sheets,
@@ -3923,6 +3966,7 @@ function hwRenderList() {
           <div style="font-size:13px;margin-top:4px;white-space:pre-wrap;">${hwEsc(r.content)}</div>
           ${(r.sheets || []).map(s => { const ks = hwTasks.filter(t => t.testId === s.testId && t.logId === r.id); const sub = ks.filter(t => t.submitted).length; return `<div style="font-size:12px;margin-top:4px;"><span style="padding:2px 9px;border-radius:99px;background:rgba(91,63,166,0.1);color:#5B3FA6;font-weight:700;">${hwEsc(s.title)} · ${s.count}문제</span> <span style="color:${ks.length && sub >= ks.length ? '#2E9E5B' : 'var(--muted)'};font-weight:700;">답안 제출 ${sub}/${ks.length}</span></div>`; }).join('')}
           <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">${(r.studentNames || []).map((nm, i) => hwChecked.has(r.id + '_' + (r.studentIds || [])[i]) ? `<span style="color:#2E9E5B;font-weight:700;">${hwEsc(nm)}</span>` : hwEsc(nm)).join(', ')}</div>
+          ${hwOfficeHtml(r)}
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="btn btn-outline btn-sm" onclick="hwEdit('${r.id}')">수정</button>
@@ -4032,10 +4076,38 @@ function fillClinicSaturdays(sel) {
   sel.value = ymd;
 }
 
+// (2026.12.22) 작성 기간: 목요일부터 열고 금요일 밤에 닫음 — 선생님께는 금요일 오후 6시 마감으로 안내
+//   금요일이 쉬는 날이면 수요일부터 · 목요일 마감, 토요일이 쉬는 날이면 「이번 주 토요클리닉 없음」 (off-days.js)
+function clinicThisSat() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const sat = new Date(monday); sat.setDate(monday.getDate() + 5);
+  return clinicYmd(sat);
+}
+const clinicWin = () => window.swcOff.clinicWindow(clinicThisSat(), currentTeacher?.branch);
+function applyClinicRule() {
+  const card = document.getElementById('clinicRuleCard'); if (!card || !currentTeacher) return;
+  const w = clinicWin(), O = window.swcOff, sat = clinicThisSat();
+  const open = w.state === 'open';
+  const dn = (d) => '일월화수목금토'[O.dowOf(d)] + '요일';
+  let msg = '';
+  if (w.state === 'none') msg = `<b>이번 주 토요클리닉 없음</b> — ${clinicSatLabel(sat)}은 쉬는 날(${calEsc(O.offName(sat, currentTeacher.branch))})이라 작성하지 않습니다.`;
+  else if (w.state === 'before') msg = `이번 주 토요 추가클리닉은 <b>${O.md(w.open)}부터</b> 작성할 수 있습니다. 마감은 <b>${w.dueLabel}</b>입니다.${w.moved ? ' (금요일이 쉬는 날이라 하루씩 당겨졌습니다)' : ''}`;
+  else if (open) msg = `${clinicSatLabel(sat)} 토요 추가클리닉 작성 기간입니다. 마감은 <b>${w.dueLabel}</b>입니다.${w.moved ? ' (금요일이 쉬는 날이라 ' + dn(w.close) + ' 마감)' : ''}`;
+  else msg = `이번 주 토요 추가클리닉 작성이 마감되었습니다. 다음 주 것은 ${dn(w.open)}부터 작성할 수 있습니다.`;
+  document.getElementById('clinicRuleBanner').innerHTML = msg;
+  card.style.display = '';
+  document.getElementById('clinicFormCard').style.display = open ? '' : 'none';
+  document.getElementById('clinicNoneCard').style.display = open ? '' : 'none';
+}
+setInterval(applyClinicRule, 60000);   // 화면을 켜 둔 채 날짜 · 시간이 바뀌어도 맞게
+window.addEventListener('swc-fresh', applyClinicRule);
+
 window.initClinicTab = function() {
   // 토요일 선택: 기본은 이번 주 토요일
   fillClinicSaturdays(document.getElementById('c-date'));
   fillClinicSaturdays(document.getElementById('c-none-date'));
+  applyClinicRule();
 
   // 내 학생 목록 렌더
   clinicStudentsAll = studentsCache.filter(s => s.teacherUid === currentTeacher.uid);
@@ -4084,6 +4156,7 @@ window.submitClinic = async function() {
   const err = document.getElementById('clinic-err');
 
   if (!dateVal)    { showAlert(err, '어느 토요일 클리닉인지 골라주세요.', 'err'); return; }
+  if (clinicWin().state !== 'open') { showAlert(err, '지금은 토요 추가클리닉 작성 기간이 아닙니다.', 'err'); applyClinicRule(); return; }   // 저장하는 순간에 한 번 더 확인
   if (!studentId)  { showAlert(err, '학생을 선택해주세요.', 'err'); return; }
   if (!tStart)     { showAlert(err, '시작 시간을 입력해주세요.', 'err'); return; }
   if (!tEnd)       { showAlert(err, '끝나는 시간을 입력해주세요.', 'err'); return; }
@@ -4122,6 +4195,7 @@ window.submitNoClinic = async function() {
   const err = document.getElementById('clinic-none-err');
 
   if (!dateVal) { showAlert(err, '어느 토요일인지 골라주세요.', 'err'); return; }
+  if (clinicWin().state !== 'open') { showAlert(err, '지금은 토요 추가클리닉 작성 기간이 아닙니다.', 'err'); applyClinicRule(); return; }
 
   if (!confirm(`${clinicSatLabel(dateVal)} 토요클리닉이 없었던 것으로 제출할까요?`)) return;
 
@@ -4449,28 +4523,12 @@ window.selectRating = function(btn, field) {
 // ══════════════════════════════════════════════════════════════════════
 // 일정 · 오늘 할 일 · 공휴일 · 로그인 팝업
 //   - 자동 할 일: 주간성취도(월요일 작성 — weekly-rule.js) / 반별 진도(금요일 마감) /
-//                 월말보고서(다음 달 3일 마감) / 토요클리닉 보고
+//                 월말보고서(다음 달 3일 마감) / 토요 추가클리닉 작성(목요일부터 · 금요일 오후 6시 안내)
 //   - 학원 일정: admin.html [학원 일정] 메뉴에서 등록 (scheduleEvents)
 //   - 내 할 일: 선생님 개인 메모 (teacherTodos, 본인만)
-//   - 공휴일: 아래 KR_HOLIDAYS (매년 말 다음 해 목록 한 번 추가)
+//   - 공휴일 · 휴원일: 쉬는 날 달력 off-days.js (공휴일은 매년 말 다음 해 목록 한 번 추가, 휴원일은 관리자 「학원 일정」의 휴무)
 // ══════════════════════════════════════════════════════════════════════
-const KR_HOLIDAYS = {
-  // 2026
-  '2026-01-01':'신정', '2026-02-16':'설날 연휴', '2026-02-17':'설날', '2026-02-18':'설날 연휴',
-  '2026-03-01':'삼일절', '2026-03-02':'대체공휴일(삼일절)', '2026-05-01':'노동절', '2026-05-05':'어린이날',
-  '2026-05-24':'부처님오신날', '2026-05-25':'대체공휴일(부처님오신날)', '2026-06-03':'지방선거일',
-  '2026-06-06':'현충일', '2026-08-15':'광복절', '2026-08-17':'대체공휴일(광복절)',
-  '2026-09-24':'추석 연휴', '2026-09-25':'추석', '2026-09-26':'추석 연휴',
-  '2026-10-03':'개천절', '2026-10-05':'대체공휴일(개천절)', '2026-10-09':'한글날', '2026-12-25':'크리스마스',
-  // 2027
-  '2027-01-01':'신정', '2027-02-06':'설날 연휴', '2027-02-07':'설날', '2027-02-08':'설날 연휴', '2027-02-09':'대체공휴일(설날)',
-  '2027-03-01':'삼일절', '2027-05-01':'노동절', '2027-05-03':'대체공휴일(노동절)', '2027-05-05':'어린이날',
-  '2027-05-13':'부처님오신날', '2027-06-06':'현충일', '2027-07-17':'제헌절', '2027-07-19':'대체공휴일(제헌절)',
-  '2027-08-15':'광복절', '2027-08-16':'대체공휴일(광복절)',
-  '2027-09-14':'추석 연휴', '2027-09-15':'추석', '2027-09-16':'추석 연휴',
-  '2027-10-03':'개천절', '2027-10-04':'대체공휴일(개천절)', '2027-10-09':'한글날', '2027-10-11':'대체공휴일(한글날)',
-  '2027-12-25':'크리스마스', '2027-12-27':'대체공휴일(크리스마스)',
-};
+const KR_HOLIDAYS = window.swcOff.KR;   // (2026.12.22) 공휴일 목록은 쉬는 날 달력(off-days.js)으로 옮김
 
 const CAL_TYPE_COLOR = {
   '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '기타':'#6B6489',
@@ -4505,14 +4563,18 @@ async function calLoadEvents() {
     const snap = await getDocs(collection(db, 'scheduleEvents'));
     const t = currentTeacher;
     calEvents = [];
+    const allEv = [];
     snap.forEach(d => {
       const e = { id: d.id, ...d.data() };
+      allEv.push(e);
       const target = e.target || 'all';
       const mine = target === 'all'
         || (target === 'branch' && e.branch && (e.branch === t.branch || t.branch === '공통'))   // 공통 선생님 = 평촌·산본 둘 다
         || (target === 'teachers' && (e.teacherUids || []).includes(t.uid));
       if (mine && e.start) calEvents.push(e);
     });
+    // (2026.12.22) 휴원일을 쉬는 날 달력에 넘김 → 주간성취도 · 토요 추가클리닉 작성 기간이 따라 움직임
+    try { window.swcOff.setEvents(allEv); applyWeeklyRule(); applyClinicRule(); } catch (e2) {}
   } catch (e) { console.warn('[일정] 학원 일정 불러오기 실패:', e.message); calEvents = []; }
   // 관리자 페이지 달력에서 「선생님까지」로 등록한 일정 (내 소속 관 것만, 관 이름을 앞에 붙여 구분)
   try {
@@ -4643,22 +4705,21 @@ async function calBuildAutoTodos() {
     }
   } catch (e) { console.warn('[일정] 월말보고서 확인 실패:', e.message); }
 
-  // ④ 토요클리닉 보고 (토요일 당일 / 다음 주 수요일까지 미제출 알림)
+  // ④ 토요 추가클리닉 작성 (2026.12.22) — 예전 「토요클리닉 보고」(토요일 당일 · 다음 주 수요일까지) 표시는 없앰
+  //    목요일부터 작성, 안내 마감은 금요일 오후 6시. 쉬는 날이 끼면 off-days.js 규칙대로
   try {
-    const sat = new Date(now); sat.setDate(now.getDate() - ((dow + 1) % 7)); // 오늘 또는 직전 토요일
-    const satStr = calYmd(sat);
-    const daysSince = Math.round((now - sat) / 86400000);
-    if (daysSince <= 4 && !calIsOff(satStr)) {
+    const satStr = clinicThisSat();
+    const w = window.swcOff.clinicWindow(satStr, currentTeacher.branch);
+    if (w.state === 'none') {
+      list.push({ key: `clinic:${satStr}`, level: 'soon', tab: 'clinic', tabInit: 'initClinicTab', sysDone: true,
+        title: '이번 주 토요클리닉 없음', detail: `${calMD(calParse(satStr))} 쉬는 날` });
+    } else if (w.state !== 'before') {
       const rows = await pre.sat;
       const sent = rows.some(r => r.date === satStr);
-      list.push(sent ? {
-        key: `clinic:${satStr}`, level: 'soon', tab: 'clinic', tabInit: 'initClinicTab', sysDone: true,
-        title: '토요클리닉 보고', detail: `${calMD(sat)} 클리닉 제출 완료`,
-      } : {
-        key: `clinic:${satStr}`, level: daysSince === 0 ? 'due' : 'overdue', tab: 'clinic', tabInit: 'initClinicTab',
-        title: '토요클리닉 보고',
-        detail: daysSince === 0 ? '오늘 클리닉 내용 제출 (없었으면 "없음" 제출)' : `${calMD(sat)} 클리닉 미제출`,
-      });
+      if (sent) list.push({ key: `clinic:${satStr}`, level: 'soon', tab: 'clinic', tabInit: 'initClinicTab', sysDone: true,
+        title: '토요 추가클리닉 작성', detail: `${calMD(calParse(satStr))} 클리닉 제출 완료` });
+      else if (w.state === 'open') list.push({ key: `clinic:${satStr}`, level: todayStr === w.close ? 'due' : 'soon', tab: 'clinic', tabInit: 'initClinicTab',
+        title: '토요 추가클리닉 작성', detail: `${calMD(calParse(satStr))} 클리닉 · ${w.dueLabel} (없으면 「없음」 제출)` });
     }
   } catch (e) { console.warn('[일정] 토요클리닉 확인 실패:', e.message); }
 
@@ -4706,8 +4767,77 @@ window.initTeacherCalendar = async function () {
   await refreshTeacherCalendar(true);
 };
 
+// ── 학원 공지 (2026.12.22) ──
+//   notices 가운데 받는 사람(audience)에 teacher 가 들어간 것. 대상: 전체 / 내 관(공통 선생님은 두 관 모두) / 내 담당 학생의 반 · 학생
+let tNotices = [], tNoticeAll = false, tNoticeOpen = '';
+const tNoticeSeenKey = () => 'swc_tnotice_seen_' + (currentTeacher ? currentTeacher.uid : '');
+async function tLoadNotices() {
+  tNotices = [];
+  try {
+    const t = currentTeacher;
+    const mine = (typeof myStudents !== 'undefined' ? myStudents : []).filter((s) => s.status !== '퇴원');
+    const myCls = new Set(mine.map((s) => s.classGroup).filter(Boolean)), myIds = new Set(mine.map((s) => s.id));
+    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc')));
+    ns.forEach((d) => {
+      const n = d.data();
+      if (!(Array.isArray(n.audience) && n.audience.includes('teacher'))) return;
+      const ok = n.target === 'all'
+        || (n.target === 'branch' && (t.branch === '공통' || (n.branches || []).includes(t.branch)))
+        || (n.target === 'custom' && ((n.classGroups || []).some((c) => myCls.has(c)) || (n.studentIds || []).some((id) => myIds.has(id))));
+      if (ok && tNotices.length < 30) tNotices.push({ id: d.id, ...n });
+    });
+  } catch (e) { console.warn('[공지] 불러오기 실패:', e.message); }
+  tRenderNotices();
+}
+function tRenderNotices() {
+  const card = document.getElementById('tNoticeCard'); if (!card) return;
+  card.style.display = tNotices.length ? '' : 'none';
+  if (!tNotices.length) return;
+  let seen = 0; try { seen = Number(localStorage.getItem(tNoticeSeenKey()) || 0); } catch (e) {}
+  const fresh = tNotices.filter((n) => (n.createdAt?.seconds || 0) > seen).length;
+  document.getElementById('tNoticeNew').textContent = fresh ? `새 공지 ${fresh}건` : '';
+  document.getElementById('tNoticeMore').textContent = tNotices.length > 3 ? (tNoticeAll ? '접기' : `전체 ${tNotices.length}건 보기`) : '';
+  const target = (n) => n.target === 'all' ? '전체' : n.target === 'branch' ? (n.branches || []).join(' · ') : [...(n.classGroups || []), (n.studentIds || []).length ? `학생 ${(n.studentIds || []).length}명` : ''].filter(Boolean).join(', ');
+  document.getElementById('tNoticeList').innerHTML = (tNoticeAll ? tNotices : tNotices.slice(0, 3)).map((n) => {
+    const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null, open = tNoticeOpen === n.id, isNew = (n.createdAt?.seconds || 0) > seen;
+    return `<div style="padding:10px 2px;border-bottom:1px solid var(--border-soft, rgba(30,24,56,0.08));">
+      <div onclick="tNoticeToggle('${calEsc(n.id)}')" style="cursor:pointer;display:flex;gap:10px;align-items:baseline;">
+        <div style="flex:1;min-width:0;font-size:14px;font-weight:600;">${n.category && n.category !== '일반' ? `<span style="font-size:11px;color:var(--purple, #5B3FA6);margin-right:6px;">${calEsc(n.category)}</span>` : ''}${calEsc(n.title || '')}${isNew ? ' <span style="font-size:11px;color:#C8541F;font-weight:700;">새 글</span>' : ''}</div>
+        <div style="font-size:11.5px;color:var(--muted);flex-shrink:0;">${calEsc(target(n))}${dt ? ` · ${dt.getMonth() + 1}/${dt.getDate()}` : ''}</div>
+      </div>
+      ${open ? `<div style="font-size:13.5px;line-height:1.7;white-space:pre-wrap;margin-top:8px;">${calEsc(n.body || '')}</div>${(n.imageUrls || []).map((u) => `<a href="${calEsc(u)}" target="_blank" rel="noopener"><img src="${calEsc(u)}" alt="" style="max-width:100%;max-height:420px;border-radius:8px;margin-top:8px;display:block;border:1px solid var(--border-soft, rgba(30,24,56,0.1));"></a>`).join('')}` : ''}
+    </div>`;
+  }).join('');
+}
+// ── 담당 학생의 목표 (2026.12.22) — 학생 정보의 goalUniv · goalDept · goalMsg (학생 앱에서 학생이 직접 입력) ──
+function tRenderGoals() {
+  const card = document.getElementById('tGoalCard'); if (!card) return;
+  const mine = (typeof myStudents !== 'undefined' ? myStudents : []).filter((s) => s.status !== '퇴원');
+  const has = mine.filter((s) => String(s.goalUniv || '').trim());
+  card.style.display = mine.length ? '' : 'none';
+  document.getElementById('tGoalCount').textContent = `· 목표를 적은 학생 ${has.length}명 / 담당 ${mine.length}명`;
+  const multi = new Set(mine.map((s) => s.branch)).size > 1;
+  has.sort((a, b) => String(a.branch || '').localeCompare(String(b.branch || ''), 'ko') || String(a.classGroup || '').localeCompare(String(b.classGroup || ''), 'ko', { numeric: true }) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+  document.getElementById('tGoalList').innerHTML = has.length ? has.map((s) => `<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:8px 2px;border-bottom:1px solid var(--border-soft, rgba(30,24,56,0.08));font-size:13.5px;">
+      <b style="min-width:64px;">${calEsc(s.name || '')}</b>
+      <span style="font-size:12px;color:var(--muted);min-width:110px;">${calEsc([multi ? s.branch : '', s.grade, s.classGroup].filter(Boolean).join(' · '))}</span>
+      <span style="font-weight:600;color:var(--purple, #5B3FA6);">${calEsc(s.goalUniv)}${s.goalDept ? ' ' + calEsc(s.goalDept) : ''}</span>
+      ${s.goalMsg ? `<span style="font-size:12.5px;color:var(--muted);">${calEsc(s.goalMsg)}</span>` : ''}
+    </div>`).join('') : '<div style="font-size:13px;color:var(--muted);">아직 목표를 적은 학생이 없습니다. 학생이 학생 앱 「나의 목표」에 적으면 여기에 보입니다.</div>';
+}
+
+window.tNoticeToggleAll = function () { tNoticeAll = !tNoticeAll; tRenderNotices(); };
+window.tNoticeToggle = function (id) {
+  tNoticeOpen = tNoticeOpen === id ? '' : id;
+  // 하나라도 펼쳐 보면 지금까지 올라온 공지는 읽은 것으로
+  try { const top = tNotices[0]?.createdAt?.seconds || 0; if (top) localStorage.setItem(tNoticeSeenKey(), String(top)); } catch (e) {}
+  tRenderNotices();
+};
+
 window.refreshTeacherCalendar = async function (withPopup = false) {
   if (!currentTeacher) return;
+  tLoadNotices();   // 학원 공지 (기다리지 않음)
+  try { tRenderGoals(); } catch (e) {}
   await Promise.all([calLoadEvents(), calLoadTodos()]);
   // 달력·학원 일정·내 할 일은 바로 보여 주고, 「해야 할 업무」(제출 현황 확인)는 다 확인되면 이어서 채움
   calLoaded = true; calAutoLoading = true;
@@ -6811,7 +6941,7 @@ window.dtOpenTest = async function (id) {
   dtRenderSheets(); dtRenderClassBtns();
   $('dtGridBody').innerHTML = '<tr><td colspan="5" class="empty-state" style="padding:20px;">불러오는 중...</td></tr>';
   for (const sh of dtSheets) {
-    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', sh.test.id)));
+    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', sh.test.id), where('teacherUid', '==', me.uid)));
     snap.forEach((d) => {
       const r = d.data();
       dtEntered[r.studentId] = { wrong: new Set(r.wrong || []), absent: !!r.absent };
@@ -6832,7 +6962,7 @@ window.dtOpenTest = async function (id) {
 // ── 시험지 문서·오답·PDF 삭제 ──
 async function dtDeleteTestDocs(tests) {
   for (const t of tests) {
-    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', t.id)));
+    const snap = await getDocs(query(collection(db, 'dailyTestResults'), where('testId', '==', t.id), where('teacherUid', '==', me.uid)));
     const batch = writeBatch(db);
     snap.forEach((d) => batch.delete(d.ref));
     batch.delete(doc(db, 'dailyTests', t.id));
@@ -7123,14 +7253,14 @@ window.csReopen = async function (id) {
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },
       // { id: 'sheets',   label: 'HCS 시험지 현황', desc: '오늘 수업 학생 · 답안 제출 · 점수 · 틀린 문제 · 오답 시험지' },   // HCS 공지 전 — 숨김
       { id: 'progress', label: '반별 진도',  desc: '지난주 진도 · 금요일까지' },
-      { id: 'clinic',   label: '토요클리닉', desc: '토요 클리닉 보고' },
+      { id: 'clinic',   label: '토요클리닉', desc: '토요 추가클리닉 작성' },
       { id: 'examscore', tab: '시험 점수', label: '시험 점수 입력', desc: '2026년 2학기 기말고사 · 담당 학생 점수 · 입력/미입력 구분' },
     ] },
     { id: 'reports', label: '보고서',    icon: '', items: [
       { id: 'weekly',   label: '주간성취도', desc: '중등부 · 월요일 작성 · 화요일까지 수정', middleOnly: true },
       { id: 'monthly',  label: '월말보고서', desc: '다음 달 3일까지' },
-      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 12월분까지만 · 시험지 등록 · 오답 입력', middleOnly: true },   // 2026.12.11 12월 중간 HCS 전환이라 12월분 입력용으로 다시 엶 — 1월에 다시 숨김
-      { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },
+      { id: 'dailytest', label: '일일테스트', desc: '초·중등 · 12월분까지만 · 시험지 등록 · 오답 입력', middleOnly: true, until: '2027-01-01T00:00:00+09:00' },   // 2026.12.11 12월분 입력용으로 다시 엶 → 2026.12.22 원장 결정: 2027.1.1부터 자동 숨김 (기존 기록은 그대로, 12월 월간보고서에 쓰임)
+      // { id: 'tests',    label: '누적테스트', desc: '테스트 결과 입력 · 조회' },   // 2026.12.22 원장 결정으로 없앰(미시행)
       { id: 'reportreview', label: '보고서 검수', desc: '월간 학습보고서 의견 확인 · 확정', middleOnly: true },
       { id: 'parentcomments', label: '학부모 댓글', desc: '주간성취도·보고서에 달린 학부모 댓글 · 답글' },
     ] },
@@ -7167,7 +7297,9 @@ window.csReopen = async function (id) {
   let current = 'calendar';
   let weeklyAllowed = true;
   const legacyBtn = (id) => legacy.querySelector('.teacher-tab[onclick*="\'' + id + '\'"]');
-  const visible = (m) => !(m.middleOnly && !weeklyAllowed);
+  // until: 이 시각(한국 시간)부터 메뉴를 숨김 — 화면 코드·기록은 그대로
+  const expired = (m) => !!m.until && Date.now() >= new Date(m.until).getTime();
+  const visible = (m) => !(m.middleOnly && !weeklyAllowed) && !expired(m);
 
   function render() {
     groupsEl.innerHTML = '';
@@ -7797,7 +7929,7 @@ window.smInit = async function () {
 // 학교 이름 자동완성: 학생 명단의 학교 + 이미 올라온 자료의 학교
 async function smFillSchools() {
   const set = new Set();
-  try { const snap = await getDocs(collection(db, 'students')); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
+  try { const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
   (smItems || []).forEach((it) => it.school && set.add(it.school));
   $('smSchoolList').innerHTML = Array.from(set).sort(ko).map((s) => `<option value="${esc(s)}">`).join('');
 }
@@ -8031,7 +8163,7 @@ window.eoGradeChanged = function () {
 };
 async function eoFillSchools() {
   const set = new Set();
-  try { const snap = await getDocs(collection(db, 'students')); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
+  try { const snap = await getDocs(query(collection(db, 'students'), where('teacherUid', '==', currentTeacher.uid))); snap.forEach((d) => { const s = smNormSchool(d.data().school); if (s) set.add(s); }); } catch (e) {}
   (eoItems || []).forEach((it) => it.school && set.add(it.school));
   $('eoSchoolList').innerHTML = Array.from(set).sort(ko).map((s) => `<option value="${esc(s)}">`).join('');
 }

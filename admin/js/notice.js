@@ -9,7 +9,13 @@ let noticeSelectedClassGroups = new Set();
 let noticeSelectedStudentIds = new Set();
 let noticeTabInited = false;
 let noticeBranches = new Set();   // 관 전체 대상 (평촌관 / 산본관)
-let noticeCategory = '일반';       // 일반 / 학원 일정 / 반 배정
+let noticeCategory = '일반';       // 일반 / 학원 일정 / 반 배정 / 휴원
+// (2026.12.22) 받는 사람: 학부모 앱 · 학생 앱 · 선생님 화면 (예전 공지처럼 audience 가 없으면 학부모만)
+function noticeAudience() {
+  const on = (id) => { const el = document.getElementById(id); return !el || el.checked; };
+  return [on('notice-aud-parent') ? 'parent' : '', on('notice-aud-student') ? 'student' : '', on('notice-aud-teacher') ? 'teacher' : ''].filter(Boolean);
+}
+const NOTICE_AUD_LABEL = { parent: '학부모', student: '학생', teacher: '선생님' };
 
 window.initNoticeTab = async function() {
   if (!noticeTabInited) {
@@ -178,6 +184,7 @@ window.showNoticePreview = function() {
     showMsg('notice-msg','전체 학부모를 선택하거나, 반/학생을 한 개 이상 선택해주세요.','error');
     return;
   }
+  if (!noticeAudience().length) { showMsg('notice-msg', '받는 사람(학부모 앱 · 학생 앱 · 선생님 화면)을 하나 이상 골라 주세요.', 'error'); return; }
   document.getElementById('notice-msg').style.display = 'none';
 
   // 대상 요약 문구
@@ -195,6 +202,10 @@ window.showNoticePreview = function() {
     }
     targetSummary = parts.join(' · ') + ' 학부모에게 발송됩니다.';
   }
+  const audNow = noticeAudience(), pushNow = !!document.getElementById('notice-push-now')?.checked;
+  targetSummary = targetSummary.replace(/ 학부모에게 발송됩니다\.$/, ' 대상입니다.').replace(/^전체 학부모에게 발송됩니다\.$/, '전체 대상입니다.')
+    + ` 받는 사람: ${audNow.map((a) => NOTICE_AUD_LABEL[a]).join(' · ')}.`
+    + (audNow.includes('parent') || audNow.includes('student') ? (pushNow ? ' 학부모 · 학생 앱 알림은 바로 갑니다.' : ' 학부모 · 학생 앱 알림은 다음 날 오전 10시에 갑니다.') : '');
   document.getElementById('notice-preview-target').textContent = targetSummary;
   document.getElementById('notice-preview-title').textContent = (noticeCategory !== '일반' ? `[${noticeCategory}] ` : '') + title;
   document.getElementById('notice-preview-body').textContent = body;
@@ -218,7 +229,9 @@ window.submitNotice = async function() {
   const body = document.getElementById('notice-body').value.trim();
   const btn = document.getElementById('notice-confirm-btn');
 
-  const payload = { title, body, category: noticeCategory, createdAt: Timestamp.now() };
+  const audience = noticeAudience();
+  const pushNow = !!document.getElementById('notice-push-now')?.checked;
+  const payload = { title, body, category: noticeCategory, audience, pushNow, createdAt: Timestamp.now() };
 
   if (noticeAllSelected) {
     payload.target = 'all';
@@ -252,7 +265,7 @@ window.submitNotice = async function() {
     const noticeRef = await addDoc(collection(db, 'notices'), payload);
     // (Dec 15 2026) 앱이 없는 학부모에게 「안내문이 등록됐어요 · 앱에서 확인해 주세요」 카톡
     let kakaoMsg = '';
-    if (noticeKakaoOn && noticeKakaoPlan && noticeKakaoPlan.kakao.length && noticeKakaoPlan.ready) {
+    if (audience.includes('parent') && noticeKakaoOn && noticeKakaoPlan && noticeKakaoPlan.kakao.length && noticeKakaoPlan.ready) {
       btn.textContent = '카톡 보내는 중...';
       kakaoMsg = await noticeSendKakao(noticeRef.id, title, noticeKakaoPlan.kakao);
     }
@@ -268,7 +281,11 @@ window.submitNotice = async function() {
     closeNoticePreview();
     noticeBranches.clear(); noticeAllSelected = true; syncNoticeTargetUI(); setNoticeCategory('일반');
     noticeKakaoOn = true; noticeKakaoPlan = null;
-    showMsg('notice-msg','공지가 등록되었습니다. 학부모 앱 공지 탭에 올라가고, 알림을 켠 학부모님께 푸시 알림이 갑니다.' + kakaoMsg,'success');
+    ['notice-aud-parent', 'notice-aud-student', 'notice-aud-teacher'].forEach((id) => { const el = document.getElementById(id); if (el) el.checked = true; });
+    { const el = document.getElementById('notice-push-now'); if (el) el.checked = false; }
+    const where = audience.map((a) => ({ parent: '학부모 앱 공지 탭', student: '학생 앱 첫 화면', teacher: '선생님 화면 공지' }[a])).join(' · ');
+    const when = (audience.includes('parent') || audience.includes('student')) ? (pushNow ? ' 학부모 · 학생 앱 알림은 바로 나갑니다.' : ' 학부모 · 학생 앱 알림은 다음 날 오전 10시에 나갑니다.') : '';
+    showMsg('notice-msg', `공지가 등록되었습니다. ${where}에 올라갔습니다.${when}` + kakaoMsg,'success');
     loadNotices();
   } catch (e) {
     console.error('공지 등록 오류:', e);
@@ -292,7 +309,7 @@ async function loadNotices() {
       const dateStr = n.createdAt?.toDate ? n.createdAt.toDate().toLocaleString('ko-KR') : '';
       let targetLabel;
       if (n.target === 'all') {
-        targetLabel = '전체 학부모';
+        targetLabel = '전체';
       } else if (n.target === 'branch') {
         targetLabel = `${(n.branches || []).join(' · ')} 전체`;
       } else {
@@ -303,7 +320,7 @@ async function loadNotices() {
       }
       return `
         <div class="notice-item">
-          <span class="notice-item-target">${targetLabel}</span>
+          <span class="notice-item-target">${targetLabel}${Array.isArray(n.audience) && n.audience.length ? ' · 받는 사람 ' + n.audience.map((a) => NOTICE_AUD_LABEL[a] || a).join(' · ') : ''}${n.pushNow ? ' · 바로 보냄' : ''}</span>
           <div style="font-weight:700;margin-bottom:4px;">${n.category && n.category !== '일반' ? `<span style="font-size:11px;background:#F3EFFC;color:#5B3FA6;padding:1px 8px;border-radius:999px;margin-right:6px;">${n.category}</span>` : ''}${n.title}</div>
           <div style="font-size:13px;color:var(--off-white);white-space:pre-wrap;margin-bottom:8px;">${n.body}</div>
           ${(n.imageUrls && n.imageUrls.length) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${n.imageUrls.map(u => `<img src="${u}" onclick="openNoticeImg(this.src)" title="크게 보기" style="cursor:zoom-in;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-soft);">`).join('')}</div>` : ''}
@@ -320,7 +337,7 @@ async function loadNotices() {
 }
 
 window.deleteNotice = async function(id) {
-  if (!confirm('이 공지를 삭제하시겠습니까? 학부모 앱에서도 사라집니다.')) return;
+  if (!confirm('이 공지를 삭제하시겠습니까? 학부모 앱 · 학생 앱 · 선생님 화면에서도 사라집니다.')) return;
   await deleteDoc(doc(db, 'notices', id));
   loadNotices();
 };

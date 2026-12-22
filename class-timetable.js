@@ -856,11 +856,11 @@ export async function mountTimetable(el, opts = {}) {
               <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}</td>
               ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
               <td>${canCheck ? `<input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 보일 한마디 (선택)" maxlength="80">` : esc(st.memo)}</td>
-              <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
+              <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'wait' ? '내일 오전 10시 알림' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
           }).join('')}</table></div>`;
       });
       if (todays.length) html += `<div class="hwbox"><div class="hh"><b>${mdw(date)} 오늘 낸 숙제</b><span style="color:var(--mut)">다음 수업 때 확인</span></div><div style="padding:8px 10px;">${todays.map((l) => `<div style="margin-bottom:4px;">${esc(itemsOf(l).join(' / '))} <span style="color:var(--mut)">· ${(l.studentNames || []).length}명</span></div>`).join('')}</div></div>`;
-      html += `<div class="note">항목마다 완료 · 부분완료 · 미완료 중 하나를 누르세요 (다시 누르면 취소). 부분완료는 이유를 골라야 하고, 기타는 이유를 적어야 합니다. 「저장」하면 학부모님 학원 앱으로 바로 알림이 갑니다 (카톡은 보내지 않음).</div>`;
+      html += `<div class="note">항목마다 완료 · 부분완료 · 미완료 중 하나를 누르세요 (다시 누르면 취소). 부분완료는 이유를 골라야 하고, 기타는 이유를 적어야 합니다. 「저장」하면 학부모님 학원 앱으로 다음 날 오전 10시에 알림이 갑니다 (카톡은 보내지 않음).</div>`;
       mb.innerHTML = html;
       if (!canCheck) return;
       const itemsLen = Object.fromEntries(logs.map((l) => [l.id, itemsOf(l).length]));
