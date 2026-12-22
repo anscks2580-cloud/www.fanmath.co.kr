@@ -27,7 +27,7 @@
 <script src="/pwa.js?v=10" defer></script>
 <!-- 디자인 V2 (유리 질감·모션·화면 설정) — 이 두 줄을 지우면 예전 모습 -->
 <link rel="stylesheet" href="portal-v2.css?v=1796250000">
-<link rel="stylesheet" href="admin/board.css?v=20261222a">
+<link rel="stylesheet" href="admin/board.css?v=20261222b">
 <script src="portal-v2.js?v=1795120000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
@@ -76,6 +76,8 @@
     <span>관리자 페이지</span>
   </a>
   <div class="ad-top-title" id="adTopTitle">전체 메뉴</div>
+  <!-- 고정 메뉴 (2026.12.22) — admin/js/nav.js · 모양은 admin/board.css -->
+  <div class="ad-pinbar"><div class="ad-pins" id="adPins"></div><button type="button" class="ad-pin-add" id="adPinAdd" aria-expanded="false" aria-controls="adPinPanel">+ 메뉴 고정</button></div>
   <div class="ad-top-right">
     <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <span id="adminName" class="ad-top-who"></span>
@@ -84,6 +86,7 @@
   </div>
 </nav>
 
+<div class="ad-pin-panel" id="adPinPanel" hidden></div>
 <div class="ad-backdrop" id="adBackdrop"></div>
 <aside class="ad-side" id="adSide" aria-label="관리자 메뉴">
   <div class="ad-search">
@@ -160,7 +163,7 @@
   <!-- ══ 전체 메뉴 (첫 화면 · 2026.12.22) — 메뉴 목록은 admin/js/nav.js 의 BOARD, 확인할 일은 admin/js/board.js, 모양은 admin/board.css ══ -->
   <div class="tab-panel active" id="tab-board">
     <div class="bd-top">
-      <div><div class="bd-grid" id="bdGrid"></div><div class="bd-tip" id="bdTip">메뉴에 마우스를 올리면 설명이 여기에 나옵니다</div></div>
+      <div><div class="bd-grid" id="bdGrid"></div></div>
       <section class="bd-todo"><h3>오늘 확인할 일</h3><table><thead><tr><th></th><th>평촌관</th><th>산본관</th></tr></thead><tbody id="bdTodo"></tbody></table><div class="ft" id="bdTodoAt">불러오는 중</div></section>
     </div>
     <div id="bdCal"></div>
@@ -3312,7 +3315,7 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261222d"></script>
+<script defer src="admin/js/nav.js?v=20261222e"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>

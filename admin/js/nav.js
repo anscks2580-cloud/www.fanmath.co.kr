@@ -163,7 +163,7 @@
 
   // ── 왼쪽(전체 메뉴 · 오늘 현황 · 최근 사용) + 첫 화면 메뉴판 그리기 ──
   const RECENT_SIDE_MAX = 5;
-  function render() { renderSide(); renderBoard(); syncActive(); }
+  function render() { renderSide(); renderBoard(); renderPins(); syncActive(); }
   function renderSide() {
     const nav = (id, label) => '<button type="button" class="bd-nav' + (id === current ? ' on' : '') + '" data-open="' + id + '"' + (id === current ? ' aria-current="page"' : '') + '>' + esc(label) + badgeHtml(badges[id]) + '</button>';
     const rec = readRecent().filter((id) => canSee(itemById[id])).slice(0, RECENT_SIDE_MAX);
@@ -180,19 +180,10 @@
       no++;
       const hit = (m) => !q ? '' : [m.label, m.desc, b.label, BOARD_TAG[m.id]].concat(m.keywords || []).some((k) => norm(k).includes(q)) ? ' hit' : ' dim';
       return '<div class="bd-g"><h3 style="background:' + b.color + '">' + no + '. ' + esc(b.label) + '</h3>' +
-        ms.map((m) => '<button type="button" class="bd-i' + hit(m) + '" data-open="' + m.id + '" data-tip="' + esc(m.desc || '') + '"><span>' + esc(m.label) + '</span>' + (BOARD_TAG[m.id] ? '<em>' + esc(BOARD_TAG[m.id]) + '</em>' : '') + badgeHtml(badges[m.id]) + '</button>').join('') +
+        ms.map((m) => '<button type="button" class="bd-i' + hit(m) + '" data-open="' + m.id + '"><span>' + esc(m.label) + '</span>' + (BOARD_TAG[m.id] ? '<em>' + esc(BOARD_TAG[m.id]) + '</em>' : '') + badgeHtml(badges[m.id]) + '</button>').join('') +
         (b.links || []).map((l) => '<a class="bd-i' + (q ? (norm(l[0]).includes(q) ? ' hit' : ' dim') : '') + '" href="' + l[1] + '">' + esc(l[0]) + '</a>').join('') + '</div>';
     }).join('');
   }
-  // 메뉴에 마우스를 올리면 아래 한 줄에 설명
-  (function () {
-    const el = $('bdGrid'), tip = $('bdTip'); if (!el || !tip) return;
-    const base = tip.textContent;
-    const show = (e) => { const b = e.target.closest('.bd-i'); tip.textContent = b && b.dataset.tip ? b.querySelector('span').textContent + ' — ' + b.dataset.tip : base; };
-    el.addEventListener('pointerover', show); el.addEventListener('focusin', show);
-    el.addEventListener('pointerleave', () => { tip.textContent = base; });
-  })();
-
   // 이번 주 일정 달력은 하나뿐이라, 전체 메뉴 · 오늘 현황 중 열린 화면으로 옮겨 붙임
   function placeCalendar() {
     const cal = $('ocCard'); if (!cal) return;
@@ -206,6 +197,7 @@
     const title = $('adTopTitle'); if (title) title.textContent = b ? b.label + ' › ' + m.label : m.label;
     const crumb = $('adCrumb'); if (crumb) crumb.style.display = 'none';   // 위쪽 줄(renderBar)이 대신함
     renderBar(m, b);
+    renderPins();
     placeCalendar();
     document.title = (m.id === 'board' ? '관리자' : m.label + ' | 관리자') + ' | 송우찬수학학원';
   }
@@ -243,7 +235,12 @@
     syncActive();
     if (id !== 'home' && id !== 'board') pushRecent(id);
     renderSide();
-    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    // (2026.12.22) 메뉴를 열 때마다 방문 기록을 남겨, 인터넷 창의 「뒤로 가기」가 홈페이지가 아니라 바로 전 메뉴로 돌아가게 함
+    //   · 뒤로/앞으로로 온 경우(주소가 이미 그 메뉴)와 업무 프로그램 창 안에서는 기록을 더 남기지 않음
+    try {
+      const same = (location.hash.replace('#', '') || 'board') === id;
+      history[same || inDesk ? 'replaceState' : 'pushState'](null, '', '#' + id);
+    } catch (e) {}
     if (window.SWCBack) SWCBack.update();
   };
   window.adminOpenMenu = (id) => openMenu(id);
@@ -266,12 +263,41 @@
   }
   window.adminRecentMenus = () => readRecent().filter((id) => isVisible(itemById[id].group)).map((id) => ({ id, label: itemById[id].label, group: groupById[itemById[id].group].label }));
 
+  // ── 고정 메뉴 (2026.12.22) — 위쪽 줄 「전체 메뉴」 옆. 계정마다 따로 저장(admins 문서 pinnedMenus)이라 다른 컴퓨터에서도 그대로 ──
+  let pins = [];
+  const pinsEl = $('adPins'), pinPanel = $('adPinPanel'), pinAdd = $('adPinAdd');
+  function renderPins() {
+    if (!pinsEl) return;
+    pinsEl.innerHTML = pins.filter((id) => canSee(itemById[id])).map((id) => '<button type="button" class="ad-pin' + (id === current ? ' on' : '') + '" data-open="' + id + '"' + (id === current ? ' aria-current="page"' : '') + '>' + esc(itemById[id].label) + badgeHtml(badges[id]) + '</button>').join('');
+  }
+  function renderPinPanel() {
+    pinPanel.innerHTML = '<div class="pp-h"><b>위쪽에 고정할 메뉴</b><span>고른 순서대로 놓입니다</span><button type="button" data-pin-close>닫기</button></div><div class="pp-b">' +
+      BOARD.map((b) => { const ms = boardItems(b); return ms.length ? '<div><h4 style="color:' + b.color + '">' + esc(b.label) + '</h4>' + ms.map((m) => '<label><input type="checkbox" value="' + m.id + '"' + (pins.includes(m.id) ? ' checked' : '') + '>' + esc(m.label) + '</label>').join('') + '</div>' : ''; }).join('') + '</div>';
+  }
+  function togglePinPanel(on) { if (on) renderPinPanel(); pinPanel.hidden = !on; pinAdd.setAttribute('aria-expanded', String(on)); }
+  let pinSave = Promise.resolve();
+  if (pinsEl && pinPanel && pinAdd) {
+    pinAdd.addEventListener('click', () => togglePinPanel(pinPanel.hidden));
+    pinPanel.addEventListener('click', (e) => { if (e.target.closest('[data-pin-close]')) togglePinPanel(false); });
+    pinPanel.addEventListener('change', (e) => {
+      const id = e.target.value, me = window.currentAdmin;
+      if (!itemById[id] || !me || !me.uid) return;
+      pins = pins.filter((x) => x !== id); if (e.target.checked) pins.push(id);
+      me.pinnedMenus = pins.slice(); renderPins();
+      const list = pins.slice();
+      pinSave = pinSave.then(() => updateDoc(doc(db, 'admins', me.uid), { pinnedMenus: list })).catch((err) => { console.warn('[고정 메뉴]', err); showToastSafe('고정 메뉴를 저장하지 못했습니다. 다시 눌러 주세요'); });
+    });
+    document.addEventListener('click', (e) => { if (!pinPanel.hidden && !pinPanel.contains(e.target) && !pinAdd.contains(e.target)) togglePinPanel(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pinPanel.hidden) { togglePinPanel(false); pinAdd.focus(); } });
+  }
+
   // ── 역할별 노출 (로그인 확인 직후 core에서 admin:profile 이벤트) ──
   function applyProfile() {
     const a = window.currentAdmin || {};
     const role = ROLE_LABELS[a.role] ? a.role : 'master';
     const custom = Array.isArray(a.menuGroups) ? a.menuGroups.filter((g) => groupById[g]) : [];
     visibleGroups = custom.length ? custom : ROLE_PRESETS[role];
+    pins = Array.isArray(a.pinnedMenus) ? a.pinnedMenus.filter((id) => itemById[id]) : [];
     render();
     const badge = $('adRoleBadge'); if (badge) badge.textContent = ROLE_LABELS[role] + (custom.length ? ' · 직접 지정' : '');
     const who = $('adSideWho'); if (who) who.textContent = a.name || a.email || '';
@@ -295,7 +321,9 @@
   // 업무 프로그램(메뉴판)에서 다른 메뉴를 누르면 주소의 #메뉴만 바뀜 → 그 메뉴 열기
   window.addEventListener('hashchange', () => {
     const want = (location.hash || '').replace('#', '') || 'board';
-    if (want !== current && itemById[want]) openMenu(want);
+    if (want === current) return;
+    if (itemById[want]) openMenu(want);
+    else if (HIDDEN_MENUS.includes(want) && legacyBtn(want)) legacyBtn(want).click();   // 메뉴에는 없지만 다른 화면에서 여는 화면(시청현황 등)
   });
 
   // ── 검색 ──

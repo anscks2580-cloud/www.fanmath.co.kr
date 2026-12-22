@@ -32,7 +32,6 @@ html.pv2-admin .ad-side-home{color:#fff;background:rgba(255,255,255,.1);border-c
 .bd-i.hit{background:#F5C518;color:#22202C}.bd-i.dim{opacity:.28}
 .bd-nav:focus-visible,.bd-i:focus-visible,.bd-bar button:focus-visible,.bd-todo button:focus-visible{outline:2px solid #5B3FA6;outline-offset:-2px}
 .bd-nav:focus-visible{outline-color:#F5C518}
-.bd-tip{height:34px;padding:8px 9px;font-size:14px;color:#6B6878;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ── 오늘 확인할 일 ── */
 .bd-todo{border:1px solid var(--bd-line);background:#fff}
 .bd-todo h3{margin:0;padding:9px 12px;background:#F1EEF9;color:#4B3391;font-size:16px;font-weight:700}
@@ -59,6 +58,58 @@ html.pv2-admin .ad-side-home{color:#fff;background:rgba(255,255,255,.1);border-c
 .bd-bar button.back{background:#4B3391;border-color:#4B3391;color:#fff;font-weight:700}
 .bd-bar button.back:hover{background:#5B3FA6}
 .bd-bar b{flex:none;margin:0 6px;font-size:15.5px}
-@media (max-width:1400px){.bd-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:1180px){.bd-top{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:700px){.bd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-g{padding:10px 5px 12px}.bd-i{padding:10px 8px}.bd-tip{display:none}.bd-todo{margin-top:14px}}
+@media (max-width:1180px){.bd-top{grid-template-columns:minmax(0,1fr)}.bd-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:700px){.bd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-g{padding:10px 5px 12px}.bd-i{padding:10px 8px}.bd-todo{margin-top:14px}}
+/* ── 첫 화면을 한 화면에 (2026.12.22) — 메뉴판은 촘촘하게, 남는 높이는 전부 이번 주 일정이 씀.
+   글자 · 줄 간격은 화면 높이에 맞춰 조금씩 달라짐. 일정이 많은 날은 그 날짜 칸 안에서만 넘겨 봄 ── */
+@media (min-width:1181px){
+  html.pv2-admin .ad-main:has(> #tab-board.active){padding:calc((var(--ad-top-h) + 12px) / var(--v2-fz)) 16px 0 max(8px,calc((var(--ad-side-w) + 14px) / var(--v2-fz) - var(--ad-side-w)));min-height:0}
+  #tab-board.active{--bd-f:clamp(12.5px,1.6vh,15px);display:flex;flex-direction:column;gap:10px;height:calc((100vh - var(--ad-top-h) - 24px) / var(--v2-fz));min-height:560px}
+  #tab-board .bd-top{flex:none;grid-template-columns:minmax(0,1fr) 232px;gap:12px}
+  #tab-board .bd-g{padding:5px 6px 6px}
+  #tab-board .bd-g h3{margin-bottom:3px;padding:2px 8px;font-size:calc(var(--bd-f) + .5px)}
+  #tab-board .bd-i{padding:clamp(1px,.32vh,4px) 8px;font-size:var(--bd-f);line-height:1.3}
+  #tab-board .bd-i em{font-size:11.5px}
+  #tab-board .bd-todo h3{padding:5px 10px;font-size:calc(var(--bd-f) + .5px)}
+  #tab-board .bd-todo table{font-size:var(--bd-f)}
+  #tab-board .bd-todo th{padding:3px 4px;font-size:12px}
+  #tab-board .bd-todo td:first-child{padding-left:10px}
+  #tab-board .bd-todo button{padding:clamp(3px,.6vh,7px) 0}
+  #tab-board .bd-todo .ft{padding:4px 10px;font-size:12px}
+  #bdCal{flex:1;min-height:0;margin:0}
+  #bdCal .oc-card,html.pv2-admin #bdCal .oc-card:hover{display:flex;flex-direction:column;height:100%;margin:0;padding:8px 10px 10px;box-sizing:border-box}
+  #bdCal .oc-head{flex:none;margin-bottom:6px}
+  #bdCal .oc-br-btn,#bdCal .oc-head .oc-nav button,#bdCal .oc-head .oc-new{height:26px}
+  #bdCal #ocCal{flex:1;min-height:0}
+  #bdCal .oc-grid{height:100%;margin:0;padding:0;box-sizing:border-box;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:minmax(0,1fr);overflow:visible}
+  #bdCal .oc-day{min-height:0;padding:4px 5px 5px}
+  #bdCal .oc-day.today{padding:3px 4px 4px}
+  #bdCal .oc-dh{flex:none;padding-bottom:3px;margin-bottom:4px}
+  #bdCal .oc-dh .dw{font-size:13.5px}
+  #bdCal .oc-dh .oc-add{width:20px;height:20px}
+  #bdCal .oc-items{flex:1;min-height:0;gap:4px;overflow-y:auto;scrollbar-width:thin}
+  #bdCal .oc-items > *{flex:none}
+  #bdCal .oc-ev{padding:4px 7px;border-radius:4px}
+  #bdCal .oc-ev .l1,#bdCal .oc-ev .l3{font-size:11px}
+  #bdCal .oc-ev .l2{margin-top:0;font-size:var(--bd-f);line-height:1.3}
+  #bdCal .oc-sch{padding:2px 6px}
+}
+/* ── 위쪽 줄 고정 메뉴 (2026.12.22) ── */
+html.pv2-admin .ad-top-title{flex:0 1 auto;max-width:240px}
+.ad-pinbar{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.ad-pins{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.ad-pin,.ad-pin-add{flex:none;padding:6px 11px;border:1px solid #D9D6E3;background:#fff;color:#22202C;font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.ad-pin:hover,.ad-pin-add:hover{border-color:#5B3FA6;color:#4B3391}
+.ad-pin.on{background:#4B3391;border-color:#4B3391;color:#fff}
+.ad-pin-add{border-style:dashed;background:none;color:#6B6878}
+.ad-pin:focus-visible,.ad-pin-add:focus-visible{outline:2px solid #5B3FA6;outline-offset:-2px}
+.ad-pin-panel{position:fixed;top:calc(var(--ad-top-h) + 4px);left:calc(var(--ad-side-w) + 16px);z-index:210;width:min(860px,calc(100vw - var(--ad-side-w) - 40px));max-height:calc(100vh - var(--ad-top-h) - 24px);overflow:auto;background:#fff;border:1px solid #8E82B8;box-shadow:0 14px 40px rgba(40,25,90,.24);color:#22202C}
+.ad-pin-panel[hidden]{display:none}
+.ad-pin-panel .pp-h{display:flex;align-items:center;gap:10px;padding:9px 14px;background:#F1EEF9;font-size:14.5px}
+.ad-pin-panel .pp-h span{font-size:12.5px;color:#6B6878}
+.ad-pin-panel .pp-h button{margin-left:auto;padding:4px 12px;border:1px solid #D9D6E3;background:#fff;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.ad-pin-panel .pp-b{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px;padding:12px 14px 16px}
+.ad-pin-panel h4{margin:0 0 3px;font-size:13.5px}
+.ad-pin-panel label{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:13.5px;cursor:pointer}
+.ad-pin-panel input{width:15px;height:15px;margin:0;accent-color:#5B3FA6}
+@media (max-width:1023px){.ad-pinbar,.ad-pin-panel{display:none}html.pv2-admin .ad-top-title{flex:1;max-width:none}}
