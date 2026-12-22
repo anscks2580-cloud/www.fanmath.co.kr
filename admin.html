@@ -109,6 +109,7 @@
     <button class="admin-tab active" onclick="switchTab('board',this);initBoardTab()">전체 메뉴</button>
     <button class="admin-tab" onclick="switchTab('home',this);initHomeTab()">오늘 현황</button>
     <button class="admin-tab" onclick="switchTab('roster',this);initRosterTab()">학생 관리 (새 화면)</button>
+    <button class="admin-tab" onclick="switchTab('calldesk',this);initCallDeskTab()">상담 전화</button>
     <button class="admin-tab" onclick="switchTab('classes',this);initClassesTab()">반 · 수강료 설정</button>
     <button class="admin-tab" onclick="switchTab('students',this)">학생 관리</button>
     <button class="admin-tab" onclick="switchTab('newstudent',this)">학생 직접 등록</button>
@@ -282,22 +283,24 @@
   </div>
   <!-- 학생 관리 새 화면 (2026.12.12) — roster.html 을 왼쪽 메뉴 오른쪽 영역에 꽉 채워서 보여 줌 (왼쪽 메뉴 · 위쪽 바는 그대로) -->
   <style>
-    #tab-roster.active, #tab-classes.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
-    #tab-roster iframe, #tab-classes iframe { width:100%; height:100%; border:0; display:block; }
-    @media (max-width:1023px) { #tab-roster.active, #tab-classes.active { left:8px; right:8px; bottom:8px; } }
+    #tab-roster.active, #tab-classes.active, #tab-calldesk.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; background:#F6F5FA; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); }
+    #tab-roster iframe, #tab-classes iframe, #tab-calldesk iframe { width:100%; height:100%; border:0; display:block; }
+    @media (max-width:1023px) { #tab-roster.active, #tab-classes.active, #tab-calldesk.active { left:8px; right:8px; bottom:8px; } }
     /* JOIN 시스템 › 시간표 (2026.12.15) — 학생 관리와 같은 자리에 꽉 채워서, 안에서 스크롤 */
     #tab-timetable.active { position:fixed; left:var(--ad-side-w); top:var(--ad-top-h); right:20px; bottom:18px; z-index:50; max-width:none; margin:0; padding:12px 14px; overflow:auto; background:#fff; border:1px solid #8E82B8; box-shadow:0 10px 34px rgba(40,25,90,.18); font-family:'Pretendard','Gowun Dodum','Malgun Gothic',sans-serif; }
     #tab-timetable > .card { padding:0; margin:0; border:0; box-shadow:none; background:none; }
     @media (max-width:1023px) { #tab-timetable.active { left:8px; right:8px; bottom:8px; } }
   </style>
   <div class="tab-panel" id="tab-roster"><iframe id="rosterFrame" title="학생 관리"></iframe></div>
+  <!-- 상담 전화 (2026.12.22) — call-desk.html : 왼쪽 학생 정보 · 신규 문의 입력, 오른쪽 학원 안내 -->
+  <div class="tab-panel" id="tab-calldesk"><iframe id="callFrame" title="상담 전화"></iframe></div>
   <!-- 반 · 수강료 설정 (2026.12.13) — 학생 관리와 따로 떨어진 화면 (roster.html?view=classes), 수납 테스트 중이라 지정 계정 메뉴에만 보임 -->
   <div class="tab-panel" id="tab-classes"><iframe id="classesFrame" title="반 · 수강료 설정"></iframe></div>
   <script>
     // 왼쪽 메뉴 · 위쪽 바의 실제 크기를 재서 그 오른쪽 · 아래쪽에 딱 맞게 놓음 (메뉴를 가리거나 화면이 잘리지 않게)
     window.placeRosterTab = function () {
       var side = document.querySelector('.ad-side'), top = document.querySelector('nav.ad-top');
-      ['tab-roster', 'tab-classes', 'tab-timetable'].forEach(function (id) {
+      ['tab-roster', 'tab-calldesk', 'tab-classes', 'tab-timetable'].forEach(function (id) {
         var p = document.getElementById(id); if (!p) return;
         // 본문(.ad-main)은 글자 크기 설정에 따라 확대 · 축소(zoom)되므로, 그 영향을 받지 않게 화면을 본문 밖(body 바로 아래)으로 옮겨 둠
         if (p.parentNode !== document.body) document.body.appendChild(p);
@@ -311,8 +314,11 @@
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261215a'; setTimeout(window.placeRosterTab, 300); };
-    window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20261215a'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261222a'; setTimeout(window.placeRosterTab, 300); };
+    window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20261222a'; setTimeout(window.placeRosterTab, 300); };
+    // 상담 전화 화면 → 학생 관리에서 그 학생 열기
+    window.openRosterPerson = function (key) { try { sessionStorage.setItem('swc_roster_open', key); } catch (e) {} window.adminOpenMenu('roster'); var f = document.getElementById('rosterFrame'); try { f.contentWindow.postMessage('swc-roster-open', location.origin); } catch (e) {} };
+    window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20261222a'; setTimeout(window.placeRosterTab, 300); };
   </script>
 
   <div class="tab-panel" id="tab-students">
@@ -3272,7 +3278,7 @@
 <script defer src="admin/js/pushclose.js?v=20261222b"></script>
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
-<script defer src="admin/js/dailyreport.js?v=20261216a"></script>
+<script defer src="admin/js/dailyreport.js?v=20261222c"></script>
 <script defer src="admin/js/attendance.js?v=20261217a"></script>
 <script type="module">import('/hw-due.js?v=20261222a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
@@ -3311,9 +3317,21 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261222a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261222b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
+</script>
+<script type="module">
+// 학원 전화 수신 알림창 (2026.12.22) — 업무시스템 안에서 열렸으면 업무시스템 쪽(desk/main.html)에서 띄우므로 여기서는 안 함
+let started = false;
+const start = async () => {
+  if (started) return; started = true;
+  let inDesk = false; try { inDesk = window.parent !== window && !!window.parent.deskInner; } catch (e) {}
+  if (inDesk) return;
+  const m = await import('/call-pop.js?v=20261222a');
+  m.startCallPop({ app: window.app, who: () => (window.currentAdmin && window.currentAdmin.name) || '', open: () => window.adminOpenMenu('calldesk') });
+};
+window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 </script>
 <script defer src="admin/js/nav.js?v=20261222e"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>

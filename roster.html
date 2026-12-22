@@ -605,6 +605,10 @@ onAuthStateChanged(auth, async (u) => {
   $('mainWin').style.display = 'flex';
   bind(); renderAll(); setIdle();
   if (PAGE === 'classes') { openClsView(); return; }
+  // 상담 전화 화면에서 「학생 관리에서 열기」 (2026.12.22)
+  const openAsked = async () => { let k = ''; try { k = sessionStorage.getItem('swc_roster_open') || ''; sessionStorage.removeItem('swc_roster_open'); } catch (e) {} if (!k) return; if (!PEOPLE.some((p) => p.key === k)) { await load(); renderAll(); } showPerson(k); };
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'swc-roster-open') openAsked(); });
+  openAsked();
   initBill();
 });
 

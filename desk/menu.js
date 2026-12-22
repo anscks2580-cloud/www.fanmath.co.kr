@@ -43,6 +43,7 @@ export const ADMIN_GROUPS = [
     { id: '@bill:billbooks', label: '교재 (테스트)', url: '/p-e02aac283561d66a.html#billbooks', k: '교재 판매 입고 재고' },
   ] },
   { id: 'consult', label: '상담', color: '#16A34A', items: [
+    { id: 'calldesk', label: '상담 전화', k: '전화 문의 신규 수신 발신번호 수강료 커리큘럼 시간표' },
     { id: 'consult', label: '상담 신청', k: '상담 문의 입학 QR 설문' },
     { id: 'consultdeck', label: '상담자료 관리', k: '상담자료 프레젠테이션 설명회 학교별' },
     { id: 'seminar', label: '설명회 신청', k: '설명회 참석 명단' },

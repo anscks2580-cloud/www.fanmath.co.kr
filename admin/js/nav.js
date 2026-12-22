@@ -18,6 +18,7 @@
     //   · 보이는 권한은 '학생' 묶음과 같음 (isVisible) · 반 · 수강료 설정은 수납 테스트 중이라 지정 계정에만
     { id: 'aca', label: 'JOIN 시스템', icon: '', items: [
       { id: 'roster', label: '학생 관리', desc: '입력 · 입학 · 전반 · 퇴원 · 복귀 · 정보 수정 · 메모 · 입학자료 · 강의 배정 (평촌관 · 산본관)', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '직접 등록', '입학', '전반', '퇴원', '복귀', '상담생', '계정', '학생계정', '명단', '삭제', '메모', '입학자료'] },
+      { id: 'calldesk', label: '상담 전화', desc: '전화가 오면 학생 정보 · 신규 문의 입력 + 반별 시간표 · 진도 · 수강료 · 커리큘럼을 찾아보며 통화 (평촌관 · 산본관)', keywords: ['전화', '상담전화', '전화상담', '전화문의', '신규', '문의', '발신번호', '수신', '학원비', '수강료', '커리큘럼', '백서'] },
       { id: 'timetable',   label: '시간표', desc: '평촌관 · 산본관 반별 시간표 · 수업 · 클리닉 (시간대별 · 선생님별 · 학년별) · 숙제 항목별 확인 → 학부모 앱 알림 · 반별 진도 · 수업 시간 설정', keywords: ['시간표', '수업시간', '수업 시간', '반별', '숙제', '숙제확인', '숙제 확인', '숙제체크', '숙제 현황', '진도', '반별진도', '선생님별', '학년별', '시간대별'] },
       { id: 'classes', label: '반 · 수강료 설정', emails: ['smc1823@nate.com', 'dncksfly@naver.com', 'aniyo227@naver.com'], desc: '반 만들기 · 반별 한 달 수강료 · 담임 · 반형태 (평촌관 · 산본관) — 입학 처리 때 이 수강료로 첫 수강료 발생', keywords: ['반', '반만들기', '반 만들기', '수강료', '반설정', '반 수강료', '수납', '원비'] },
     ] },
@@ -80,7 +81,7 @@
 
   // 첫 화면 메뉴판 묶음 (2026.12.22) — 보이는 자리만 정함. 볼 수 있는 권한은 위 ADMIN_GROUPS 의 묶음 · emails 를 그대로 따름
   const BOARD = [
-    { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'timetable', 'classes'] },
+    { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'calldesk', 'timetable', 'classes'] },
     { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus'] },
     { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'homeworklog', 'pushclose', 'parentmsg'] },
     { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck'] },
