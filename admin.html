@@ -27,6 +27,7 @@
 <script src="/pwa.js?v=10" defer></script>
 <!-- 디자인 V2 (유리 질감·모션·화면 설정) — 이 두 줄을 지우면 예전 모습 -->
 <link rel="stylesheet" href="portal-v2.css?v=1796250000">
+<link rel="stylesheet" href="admin/board.css?v=20261222a">
 <script src="portal-v2.js?v=1795120000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
@@ -70,11 +71,11 @@
 </style>
 <nav class="ad-top">
   <button class="ad-menu-btn" id="adMenuBtn" type="button" aria-label="메뉴 열기" aria-controls="adSide">☰</button>
-  <a href="admin.html" class="ad-brand" title="관리자 페이지 첫 화면" onclick="event.preventDefault();if(window.adminOpenMenu)adminOpenMenu('home');">
-    <img src="swc-logo.svg" alt="SWC">
+  <a href="admin.html" class="ad-brand" title="관리자 페이지 첫 화면" onclick="event.preventDefault();if(window.adminOpenMenu)adminOpenMenu('board');">
+    <img src="assets/icons/icon-192.png" alt="SWC">
     <span>관리자 페이지</span>
   </a>
-  <div class="ad-top-title" id="adTopTitle">오늘</div>
+  <div class="ad-top-title" id="adTopTitle">전체 메뉴</div>
   <div class="ad-top-right">
     <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <span id="adminName" class="ad-top-who"></span>
@@ -96,12 +97,14 @@
 
 <main class="ad-main">
   <div class="ad-crumb" id="adCrumb"></div>
+  <div class="bd-bar" id="adBar" hidden></div>
 
   <!-- ══ 기존 탭 버튼 (화면에는 안 보임) — 각 메뉴의 switchTab + 초기화 함수를 그대로 보관.
        사이드바·검색·홈 바로가기는 이 버튼들을 클릭해 메뉴를 엽니다. 기존 코드의
        document.querySelector('[onclick*="…"]') 호출도 그대로 동작합니다. ══ -->
   <div class="admin-tabs" id="legacyTabs" hidden>
-    <button class="admin-tab active" onclick="switchTab('home',this);initHomeTab()">오늘</button>
+    <button class="admin-tab active" onclick="switchTab('board',this);initBoardTab()">전체 메뉴</button>
+    <button class="admin-tab" onclick="switchTab('home',this);initHomeTab()">오늘 현황</button>
     <button class="admin-tab" onclick="switchTab('roster',this);initRosterTab()">학생 관리 (새 화면)</button>
     <button class="admin-tab" onclick="switchTab('classes',this);initClassesTab()">반 · 수강료 설정</button>
     <button class="admin-tab" onclick="switchTab('students',this)">학생 관리</button>
@@ -154,8 +157,16 @@
     <button class="admin-tab" onclick="switchTab('homepopup',this);initHomePopupTab()">홈페이지 팝업</button>
   </div>
 
-  <!-- ══ 오늘 (홈 대시보드) ══ -->
-  <div class="tab-panel active" id="tab-home">
+  <!-- ══ 전체 메뉴 (첫 화면 · 2026.12.22) — 메뉴 목록은 admin/js/nav.js 의 BOARD, 확인할 일은 admin/js/board.js, 모양은 admin/board.css ══ -->
+  <div class="tab-panel active" id="tab-board">
+    <div class="bd-top">
+      <div><div class="bd-grid" id="bdGrid"></div><div class="bd-tip" id="bdTip">메뉴에 마우스를 올리면 설명이 여기에 나옵니다</div></div>
+      <section class="bd-todo"><h3>오늘 확인할 일</h3><table><thead><tr><th></th><th>평촌관</th><th>산본관</th></tr></thead><tbody id="bdTodo"></tbody></table><div class="ft" id="bdTodoAt">불러오는 중</div></section>
+    </div>
+    <div id="bdCal"></div>
+  </div>
+  <!-- ══ 오늘 현황 (홈 대시보드) — 이번 주 일정 달력(#ocCard)은 전체 메뉴 · 오늘 현황 중 열린 화면에 붙음 (nav.js placeCalendar) ══ -->
+  <div class="tab-panel" id="tab-home">
     <div class="hm-head">
       <div>
         <div class="hm-date" id="hmDate"></div>
@@ -290,7 +301,10 @@
         var sr = side ? side.getBoundingClientRect() : null;
         var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
         p.style.left = (sideOn ? Math.ceil(sr.right) + 16 : 8) + 'px';
-        p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
+        var t = top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8;
+        var bar = document.getElementById('adBar');   // 맨 위 「전체 메뉴로」 줄이 있으면 그 아래부터
+        if (bar && !bar.hidden) t = Math.max(t, Math.ceil(bar.getBoundingClientRect().bottom + window.scrollY) + 8);
+        p.style.top = t + 'px';
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
@@ -3285,7 +3299,8 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261222a"></script>
+<script defer src="admin/js/nav.js?v=20261222c"></script>
+<script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
