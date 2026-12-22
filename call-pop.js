@@ -5,7 +5,7 @@
    컴퓨터마다 설정(localStorage): swc_call_auto = '1' 신규 번호면 화면을 바로 엶 / swc_call_branch = 이 컴퓨터가 받을 관 ('' 두 관 모두)
    ═══════════════════════════════════════════════════════════ */
 import { getFirestore, collection, doc, query, where, orderBy, onSnapshot, updateDoc, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { loadPeople, byPhone, whose, line, phoneFmt, esc, KIND, lineBranch } from './call-lib.js?v=20261222a';
+import { loadPeople, byPhone, whose, line, phoneFmt, esc, KIND, lineBranch } from './call-lib.js?v=20261223a';
 
 const get = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const FRESH = 90 * 1000;   // 이보다 오래된 수신은 띄우지 않음

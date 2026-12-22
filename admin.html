@@ -314,8 +314,8 @@
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261222a'; setTimeout(window.placeRosterTab, 300); };
-    window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20261222a'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261223a'; setTimeout(window.placeRosterTab, 300); };
+    window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20261223a'; setTimeout(window.placeRosterTab, 300); };
     // 상담 전화 화면 → 학생 관리에서 그 학생 열기
     window.openRosterPerson = function (key) { try { sessionStorage.setItem('swc_roster_open', key); } catch (e) {} window.adminOpenMenu('roster'); var f = document.getElementById('rosterFrame'); try { f.contentWindow.postMessage('swc-roster-open', location.origin); } catch (e) {} };
     window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20261222a'; setTimeout(window.placeRosterTab, 300); };
@@ -3278,7 +3278,7 @@
 <script defer src="admin/js/pushclose.js?v=20261222b"></script>
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
-<script defer src="admin/js/dailyreport.js?v=20261222c"></script>
+<script defer src="admin/js/dailyreport.js?v=20261223a"></script>
 <script defer src="admin/js/attendance.js?v=20261217a"></script>
 <script type="module">import('/hw-due.js?v=20261222a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
@@ -3317,7 +3317,7 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261222b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261223a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
@@ -3328,12 +3328,12 @@ const start = async () => {
   if (started) return; started = true;
   let inDesk = false; try { inDesk = window.parent !== window && !!window.parent.deskInner; } catch (e) {}
   if (inDesk) return;
-  const m = await import('/call-pop.js?v=20261222a');
+  const m = await import('/call-pop.js?v=20261223a');
   m.startCallPop({ app: window.app, who: () => (window.currentAdmin && window.currentAdmin.name) || '', open: () => window.adminOpenMenu('calldesk') });
 };
 window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 </script>
-<script defer src="admin/js/nav.js?v=20261222e"></script>
+<script defer src="admin/js/nav.js?v=20261223a"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>

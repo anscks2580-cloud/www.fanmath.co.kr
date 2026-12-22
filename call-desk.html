@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <!-- 상담 전화 (2026.12.22) — 관리자 페이지 › JOIN 시스템 › 상담 전화
      왼쪽: 걸려온 번호로 찾은 학생 정보 또는 신규 문의 입력 (저장하면 학생 관리의 「상담생」)
-     오른쪽: 반별 시간표 · 진도(class-timetable.js) + 상담 안내 카드(phoneGuide/main) + 운영 백과사전 본문(phoneGuide/whitepaper, 직원용)
+     오른쪽(외부 상담 때만, 재원생 전화에는 숨김): 관 · 지금 학년에 맞는 상담 답변 + 반별 시간표 · 진도(class-timetable.js) + 상담 안내 카드(phoneGuide/main) + 운영 백과사전 본문(phoneGuide/whitepaper, 직원용)
      안내 내용은 이 파일(공개 저장소)에 적지 않고 데이터베이스에만 둠 — 규칙상 관리자만 읽음 -->
 <style>
 *{box-sizing:border-box}
@@ -21,6 +21,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #gate{padding:40px;text-align:center;color:var(--mut)}
 .app{height:100%;display:grid;grid-template-columns:minmax(400px,5fr) minmax(0,8fr);gap:10px;padding:10px}
 .app[hidden]{display:none}
+.app.solo{grid-template-columns:minmax(0,820px);justify-content:center}.app.solo>.col+.col{display:none}
 .col{background:#fff;border:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
 /* 왼쪽 */
 .nbar{background:var(--m);color:#fff;padding:9px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -80,6 +81,11 @@ dt{color:var(--mut)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .hist{margin-top:12px;font-size:13px}.hist h4{margin:0 0 4px;font-size:13px;color:var(--mut)}
 .hist div{border-top:1px solid #ECE9F4;padding:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 /* 오른쪽 */
+.qa{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:2px 16px;padding:11px 0;border-bottom:1px solid var(--line)}
+.qa h3{margin:0;font-size:15px;line-height:1.6;word-break:keep-all}.qa .bd{max-width:46em;word-break:keep-all;overflow-wrap:anywhere}.qa .bd p{margin:0;line-height:1.65}
+.qa.no h3{color:var(--red)}.qa .btn{align-self:start}
+.fit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px 22px}.fit small{color:var(--mut);font-size:13px}.fit em{font-style:normal;color:var(--red);font-size:13px}
+@media(max-width:700px){.qa{grid-template-columns:minmax(0,1fr) auto}.qa .bd{grid-column:1/3;grid-row:2}}
 .find{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .find .q{flex:1 1 220px;font-size:16px;padding:7px 10px}
 .find select{border:1px solid #C9C1E2;background:#fff;padding:7px 6px}
@@ -128,7 +134,7 @@ dialog::backdrop{background:rgba(30,20,60,.4)}
   <section class="col" aria-label="학원 안내">
     <div class="find"><input class="q" id="q" type="search" placeholder="찾기 : 수강료, 특강, 환불, 중2, 선생님 이름" autocomplete="off">
       <select id="gBr" aria-label="관"><option value="">두 관</option><option>평촌관</option><option>산본관</option></select>
-      <select id="gLv" aria-label="학년"><option value="">전체 학년</option><option>초등</option><option>중등</option><option>고등</option></select>
+      <select id="gLv" aria-label="지금 학년"><option value="">지금 학년</option></select>
       <button type="button" class="btn" id="gAdd">안내 추가</button></div>
     <div class="cats" id="cats"></div>
     <div class="view" id="tt"></div><div class="view" id="gv" hidden></div>
@@ -139,7 +145,7 @@ dialog::backdrop{background:rgba(30,20,60,.4)}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, query, where, orderBy, onSnapshot, Timestamp, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { loadPeople, byPhone, whose, line, digits, phoneFmt, isMobile, esc, KIND, brOf, lineBranch, kst } from './call-lib.js?v=20261222a';
+import { loadPeople, byPhone, whose, line, digits, phoneFmt, isMobile, esc, KIND, brOf, lineBranch, kst } from './call-lib.js?v=20261223a';
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 const $ = (id) => document.getElementById(id);
@@ -151,6 +157,10 @@ const GRADES = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const MOTIVES = ['지인 소개', '형제 재원', '블로그', '인스타그램', '검색', '현수막 · 전단', '설명회', '기타'];
 const RES = { visit: '방문 상담 예약', later: '다시 연락', ask: '문의만', note: '처리 완료' };
 const lvOf = (g) => /^초/.test(g) ? '초등' : /^중/.test(g) ? '중등' : /^(고|N)/.test(g) ? '고등' : '';
+/* 반은 12월에 새 학년으로 올라감 → 12~2월에는 「지금 중1」 학생이 중2 반에서 수업 */
+const NEXT = { 초3: '초4', 초4: '초5', 초5: '초6', 초6: '중1', 중1: '중2', 중2: '중3', 중3: '고1', 고1: '고2', 고2: '고3', 고3: 'N수' };
+const seat = (g) => ([12, 1, 2].includes(+today().slice(5, 7)) && NEXT[g]) || g || '';
+const fitClasses = (b, g) => (TT && b && g ? TT.classes().filter((c) => c.branch === b && c.cls.startsWith(seat(g))) : []);
 let ME = '', PEOPLE = [], CALLS = [], LATER = [], TT = null, IVKEY = '진도사항';
 /* 지금 통화: id 통화기록, call 통화기록 내용, p 고른 사람(없으면 신규), form 입력 중인 값 */
 let C = blank();
@@ -169,7 +179,7 @@ onAuthStateChanged(auth, async (u) => {
   } catch (e) { $('gate').textContent = '불러오지 못했습니다: ' + e.message; return; }
   $('gate').hidden = true; $('app').hidden = false;
   bind(); render(); watch(); takeOpen(); guideInit();
-  try { const m = await import('/class-timetable.js?v=20261222b'); TT = await m.mountTimetable($('tt'), { view: 'info' }); syncTT(); if (dirty) paintRec(); else render(); if ($('q').value.trim()) paintGuide(); } catch (e) { $('tt').textContent = '시간표를 불러오지 못했습니다: ' + e.message; }
+  try { const m = await import('/class-timetable.js?v=20261223a'); TT = await m.mountTimetable($('tt'), { view: 'info' }); syncTT(); if (dirty) paintRec(); else render(); paintGuide(); } catch (e) { $('tt').textContent = '시간표를 불러오지 못했습니다: ' + e.message; }
 });
 addEventListener('swc-fresh', async () => { try { PEOPLE = await loadPeople(db); } catch (e) {} if (TT && !document.querySelector('#tt input:focus')) TT.reload().then(syncTT).catch(() => {}); });
 addEventListener('storage', (e) => { if (e.key === 'swc_call_open') takeOpen(); });
@@ -223,8 +233,8 @@ function pick(p) {
     memo: c.memo || '', result: c.result || '', visitDate: c.visitDate || '', visitTime: c.visitTime || '', counselor: c.counselor || '원장',
   };
   dirty = false; say(''); render();
-  const lv = lvOf(C.f.grade);
-  $('gBr').value = C.f.branch; $('gLv').value = lv; syncTT(); paintGuide();
+  $('app').classList.toggle('solo', !!(p && p.kind === 'in'));   // 재원생 전화: 학생 정보만
+  $('gBr').value = C.f.branch; $('gLv').value = p && p.kind === 'out' ? '' : C.f.grade; syncTT(); paintGuide();
 }
 const say = (t, k) => { $('info').textContent = t || ''; $('info').className = 'i ' + (k || ''); };
 function touch() { dirty = true; say('저장 안 됨'); }
@@ -260,11 +270,11 @@ function form(p) {
   const opt = (a, v) => '<option value="">선택</option>' + (v && !a.includes(v) ? [v, ...a] : a).map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `<div class="fm">
     <span class="k">구분</span><div class="w r"><span class="tag" style="font-size:13px">${p ? '상담생 (전에 문의함)' : '신규 문의'}</span><span class="seg">${['평촌관', '산본관'].map((b) => `<button type="button" data-br="${b}" class="${f.branch === b ? 'on' : ''}${b === '산본관' ? ' sb' : ''}">${b}</button>`).join('')}</span>${p ? `<button type="button" class="btn s" data-ros="${esc(p.key)}">학생 관리에서 열기</button>` : ''}</div>
-    ${inp('name', '학생 이름')}<label for="f_grade">학년</label><select id="f_grade" data-f="grade">${opt(GRADES, f.grade)}</select>
+    ${inp('name', '학생 이름')}<label for="f_grade">지금 학년</label><select id="f_grade" data-f="grade">${opt(GRADES, f.grade)}</select>
     ${inp('parentPhone', '학부모 HP', 'inputmode="tel"')}${inp('phone', '학생 HP', 'inputmode="tel"')}
     ${inp('school', '학교')}<label for="f_motive">경로</label><select id="f_motive" data-f="motive">${opt(MOTIVES, f.motive)}</select>
     <span class="k">희망 요일</span><div class="w r">${[...'월화수목금토'].map((d) => `<label><input type="checkbox" data-day="${d}" ${f.days.includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</div>
-    <label for="f_prog">진도 상황</label><input class="w" id="f_prog" data-f="prog" value="${esc(f.prog)}" autocomplete="off" placeholder="지금 학교 · 학원 진도, 쓰는 교재">
+    <label for="f_prog">진도 상황</label><input class="w" id="f_prog" data-f="prog" value="${esc(f.prog)}" autocomplete="off" placeholder="지금 다니는 학원, 진도, 쓰는 교재">
     <span class="k">최근 성적</span><div class="w sc">${f.scores.map((s, i) => `<input data-s="${i}" value="${esc(s)}" placeholder="${i + 1}회" aria-label="최근 성적 ${i + 1}회" autocomplete="off">`).join('')}</div>
     <span class="k" style="align-self:start;padding-top:5px">맞는 반</span><div class="w rec" id="rec"></div>
     <label for="f_memo" style="align-self:start;padding-top:5px">통화 내용</label><textarea class="w" id="f_memo" data-f="memo">${esc(f.memo)}</textarea>
@@ -278,11 +288,11 @@ function paintRec() {
   const el = $('rec'); if (!el) return; const f = C.f;
   if (!f.branch || !f.grade) { el.innerHTML = '<div class="no">관과 학년을 고르면 맞는 반이 나옵니다</div>'; return; }
   if (!TT) { el.innerHTML = '<div class="no">시간표를 불러오는 중입니다</div>'; return; }
-  const all = TT.classes().filter((c) => c.branch === f.branch && (/^초/.test(f.grade) ? c.cls.startsWith(f.grade) : c.grade === f.grade));
+  const all = fitClasses(f.branch, f.grade);
   const fit = (c) => !f.days.length || f.days.some((d) => c.time.includes(d));
   all.sort((a, b) => fit(b) - fit(a) || a.cls.localeCompare(b.cls, 'ko'));
   el.innerHTML = all.map((c) => { const k = `${c.cls} · ${c.teacherName}T`; const left = c.cap ? c.cap - c.count : null;
-    return `<button type="button" data-w="${esc(k)}" class="${f.want === k ? 'on' : ''}"><b>${esc(k)}</b> <small>현재 ${c.count}명${left === null ? '' : left > 0 ? ` · ${left}자리` : ' · 마감'}${fit(c) ? '' : ' · 희망 요일과 다름'}</small><br><small>${esc(c.time || '시간 미정')}${c.prog ? '<br>진도 ' + esc(c.prog) : ''}</small></button>`; }).join('') || `<div class="no">${esc(f.branch)} ${esc(f.grade)} 반이 없습니다</div>`;
+    return `<button type="button" data-w="${esc(k)}" class="${f.want === k ? 'on' : ''}"><b>${esc(k)}</b> <small>현재 ${c.count}명${left === null ? '' : left > 0 ? ` · ${left}자리` : ' · 마감'}${fit(c) ? '' : ' · 희망 요일과 다름'}</small><br><small>${esc(c.time || '시간 미정')}${c.prog ? '<br>진도 ' + esc(c.prog) : ''}</small></button>`; }).join('') || `<div class="no">${esc(f.branch)}에 ${esc(seat(f.grade))} 반이 없습니다</div>`;
   el.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { f.want = f.want === b.dataset.w ? '' : b.dataset.w; touch(); paintRec(); });
 }
 let histSeq = 0;
@@ -299,7 +309,7 @@ async function paintHist() {
 function bindMain() {
   const m = $('main');
   m.querySelectorAll('[data-f]').forEach((el) => { const k = el.dataset.f, fn = () => { C.f[k] = /hone/.test(k) ? digits(el.value) : el.value; touch();
-    if (k === 'grade') { $('gLv').value = lvOf(el.value); syncTT(); paintRec(); paintGuide(); } }; el.oninput = fn; if (/hone/.test(k)) el.onblur = () => { el.value = phoneFmt(el.value); }; });
+    if (k === 'grade') { $('gLv').value = el.value; syncTT(); paintRec(); paintGuide(); } }; el.oninput = fn; if (/hone/.test(k)) el.onblur = () => { el.value = phoneFmt(el.value); }; });
   m.querySelectorAll('[data-day]').forEach((el) => el.onchange = () => { C.f.days = [...m.querySelectorAll('[data-day]:checked')].map((x) => x.dataset.day); touch(); paintRec(); });
   m.querySelectorAll('[data-s]').forEach((el) => el.oninput = () => { C.f.scores = C.f.scores.slice(); C.f.scores[+el.dataset.s] = el.value; touch(); });
   m.querySelectorAll('[name=res]').forEach((el) => el.onchange = () => { C.f.result = el.value; touch(); paintVisit(); });
@@ -376,17 +386,19 @@ async function save() {
 }
 
 /* ── 오른쪽: 안내 ── */
-const CATS = ['반별 시간표 · 진도', '수강료', '커리큘럼', '교재', '특강', '입학 절차', '학원 강점', '학부모 앱', '결제 · 환불', '위치 · 연락처', '말하지 않는 것', '백과사전'];
+const CATS = ['상담 답변', '반별 시간표 · 진도', '자세한 자료', '백과사전'];
+const KINDS = ['상담 답변', '수강료', '커리큘럼', '교재', '특강', '입학 절차', '학원 강점', '학부모 앱', '결제 · 환불', '위치 · 연락처', '말하지 않는 것'];
 let GUIDE = [], WP = [], cat = CATS[0], gErr = '';
 function guideInit() {
-  $('cats').innerHTML = CATS.map((c) => `<button type="button" data-cat="${c}" class="${c === '말하지 않는 것' ? 'no' : ''}">${c}</button>`).join('');
+  $('gLv').innerHTML = '<option value="">지금 학년</option>' + GRADES.map((g) => `<option>${g}</option>`).join('');
+  $('cats').innerHTML = CATS.map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('');
   $('cats').querySelectorAll('button').forEach((b) => b.onclick = () => { cat = b.dataset.cat; $('q').value = ''; paintGuide(true); });
   onSnapshot(doc(db, 'phoneGuide', 'main'), (d) => { GUIDE = d.exists() && Array.isArray(d.data().items) ? d.data().items : []; paintGuide(); }, (e) => { gErr = e.message; paintGuide(); });
   getDoc(doc(db, 'phoneGuide', 'whitepaper')).then((d) => { WP = d.exists() ? d.data().sections || [] : []; WP.asOf = d.exists() ? d.data().asOf : ''; paintGuide(); }).catch(() => {});
   paintGuide();
 }
-function syncTT() { if (TT) TT.show({ view: 'info', branch: $('gBr').value, grade: C.f.grade && /^초/.test(C.f.grade) ? '초등' : (C.f.grade || '') }); }
-const ok = (i) => (!i.branch || !$('gBr').value || i.branch === $('gBr').value) && (!i.level || !$('gLv').value || i.level.includes($('gLv').value));
+function syncTT() { if (TT) TT.show({ view: 'info', branch: $('gBr').value, grade: /^초/.test(seat($('gLv').value)) ? '초등' : seat($('gLv').value) }); }
+const ok = (i) => (!i.branch || !$('gBr').value || i.branch === $('gBr').value) && (!i.level || !$('gLv').value || i.level.includes(lvOf(seat($('gLv').value))) || i.level.includes(seat($('gLv').value) + ' 반'));
 const words = () => $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
 const hit = (t, w) => { const s = t.toLowerCase(), z = s.replace(/\s/g, ''); return w.every((x) => s.includes(x) || z.includes(x)); };
 function hl(t, w) { let s = esc(t); if (!w.length) return s; const re = new RegExp('(' + w.map((x) => esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi'); return s.split(/(&[a-z#0-9]+;)/i).map((x, i) => i % 2 ? x : x.replace(re, '<mark>$1</mark>')).join(''); }
@@ -398,10 +410,11 @@ function body(t, w) {
     if (l.startsWith('- ')) { if (tb.length) flush(); ul.push(l.slice(2)); } else if (l.startsWith('| ')) { if (ul.length) flush(); tb.push(l.slice(2).split('|').map((x) => x.trim())); } else { flush(); out.push(`<p>${hl(l, w)}</p>`); } });
   flush(); return out.join('');
 }
-const card = (i, w) => `<article class="card${i.cat === '말하지 않는 것' ? ' warn' : ''}"><h3>${hl(i.title, w)}${i.branch ? `<span class="tag${i.branch === '산본관' ? ' sb' : ''}">${i.branch}</span>` : ''}${i.level ? `<span class="src">${esc([].concat(i.level).join(' · '))}</span>` : ''}${w.length ? `<span class="src">${esc(i.cat)}</span>` : ''}${i.src ? `<span class="src">${esc(i.src)}</span>` : ''}<button type="button" class="btn s" data-e="${esc(i.id)}">수정</button></h3>${body(i.body, w)}${i.img && /^\/assets\//.test(i.img) ? `<img src="${esc(i.img)}" alt="${esc(i.title)}" loading="lazy">` : ''}</article>`;
+const card = (i, w, k) => `<article class="card${i.cat === '말하지 않는 것' ? ' warn' : ''}"><h3>${hl(i.title, w)}${i.branch ? `<span class="tag${i.branch === '산본관' ? ' sb' : ''}">${i.branch}</span>` : ''}${i.level ? `<span class="src">${esc([].concat(i.level).join(' · '))}</span>` : ''}${w.length || k ? `<span class="src">${esc(i.cat)}</span>` : ''}${i.src ? `<span class="src">${esc(i.src)}</span>` : ''}<button type="button" class="btn s" data-e="${esc(i.id)}">수정</button></h3>${body(i.body, w)}${i.img && /^\/assets\//.test(i.img) ? `<img src="${esc(i.img)}" alt="${esc(i.title)}" loading="lazy">` : ''}</article>`;
+const qa = (i) => `<article class="qa${i.title.startsWith('말하지') ? ' no' : ''}"><h3>${esc(i.title)}</h3><div class="bd">${body(i.body, [])}</div><button type="button" class="btn s" data-e="${esc(i.id)}">수정</button></article>`;
 const wpCard = (s, w) => `<article class="card"><h3>${hl(s.h, w)}<span class="src">${esc(s.part)}</span></h3>${body(s.text, w)}</article>`;
 function paintGuide(top) {
-  const w = words(), gv = $('gv'), isTT = !w.length && cat === CATS[0];
+  const w = words(), gv = $('gv'), isTT = !w.length && cat === CATS[1];
   $('tt').hidden = !isTT; gv.hidden = isTT;
   $('cats').querySelectorAll('button').forEach((b) => b.classList.toggle('on', !w.length && b.dataset.cat === cat));
   if (isTT) return;
@@ -418,17 +431,23 @@ function paintGuide(top) {
     if (!cls.length && !g.length && !wp.length) h += '<div class="none">찾는 내용이 없습니다. 낱말을 줄이거나 관 · 학년 선택을 풀어 보세요.</div>';
   } else if (cat === '백과사전') {
     h += WP.length ? `<div class="sh"><span class="staff">직원용. 그대로 읽어 드리지 않습니다.</span> ${esc(WP.asOf || '')} 기준 사본</div>` + WP.map((s) => wpCard(s, [])).join('') : '<div class="none">백과사전 본문이 아직 없습니다.</div>';
+  } else if (cat === CATS[0]) {
+    const b = $('gBr').value, g = $('gLv').value, l = GUIDE.filter((i) => i.cat === cat && ok(i));
+    const f = fitClasses(b, g);
+    h += !b || !g ? '<div class="sh">관과 지금 학년을 고르면 그 학생에게 답할 내용이 나옵니다</div>' : `<div class="sh">${b} · 지금 ${g}${seat(g) !== g ? ` (${seat(g)} 반에서 수업)` : ''}</div>
+      <article class="qa"><h3>들어갈 반이 있나요?</h3><div class="bd">${!TT ? '시간표를 불러오는 중입니다' : f.length ? `<div class="fit">${f.map((c) => `<div><b>${esc(c.cls)}</b> ${esc(c.teacherName)}T <small>${c.cap ? (c.cap > c.count ? c.cap - c.count + '자리' : '마감') : ''}</small><br>${c.time ? esc(c.time) : '<em>수업 시간 미정</em>'}${c.prog ? `<br><small>진도 ${esc(c.prog)}</small>` : ''}</div>`).join('')}</div>` : `${b}에 ${seat(g)} 반이 없습니다. 새 반이 가능한지 상담 때 확인한다고 안내합니다.`}</div></article>`;
+    if (b && g) h += l.map(qa).join('') || '<div class="none">등록된 상담 답변이 없습니다.</div>';
   } else {
-    const g = GUIDE.filter((i) => i.cat === cat), s = g.filter(ok);
-    h += s.map((i) => card(i, [])).join('') || `<div class="none">${g.length ? '고른 관 · 학년에 맞는 안내가 없습니다.' : '등록된 안내가 없습니다. 「안내 추가」로 넣어 주세요.'}</div>`;
+    const g = GUIDE.filter((i) => i.cat !== CATS[0]), s = g.filter(ok);
+    h += s.map((i) => card(i, [], 1)).join('') || `<div class="none">${g.length ? '고른 관 · 학년에 맞는 안내가 없습니다.' : '등록된 안내가 없습니다. 「안내 추가」로 넣어 주세요.'}</div>`;
   }
   gv.innerHTML = h; if (top || w.length) gv.scrollTop = 0;
   gv.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => edit(GUIDE.find((i) => i.id === b.dataset.e)));
 }
 function edit(i) {
-  const n = !i, x = i || { id: 'g' + Date.now().toString(36), cat: CATS.includes(cat) && cat !== CATS[0] && cat !== '백과사전' ? cat : '수강료', title: '', body: '', branch: '', level: '' };
+  const n = !i, x = i || { id: 'g' + Date.now().toString(36), cat: cat === '자세한 자료' ? '수강료' : CATS[0], title: '', body: '', branch: '', level: '' };
   const sel = (id, l, a, v) => `<label>${l}<select id="${id}">${a.map((o) => `<option value="${o === '공통' ? '' : o}" ${(o === '공통' ? '' : o) === (v || '') ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
-  $('dlg').innerHTML = `<form class="ed" method="dialog"><h3>${n ? '안내 추가' : '안내 수정'}</h3><label>제목<input id="e_t" value="${esc(x.title)}"></label><div class="g">${sel('e_c', '분류', CATS.slice(1, -1), x.cat)}${sel('e_b', '관', ['공통', '평촌관', '산본관'], x.branch)}${sel('e_l', '학년', ['공통', '초등', '중등', '고등', ...(x.level && !['초등', '중등', '고등'].includes(x.level) ? [x.level] : [])], x.level)}</div>
+  $('dlg').innerHTML = `<form class="ed" method="dialog"><h3>${n ? '안내 추가' : '안내 수정'}</h3><label>제목<input id="e_t" value="${esc(x.title)}"></label><div class="g">${sel('e_c', '분류', KINDS, x.cat)}${sel('e_b', '관', ['공통', '평촌관', '산본관'], x.branch)}${sel('e_l', '학년', [...new Set(['공통', '초등', '중등', '초등 · 중등', '고등', '고1 반', '고2 반', '고3 반', ...(x.level ? [x.level] : [])])], x.level)}</div>
     <label>내용<textarea id="e_x">${esc(x.body)}</textarea></label><div class="h">「- 」로 시작하면 목록, 「| 가 | 나」처럼 쓰면 표가 됩니다.</div><div class="x"><button type="button" class="btn p" id="e_s">저장</button><button class="btn" value="c">닫기</button><span class="h" id="e_m"></span>${n ? '' : '<button type="button" class="btn d" id="e_d" style="margin-left:auto">삭제</button>'}</div></form>`;
   $('dlg').showModal();
   const put = async (fn) => { try { const r = doc(db, 'phoneGuide', 'main'), d = await getDoc(r), items = d.exists() ? d.data().items || [] : []; await setDoc(r, { items: fn(items), updatedAt: serverTimestamp(), updatedBy: ME }, { merge: true }); $('dlg').close(); } catch (e) { $('e_m').textContent = '저장하지 못했습니다: ' + e.message; } };
