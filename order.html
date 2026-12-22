@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>수강료 온라인 결제 · 송우찬수학학원 평촌관</title>
+<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="stylesheet" href="legal.css?v=20261216">
+<script src="/app-back.js?v=1796600000"></script>
+<script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
+<style>
+  .test { background:var(--gl); border:1px solid var(--g); border-left-width:5px; border-radius:8px; padding:12px 14px; margin-bottom:12px; font-size:13.5px; color:var(--ink); }
+  .test b { display:block; }
+  label.f { display:block; font-size:13px; font-weight:700; color:var(--ink); margin-top:12px; }
+  label.f:first-of-type { margin-top:4px; }
+  input.t, select.t { display:block; width:100%; height:46px; margin-top:4px; border:1px solid #CFC9E0; border-radius:8px; padding:0 12px; font:inherit; font-size:16px; color:var(--ink); background:#fff; }
+  input.t:focus, select.t:focus, button:focus-visible { outline:2px solid var(--p); outline-offset:1px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+  .opts label { position:relative; }
+  .opts input { position:absolute; opacity:0; }
+  .opts span { display:flex; align-items:center; justify-content:center; min-height:48px; border:1px solid #CFC9E0; border-radius:8px; font-size:14.5px; font-weight:700; color:var(--ink2); cursor:pointer; text-align:center; }
+  .opts input:checked + span { border:2px solid var(--p); color:var(--p); background:var(--bg); }
+  .opts input:focus-visible + span { outline:2px solid var(--p); outline-offset:2px; }
+  .sum { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-top:14px; padding-top:12px; border-top:2px solid var(--p2); }
+  .sum b { font-size:24px; color:var(--p2); white-space:nowrap; }
+  .agree { display:flex; gap:8px; align-items:flex-start; font-size:13.5px; color:var(--ink2); margin-bottom:12px; }
+  .agree input { width:20px; height:20px; margin:2px 0 0; flex-shrink:0; accent-color:var(--p); }
+  .pay { width:100%; min-height:54px; border:0; border-radius:8px; background:var(--p2); color:#fff; font:inherit; font-size:17px; font-weight:800; cursor:pointer; }
+  .pay:disabled { background:#B7B3C6; cursor:default; }
+  .err { color:#C8352E; font-size:13.5px; font-weight:700; min-height:22px; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="top"><button onclick="location.href='fee.html'">‹ 수강료 안내</button><b>온라인 결제</b><a class="home" href="/">홈</a></div>
+<main>
+  <h1>수강료 온라인 결제</h1>
+  <div class="sub">송우찬수학학원 평촌관 (주식회사 판수학)</div>
+
+  <div class="test"><b>결제대행사 심사용 테스트 화면입니다.</b>여기서 결제해도 수강료 납부로 처리되지 않습니다. KG이니시스 테스트 결제는 카드에서 실제로 승인된 뒤 당일 밤(23:00~23:50)에 자동 취소됩니다. 학부모님은 학원에서 보내 드린 청구서로 결제해 주세요.</div>
+
+  <div id="done"></div>
+
+  <form id="f" novalidate>
+    <section>
+      <h2>수강 과정</h2>
+      <label class="f">교습과정<select class="t" id="course"></select></label>
+      <table>
+        <tr><th class="k">교습시간</th><td id="iTime"></td></tr>
+        <tr><th class="k">제공 기간</th><td>결제한 달의 교습기간 1개월(4주 과정은 4주) 동안 학원에서 수업으로 제공</td></tr>
+      </table>
+      <div class="sum"><span>결제 금액</span><b id="amt"></b></div>
+    </section>
+
+    <section>
+      <h2>결제하시는 분</h2>
+      <label class="f">이름<input class="t" id="name" autocomplete="name" maxlength="20"></label>
+      <label class="f">휴대폰 번호<input class="t" id="tel" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13"></label>
+      <label class="f">이메일<input class="t" id="mail" type="email" autocomplete="email" maxlength="60"></label>
+      <p style="font-size:12.5px;margin-top:8px">입력하신 정보는 결제대행사에만 전달되고 학원에 저장되지 않습니다.</p>
+    </section>
+
+    <section>
+      <h2>결제 방법</h2>
+      <div class="opts">
+        <label><input type="radio" name="m" value="CARD" checked><span>신용·체크카드</span></label>
+        <label><input type="radio" name="m" value="TRANSFER"><span>계좌이체</span></label>
+      </div>
+      <h3>결제대행사</h3>
+      <div class="opts" id="pgs"></div>
+    </section>
+
+    <section>
+      <label class="agree"><input type="checkbox" id="ok"><span><a href="terms.html" target="_blank">이용약관</a>과 <a href="refund.html" target="_blank">환불 규정</a>을 확인했으며 결제에 동의합니다.</span></label>
+      <button class="pay" id="go" type="submit"></button>
+      <div class="err" id="err" role="alert"></div>
+    </section>
+  </form>
+</main>
+
+<footer class="bizfoot">
+  <div class="links"><a href="fee.html">수강료 안내</a> · <a href="refund.html">환불 규정</a> · <a href="terms.html">이용약관</a> · <a class="pv" href="privacy.html">개인정보처리방침</a></div>
+  <div style="margin-top:8px"><b>평촌관</b> 주식회사 판수학 · 대표 조현주 · 사업자등록번호 <span class="nw">828-86-01755</span> · 경기도 안양시 동안구 평촌대로 117 맵시프라자 4층 · <span class="nw">031-386-8899</span> · 학원등록 제99-079호</div>
+</footer>
+
+<script src="fee-data.js?v=20261223"></script>
+<script>
+(function () {
+  'use strict';
+  // ── 포트원 연동 정보 (공개해도 되는 값만. API Secret 은 절대 여기에 넣지 않음) ──
+  var STORE_ID = 'store-bd307b85-6f56-476e-9cee-fe6e2a55ff86';
+  var PGS = [
+    { id: 'inicis', name: 'KG이니시스', channelKey: 'channel-key-b5ce16cd-4e20-448d-933a-731d2cd7cff1' },
+    { id: 'kicc', name: 'KICC 이지페이', channelKey: 'channel-key-f82dbe4c-0bea-453c-8933-97a74e1d5bfc' },
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  var LIST = window.SWC_FEES['평촌관'];
+  var busy = false;
+  function won(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
+  function picked(n) { return document.querySelector('input[name="' + n + '"]:checked').value; }
+
+  LIST.forEach(function (r, i) { $('course').add(new Option(r.course + ' · ' + won(r.fee), i)); });
+  $('pgs').innerHTML = PGS.map(function (p, i) {
+    var on = qs.get('pg') ? qs.get('pg') === p.id : i === 0;
+    return '<label><input type="radio" name="pg" value="' + p.id + '"' + (on ? ' checked' : '') + '><span>' + p.name + '</span></label>';
+  }).join('');
+  if (!document.querySelector('input[name="pg"]:checked')) document.querySelector('input[name="pg"]').checked = true;
+
+  function sync() {
+    var r = LIST[$('course').value];
+    $('iTime').textContent = r.time + ' (총 ' + r.total + ')';
+    $('amt').textContent = won(r.fee);
+    $('go').disabled = busy;
+    $('go').textContent = busy ? '결제창을 여는 중' : won(r.fee) + ' 결제하기';
+  }
+  $('course').addEventListener('change', sync);
+  sync();
+
+  // 결제 결과 (PC는 바로, 휴대폰은 결제창에서 이 주소로 돌아온 뒤)
+  function result(res) {
+    busy = false; sync();
+    if (res.code) { $('err').textContent = res.message || '결제가 완료되지 않았습니다.'; $('err').scrollIntoView({ block: 'center' }); return; }
+    var s = document.createElement('section');
+    s.innerHTML = '<h2>테스트 결제가 끝났습니다</h2><p>주문번호 <span></span></p><p>테스트 결제라 수강료 납부로 처리되지 않습니다.</p>';
+    s.querySelector('span').textContent = res.paymentId || '';
+    $('done').replaceChildren(s);
+    $('f').hidden = true;
+    window.scrollTo(0, 0);
+  }
+  if (qs.get('paymentId')) {
+    result({ paymentId: qs.get('paymentId'), code: qs.get('code'), message: qs.get('message') });
+    history.replaceState(null, '', location.pathname);
+  }
+
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var r = LIST[$('course').value];
+    var name = $('name').value.trim(), tel = $('tel').value.replace(/\D/g, ''), mail = $('mail').value.trim();
+    var bad = !name ? ['name', '이름을 입력해 주세요.'] :
+      !/^01\d{8,9}$/.test(tel) ? ['tel', '휴대폰 번호를 확인해 주세요.'] :
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? ['mail', '이메일 주소를 확인해 주세요.'] :
+      !$('ok').checked ? ['ok', '이용약관과 환불 규정에 동의해 주세요.'] : null;
+    $('err').textContent = bad ? bad[1] : '';
+    if (bad) { $(bad[0]).focus(); return; }
+    if (!window.PortOne) { $('err').textContent = '결제 모듈을 불러오지 못했습니다. 새로고침해 주세요.'; return; }
+    var pg = PGS.filter(function (p) { return p.id === picked('pg'); })[0];
+    busy = true; sync();
+    window.PortOne.requestPayment({
+      storeId: STORE_ID,
+      channelKey: pg.channelKey,
+      paymentId: 'swc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+      orderName: '평촌관 ' + r.course + ' 수강료',
+      totalAmount: r.fee,
+      currency: 'KRW',
+      payMethod: picked('m'),
+      customer: { fullName: name, phoneNumber: tel, email: mail },
+      redirectUrl: location.origin + location.pathname,
+    }).then(function (res) {
+      if (res) result(res); else { busy = false; sync(); }
+    }).catch(function (x) { result({ code: 'ERR', message: (x && x.message) || '결제창을 열지 못했습니다.' }); });
+  });
+})();
+</script>
+</body>
+</html>
