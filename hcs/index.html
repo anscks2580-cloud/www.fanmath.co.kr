@@ -2131,7 +2131,7 @@ document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.que
 // =================== 수능/모의고사 탭 (2026.12.23) ===================
 //  문항의 mock 꼬리표: [{g:'고3',y:2026,m:11,t:'수능'|'모의평가'|'학력평가',s:'공통'|'확률과 통계'|'미적분'|'기하'|…,n:번호,pt:배점,out:1(22개정 밖)}]
 //  한 문항이 두 시험지에 실렸으면(가형 20번 = 나형 28번) 꼬리표를 여러 개 단다. 시험지를 더 올리면 학년·연도·월·과목이 저절로 늘어남.
-const MOSEC=['공통','확률과 통계','미적분','기하','가형','나형','A형','B형',''], MOSH={'확률과 통계':'확통'};
+const MOSEC=['공통','확률과 통계','미적분','기하','가형','나형','A형','B형','미분과 적분','이산수학',''], MOSH={'확률과 통계':'확통'};
 let MO=null; const moNew=()=>({g:new Set(),y:new Set(),m:new Set(),mode:'num',done:false,hide:new Set(),secs:new Set(),ids:new Set(),pt:new Set(),kind:'',tried:false}); MO=moNew();
 const moEx=m=>`${m.g}|${m.y}|${m.m}`, moSk=m=>moEx(m)+'|'+(m.s||'');
 const moExName=m=>m.t==='수능'?`${m.y}년 ${m.m}월 수능`:`${m.y}년 ${m.m}월 ${m.g} 모의고사`;
@@ -2176,7 +2176,7 @@ function moRender(){ const el=$('mockPane'); if(!el) return; const all=moAll();
       <div><h4>문제 추가 방법</h4><div class="gr one"><button class="${MO.mode==='num'?'on':''}" onclick="MO.mode='num';moRender()">문제 번호로 추가</button><button class="${MO.mode==='unit'?'on':''}" onclick="MO.mode='unit';moRender()">단원으로 추가</button></div></div></div>
       <div style="flex:1"></div><div class="pfoot"><button onclick="moReset();moRender();updateSum()">↻ 초기화</button><button class="pri" ${MO.g.size&&MO.y.size&&MO.m.size?'':'disabled'} onclick="moDone()">선택 완료</button></div>`; return; }
   const sh=moShown(), op=moOpen(), ex=[...new Map(sh.map(e=>[moEx(e.m),e.m])).values()];
-  const chip=(e,t)=>`<span class="nc ${MO.ids.has(e.p.id)?'on':''} ${moOk(e)?'':'off'}" title="${esc(unitNameOf(e.p))} · ${e.m.pt}점${e.m.out?' · 22개정 교육과정 밖':''}" onclick="moIds(['${e.p.id}'])">${t}<small>${e.m.pt}점</small></span>`;
+  const chip=(e,t)=>`<span class="nc ${MO.ids.has(e.p.id)?'on':''} ${moOk(e)?'':'off'}" title="${esc(unitNameOf(e.p))}${e.m.pt?` · ${e.m.pt}점`:''}${e.m.out?' · 22개정 교육과정 밖':''}" onclick="moIds(['${e.p.id}'])">${t}${e.m.pt?`<small>${e.m.pt}점</small>`:''}</span>`;
   MO.grp=[]; const all1=(ids)=>{ MO.grp.push(ids); return `<span class="all" onclick="moGrp(${MO.grp.length-1})">${ids.every(i=>MO.ids.has(i))?'모두 빼기':'모두 고르기'}</span>`; };
   const L=ex.map(m=>{ const k=moEx(m), ss=[...new Set(sh.filter(e=>moEx(e.m)===k).map(e=>e.m.s||''))]; return `<div class="h">${esc(m.g)} | ${esc(moExName(m).replace(' '+m.g,''))}<span title="이 시험지 빼기" onclick="moDrop('${k}')">✕</span></div>`+ss.map(s=>`<label><input type="checkbox" ${MO.secs.has(k+'|'+s)?'checked':''} onchange="moSec('${k}|${s}',this.checked)">${esc(s||'수학')}</label>`).join(''); }).join('');
   let R='';
