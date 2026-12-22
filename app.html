@@ -506,8 +506,14 @@ async function loadAll() {
   // (2026.12.22) 학원 공지 — 관리자가 받는 사람을 「학생」까지 고른 공지만. 대상: 전체 / 우리 관 / 우리 반 / 나
   notices = [];
   try {
-    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40)));
-    ns.forEach((d) => {
+    // (2026.12.22) 최근 40건에 밀려도 우리 반 · 나에게 온 공지는 빠지지 않게 따로 한 번 더 찾아 합침
+    const [ns, own] = await Promise.all([
+      getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40))),
+      getDocs(query(collection(db, 'notices'), where('studentIds', 'array-contains', stu.id))).catch(() => null),
+    ]);
+    const found = new Map(ns.docs.map((d) => [d.id, d]));
+    if (own) own.forEach((d) => found.set(d.id, d));
+    [...found.values()].sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0)).forEach((d) => {
       const n = d.data();
       if (!(Array.isArray(n.audience) && n.audience.includes('student'))) return;
       const mine = n.target === 'all' || (n.target === 'branch' && (n.branches || []).includes(stu.branch))

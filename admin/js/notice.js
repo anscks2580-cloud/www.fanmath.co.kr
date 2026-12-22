@@ -5,7 +5,7 @@
    ═══════════════════════════════════════════════════════════ */
 // ── 공지사항 (학부모 앱 발송) ──
 let noticeAllSelected = true;
-let noticeSelectedClassGroups = new Set();
+let noticeSelectedClassGroups = new Set();   // 「관|반」 (noticeClassKey)
 let noticeSelectedStudentIds = new Set();
 let noticeTabInited = false;
 let noticeBranches = new Set();   // 관 전체 대상 (평촌관 / 산본관)
@@ -28,18 +28,28 @@ window.initNoticeTab = async function() {
   renderNoticeStudentList();
 };
 
-// 전체 학부모 on/off. 켜면 반/학생 선택 영역 숨김, 끄면 반/학생 선택 가능.
+// 보낼 대상: 전체 / 관 전체 / 반 · 학생 골라서 (셋 중 하나). 「골라서」일 때만 반 · 학생 목록이 보임
 function syncNoticeTargetUI() {
   document.getElementById('notice-all-btn').classList.toggle('active', noticeAllSelected);
   ['평촌관', '산본관'].forEach((b) => { const el = document.getElementById('notice-br-' + b); if (el) el.classList.toggle('active', noticeBranches.has(b)); });
   const pick = !noticeAllSelected && !noticeBranches.size; // 반/학생 직접 고르기
+  document.getElementById('notice-pick-btn').classList.toggle('active', pick);
+  document.getElementById('notice-filter-wrap').style.display = pick ? 'block' : 'none';
   document.getElementById('notice-class-wrap').style.display = pick ? 'block' : 'none';
   document.getElementById('notice-student-wrap').style.display = pick ? 'block' : 'none';
+  closeNoticePreview();
 }
 window.toggleNoticeAll = function() {
-  noticeAllSelected = !noticeAllSelected;
-  if (noticeAllSelected) noticeBranches.clear();
+  noticeAllSelected = true;
+  noticeBranches.clear();
   syncNoticeTargetUI();
+};
+window.pickNoticeTargets = function() {
+  noticeAllSelected = false;
+  noticeBranches.clear();
+  syncNoticeTargetUI();
+  renderNoticeClassOptions();
+  renderNoticeStudentList();
 };
 // 관 전체 (여러 관 동시 선택 가능)
 window.toggleNoticeBranch = function(b) {
@@ -127,51 +137,83 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-function renderNoticeClassOptions() {
-  const el = document.getElementById('notice-class-list');
-  const groups = [...new Set(studentsCache.map(s => s.classGroup).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
-  if (!groups.length) {
-    el.innerHTML = '<div style="color:var(--muted);font-size:13px;">등록된 반이 없습니다.</div>';
-    return;
-  }
-  el.innerHTML = groups.map(g => `
-    <button type="button" class="notice-target-btn${noticeSelectedClassGroups.has(g) ? ' active' : ''}" onclick="toggleNoticeClass('${g.replace(/'/g,"\\'")}')">${g}</button>
-  `).join('');
-  document.getElementById('notice-selected-class-count').textContent = noticeSelectedClassGroups.size;
-}
+// ── 반 · 학생 고르기 (2026.12.22 반별 · 학생별 공지) ──
+//   · 반은 「관 + 반 이름」으로 구분 — 두 관에 같은 이름의 반이 있어도 고른 관에만 감
+//   · 관 · 초중등/고등 거르기는 보이는 목록만 바꿈 (이미 고른 반 · 학생은 그대로 남음)
+//   · 등록할 때 고른 반의 학생을 studentIds 로 적어 둠 → 알림이 나가기 전이나 뒤에 반이 바뀌어도 그때 고른 학생에게 그대로
+let noticeFilterBranch = '', noticeFilterLevel = '';   // '' = 전체 / 관 이름 / 'mid' 초·중등 · 'high' 고등
+const noticeLive = () => studentsCache.filter((s) => s.status !== '퇴원' && !/^(reviewer|심사용)$/i.test(String(s.name || '').trim()));
+const noticeClassKey = (s) => { const c = String(s.classGroup || '').trim(); return c ? `${s.branch || ''}|${c}` : ''; };
+const noticeClassLabel = (key) => key.split('|').filter(Boolean).join(' ');
+const noticeIsHigh = (s) => { const g = String(s.grade || '').trim(); return g.startsWith('고') || /N수|재수|졸업/.test(g); };
+const noticeInFilter = (s) => (!noticeFilterBranch || s.branch === noticeFilterBranch) && (!noticeFilterLevel || (noticeFilterLevel === 'high') === noticeIsHigh(s));
 
-window.toggleNoticeClass = function(g) {
-  if (noticeSelectedClassGroups.has(g)) noticeSelectedClassGroups.delete(g);
-  else noticeSelectedClassGroups.add(g);
+window.setNoticeFilter = function (kind, v) {
+  if (kind === 'branch') noticeFilterBranch = v; else noticeFilterLevel = v;
+  document.querySelectorAll(`#notice-filter-wrap [data-nf="${kind}"]`).forEach((el) => el.classList.toggle('active', el.dataset.v === v));
   renderNoticeClassOptions();
-};
-
-window.renderNoticeStudentList = function() {
-  const el = document.getElementById('notice-student-list');
-  const q = (document.getElementById('notice-student-search')?.value || '').trim().toLowerCase();
-  const list = studentsCache
-    .filter(s => !q || s.name.toLowerCase().includes(q))
-    .sort((a,b) => a.name.localeCompare(b.name, 'ko'));
-
-  if (!list.length) {
-    el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:10px;">검색 결과가 없습니다.</div>';
-    return;
-  }
-
-  el.innerHTML = list.map(s => `
-    <div class="student-item" style="cursor:pointer;margin-bottom:6px;${noticeSelectedStudentIds.has(s.id) ? 'border-color:var(--gold);background:rgba(245,197,24,0.08);' : ''}" onclick="toggleNoticeStudent('${s.id}')">
-      <div class="student-name">${noticeSelectedStudentIds.has(s.id) ? '' : ''}${s.name}</div>
-      <span class="student-meta">${s.grade || ''} · ${s.branch || ''}</span>
-      <span class="student-meta" style="font-size:11px;">${s.classGroup || '반 미배정'}</span>
-    </div>`).join('');
-};
-
-window.toggleNoticeStudent = function(uid) {
-  if (noticeSelectedStudentIds.has(uid)) noticeSelectedStudentIds.delete(uid);
-  else noticeSelectedStudentIds.add(uid);
-  document.getElementById('notice-selected-count').textContent = noticeSelectedStudentIds.size;
   renderNoticeStudentList();
 };
+
+function renderNoticeClassOptions() {
+  const el = document.getElementById('notice-class-list');
+  const m = new Map();   // 관|반 → { n: 학생 수, show: 지금 거르기에 보이는지 }
+  noticeLive().forEach((s) => {
+    const k = noticeClassKey(s); if (!k) return;
+    const c = m.get(k) || { n: 0, show: false };
+    c.n++; if (noticeInFilter(s)) c.show = true;
+    m.set(k, c);
+  });
+  [...noticeSelectedClassGroups].forEach((k) => { if (!m.has(k)) noticeSelectedClassGroups.delete(k); });   // 그 사이 없어진 반
+  document.getElementById('notice-selected-class-count').textContent = noticeSelectedClassGroups.size;
+  const keys = [...m.keys()].filter((k) => m.get(k).show || noticeSelectedClassGroups.has(k)).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  el.innerHTML = keys.length ? keys.map((k) => `
+    <button type="button" class="notice-target-btn${noticeSelectedClassGroups.has(k) ? ' active' : ''}" data-k="${pmEsc(k)}" onclick="toggleNoticeClass(this.dataset.k)">${pmEsc(noticeClassLabel(k))} <span style="font-size:11px;opacity:.7;">${m.get(k).n}명</span></button>
+  `).join('') : '<div style="color:var(--muted);font-size:13px;">해당하는 반이 없습니다.</div>';
+}
+
+window.toggleNoticeClass = function (k) {
+  if (noticeSelectedClassGroups.has(k)) noticeSelectedClassGroups.delete(k);
+  else noticeSelectedClassGroups.add(k);
+  closeNoticePreview();   // 대상이 바뀌면 미리보기를 다시 보고 등록
+  renderNoticeClassOptions();
+  renderNoticeStudentList();
+};
+
+window.renderNoticeStudentList = function () {
+  const el = document.getElementById('notice-student-list');
+  const q = (document.getElementById('notice-student-search')?.value || '').trim().toLowerCase();
+  const live = noticeLive();
+  [...noticeSelectedStudentIds].forEach((id) => { if (!live.some((s) => s.id === id)) noticeSelectedStudentIds.delete(id); });
+  document.getElementById('notice-selected-count').textContent = noticeSelectedStudentIds.size;
+  // 고른 학생은 위에 따로 — 누르면 빠짐
+  document.getElementById('notice-student-picked').innerHTML = live.filter((s) => noticeSelectedStudentIds.has(s.id)).map((s) =>
+    `<button type="button" class="notice-target-btn active" data-k="${pmEsc(s.id)}" onclick="toggleNoticeStudent(this.dataset.k)" title="빼기">${pmEsc(s.name)} <span style="font-size:11px;opacity:.7;">${pmEsc(noticeClassLabel(noticeClassKey(s)) || s.branch || '')}</span> ✕</button>`).join('');
+  const list = live
+    .filter((s) => noticeInFilter(s) && (!q || String(s.name || '').toLowerCase().includes(q)))
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+  el.innerHTML = list.length ? list.map((s) => {
+    const byClass = noticeSelectedClassGroups.has(noticeClassKey(s)), on = byClass || noticeSelectedStudentIds.has(s.id);
+    return `
+    <div class="student-item" style="cursor:pointer;margin-bottom:6px;${on ? 'border-color:var(--gold);background:rgba(245,197,24,0.08);' : ''}" data-k="${pmEsc(s.id)}" onclick="toggleNoticeStudent(this.dataset.k)">
+      <div class="student-name">${pmEsc(s.name || '')}</div>
+      <span class="student-meta">${pmEsc(s.grade || '')} · ${pmEsc(s.branch || '')}</span>
+      <span class="student-meta" style="font-size:11px;">${pmEsc(s.classGroup || '반 미배정')}${byClass ? ' · 고른 반에 포함' : ''}</span>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:13px;padding:10px;">해당하는 학생이 없습니다.</div>';
+};
+
+window.toggleNoticeStudent = function (uid) {
+  if (noticeSelectedStudentIds.has(uid)) noticeSelectedStudentIds.delete(uid);
+  else noticeSelectedStudentIds.add(uid);
+  closeNoticePreview();
+  renderNoticeStudentList();
+};
+
+// 고른 대상을 한 줄로 (공지 목록 · 선생님 화면에 보임 — 학생 이름은 적지 않음)
+function noticePickedLabel() {
+  return [...[...noticeSelectedClassGroups].map(noticeClassLabel), noticeSelectedStudentIds.size ? `학생 ${noticeSelectedStudentIds.size}명` : ''].filter(Boolean).join(', ');
+}
 
 // 미리보기 열기: 유효성 검사 후 학부모 앱에 보일 모습 그대로 보여줌
 window.showNoticePreview = function() {
@@ -181,30 +223,24 @@ window.showNoticePreview = function() {
   const hasImg = !!noticeFiles.length;
   if (!title || (!body && !hasImg)) { showMsg('notice-msg', '제목과 내용(또는 안내문 사진)을 입력해주세요.','error'); return; }
   if (!noticeAllSelected && !noticeBranches.size && !noticeSelectedClassGroups.size && !noticeSelectedStudentIds.size) {
-    showMsg('notice-msg','전체 학부모를 선택하거나, 반/학생을 한 개 이상 선택해주세요.','error');
+    showMsg('notice-msg','보낼 대상을 골라 주세요. (전체 / 관 전체 / 반 · 학생 골라서)','error');
     return;
   }
   if (!noticeAudience().length) { showMsg('notice-msg', '받는 사람(학부모 앱 · 학생 앱 · 선생님 화면)을 하나 이상 골라 주세요.', 'error'); return; }
   document.getElementById('notice-msg').style.display = 'none';
 
   // 대상 요약 문구
-  let targetSummary = '';
-  if (noticeAllSelected) {
-    targetSummary = '전체 학부모에게 발송됩니다.';
-  } else if (noticeBranches.size) {
-    targetSummary = `${[...noticeBranches].join(' · ')} 전체 학부모에게 발송됩니다.`;
-  } else {
-    const parts = [];
-    if (noticeSelectedClassGroups.size) parts.push(`반: ${[...noticeSelectedClassGroups].join(', ')}`);
-    if (noticeSelectedStudentIds.size) {
-      const names = [...noticeSelectedStudentIds].map(id => studentsCache.find(s => s.id === id)?.name).filter(Boolean);
-      parts.push(`학생: ${names.join(', ')}`);
-    }
-    targetSummary = parts.join(' · ') + ' 학부모에게 발송됩니다.';
-  }
   const audNow = noticeAudience(), pushNow = !!document.getElementById('notice-push-now')?.checked;
-  targetSummary = targetSummary.replace(/ 학부모에게 발송됩니다\.$/, ' 대상입니다.').replace(/^전체 학부모에게 발송됩니다\.$/, '전체 대상입니다.')
-    + ` 받는 사람: ${audNow.map((a) => NOTICE_AUD_LABEL[a]).join(' · ')}.`
+  const targets = noticeTargetStudents();
+  if (!targets.length) { showMsg('notice-msg', '고른 대상에 재원생이 없습니다.', 'error'); return; }
+  let who;
+  if (noticeAllSelected) who = '전체';
+  else if (noticeBranches.size) who = `${[...noticeBranches].join(' · ')} 전체`;
+  else {
+    const names = studentsCache.filter((s) => noticeSelectedStudentIds.has(s.id)).map((s) => s.name);
+    who = [...[...noticeSelectedClassGroups].map(noticeClassLabel), names.length ? `학생 ${names.join(', ')}` : ''].filter(Boolean).join(' · ');
+  }
+  const targetSummary = `대상: ${who} (학생 수 기준 ${targets.length}명). 받는 사람: ${audNow.map((a) => NOTICE_AUD_LABEL[a]).join(' · ')}.`
     + (audNow.includes('parent') || audNow.includes('student') ? (pushNow ? ' 학부모 · 학생 앱 알림은 바로 갑니다.' : ' 학부모 · 학생 앱 알림은 다음 날 오전 10시에 갑니다.') : '');
   document.getElementById('notice-preview-target').textContent = targetSummary;
   document.getElementById('notice-preview-title').textContent = (noticeCategory !== '일반' ? `[${noticeCategory}] ` : '') + title;
@@ -240,8 +276,9 @@ window.submitNotice = async function() {
     payload.branches = [...noticeBranches];
   } else {
     payload.target = 'custom';
-    if (noticeSelectedClassGroups.size) payload.classGroups = [...noticeSelectedClassGroups];
-    if (noticeSelectedStudentIds.size) payload.studentIds = [...noticeSelectedStudentIds];
+    // (2026.12.22) 고른 반도 학생으로 풀어서 적음 (classGroups 는 예전 공지에만 있음)
+    payload.studentIds = noticeTargetStudents().map((s) => s.id);
+    payload.targetLabel = noticePickedLabel();
   }
 
   btn.disabled = true; btn.textContent = '등록 중...';
@@ -313,9 +350,9 @@ async function loadNotices() {
       } else if (n.target === 'branch') {
         targetLabel = `${(n.branches || []).join(' · ')} 전체`;
       } else {
-        const parts = [];
+        const parts = n.targetLabel ? [`${pmEsc(n.targetLabel)} (모두 ${(n.studentIds || []).length}명)`] : [];
         if (n.classGroups?.length) parts.push(`반 ${n.classGroups.length}개`);
-        if (n.studentIds?.length) parts.push(`학생 ${n.studentIds.length}명`);
+        if (!n.targetLabel && n.studentIds?.length) parts.push(`학생 ${n.studentIds.length}명`);
         targetLabel = parts.join(' + ') || '대상 없음';
       }
       return `
@@ -337,7 +374,7 @@ async function loadNotices() {
 }
 
 window.deleteNotice = async function(id) {
-  if (!confirm('이 공지를 삭제하시겠습니까? 학부모 앱 · 학생 앱 · 선생님 화면에서도 사라집니다.')) return;
+  if (!confirm('이 공지를 삭제하시겠습니까? 학부모 앱 · 학생 앱 · 선생님 화면에서도 사라지고, 아직 나가지 않은 앱 알림(다음 날 오전 10시)도 보내지 않습니다.\n이미 나간 알림과 카톡은 되돌릴 수 없습니다.')) return;
   await deleteDoc(doc(db, 'notices', id));
   loadNotices();
 };
@@ -355,10 +392,10 @@ let noticeKakaoOn = true;
 let noticeKakaoPlan = null;   // { app, kakao:[{ sid, names, branch, phone }], skip:[{name, why}], ready, why }
 
 function noticeTargetStudents() {
-  const live = studentsCache.filter((s) => s.status !== '퇴원' && !/^(reviewer|심사용)$/i.test(String(s.name || '').trim()));
+  const live = noticeLive();
   if (noticeAllSelected) return live;
   if (noticeBranches.size) return live.filter((s) => noticeBranches.has(s.branch));
-  return live.filter((s) => noticeSelectedClassGroups.has(s.classGroup) || noticeSelectedStudentIds.has(s.id));
+  return live.filter((s) => noticeSelectedClassGroups.has(noticeClassKey(s)) || noticeSelectedStudentIds.has(s.id));
 }
 
 async function noticeBuildPlan() {
@@ -388,8 +425,18 @@ window.noticeToggleKakao = function (on) { noticeKakaoOn = !!on; };
 
 async function noticeRenderKakaoBox() {
   const el = document.getElementById('notice-kakao-box'); if (!el) return;
-  el.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">받는 방법 확인 중...</div>';
   noticeKakaoPlan = null;
+  // (2026.12.22) 학생 앱: 알림을 켜 둔 학생 수. 안 켠 학생은 앱을 열면 첫 화면에서 봄 (학생에게는 카톡이 가지 않음)
+  const aud = noticeAudience();
+  let stuLine = '';
+  if (aud.includes('student')) {
+    const ts = noticeTargetStudents(), on = ts.filter((s) => s.fcmToken).length;
+    stuLine = `<div style="font-size:13px;line-height:1.8;"><b>학생</b> 앱 알림 <b style="color:#2E9E5B;">${on}명</b>${ts.length > on ? ` · 알림을 켜지 않음 <b>${ts.length - on}명</b> <span style="color:var(--muted);font-size:12px;">(학생 앱을 열면 첫 화면에 보여요)</span>` : ''}</div>`;
+  }
+  const head = '<div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">받는 방법</div>';
+  el.style.display = stuLine || aud.includes('parent') ? '' : 'none';
+  if (!aud.includes('parent')) { el.innerHTML = head + stuLine; return; }   // 학부모가 받지 않는 공지는 카톡도 없음
+  el.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">받는 방법 확인 중...</div>';
   const plan = await noticeBuildPlan();
   noticeKakaoPlan = plan;
   const muted = plan.skip.filter((x) => /꺼/.test(x.why)).length;
@@ -398,9 +445,9 @@ async function noticeRenderKakaoBox() {
   const title = (document.getElementById('notice-title').value || '').trim();
   const today = new Date(); const dStr = `${today.getMonth() + 1}월 ${today.getDate()}일`;
   el.innerHTML = `
-    <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">받는 방법</div>
+    ${head}${stuLine}
     <div style="font-size:13px;line-height:1.8;">
-      앱 알림(사진까지 그대로) <b style="color:#2E9E5B;">${plan.app}명</b> ·
+      <b>학부모</b> 앱 알림(사진까지 그대로) <b style="color:#2E9E5B;">${plan.app}명</b> ·
       카톡(앱에서 확인 안내) <b style="color:#8A6D00;">${plan.kakao.length}건</b>
       ${plan.skip.length ? ` · 보내지 않음 <b>${plan.skip.length}명</b> <span style="color:var(--muted);font-size:12px;">(${[muted ? `앱 알림 꺼 둠 ${muted}` : '', noPhone ? `번호 없음 · 보내지 않음 설정 ${noPhone}` : ''].filter(Boolean).join(' · ')})</span>` : ''}
     </div>
