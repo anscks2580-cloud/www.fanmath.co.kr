@@ -894,6 +894,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .sheet .q .txt .katex .mfrac,.sheet .sol .katex .mfrac,.sheet .q .tsol .katex .mfrac{vertical-align:middle}
 .sheet .q .tsol{margin-left:-33px;line-height:1.75}
 .sheet .sol .sbt,.sheet .sol .sqt{line-height:1.85}
+/* (2026.12.22 신고 EO9MYeQM) 해설에서 분수가 든 식이 줄마다 이어지면 위아래 줄이 맞닿았음 → 분수가 든 식은 위아래로 조금 띄움 */
+.sheet .sol .sbt .katex:has(.mfrac),.sheet .q .tsol .katex:has(.mfrac){display:inline-block;padding:.17em 0}
+/* 등호에서 나눈 긴 식이 그래도 한 줄에 안 들어갈 때: 다음 줄이 맨 왼쪽이 아니라 식이 시작한 자리 아래로 오게 */
+.sheet .eqg.one{white-space:nowrap}.sheet .eqg.one wbr{display:none}
+.sheet .eqg.hang{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:.12em;vertical-align:baseline}
 .sheet.wk .wkft{left:13mm;right:13mm}
 .sheet .dl{display:block;margin:2px 0}
 
@@ -1677,7 +1682,7 @@ function eqBreak(h,minLen,ops){
     }
     if(!parts.length) return m;
     parts.push(tex.slice(last));
-    return pre+parts.map(t=>'$'+t+'$').join('<wbr>');
+    return pre+'<span class="eqg">'+parts.map(t=>'$'+t+'$').join('<wbr>')+'</span>';   // (2026.12.22) 한 식의 조각들을 묶어 둠 — 줄이 갈릴 때 fitMath가 묶음째 다룸
   });
 }
 // 빈칸 상자 (가)(나)…: 글자를 작게, 앞뒤에 조금 띄워 괄호·부등호에 붙지 않게
@@ -2521,6 +2526,20 @@ function fitMath(root){
   const w2=w1.filter(wide); w2.forEach(c=>{ c.style.gridTemplateColumns='1fr'; });
   const ws=cs.map(c=>[...c.children].map(d=>d.scrollWidth>d.clientWidth+1));
   cs.forEach((c,i)=>{ [...c.children].forEach((d,j)=>{ d.style.whiteSpace=ws[i][j]?'normal':'nowrap'; }); c.classList.remove('measure'); });
+  // (2026.12.22 신고 EO9MYeQM) 등호에서 나눠 둔 긴 식(eqg)이 두 줄로 갈릴 때:
+  //  ① 글자를 85%까지만 줄여 한 줄에 들어가면 한 줄로 ② 안 들어가면 그대로 나누되, 번호(①②…) 뒤에서 시작해 줄 끝까지 가는 식은 다음 줄이 식이 시작한 자리 아래로 옴
+  const eg=[...root.querySelectorAll('.sheet .sol .eqg, .sheet .q .tsol .eqg')].filter(g=>!g.closest('.dl,.choices'))
+    .map(g=>{ const ps=[...g.children].filter(c=>c.nodeName!=='WBR'); if(ps.length<2) return null;
+      const rs=ps.map(c=>c.getBoundingClientRect()); if(rs[rs.length-1].top<rs[0].bottom-1) return null;   // 한 줄에 다 들어감
+      const box=g.closest('.sbt,.tsol,.sqt')||g.parentElement, br=box.getBoundingClientRect(), cs=getComputedStyle(box), z=br.width/(box.offsetWidth||br.width);
+      const pl=parseFloat(cs.paddingLeft)*z, avail=br.width-pl-parseFloat(cs.paddingRight)*z;
+      let pre=Math.max(0,rs[0].left-br.left-pl); const pv=g.previousSibling;
+      if(pre<2&&pv&&!(pv.nodeType===3&&/\n\s*$/.test(pv.nodeValue))&&pv.nodeName!=='BR'){ const rg=document.createRange(); rg.setStart(pv,pv.nodeType===3?Math.max(0,pv.nodeValue.lastIndexOf('\n')+1):0); rg.setEnd(g,0); const pr=rg.getClientRects(); if(pr.length) pre=Math.max(0,pr[pr.length-1].right-br.left-pl); }   // 식이 통째로 다음 줄로 밀린 경우: 앞 글자(번호 등) 너비
+      const nx=g.nextSibling, alone=!nx||nx.nodeName==='BR'||(nx.nodeType===3&&/^\s*(\n|$)/.test(nx.nodeValue));
+      return {g,avail,pre,alone,w:rs.reduce((a,r)=>a+r.width,0)}; }).filter(Boolean);
+  eg.forEach(o=>{ const r=o.w?(o.avail-o.pre)/o.w:1;
+    if(r>=.85){ o.g.classList.add('one'); if(r<1.01) o.g.style.fontSize=Math.max(.85,r*.98).toFixed(3)+'em'; return; }
+    if(o.alone&&o.pre<o.avail*.2){ o.g.classList.add('hang'); o.g.style.maxWidth=(100*(o.avail-o.pre)/o.avail-.5).toFixed(2)+'%'; } });
   const todo=[];
   root.querySelectorAll('.sheet .q .katex, .sheet .sol .katex, .sheet .keylist .katex').forEach(k=>{ if(k.parentElement&&k.parentElement.closest('.katex')) return;
     const box=k.closest('.choices>div')||k.closest('.qbox,.tans,.tsol,.txt,.sqt,.sbt,.av,.ki span')||k.parentElement; if(!box) return;
