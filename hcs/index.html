@@ -1795,7 +1795,7 @@ function levelOf(p){ return p.level==='중하'?'하':p.level; }
 const diffOf=l=>({'하':1,'중하':2,'중':3,'상':4,'최상':5}[l]||3);
 // 유형별 문항 수(원본/변형)
 const CNT={};
-function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
+function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); /* 숨긴 문항(색인의 HIDE_): 목록·자동 출제에는 안 나오고, 이미 만든 학습지에서만 열림 */ (window.HIDE_||[]).forEach(p=>{ if(!BYID.has(p.id)) BYID.set(p.id,p); }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
 applyData();
 
 // =================== 로그인 ===================
