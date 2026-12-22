@@ -225,7 +225,7 @@ button { font-family:inherit; cursor:pointer; }
 
 /* 아래 탭 */
 .tabbar { position:fixed; left:0; right:0; bottom:0; z-index:30; background:rgba(255,255,255,.96); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-top:1px solid var(--line); padding:6px 8px calc(6px + var(--safe-b)); }
-.tabbar .in { max-width:560px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); }
+.tabbar .in { max-width:560px; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr); }
 .tabbar button { border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 0 4px; color:#A8A3B8; font-size:11px; font-weight:700; position:relative; }
 .tabbar button svg { width:24px; height:24px; }
 .tabbar button.on { color:var(--p); }
@@ -339,6 +339,12 @@ button { font-family:inherit; cursor:pointer; }
     <div class="wrap" id="hwBody"></div>
   </section>
 
+  <!-- ══ 시간표 (2026.12.22) — my-timetable.js ══ -->
+  <section class="page" id="pg-tt">
+    <div class="top"><h1>시간표</h1></div>
+    <div class="wrap" id="ttBody"></div>
+  </section>
+
   <!-- ══ 내 정보 ══ -->
   <section class="page" id="pg-my">
     <div class="top"><h1>내 정보</h1></div>
@@ -351,6 +357,8 @@ button { font-family:inherit; cursor:pointer; }
   <div class="in">
     <button data-p="home" onclick="go('home')" class="on">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
+    <button data-p="tt" onclick="go('tt')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>시간표</button>
     <button data-p="class" onclick="go('class')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="m10 8.5 5 2.5-5 2.5z" fill="currentColor"/><path d="M8 21h8"/></svg>강의실</button>
     <button data-p="hw" onclick="go('hw')">
@@ -430,6 +438,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, quer
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1797659000";   // HCS 시험지 연동(기한 표시)
+import { createMyTimetable } from "./my-timetable.js?v=20261222a";   // 시간표 (정규 수업 · 특강 · 보충)
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app);
@@ -466,6 +475,8 @@ let classView = { course: null, filter: '전체' };
 let hwView = 'todo';
 let notices = [];           // (2026.12.22) 학원 공지 — 받는 사람에 「학생」이 들어간 공지 가운데 나에게 해당하는 것
 let noticeAll = false, noticeOpen = '';
+const myTT = createMyTimetable({ app, getStudent: () => stu, onChange: () => { if (cur === 'tt') renderTT(); } });
+function renderTT() { $('ttBody').innerHTML = myTT.html(); }
 
 // ══════════════════════════════════════
 // 시작
@@ -482,7 +493,7 @@ onAuthStateChanged(auth, async (user) => {
     $('boot').style.display = 'none';
     $('tabbar').style.display = '';
     const want = (location.hash || '').replace('#', '');
-    go(['home', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
+    go(['home', 'tt', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
     if (want === 'notice' && notices.length) { noticeOpen = notices[0].id; renderNotices(); setTimeout(() => { try { $('hNoticeSec').scrollIntoView({ block: 'start' }); } catch (e) {} }, 200); }   // 공지 알림을 누르고 들어온 경우
     pushInit();
     setTimeout(newHwPopup, 400);
@@ -492,6 +503,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 async function loadAll() {
+  myTT.reset();
   const uid = me.uid;
   const [vs, gs, ps, hs, cs, ss, sh] = await Promise.all([
     getDocs(collection(db, 'videos')),
@@ -623,6 +635,7 @@ document.querySelector('.tabbar button[data-p="class"]').addEventListener('click
 function render() {
   renderBadges();
   if (cur === 'home') renderHome();
+  if (cur === 'tt') renderTT();
   if (cur === 'class') renderClass();
   if (cur === 'hw') renderHw();
   if (cur === 'my') renderMy();
@@ -678,7 +691,7 @@ function renderHome() {
   const wk = weekSeconds(), wt = hmText(wk);
   $('hQuick').innerHTML = `
     <button class="qk" onclick="go('hw')"><div class="ic">📝</div><div class="k">오늘 숙제</div><div class="v ${th.length && thDone < th.length ? 'r' : th.length ? 'ok' : ''}">${th.length ? `${thDone}/${th.length}` : '없음'}</div></button>
-    <button class="qk" onclick="go('my')"><div class="ic">📅</div><div class="k">내 수업 시간</div><div class="v p">${classDaysText() || '-'}</div></button>
+    <button class="qk" onclick="go('tt')"><div class="ic">📅</div><div class="k">내 수업 시간</div><div class="v p">${classDaysText() || '-'}</div></button>
     <button class="qk" onclick="go('my')"><div class="ic">⏱</div><div class="k">이번 주 학습</div><div class="v">${wt.h ? wt.h + '시간 ' : ''}${wt.m}분</div></button>`;
 
   renderExam();

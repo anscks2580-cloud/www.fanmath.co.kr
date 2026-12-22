@@ -567,6 +567,13 @@ service cloud.firestore {
       }
     }
 
+    // ── homePopups: 홈페이지 첫 화면 팝업(index.html). 로그인 안 한 방문자 포함 누구나 읽기,
+    //    등록·수정·삭제는 관리자만(admin.html "홈페이지 팝업" 탭) — 2026.12.21 ──
+    match /homePopups/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // ── seminarConfig: 설명회 안내 설정(seminar.html 첫 화면 · 홈 배너). 누구나 읽기, 수정은 관리자만 ──
     match /seminarConfig/{docId} {
       allow read: if true;
@@ -802,6 +809,13 @@ service cloud.firestore {
 
     // ── classTimes/{관__선생님uid__반} (2026.12.11): 반별 수업 시간 — 관리부만 정함, 선생님·조교·관리자 읽기 ──
     match /classTimes/{docId} {
+      allow read: if isTeacher() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ── specialClasses (2026.12.22): 특강 시간표 — 관리부만 등록 · 수정, 선생님 · 조교는 읽기만
+    //   학생 · 학부모는 직접 못 읽음 (대상 학생 이름이 들어 있음) → 서버 함수 myTimetable 이 본인 것만 골라 줌 ──
+    match /specialClasses/{docId} {
       allow read: if isTeacher() || isAdmin();
       allow write: if isAdmin();
     }

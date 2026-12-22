@@ -10,12 +10,13 @@
                 (아직 안 정한 반은 예전 선생님 시간표 timetables 의 학년 시간으로 추정해서 점선으로 보여 줌)
    숙제       : homeworkLogs (선생님 · 관리부가 입력한 숙제) — 그 날 수업 기준 바로 전 수업에 낸 숙제 + 오늘이 기한인 숙제
    숙제 확인  : hwStatus/{숙제id}_{학생uid}  { items:[{t,s,r,rt}] s: o 완료 · p 부분완료(r 이유: 일부 미완료 · 풀이과정 없음 · 기타 — rt 기타 이유) · x 미완료 } → 저장하면 학부모 앱 알림(서버 notifyHwStatus)
+   특강       : specialClasses (2026.12.22) — 관리부가 「특강」 화면에서 등록 → 학생 · 학부모 앱 시간표에 표시
    반별 진도  : progressReports (선생님 반별 진도 제출분, 반 이름으로 연결)
    반 정보    : classTimes 문서의 cap(정원) · note(상담 메모) — 상담 전화용 「반 정보」 화면 (2026.12.16)
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, query, where, Timestamp, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc, query, where, Timestamp, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
@@ -267,6 +268,7 @@ export async function mountTimetable(el, opts = {}) {
   const S = {
     view: 'day', day: ymd(new Date()), branch: '', teacher: '', grade: '', week: mondayOf(ymd(new Date())),
     students: [], teachers: {}, classes: [], times: {}, tt: [], logs: [], status: {}, selfChk: new Set(), progress: [],
+    specials: [], spDraft: null,
     noRules: [], statusTeacher: '', infoGrade: '', infoOpen: false, infoQ: '',
   };
   try { const b = localStorage.getItem('ctt_branch'); if (b !== null) S.branch = b; } catch (e) {}
@@ -276,11 +278,12 @@ export async function mountTimetable(el, opts = {}) {
   const soft = async (p, tag) => { try { return await p; } catch (e) { console.warn('[시간표]', tag, e.message); S.noRules.push(tag); return null; } };
 
   async function loadBase() {
-    const [ss, ts, ct, tt] = await Promise.all([
+    const [ss, ts, ct, tt, sp] = await Promise.all([
       soft(getDocs(collection(db, 'students')), '학생'),
       soft(getDocs(collection(db, 'teachers')), '선생님'),
       soft(getDocs(collection(db, 'classTimes')), '수업 시간'),
       soft(getDocs(collection(db, 'timetables')), '예전 시간표'),
+      soft(getDocs(collection(db, 'specialClasses')), '특강'),
     ]);
     S.students = []; ss && ss.forEach((d) => { const x = d.data(); if (x.status === '퇴원' || x.withdrawn || x.retired) return;
       if (/^(reviewer|심사용)$/i.test(String(x.name || '').trim())) return;   // 앱스토어 · 플레이스토어 심사용 계정은 시간표에서 뺌
@@ -288,6 +291,7 @@ export async function mountTimetable(el, opts = {}) {
     });
     S.teachers = {}; ts && ts.forEach((d) => { S.teachers[d.id] = { uid: d.id, ...d.data() }; });
     S.times = {}; ct && ct.forEach((d) => { S.times[d.id] = { id: d.id, ...d.data() }; });
+    S.specials = []; sp && sp.forEach((d) => S.specials.push({ id: d.id, ...d.data() }));
     S.tt = []; tt && tt.forEach((d) => S.tt.push(d.data()));
     buildClasses();
   }
@@ -430,16 +434,16 @@ export async function mountTimetable(el, opts = {}) {
     let chkT = 0, chkD = 0; todayCls.forEach((c) => { const r = checkStat(c, today); if (r) { chkT++; if (r.done >= r.total) chkD++; } });
     const unset = visible.filter((c) => c.days.some((d) => !c.times[d]));
     const canBranch = me.role === 'admin' || (me.role === 'ta' && !(me.branch === '평촌관' || me.branch === '산본관'));
-    const views = [['day', '일별'], ['info', '반 정보'], ['time', '주간 시간대별']].concat(me.role === 'teacher' ? [] : [['teacher', '선생님별']]).concat([['grade', '학년별'], ['status', '숙제 현황']]).concat(me.role === 'admin' ? [['set', '수업 시간 설정']] : []);
+    const views = [['day', '일별'], ['info', '반 정보'], ['time', '주간 시간대별']].concat(me.role === 'teacher' ? [] : [['teacher', '선생님별']]).concat([['grade', '학년별'], ['status', '숙제 현황'], ['special', '특강']]).concat(me.role === 'admin' ? [['set', '수업 시간 설정']] : []);
     el.innerHTML = `
       ${S.noRules.length ? `<div class="warn">일부 자료를 불러오지 못했습니다 (${esc([...new Set(S.noRules)].join(' · '))}). 파이어베이스 규칙을 올렸는지 확인해 주세요.</div>` : ''}
       <div class="bar">
         ${canBranch ? `<div class="seg" data-g="branch">${[['', '전체'], ['평촌관', '평촌관'], ['산본관', '산본관']].map(([v, t]) => `<button data-v="${v}" class="${S.branch === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : (me.role === 'ta' ? `<span class="chip">${esc(me.branch)}</span>` : '')}
         <div class="seg" data-g="view">${views.map(([v, t]) => `<button data-v="${v}" class="${S.view === v ? 'on' : ''}">${t}</button>`).join('')}</div>
-        ${S.view === 'set' ? '' : `<div class="kpis">
+        ${S.view === 'set' || S.view === 'special' ? '' : `<div class="kpis">
           <span class="kpi">반<b>${visible.length}</b></span><span class="kpi">학생<b>${stuCount(visible)}</b></span><span class="kpi">${isReal ? '오늘' : md(today)} 수업<b>${todayCls.length}반</b></span><span class="kpi ${chkT && chkD < chkT ? 'bad' : ''}">숙제 확인<b>${chkD}/${chkT}반</b></span>${unset.length ? `<span class="kpi bad">시간 미정<b>${unset.length}반</b></span>` : ''}
         </div>`}
-        ${S.view === 'set' || S.view === 'info' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb"><b style="color:var(--tx)">${md(S.week)}(월) ~ ${md(addDays(S.week, 6))}(일)</b></span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
+        ${S.view === 'set' || S.view === 'special' || S.view === 'info' ? '' : S.view === 'day' ? `<div class="wk"><button class="btn sm" data-dy="-1">◀</button><span class="lb"><b style="color:var(--tx)">${mdw(S.day)}</b>${isReal ? ' 오늘' : ''}</span><button class="btn sm" data-dy="1">▶</button><button class="btn sm" data-dy="0">오늘</button></div>` : `<div class="wk"><button class="btn sm" data-wk="-1">◀</button><span class="lb"><b style="color:var(--tx)">${md(S.week)}(월) ~ ${md(addDays(S.week, 6))}(일)</b></span><button class="btn sm" data-wk="1">▶</button><button class="btn sm" data-wk="0">이번 주</button></div>`}
       </div>
       <div class="body"></div>`;
     const body = el.querySelector('.body');
@@ -449,6 +453,7 @@ export async function mountTimetable(el, opts = {}) {
     else if (S.view === 'teacher') renderTeacher(body, visible);
     else if (S.view === 'grade') renderGrade(body, visible);
     else if (S.view === 'status') renderStatus(body, list);
+    else if (S.view === 'special') renderSpecial(body, list);
     else if (S.view === 'set') renderSet(body, list);
     el.querySelectorAll('.seg[data-g] button').forEach((b) => b.onclick = () => {
       const g = b.parentElement.dataset.g;
@@ -947,6 +952,108 @@ export async function mountTimetable(el, opts = {}) {
     body.querySelectorAll('[data-oc]').forEach((b) => b.onclick = () => { const c = S.classes.find((x) => x.id === b.dataset.oc); if (c) openClass(c, b.dataset.d, 'hw'); });
   }
 
+  // ═══ 특강 (2026.12.22) — 관리부가 등록, 학생 · 학부모 앱 「시간표」에 표시 (서버 함수 myTimetable) ═══
+  //   specialClasses { title, branch, teacherUid, teacherName, start, end, times:{ 월:[{s,e,k}] }, classIds[], studentIds[], replace, note }
+  //   대상은 반(그 반 학생 전부, 나중에 들어온 학생 포함) 또는 학생. replace = 그 기간에는 정규 수업 대신
+  const spTargets = (x) => S.students.filter((s) => (x.studentIds || []).includes(s.id) || (x.classIds || []).some((id) => { const c = S.classes.find((y) => y.id === id); return c && c.students.some((y) => y.id === s.id); }));
+  const spTimes = (times) => WEEK.filter((d) => (times || {})[d]).map((d) => `${d} ${segText(normSeg(times[d]))}`).join(' / ');
+  function spDraftOf(x) {
+    const rows = [];
+    Object.entries((x && x.times) || {}).forEach(([d, v]) => normSeg(v).forEach((g) => { const r = rows.find((y) => y.s === g.s && y.e === g.e && y.k === g.k); if (r) r.days.push(d); else rows.push({ days: [d], ...g }); }));
+    return { id: x ? x.id : '', title: x ? x.title || '' : '', branch: x ? x.branch || '' : (S.branch || '평촌관'), teacherUid: x ? x.teacherUid || '' : '', start: x ? x.start || '' : '', end: x ? x.end || '' : '', replace: !!(x && x.replace), note: x ? x.note || '' : '',
+      classIds: x ? (x.classIds || []).slice() : [], studentIds: x ? (x.studentIds || []).slice() : [], rows: rows.length ? rows : [{ days: [], s: '', e: '', k: '수업' }], q: '', msg: '' };
+  }
+  // 입력한 내용 → 저장할 값. 잘못된 곳이 있으면 { err }
+  function spCollect(d) {
+    if (!d.title.trim()) return { err: '특강 이름을 적어 주세요.' };
+    if (!d.start || !d.end || d.end < d.start) return { err: '시작일과 종료일을 확인해 주세요.' };
+    const times = {};
+    for (const r of d.rows) {
+      if (!r.days.length && !r.s && !r.e) continue;
+      if (!r.days.length) return { err: '요일을 골라 주세요.' };
+      if (toMin(r.s) == null || toMin(r.e) == null || toMin(r.e) <= toMin(r.s)) return { err: '끝나는 시간이 시작 시간보다 늦어야 합니다.' };
+      r.days.forEach((w) => (times[w] = times[w] || []).push({ s: r.s, e: r.e, k: r.k }));
+    }
+    if (!Object.keys(times).length) return { err: '요일과 시간을 넣어 주세요.' };
+    for (const w of Object.keys(times)) { times[w].sort((a, b) => toMin(a.s) - toMin(b.s)); if (times[w].some((g, i) => i && toMin(g.s) < toMin(times[w][i - 1].e))) return { err: `${w}요일 시간이 서로 겹칩니다.` }; }
+    if (!d.classIds.length && !d.studentIds.length) return { err: '대상 반이나 학생을 골라 주세요.' };
+    return { data: { title: d.title.trim().slice(0, 60), branch: d.branch, teacherUid: d.teacherUid, teacherName: d.teacherUid ? tName(d.teacherUid) : '', start: d.start, end: d.end, times, classIds: d.classIds, studentIds: d.studentIds, replace: d.replace, note: d.note.trim().slice(0, 300) } };
+  }
+  function renderSpecial(body, list) {
+    const canEdit = me.role === 'admin', today = ymd(new Date()), d = canEdit ? S.spDraft : null;
+    const mine = new Set(list.map((c) => c.id));
+    const shown = S.specials.filter((x) => (me.role === 'teacher' ? x.teacherUid === me.uid || (x.classIds || []).some((id) => mine.has(id)) : !S.branch || x.branch === S.branch))
+      .sort((a, b) => (a.end < today) - (b.end < today) || String(a.start).localeCompare(String(b.start)));
+    const clsNames = (x) => (x.classIds || []).map((id) => { const c = S.classes.find((y) => y.id === id); return c ? c.cls : '(없어진 반)'; });
+    const rows = shown.map((x) => { const n = spTargets(x).length; return `<tr ${x.end < today ? 'style="opacity:.55"' : ''}><td class="l"><b>${esc(x.title)}</b>${x.replace ? '<br><small style="color:var(--mut)">정규 수업 대신</small>' : ''}</td><td>${esc(x.branch)}</td><td>${esc(x.teacherName || '-')}</td><td>${mdw(x.start)} ~ ${mdw(x.end)}${x.end < today ? '<br><small>끝남</small>' : ''}</td><td class="l">${esc(spTimes(x.times))}</td>
+      <td class="l">${esc([...clsNames(x), ...S.students.filter((s) => (x.studentIds || []).includes(s.id)).map((s) => s.name)].join(', '))}${me.role === 'teacher' ? '' : `<br><small style="color:${n ? 'var(--mut)' : '#D64545'}">${n}명</small>`}</td>
+      ${canEdit ? `<td><button class="btn sm" data-spe="${esc(x.id)}">수정</button> <button class="btn sm" data-spx="${esc(x.id)}">삭제</button></td>` : ''}</tr>`; }).join('');
+    let form = '';
+    if (d) {
+      const cs = S.classes.filter((c) => c.branch === d.branch && !c.tutoring && (c.students.length || d.classIds.includes(c.id)));
+      const ts = Object.values(S.teachers).filter((t) => t.role !== 'ta').sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+      const picked = S.students.filter((s) => d.studentIds.includes(s.id));
+      const q = d.q.trim(), hits = q ? S.students.filter((s) => String(s.name || '').includes(q) && !d.studentIds.includes(s.id)).slice(0, 12) : [];
+      const lb = (t, h) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--ln)"><b style="flex:0 0 72px;padding-top:4px">${t}</b><div style="flex:1;min-width:0">${h}</div></div>`;
+      form = `<div class="sec" data-spf style="border:1px solid var(--ln2);border-radius:6px;padding:10px 12px;background:#fff"><h4>${d.id ? '특강 수정' : '특강 등록'}</h4>
+        ${lb('이름', `<input class="memo" data-f="title" maxlength="60" placeholder="예) 예비고1 공통수학1 7주 특강" value="${esc(d.title)}">`)}
+        ${lb('관 · 선생님', `<select data-f="branch">${BR_ORDER.map((b) => `<option ${b === d.branch ? 'selected' : ''}>${b}</option>`).join('')}</select> <select data-f="teacherUid"><option value="">선생님 미정</option>${ts.map((t) => `<option value="${esc(t.uid)}" ${t.uid === d.teacherUid ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`)}
+        ${lb('기간', `<input type="date" data-f="start" value="${esc(d.start)}"> ~ <input type="date" data-f="end" value="${esc(d.end)}">`)}
+        ${lb('요일 · 시간', d.rows.map((r, i) => `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px" data-row="${i}">${WEEK.map((w) => `<button class="chip ${r.days.includes(w) ? 'on' : ''}" aria-pressed="${r.days.includes(w)}" data-w="${w}">${w}</button>`).join('')}<select data-r="k"><option ${r.k === '수업' ? 'selected' : ''}>수업</option><option ${r.k === '클리닉' ? 'selected' : ''}>클리닉</option></select><input type="time" data-r="s" value="${esc(r.s)}">~<input type="time" data-r="e" value="${esc(r.e)}">${d.rows.length > 1 ? '<button class="btn sm" data-rdel>빼기</button>' : ''}</div>`).join('') + '<button class="btn sm" data-radd>+ 시간 추가</button>')}
+        ${lb('대상 반', cs.length ? `<div class="chips" style="margin:0">${cs.map((c) => `<button class="chip ${d.classIds.includes(c.id) ? 'on' : ''}" aria-pressed="${d.classIds.includes(c.id)}" data-c="${esc(c.id)}" style="--c:${c.color}"><i></i>${esc(c.cls)} <span>${esc(c.teacherName)} · ${c.students.length}명</span></button>`).join('')}</div>` : '<span class="note">이 관에 반이 없습니다.</span>')}
+        ${lb('대상 학생', `<div class="chips" style="margin:0 0 4px">${picked.map((s) => `<button class="chip on" data-sdel="${esc(s.id)}">${esc(s.name)} <span>${esc(s.classGroup || '')} ×</span></button>`).join('')}</div><input class="q" data-f="q" placeholder="학생 이름으로 찾기" value="${esc(d.q)}"><div class="chips" data-hits style="margin:4px 0 0">${hits.map((s) => `<button class="chip" data-sadd="${esc(s.id)}">${esc(s.name)} <span>${esc([s.branch, s.classGroup].filter(Boolean).join(' '))}</span></button>`).join('')}</div>`)}
+        ${lb('정규 수업', `<label class="tgl"><input type="checkbox" data-f="replace" ${d.replace ? 'checked' : ''}> 이 기간에는 정규 수업 대신 진행 (앱 시간표에서 정규 수업을 뺍니다)</label>`)}
+        ${lb('안내', `<input class="memo" data-f="note" maxlength="300" placeholder="학생 · 학부모에게 함께 보일 안내 (선택)" value="${esc(d.note)}">`)}
+        <div class="bar" style="margin:10px 0 0"><button class="btn pri" data-spsave>저장</button><button class="btn" data-spcancel>닫기</button><span role="alert" style="color:#D64545">${esc(d.msg)}</span></div></div>`;
+    }
+    body.innerHTML = `<div class="note" style="margin-bottom:8px;">여기에 등록한 특강은 대상 학생과 학부모 앱의 「시간표」에 바로 보입니다.${canEdit ? ' 반을 고르면 나중에 그 반에 들어온 학생에게도 보입니다.' : ''}</div>
+      ${canEdit && !d ? '<div class="bar"><button class="btn pri" data-spnew>+ 특강 등록</button></div>' : ''}${form}
+      ${shown.length ? `<div class="gwrap"><table class="tb" style="min-width:820px"><tr><th class="l">특강</th><th>관</th><th>선생님</th><th>기간</th><th class="l">요일 · 시간</th><th class="l">대상</th>${canEdit ? '<th style="width:110px"></th>' : ''}</tr>${rows}</table></div>` : '<div class="note">등록된 특강이 없습니다.</div>'}`;
+    if (!canEdit) return;
+    const again = () => renderSpecial(body, list);
+    const nw = body.querySelector('[data-spnew]'); if (nw) nw.onclick = () => { S.spDraft = spDraftOf(null); again(); };
+    body.querySelectorAll('[data-spe]').forEach((b) => b.onclick = () => { S.spDraft = spDraftOf(S.specials.find((x) => x.id === b.dataset.spe)); again(); body.scrollIntoView({ block: 'start' }); });
+    body.querySelectorAll('[data-spx]').forEach((b) => b.onclick = async () => {
+      const x = S.specials.find((y) => y.id === b.dataset.spx);
+      if (!x || !confirm(`「${x.title}」 특강을 삭제할까요?\n학생 · 학부모 앱 시간표에서도 사라집니다.`)) return;
+      try { await deleteDoc(doc(db, 'specialClasses', x.id)); S.specials = S.specials.filter((y) => y !== x); if (S.spDraft && S.spDraft.id === x.id) S.spDraft = null; again(); }
+      catch (e) { alert('삭제하지 못했습니다: ' + e.message); }
+    });
+    const f = body.querySelector('[data-spf]'); if (!f) return;
+    f.addEventListener('input', (e) => {
+      const t = e.target, row = t.closest('[data-row]');
+      if (row && t.dataset.r) { d.rows[+row.dataset.row][t.dataset.r] = t.value; return; }
+      if (!t.dataset.f) return;
+      d[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value;
+      if (t.dataset.f === 'branch') { d.classIds = []; again(); }
+      if (t.dataset.f === 'q' && !e.isComposing) { again(); const i = body.querySelector('[data-f="q"]'); i.focus(); i.setSelectionRange(d.q.length, d.q.length); }
+    });
+    f.addEventListener('compositionend', (e) => { if (e.target.dataset.f !== 'q') return; d.q = e.target.value; setTimeout(() => { again(); const i = body.querySelector('[data-f="q"]'); if (i) { i.focus(); i.setSelectionRange(d.q.length, d.q.length); } }, 0); });
+    f.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const row = b.closest('[data-row]'), flip = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); };
+      if (b.dataset.w) flip(d.rows[+row.dataset.row].days, b.dataset.w);
+      else if (b.hasAttribute('data-rdel')) d.rows.splice(+row.dataset.row, 1);
+      else if (b.hasAttribute('data-radd')) d.rows.push({ days: [], s: '', e: '', k: '수업' });
+      else if (b.dataset.c) flip(d.classIds, b.dataset.c);
+      else if (b.dataset.sadd) { d.studentIds.push(b.dataset.sadd); d.q = ''; }
+      else if (b.dataset.sdel) flip(d.studentIds, b.dataset.sdel);
+      else if (b.hasAttribute('data-spcancel')) S.spDraft = null;
+      else if (b.hasAttribute('data-spsave')) {
+        const r = spCollect(d); d.msg = r.err || '';
+        if (!r.err) {
+          b.disabled = true;
+          try {
+            const ref = d.id ? doc(db, 'specialClasses', d.id) : doc(collection(db, 'specialClasses'));
+            await setDoc(ref, { ...r.data, updatedAt: serverTimestamp(), updatedBy: me.name });
+            S.specials = S.specials.filter((x) => x.id !== ref.id).concat({ id: ref.id, ...r.data }); S.spDraft = null;
+          } catch (err) { d.msg = '저장하지 못했습니다: ' + err.message; }
+        }
+      } else return;
+      again();
+    });
+  }
+
   // ═══ 수업 시간 설정 (관리부) — 요일마다 수업 · 클리닉 칸을 여러 개 ═══
   function renderSet(body, list) {
     const ts = [...new Set(list.map((c) => c.teacherName))];
@@ -1032,6 +1139,6 @@ export async function mountTimetable(el, opts = {}) {
   await loadWeekData();
   render();
   let rzT = 0, rzW = el.clientWidth;
-  window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!el.isConnected || el.clientWidth === rzW || !el.clientWidth) return; rzW = el.clientWidth; if (S.view !== 'set' && !document.querySelector('.ctt-ov')) render(); }, 200); });
+  window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!el.isConnected || el.clientWidth === rzW || !el.clientWidth) return; rzW = el.clientWidth; if (S.view !== 'set' && S.view !== 'special' && !document.querySelector('.ctt-ov')) render(); }, 200); });
   return { reload: async () => { S.noRules = []; await loadBase(); await loadWeekData(); render(); } };
 }

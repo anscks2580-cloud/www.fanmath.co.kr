@@ -188,6 +188,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, o
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { dueInfo, mdw as shMdw } from "./sheet-core.js?v=1797659000";   // HCS 시험지 연동(기한·제출 여부)
+import { createMyTimetable } from "./my-timetable.js?v=20261222a";   // 시간표 (정규 수업 · 특강 · 보충)
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -218,6 +219,7 @@ function hwResultHtml(r) {
 }
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
 let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
+const myTT = createMyTimetable({ app, getStudent: () => child, onChange: () => { if (cur === 'tt') render(); } });   // (2026.12.22) 시간표 탭
 let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
 // (2026.12.17) 알림을 눌러 들어왔는데 주소에 화면 정보가 없으면(로그인 화면 거쳐 옴) 기억해 둔 알림 주소로 한 번 이동
 { try {
@@ -228,7 +230,7 @@ let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
     if (u.pathname.endsWith('/parent.html') && u.search && u.search !== location.search && !new URLSearchParams(location.search).get('tab')) location.replace('parent.html' + u.search + u.hash);
   }
 } catch (e) {} }
-{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
+{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'tt', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
 // 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
 const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
 const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
@@ -310,6 +312,7 @@ async function loadChild(studentId) {
   const user = me;
   {
     const sd = await getDoc(doc(db, 'students', studentId));
+    myTT.reset();
     child = { id: studentId, ...(sd.exists() ? sd.data() : {}) };
     if (child.status === '퇴원' && viewer.role !== 'teacher') { $app.innerHTML = '<div class="empty">퇴원 처리된 학생입니다. 학원에 문의해 주세요.</div>'; try { await auth.signOut(); } catch (e) {} return; }
     const [ws, ms, cs, hs] = await Promise.all([
@@ -1000,12 +1003,14 @@ function render() {
     ${attTodayHtml()}
     <div class="tabs">
       <button class="tab ${cur === 'homework' ? 'active' : ''}" onclick="pTab('homework')">숙제</button>
+      <button class="tab ${cur === 'tt' ? 'active' : ''}" onclick="pTab('tt')">시간표</button>
       <button class="tab ${cur === 'att' ? 'active' : ''}" onclick="pTab('att')">출결</button>
       <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
       <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
       ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
       <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
     </div>
+    ${cur === 'tt' ? myTT.html() : ''}
     ${cur === 'att' ? attTabHtml() : ''}
     ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}
     ${cur === 'notice' ? noticeTabHtml() : ''}
