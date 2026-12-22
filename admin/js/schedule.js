@@ -11,7 +11,7 @@
 let schedEvents = [];
 let schedTeachers = [];
 let schedEditingId = null;
-const SCHED_TYPE_COLOR = { '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '기타':'#6B6489' };
+const SCHED_TYPE_COLOR = { '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '주간성취도 연기':'#5B3FA6', '기타':'#6B6489' };
 
 function schedYmd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function schedEsc(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -46,6 +46,13 @@ function schedRenderTeacherChecks(checked) {
       ${schedEsc(t.name)}${t.role === 'ta' ? ' (조교)' : ''} <span style="color:var(--muted);">${schedEsc(t.branch || '')}</span>
     </label>`).join('');
 }
+
+// 종류 「주간성취도 연기」: 날짜 = 새 작성 마감일 (그 주 토요일까지)
+window.onSchedTypeChange = function () {
+  const delay = document.getElementById('sc-type').value === window.swcOff.DELAY_TYPE;
+  document.getElementById('sc-start-label').textContent = delay ? '새 작성 마감일' : '날짜 (시작)';
+  document.getElementById('sc-end-wrap').style.display = delay ? 'none' : '';
+};
 
 window.onSchedTargetChange = function () {
   const v = document.getElementById('sc-target')?.value || 'all';
@@ -90,13 +97,24 @@ window.renderScheduleList = function () {
 };
 
 window.saveScheduleEvent = async function () {
-  const title  = document.getElementById('sc-title').value.trim();
+  let title    = document.getElementById('sc-title').value.trim();
   const type   = document.getElementById('sc-type').value;
   const start  = document.getElementById('sc-start').value;
   let end      = document.getElementById('sc-end').value;
   const time   = document.getElementById('sc-time').value.trim();
   const memo   = document.getElementById('sc-memo').value.trim();
   const tSel   = document.getElementById('sc-target').value;
+  if (type === window.swcOff.DELAY_TYPE) {
+    const off = window.swcOff;
+    off.setEvents(schedEvents);
+    if (!start) { showMsg('sc-msg', '새 작성 마감일을 선택해주세요.', 'error'); return; }
+    if (start < off.today()) { showMsg('sc-msg', '지난 날짜로는 미룰 수 없습니다.', 'error'); return; }
+    if (off.dowOf(start) === 0) { showMsg('sc-msg', '일요일로는 미룰 수 없습니다. 그 주 토요일까지 고를 수 있어요.', 'error'); return; }
+    if (off.isOff(start, tSel === '평촌관' || tSel === '산본관' ? tSel : '')) { showMsg('sc-msg', '쉬는 날입니다. 다른 날짜를 골라주세요.', 'error'); return; }
+    if (start <= off.weeklyBase(off.mondayOf(start), tSel === '평촌관' || tSel === '산본관' ? tSel : '').write) { showMsg('sc-msg', '원래 작성일보다 뒤의 날짜를 골라주세요.', 'error'); return; }
+    end = start;
+    if (!title) title = `주간성취도 작성 ${off.md(start)}까지`;
+  }
   if (!title) { showMsg('sc-msg', '제목을 입력해주세요.', 'error'); return; }
   if (!start) { showMsg('sc-msg', '날짜를 선택해주세요.', 'error'); return; }
   if (end && end < start) { showMsg('sc-msg', '종료일이 시작일보다 빠릅니다.', 'error'); return; }
@@ -131,6 +149,7 @@ window.editScheduleEvent = function (id) {
   document.getElementById('sc-title').value = e.title || '';
   document.getElementById('sc-type').value = e.type || '기타';
   document.getElementById('sc-start').value = e.start || '';
+  onSchedTypeChange();
   document.getElementById('sc-end').value = e.end && e.end !== e.start ? e.end : '';
   document.getElementById('sc-time').value = e.time || '';
   document.getElementById('sc-memo').value = e.memo || '';
@@ -146,6 +165,7 @@ window.resetScheduleForm = function () {
   schedEditingId = null;
   ['sc-title', 'sc-end', 'sc-time', 'sc-memo'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('sc-type').value = '회의';
+  onSchedTypeChange();
   document.getElementById('sc-target').value = 'all';
   document.getElementById('sc-start').value = schedYmd(new Date());
   schedRenderTeacherChecks([]);

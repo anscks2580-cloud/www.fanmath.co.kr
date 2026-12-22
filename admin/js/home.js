@@ -13,7 +13,7 @@
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const md = (d) => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
-  const TYPE_COLOR = { '휴무': '#D64545', '회의': '#2F7FD6', '상담': '#0E9384', '설명회': '#6B4FBB', '시험기간': '#D97B1A', '행사': '#2E9E5B', '할 일': '#F5C518', '기타': '#6B6489' };
+  const TYPE_COLOR = { '휴무': '#D64545', '회의': '#2F7FD6', '상담': '#0E9384', '설명회': '#6B4FBB', '시험기간': '#D97B1A', '행사': '#2E9E5B', '할 일': '#F5C518', '주간성취도 연기': '#5B3FA6', '기타': '#6B6489' };
 
   let loadedAt = 0;
   // 홈 맨 위 달력에서 고른 관(전체·평촌관·산본관)을 아래 카드에도 똑같이 적용
@@ -208,12 +208,14 @@
       const weeklyDue = now > friday ? '마감 지남' : ymd(now) === ymd(friday) ? '오늘 마감' : `${md(friday)}까지`;
       const monthlyDue = d > 3 ? '마감 지남' : d === 3 ? '오늘 마감' : `${now.getMonth() + 1}/3까지`;
 
-      const [wk, pg, mo, sc] = await Promise.all([
+      const [wk, pg, mo, sc, se] = await Promise.all([
         getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', lastKey))),
         getDocs(query(collection(db, 'progressReports'), where('weekKey', '==', lastKey))),
         getDocs(query(collection(db, 'monthlyReports'), where('month', '==', prevKey))),
         getDocs(query(collection(db, 'satClinicReports'), where('date', '==', satStr))),
+        getDocs(collection(db, 'scheduleEvents')).catch(() => null),   // 휴원일 · 주간성취도 연기 → 작성 기한 문구
       ]);
+      if (se) { const ev = []; se.forEach((x) => ev.push(x.data())); window.swcOff.setEvents(ev); }
       const wkDone = {}; wk.forEach((x) => { const r = x.data(); (wkDone[r.teacherUid] = wkDone[r.teacherUid] || new Set()).add(r.studentId); });
       const pgDone = new Set(); pg.forEach((x) => pgDone.add(x.data().teacherUid));
       const moDone = new Set(); mo.forEach((x) => moDone.add(x.data().teacherUid));
