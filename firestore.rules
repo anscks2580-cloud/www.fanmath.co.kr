@@ -341,6 +341,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── 자체 교재 해설 강의 수강 신청 (2026.12.22) ──
+    //   신청은 서버 함수 lectureEnroll 만 만듦(동시 수강 개수를 서버가 셈). 학생은 자기 것 조회만, 관리부는 연장 · 끝내기 · 넣어 주기
+    match /lectureEnrolls/{docId} {
+      allow read: if isAdmin() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+    // 학생 한 명만 다르게 정한 신청 권한 (신청 멈춤 · 신청 없이 보기 · 개수 · 기간)
+    match /lectureEnrollRules/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
     // ── videoProgress: 학생 본인 시청기록만 생성/수정(대리 조작 방지 위해 studentUid·문서ID 검증),
     // 삭제는 불가(관리자만), 선생님/관리자는 전체 조회, 학생은 본인 기록만 조회 ──
     match /videoProgress/{docId} {

@@ -431,6 +431,8 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, quer
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1797659000";   // HCS 시험지 연동(기한 표시)
 
+import { createLectureEnroll, untilText } from "./lecture-enroll.js?v=20261222a";   // 자체 교재 해설 강의 7일 수강 신청
+
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app);
 const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -459,6 +461,7 @@ let homework = [];           // homeworkLogs
 let sheets = [];             // sheetTasks — HCS에서 출제된 시험지(답안 제출)
 let checks = {};             // logId -> { done, checkedAt }
 let study = {};              // 'YYYY-MM-DD' -> 초
+const enroll = createLectureEnroll({ app, db });   // (2026.12.22) 고등부 자체 교재 해설 강의 — 신청하면 7일 수강
 let cur = 'home';
 let examProg = [];          // 기말고사 내신 자료실(/exam)에서 본 영상 기록 — videoProgress 중 videoId가 exam_ 로 시작하는 것
 let examAll = false;
@@ -519,6 +522,7 @@ async function loadAll() {
   sheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   groupNames = {}; if (gs) gs.forEach((d) => { groupNames[d.id] = d.data().displayName || ''; });
   const all = []; vs.forEach((d) => all.push({ id: d.id, ...d.data() }));
+  await enroll.load(uid, stu.grade);
   myVideos = filterMine(all);
   buildCourses();
   prog.clear(); examProg = [];
@@ -828,8 +832,29 @@ function lecRow(v, i, nowId) {
     <div class="no"><span>${p && p.completed ? '✓' : i + 1}</span></div>
     <div class="bd"><div class="t">${esc(v.title || '')}</div>
       <div class="m">${dur ? `<span>${fmtTime(dur)}</span><span>|</span>` : ''}${Array.isArray(v.chapters) && v.chapters.length ? `<span>🔖 ${v.chapters.length}구간</span><span>|</span>` : ''}${last ? `<span>최종 학습일 <span class="lw">${last}</span></span>` : ''}${lecBadge(p)}</div></div>
-    <div class="pl">▶</div></button>`;
+    <div class="pl">${enroll.locked(v.tag) ? '🔒' : '▶'}</div></button>`;
 }
+// ── 해설 강의 수강 신청 표시 (2026.12.22) ──
+function enrollChip(tag) {
+  const s = enroll.state(tag);
+  if (s.k === 'on') return `<span class="due ok">수강 중 · ${s.left}일 남음</span>`;
+  return s.k === 'ended' ? '<span class="due">기간 끝남 · 다시 신청 가능</span>' : s.k === 'none' ? '<span class="due">신청하면 바로 수강</span>' : '';
+}
+function enrollBox(c) {
+  const s = enroll.state(c.tag); if (s.k === 'free') return '';
+  if (s.k === 'on') return `<div class="card" style="margin-top:10px;font-size:13.5px;"><b style="color:var(--ok);">수강 중</b> · ${untilText(s.end)}까지 들을 수 있어요.<div style="font-size:12px;color:var(--mute);margin-top:3px;">기간이 끝나면 다시 신청할 수 있어요.</div></div>`;
+  const i = enroll.info(), no = enroll.whyNot();
+  return `<div class="card" style="margin-top:10px;"><div style="font-size:14.5px;font-weight:800;">${s.k === 'ended' ? '수강 기간이 끝났어요' : '수강 신청이 필요한 강의예요'}</div>
+    <div style="font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.6;">신청하면 바로 시작되고 ${i.days}일 동안 들을 수 있어요.<br>한 번에 ${i.max}개까지 · 지금 ${i.using.length}개 듣는 중</div>
+    ${no ? `<div style="font-size:13px;font-weight:700;color:var(--bad);margin-top:10px;">${esc(no)}</div>`
+      : `<button data-tag="${esc(c.tag)}" onclick="enrollCourse(this.dataset.tag)" style="width:100%;margin-top:12px;border:0;background:var(--p);color:#fff;border-radius:12px;padding:13px;font-size:15px;font-weight:800;">${s.k === 'ended' ? '다시 신청하기' : '수강 신청하기'}</button>`}</div>`;
+}
+window.enrollCourse = async (tag) => {
+  const c = courses.find((x) => x.tag === tag); if (!c) return;
+  const end = await enroll.ask(tag, c.label);
+  if (end) toast(`수강이 시작됐어요. ${untilText(end)}까지예요`);
+  renderClass();
+};
 function renderClass() {
   const box = $('classBody');
   if (!courses.length) { box.innerHTML = '<div class="card"><div class="empty">아직 배정된 강의가 없어요.<br>학원에 문의해 주세요.</div></div>'; return; }
@@ -841,6 +866,7 @@ function renderClass() {
       <div class="cd-head"><div class="sub">${esc(c.kind)} · ${esc(c.subject)}</div><div class="t">${esc(c.label)}</div>
         <div class="cd-stats"><div><div class="k">총 ${st.total}강</div><div class="v">${st.started}강 수강</div></div><div class="sep"></div><div><div class="k">완강</div><div class="v">${st.done}강</div></div><div class="sep"></div><div><div class="k">강좌 진도율</div><div class="v">${st.pct}%</div></div></div>
         <div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div></div>
+      ${enrollBox(c)}
       ${c.videos.map((v, i) => lecRow(v, i)).join('')}`;
     return;
   }
@@ -848,11 +874,12 @@ function renderClass() {
   const list = courses.filter((c) => classView.filter === '전체' || c.kind === classView.filter);
   const totDone = myVideos.filter((v) => prog.get(v.id)?.completed).length;
   box.innerHTML = `
-    <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:14px;">${ringSvg(totDone, myVideos.length)}<div><div style="font-size:16px;font-weight:800;">수강 강좌 ${courses.length}개</div><div style="font-size:12.5px;color:var(--mute);margin-top:2px;">전체 ${myVideos.length}강 중 ${totDone}강 완강</div></div></div>
+    <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:14px;">${ringSvg(totDone, myVideos.length)}<div><div style="font-size:16px;font-weight:800;">${enroll.info().on ? '배정된' : '수강'} 강좌 ${courses.length}개</div><div style="font-size:12.5px;color:var(--mute);margin-top:2px;">전체 ${myVideos.length}강 중 ${totDone}강 완강</div></div></div>
+    ${enroll.info().on && courses.some((c) => enroll.state(c.tag).k !== 'free') ? `<div class="card" style="margin-bottom:12px;font-size:12.5px;line-height:1.65;color:var(--ink2);"><b style="font-size:14px;color:var(--ink);">해설 강의 수강 ${enroll.info().using.length}/${enroll.info().max}</b><br>자체 교재 해설 강의는 신청하면 바로 ${enroll.info().days}일 동안 들을 수 있어요. 보충강의실은 신청 없이 항상 열려 있어요.</div>` : ''}
     ${kinds.length > 2 ? `<div class="chips">${kinds.map((k) => `<button class="chip ${classView.filter === k ? 'on' : ''}" onclick="setClassFilter('${esc(k)}')">${esc(k)}</button>`).join('')}</div>` : ''}
     ${list.map((c) => { const st = courseStat(c); const cls = c.kind === '주간 클리어' ? 'wc' : c.kind === '기출해설' ? 'ex' : c.kind === '보충강의실' ? 'bo' : '';
       return `<button class="course" data-tag="${esc(c.tag)}" onclick="openCourse(this.dataset.tag)"><div class="cv ${cls}" style="${c.subject.length > 4 ? 'font-size:10.5px;' : ''}">${esc(c.subject.slice(0, 6))}</div>
-        <div class="bd"><div class="t">${esc(c.label)}</div><div class="s">총 ${st.total}강 · ${st.done}강 완강${st.last ? ` · 최종 ${ymd(new Date(st.last))}` : ''}</div><div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div></div>
+        <div class="bd"><div class="t">${esc(c.label)}</div><div class="s">총 ${st.total}강 · ${st.done}강 완강${st.last ? ` · 최종 ${ymd(new Date(st.last))}` : ''}</div>${enrollChip(c.tag)}<div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div></div>
         <div class="pct">${st.pct}%</div></button>`; }).join('')}`;
 }
 
@@ -993,6 +1020,10 @@ function updateNote() {
 
 window.openPlayer = function (vid) {
   const v = myVideos.find((x) => x.id === vid); if (!v) return;
+  if (enroll.locked(v.tag)) {   // 신청 전이거나 기간이 끝난 강의 → 그 강좌 화면(신청 버튼)으로
+    if ($('player').classList.contains('on')) closePlayer();
+    classView.course = String(v.tag || '').trim(); go('class'); toast('수강 신청을 하면 바로 볼 수 있어요'); return;
+  }
   stopPlayer();
   plCourse = courseOfVideo(vid);
   $('player').classList.add('on');
