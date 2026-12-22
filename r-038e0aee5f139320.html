@@ -1026,7 +1026,7 @@ async function renderAll() {
 //   보이는 범위(선생님까지 · 관리자만 · 나만)와 등록한 사람을 함께 표시
 // ══════════════════════════════════════
 const OC = { weekSun: (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return d; })(), admins: null, token: 0 };
-const OC_VIS = { teachers: ['선생님까지', 'ok'], admins: ['관리자만', 'pur'], private: ['나만', 'warn'] };
+const OC_VIS = { teachers: ['선생님까지', 'ok'], admins: ['관리자만', 'pur'], private: ['나만', 'warn'], makeup: ['보충', 'pur'] };
 const ocNorm = (b) => (String(b || '').includes('산본') ? '산본관' : '평촌관');
 async function ocAdmins() {
   if (OC.admins) return OC.admins;
@@ -1045,10 +1045,12 @@ async function renderOfficeCal() {
   let rows = [], privErr = '';
   try {
     const names = await ocAdmins();
-    const [pub, priv] = await Promise.all([
+    const [pub, priv, mk] = await Promise.all([
       getDocs(query(collection(db, 'officeCalendar'), where('date', '>=', from), where('date', '<=', to))),
       getDocs(collectionGroup(db, 'events')).catch((err) => { privErr = err.message; return null; }),
+      getDocs(query(collection(db, 'makeupClasses'), where('date', '>=', from), where('date', '<=', to))).catch(() => null),
     ]);
+    if (mk) mk.forEach((d) => { const m = d.data(); if (m.status === 'confirmed') rows.push({ id: d.id, vis: 'makeup', type: '보충', branch: m.branch, date: m.date, startTime: m.startTime, endTime: m.endTime, title: `${m.studentName || '학생'} 보충 (${m.classGroup || ''})`, memo: m.note || '', who: `${m.teacherName || ''} 선생님` }); });
     pub.forEach((d) => { const x = d.data(); rows.push({ ...x, id: d.id, vis: x.visibility === 'teachers' ? 'teachers' : 'admins', who: names[String(x.createdBy || '').toLowerCase()] || names[x.createdByUid] || (x.createdBy || '').split('@')[0] }); });
     if (priv) priv.forEach((d) => {
       if (d.ref.parent.parent?.parent?.id !== 'officeCalendarPrivate') return;
@@ -1059,7 +1061,7 @@ async function renderOfficeCal() {
   } catch (err) { if (token === OC.token) $('ocBox').innerHTML = `<div class="err">불러오지 못했습니다 (${esc(err.message)})</div>`; return; }
   if (token !== OC.token) return;
   rows = rows.filter((x) => !S.branch || ocNorm(x.branch) === S.branch);
-  const cnt = { teachers: 0, admins: 0, private: 0 }; rows.forEach((x) => cnt[x.vis]++);
+  const cnt = { teachers: 0, admins: 0, private: 0, makeup: 0 }; rows.forEach((x) => cnt[x.vis]++);
   $('ocSum').innerHTML = `${esc(S.branch || '전체 관')} · 총 ${rows.length}건 — ` + Object.entries(OC_VIS).map(([k, [l, c]]) => `<span class="chip ${c}">${l} ${cnt[k]}</span>`).join(' ');
   const today = ymd(new Date());
   let html = '';

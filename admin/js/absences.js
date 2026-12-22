@@ -5,10 +5,13 @@
    - 전화로만 연락 온 경우 여기서 관리부가 직접 입력 (source: 'phone')
    - 제출된 날짜는 출결 체크(attendance.js)에서 자동 결석, 등원·하원 표(checkinout.js)에 「결석」 표시
    - 관리자 홈 카드(home.js), 담당 선생님 「오늘 할 일」(teacher.html)에도 표시
+   - (2026.12.22) 관리부가 「확인 후 선생님께 전달」(확인 댓글 · 전화 접수도 같음)하면 담당 선생님에게 알림 →
+     선생님이 「수업 시간 중 보충」/「별도 보충 일정」을 정함 (makeupPlan, makeupClasses — makeup-classes.js). 결과가 여기에도 보임
    - 평촌관 · 산본관 구분
    모든 파일은 같은 전역 범위를 공유합니다 (db, studentsCache, Timestamp 등)
    ═══════════════════════════════════════════════════════════ */
 let absAll = [];            // 전체 사유서 (최근 것부터)
+let absMakeups = {};        // 사유서 id → 확정된 보충 일정들
 let absLoadedAt = 0;
 let absFormSel = new Set(); // 수동 입력 — 선택한 날짜
 let absFormMonth = null;
@@ -29,6 +32,10 @@ window.absLoad = async function (force) {
     const snap = await getDocs(query(collection(db, 'absences'), orderBy('createdAt', 'desc')));
     absAll = []; snap.forEach((d) => absAll.push({ id: d.id, ...d.data() }));
     absLoadedAt = Date.now();
+    try {
+      const ms = await getDocs(query(collection(db, 'makeupClasses'), where('status', '==', 'confirmed')));
+      absMakeups = {}; ms.forEach((d) => { const m = d.data(); if (m.absenceId) (absMakeups[m.absenceId] = absMakeups[m.absenceId] || []).push(m); });
+    } catch (e) { console.warn('보충 일정 불러오기 실패', e); }
   } catch (e) { console.warn('결석 사유서 불러오기 실패', e); }
   return absAll;
 };
@@ -38,6 +45,15 @@ window.absMapFor = function (dateStr) {
   absAll.forEach((a) => { if ((a.dates || []).includes(dateStr) && !m[a.studentId]) m[a.studentId] = a; });
   return m;
 };
+
+// 선생님이 정한 보충 (확인해 넘긴 사유서만)
+function absMakeupHtml(a) {
+  if (a.source !== 'phone' && !a.verified) return '';
+  const list = (absMakeups[a.id] || []).slice().sort((x, y) => (x.date + x.startTime).localeCompare(y.date + y.startTime));
+  const t = list.length ? '별도 보충 — ' + list.map((m) => `${absMD(m.date)} ${m.startTime}${m.endTime ? '~' + m.endTime : ''}`).join(', ')
+    : a.makeupPlan === 'inclass' ? '수업 시간 중 보충' : '';
+  return `<div style="font-size:12.5px;margin-top:6px;color:${t ? '#2E9E5B' : 'var(--muted)'};font-weight:700;">${t ? absEsc(t) : '선생님께 전달함 · 보충 미정'}</div>`;
+}
 
 window.initAbsences = async function () {
   await absLoad(true);
@@ -72,11 +88,12 @@ window.renderAbsences = function () {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;">${ds.map((d) => `<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:${d === today ? '#C8541F' : '#FBE9E0'};color:${d === today ? '#fff' : '#C8541F'};">${absMD(d)}${d === today ? ' 오늘' : ''}</span>`).join('')}</div>
       <div style="font-size:13px;margin-top:6px;"><b>${absEsc(a.reason || '')}</b>${a.detail ? ` — <span style="white-space:pre-wrap;">${absEsc(a.detail)}</span>` : ''}</div>
-      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 완료」 또는 확인 댓글을 남겨 주세요</div>` : ''}
+      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 후 선생님께 전달」을 누르거나 확인 댓글을 남겨 주세요</div>` : ''}
+      ${absMakeupHtml(a)}
       ${absRepliesHtml(a)}
       <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12px;">
         ${a.source !== 'phone' ? `<a href="#" onclick="absReplyOpen('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">확인 댓글</a>` : ''}
-        ${(a.source !== 'phone' && !a.verified) ? `<a href="#" onclick="absVerify('${a.id}');return false;" style="color:#2E9E5B;font-weight:700;">✓ 확인 완료</a>` : (a.source !== 'phone' ? '<span style="color:#2E9E5B;">✓ 관리부 확인</span>' : '')}
+        ${(a.source !== 'phone' && !a.verified) ? `<a href="#" onclick="absVerify('${a.id}');return false;" style="color:#2E9E5B;font-weight:700;">✓ 확인 후 선생님께 전달</a>` : (a.source !== 'phone' ? '<span style="color:#2E9E5B;">✓ 확인 · 전달함</span>' : '')}
         ${a.readByAdmin ? '<span style="color:#2E9E5B;">✓ 읽음</span>' : `<a href="#" onclick="absMarkRead('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">읽음</a>`}
         <a href="#" onclick="absDelete('${a.id}');return false;" style="color:var(--muted);">삭제</a>
       </div>

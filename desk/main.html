@@ -161,7 +161,7 @@ body{display:flex;height:100vh;overflow:hidden;background:#fff}
 <script type="module">
 import { auth, db, APP, IN_PROGRAM, requireStaff, signOut, collection, doc, getDocs, query, where, onSnapshot,
   esc, ymd, pad, normBr, openWork, openDeskWindow, toast } from './desk-fb.js?v=4';
-import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=6';
+import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 let P = null, GROUPS = [], PAGE = 'admin.html', view = 'all';
@@ -464,7 +464,11 @@ async function loadSchedule() {
   const office = P.kind === 'admin'
     ? query(collection(db, 'officeCalendar'), where('date', '==', today))
     : query(collection(db, 'officeCalendar'), where('visibility', '==', 'teachers'), where('date', '==', today));
-  const [oc, se] = await Promise.all([getDocs(office).catch(() => null), getDocs(collection(db, 'scheduleEvents')).catch(() => null)]);
+  // 보충 일정 (2026.12.22) — 관리부는 전체, 선생님은 본인이 잡은 것만 (조교는 없음)
+  const makeup = P.kind === 'ta' ? null : P.kind === 'admin' ? query(collection(db, 'makeupClasses'), where('date', '==', today))
+    : query(collection(db, 'makeupClasses'), where('teacherUid', '==', P.uid), where('date', '==', today));
+  const [oc, se, mk] = await Promise.all([getDocs(office).catch(() => null), getDocs(collection(db, 'scheduleEvents')).catch(() => null), makeup ? getDocs(makeup).catch(() => null) : null]);
+  if (mk) mk.forEach((d) => { const x = d.data(); if (x.status === 'confirmed') evs.push({ t: x.startTime || '', title: `[보충] ${x.studentName || ''}`, br: x.branch }); });
   if (oc) oc.forEach((d) => { const x = d.data(); evs.push({ t: x.startTime || '', title: (x.type ? `[${x.type}] ` : '') + (x.title || x.studentName || ''), br: x.branch }); });
   if (se) se.forEach((d) => {
     const x = d.data(), s = x.start || x.date || '', e2 = x.end || s;
