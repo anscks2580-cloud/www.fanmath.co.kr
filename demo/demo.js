@@ -296,7 +296,7 @@ function aClose(el){
   </div>
   <div class="card"><h3>마감 시 함께 처리되는 일</h3>
     <table class="tbl"><tr><th>항목</th><th>처리</th></tr>
-    <tr><td>숙제 알림</td><td>학생 앱 밤 10시 30분 · 학부모 앱 다음 날 오전 10시 (결석자 제외)</td></tr>
+    <tr><td>숙제 알림</td><td>학생 앱 다음 날 오전 8시 · 학부모 앱 다음 날 오전 10시 (결석자 제외)</td></tr>
     <tr><td>원장 보고</td><td>원장 화면 「오늘 보고」에 관별 마감 표시</td></tr>
     <tr><td>주간 업무일지</td><td>일일 업무보고 내용이 주간 일지에 그대로 누적</td></tr>
     <tr><td>숙제 미입력 반</td><td>수업이 있었는데 숙제 기록이 없는 반은 원장 화면에 빨간불</td></tr></table></div></div>`;
@@ -537,7 +537,7 @@ function tHw(el){
     <div class="card" style="margin-top:12px;background:var(--acl);border:0;padding:12px" ><span class="small mut">자동 계산된 문제 수</span><b id="hn" style="display:block;font-size:24px;color:var(--ac)">0문항</b></div>
     <label class="lbl">오늘 진도</label><input class="inp" id="hp" value="${FC.prog} — 이등변삼각형의 성질">
     <button class="btn" id="hok" style="width:100%;margin-top:14px">숙제·진도 등록</button>
-    <p class="small mut" style="margin-top:8px">관리부 숙제 목록에 날짜별로 자동 연동되고, 관리부 마감 후 학생 앱(밤 10시 30분)·학부모 앱(다음 날 오전 10시)으로 알림이 갑니다.</p></div>
+    <p class="small mut" style="margin-top:8px">관리부 숙제 목록에 날짜별로 자동 연동되고, 관리부 마감 후 학생 앱(다음 날 오전 8시)·학부모 앱(다음 날 오전 10시)으로 알림이 갑니다.</p></div>
   <div class="card"><h3>등록된 숙제</h3>${DS.hw.slice().reverse().map(h => `<div style="padding:9px 0;border-bottom:1px solid #F0EFF5"><div class="row"><span class="tag ac">${h.date}</span><b class="small">${cls(h.cid).name}</b><span class="small mut" style="margin-left:auto">${h.cnt}문항</span></div><p class="small" style="margin-top:4px">${esc(h.book)} ${esc(h.range)}</p></div>`).join('')}</div></div>`;
   const calc = () => { const b = books[$('#hb').value]; const n = Math.max(0, (+$('#he').value - +$('#hs').value + 1)) * b.per; $('#hn').textContent = n + '문항'; return n; };
   ['#hb', '#hs', '#he'].forEach(s => $(s).oninput = calc); calc();

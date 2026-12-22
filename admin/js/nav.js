@@ -1,15 +1,18 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
-   관리자 메뉴 (왼쪽 사이드바 · 검색 · 최근 사용 · 역할별 노출)
+   관리자 메뉴 (첫 화면 전체 메뉴판 · 왼쪽 검색/최근 사용 · 역할별 노출)
+   - (2026.12.22) 첫 화면 = 전체 메뉴판(#tab-board). 모든 메뉴를 묶음별로 한 화면에 펼침 → 아래 BOARD
    - 메뉴를 추가할 때: ① admin.html의 #legacyTabs에 기존 방식대로 버튼 한 줄
-                     ② 아래 ADMIN_GROUPS의 알맞은 그룹에 항목 한 줄
+                     ② 아래 ADMIN_GROUPS의 알맞은 그룹에 항목 한 줄 (볼 수 있는 권한 기준)
+                     ③ 아래 BOARD의 알맞은 묶음에 id 한 개 (빠뜨리면 메뉴판 「설정」에 자동으로 붙음)
    - 메뉴 열기는 항상 숨겨진 기존 탭 버튼을 클릭하는 방식 → switchTab + 초기화 함수가
      예전과 똑같이 실행됩니다.
    ═══════════════════════════════════════════════════════════ */
 (function () {
   const ADMIN_GROUPS = [
     { id: 'home', label: '오늘', icon: '', items: [
-      { id: 'home', label: '오늘', desc: '할 일 · 제출 현황 · 상담 접수를 한눈에', keywords: ['홈', '대시보드', '오늘', '할일', '현황'] },
+      { id: 'board', label: '전체 메뉴', desc: '모든 메뉴를 한눈에', keywords: [] },
+      { id: 'home', label: '오늘 현황', desc: '할 일 · 제출 현황 · 상담 접수를 한눈에', keywords: ['홈', '대시보드', '오늘', '할일', '현황'] },
     ] },
     // 원무 프로그램 (2026.12.13) — 아카 「전체처리」를 대신하는 학생 관리 · 수납을 따로 묶음. 이름 「JOIN(조인) 시스템」: 조현주의 조(JO) + 승이(손승희)의 이(I) + 우찬 · 문찬 · 민건 · 채안의 ㄴ(N) — label 한 곳만 바꾸면 됨
     //   · 보이는 권한은 '학생' 묶음과 같음 (isVisible) · 반 · 수강료 설정은 수납 테스트 중이라 지정 계정에만
@@ -75,6 +78,23 @@
     ] },
   ];
 
+  // 첫 화면 메뉴판 묶음 (2026.12.22) — 보이는 자리만 정함. 볼 수 있는 권한은 위 ADMIN_GROUPS 의 묶음 · emails 를 그대로 따름
+  const BOARD = [
+    { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'timetable', 'classes'] },
+    { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus'] },
+    { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'homeworklog', 'pushclose', 'parentmsg'] },
+    { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck'] },
+    { label: '수업 보고',   color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
+    { label: '업무일지',    color: '#C8352E', ids: ['dailyreport', 'weeklylog', 'records'] },
+    { label: '영상',        color: '#8A3FB0', ids: ['videos', 'weeklyclear', 'apexvideo', 'exammaterials'] },
+    { label: '교재 · 자료', color: '#B25E09', ids: ['pastexams', 'textbooks', 'varreq', 'tamaterials', 'covers'] },
+    { label: '공지 · 일정', color: '#5B5BD6', ids: ['notice', 'homepopup', 'schedule', 'meetingdocs'] },
+    { label: '조교 관리',   color: '#0E7490', ids: ['taatt', 'tapay'] },
+    { label: '설정',        color: '#475569', ids: ['teachers', 'adminmgmt'] },
+    { label: '바로가기',    color: '#2B2938', ids: [], links: [['HCS 문제은행', 'hcs/'], ['출결 패드', 'checkin-pad.html'], ['학원 홈페이지', 'index.html']] },
+  ];
+  const BOARD_TAG = { roster: '전체처리' };   // 메뉴 이름 옆 작은 글씨 (아카에서 쓰던 이름)
+
   // 묶음 메뉴 (2026.12.05) — 같은 그룹에서 bundle 이 같은 메뉴는 사이드바에 한 줄로 합치고,
   //   열면 화면 맨 위에 탭(tab 이름)으로 나눠 보여 줌 → 한 번에 한 화면만 (아래로 쭉 이어지지 않게)
   // 메뉴에서 뺀 탭 (2026.12.05) — 기존 화면 코드는 그대로 두고 메뉴에만 안 보이게 함
@@ -118,134 +138,87 @@
 
   // 로그인 계정의 역할을 확인하기 전에는 '오늘'만 보여줌 (전체 메뉴가 잠깐 보였다가 사라지는 깜빡임 방지)
   let visibleGroups = ['home'];
-  let current = 'home';
-  const btnById = {}, groupElById = {};
+  let current = 'board';
+  const inDesk = window.parent !== window;   // 업무 프로그램 창 안 (메뉴판 · 뒤로는 그 프로그램 것을 씀)
+
+  // 메뉴판에 안 적힌 메뉴는 「설정」 묶음에 자동으로 붙임 (누락 방지)
+  const boardOf = {};
+  BOARD.forEach((b) => { b.ids = b.ids.filter((id) => itemById[id]); b.ids.forEach((id) => { boardOf[id] = b; }); });
+  const etc = BOARD.find((b) => b.label === '설정');
+  items.forEach((m) => { if (m.group !== 'home' && !boardOf[m.id]) { etc.ids.push(m.id); boardOf[m.id] = etc; console.warn('[메뉴] BOARD에 없는 메뉴를 설정 묶음에 배치:', m.id); } });
 
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function isVisible(groupId) { if (groupId === 'aca') groupId = 'student'; return groupId === 'home' || groupId === 'tamgmt' || !visibleGroups || visibleGroups.includes(groupId); }   // 조교 관리는 계정(emails)으로만 가림
   // 특정 계정에만 보이는 메뉴 (emails)
   function itemAllowed(m) { if (!m || !Array.isArray(m.emails)) return true; const e = String((window.currentAdmin || {}).email || '').toLowerCase(); return m.emails.includes(e); }
 
-  // 그룹 안 메뉴를 묶음 단위로 — [{ id(처음 열 메뉴), label, ids[] }]
-  function entriesOf(g) {
-    const out = [], byB = {};
-    g.items.forEach((m) => {
-      if (!itemAllowed(m)) return;
-      if (m.bundle) {
-        if (byB[m.bundle]) { byB[m.bundle].ids.push(m.id); return; }
-        byB[m.bundle] = { id: m.id, label: m.bundle, ids: [m.id], sub: m.sub }; out.push(byB[m.bundle]); return;
-      }
-      out.push({ id: m.id, label: m.label, ids: [m.id], sub: m.sub });
-    });
-    return out;
-  }
-  function siblingsOf(m) {
-    if (!m || !m.bundle) return [];
-    return groupById[m.group].items.filter((x) => x.bundle === m.bundle && itemAllowed(x));
-  }
+  const canSee = (m) => !!m && isVisible(m.group) && itemAllowed(m);
+  const boardItems = (b) => b.ids.map((id) => itemById[id]).filter(canSee);
   // 빨간 숫자 표시 (예: 가입 승인 대기) — signups.js 가 adminSetBadge('signups', n) 호출
+  const searchEl0 = $('menuSearch');
+  function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
   const badges = {};
   const badgeHtml = (n) => n ? '<b class="ad-badge" style="margin-left:6px;background:#D64545;color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;">' + n + '</b>' : '';
   window.adminSetBadge = (id, n) => { badges[id] = n || 0; render(); };
 
-  // ── 사이드바 그리기 ──
-  function render() {
-    groupsEl.innerHTML = '';
-    ADMIN_GROUPS.forEach((g) => {
-      const wrap = document.createElement('div');
-      const ents = entriesOf(g);
-      wrap.className = 'ad-group' + (ents.length === 1 ? ' single' : '');
-      wrap.dataset.group = g.id;
-      wrap.hidden = !isVisible(g.id) || !ents.length;   // 볼 수 있는 메뉴가 하나도 없는 그룹은 숨김 (조교 관리 등)
-      const head = document.createElement('button');
-      head.type = 'button'; head.className = 'ad-group-btn';
-      head.innerHTML = (g.icon ? '<span class="ic">' + g.icon + '</span>' : '') + '<span class="lb">' + esc(g.id === 'aca' && ents.length === 1 ? ents[0].label : g.label) + '</span>' +   // 원무: 메뉴가 하나뿐인 계정에는 그냥 「학생 관리」로 보임
-       
-        (wrap.classList.contains('single') ? badgeHtml(ents[0] ? ents[0].ids.reduce((a, i) => a + (badges[i] || 0), 0) : 0) : '<span class="ct">' + ents.length + '</span><span class="ar">▶</span>');
-      head.addEventListener('click', () => {
-        if (wrap.classList.contains('single')) { if (ents[0]) openMenu(ents[0].id); return; }
-        const willOpen = !wrap.classList.contains('open');
-        groupsEl.querySelectorAll('.ad-group.open').forEach((o) => { if (o !== wrap) o.classList.remove('open'); });
-        wrap.classList.toggle('open', willOpen);
-      });
-      wrap.appendChild(head);
-      if (!wrap.classList.contains('single')) {
-        const list = document.createElement('div'); list.className = 'ad-items';
-        let lastSub = null;
-        ents.forEach((m) => {
-          if (m.sub && m.sub !== lastSub) { const s = document.createElement('div'); s.className = 'ad-sub'; s.textContent = m.sub; list.appendChild(s); lastSub = m.sub; }
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'ad-item'; b.dataset.menu = m.id; b.dataset.ids = m.ids.join(',');
-          b.innerHTML = '<span>' + esc(m.label) + '</span>' + badgeHtml(m.ids.reduce((a, i) => a + (badges[i] || 0), 0));
-          b.addEventListener('click', () => openMenu(m.id));
-          list.appendChild(b); btnById[m.id] = b;
-        });
-        wrap.appendChild(list);
-      }
-      groupsEl.appendChild(wrap); groupElById[g.id] = wrap;
-    });
-    renderRecentBlock();
-    syncActive();
-  }
-
-  // ── 사이드바 "최근 사용" (오늘 그룹 바로 아래, 최대 5개) ──
+  // ── 왼쪽(전체 메뉴 · 오늘 현황 · 최근 사용) + 첫 화면 메뉴판 그리기 ──
   const RECENT_SIDE_MAX = 5;
-  function renderRecentBlock() {
-    let box = groupsEl.querySelector('.ad-recent');
-    const list = readRecent().filter((id) => isVisible(itemById[id].group)).slice(0, RECENT_SIDE_MAX);
-    if (!list.length) { if (box) box.remove(); return; }
-    if (!box) {
-      box = document.createElement('div'); box.className = 'ad-recent';
-      const home = groupElById.home;
-      if (home && home.nextSibling) groupsEl.insertBefore(box, home.nextSibling); else groupsEl.appendChild(box);
-    }
-    box.innerHTML = '<div class="ad-recent-head"><span class="lb">최근 사용</span></div>';
-    list.forEach((id) => {
-      const m = itemById[id];
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'ad-item ad-recent-item' + (id === current ? ' active' : ''); b.dataset.recent = id;
-      b.innerHTML = '<span>' + esc(m.label) + '</span><small>' + esc(groupById[m.group].label) + '</small>';
-      b.addEventListener('click', () => openMenu(id));
-      box.appendChild(b);
-    });
+  function render() { renderSide(); renderBoard(); syncActive(); }
+  function renderSide() {
+    const nav = (id, label) => '<button type="button" class="bd-nav' + (id === current ? ' on' : '') + '" data-open="' + id + '"' + (id === current ? ' aria-current="page"' : '') + '>' + esc(label) + badgeHtml(badges[id]) + '</button>';
+    const rec = readRecent().filter((id) => canSee(itemById[id])).slice(0, RECENT_SIDE_MAX);
+    groupsEl.innerHTML = nav('board', '전체 메뉴') + nav('home', '오늘 현황') +
+      (rec.length ? '<div class="bd-rec">최근 사용</div>' + rec.map((id) => nav(id, itemById[id].label)).join('') : '');
+  }
+  function renderBoard() {
+    const el = $('bdGrid'); if (!el) return;
+    const q = searchEl0 ? norm(searchEl0.value) : '';
+    let no = 0;
+    el.innerHTML = BOARD.map((b) => {
+      const ms = boardItems(b);
+      if (!ms.length && !b.links) return '';
+      no++;
+      const hit = (m) => !q ? '' : [m.label, m.desc, b.label, BOARD_TAG[m.id]].concat(m.keywords || []).some((k) => norm(k).includes(q)) ? ' hit' : ' dim';
+      return '<div class="bd-g"><h3 style="background:' + b.color + '">' + no + '. ' + esc(b.label) + '</h3>' +
+        ms.map((m) => '<button type="button" class="bd-i' + hit(m) + '" data-open="' + m.id + '" data-tip="' + esc(m.desc || '') + '"><span>' + esc(m.label) + '</span>' + (BOARD_TAG[m.id] ? '<em>' + esc(BOARD_TAG[m.id]) + '</em>' : '') + badgeHtml(badges[m.id]) + '</button>').join('') +
+        (b.links || []).map((l) => '<a class="bd-i' + (q ? (norm(l[0]).includes(q) ? ' hit' : ' dim') : '') + '" href="' + l[1] + '">' + esc(l[0]) + '</a>').join('') + '</div>';
+    }).join('');
+  }
+  // 메뉴에 마우스를 올리면 아래 한 줄에 설명
+  (function () {
+    const el = $('bdGrid'), tip = $('bdTip'); if (!el || !tip) return;
+    const base = tip.textContent;
+    const show = (e) => { const b = e.target.closest('.bd-i'); tip.textContent = b && b.dataset.tip ? b.querySelector('span').textContent + ' — ' + b.dataset.tip : base; };
+    el.addEventListener('pointerover', show); el.addEventListener('focusin', show);
+    el.addEventListener('pointerleave', () => { tip.textContent = base; });
+  })();
+
+  // 이번 주 일정 달력은 하나뿐이라, 전체 메뉴 · 오늘 현황 중 열린 화면으로 옮겨 붙임
+  function placeCalendar() {
+    const cal = $('ocCard'); if (!cal) return;
+    if (current === 'board') { const s = $('bdCal'); if (s && cal.parentNode !== s) s.appendChild(cal); }
+    else if (current === 'home') { const g = document.querySelector('#tab-home .hm-grid'); if (g && cal.parentNode !== g) g.prepend(cal); }
   }
 
   function syncActive() {
     const m = itemById[current]; if (!m) return;
-    Object.values(btnById).forEach((b) => b.classList.toggle('active', (b.dataset.ids || b.dataset.menu).split(',').includes(current)));
-    Object.values(groupElById).forEach((w) => w.classList.toggle('has-active', w.dataset.group === m.group));
-    const gw = groupElById[m.group];
-    if (gw && !gw.classList.contains('single')) {
-      groupsEl.querySelectorAll('.ad-group.open').forEach((o) => { if (o !== gw) o.classList.remove('open'); });
-      gw.classList.add('open');
-    }
-    const g = groupById[m.group];
-    const sibs = siblingsOf(m);
-    const bl = sibs.length > 1 ? m.bundle : m.label;
-    const title = $('adTopTitle'); if (title) title.textContent = m.id === 'home' ? '오늘' : (g.label + ' › ' + bl);
-    const crumb = $('adCrumb');
-    if (crumb) crumb.innerHTML = m.id === 'home' ? '' :
-      '<b>' + esc(g.label) + '</b><span class="sep">›</span><span class="now">' + esc(bl) + '</span>' + (m.desc ? '<span class="desc">· ' + esc(m.desc) + '</span>' : '');
-    renderSubtabs(m, sibs);
-    document.title = (m.id === 'home' ? '관리자' : m.label + ' | 관리자') + ' | 송우찬수학학원';
+    const b = boardOf[m.id];
+    const title = $('adTopTitle'); if (title) title.textContent = b ? b.label + ' › ' + m.label : m.label;
+    const crumb = $('adCrumb'); if (crumb) crumb.style.display = 'none';   // 위쪽 줄(renderBar)이 대신함
+    renderBar(m, b);
+    placeCalendar();
+    document.title = (m.id === 'board' ? '관리자' : m.label + ' | 관리자') + ' | 송우찬수학학원';
   }
 
-  // ── 묶음 메뉴의 위쪽 탭 줄 (열린 화면 바로 위에 붙임) ──
-  function renderSubtabs(m, sibs) {
-    let bar = $('adSubtabs');
-    const panel = $('tab-' + m.id);
-    if (sibs.length < 2 || !panel) { if (bar) bar.style.display = 'none'; return; }
-    if (!bar) {
-      bar = document.createElement('div'); bar.id = 'adSubtabs';
-      bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:0 0 16px;padding:4px;border-radius:12px;background:rgba(30,24,56,0.05);position:sticky;top:0;z-index:20;';
-    }
-    panel.parentNode.insertBefore(bar, panel);
-    bar.style.display = 'flex';
-    bar.innerHTML = sibs.map((x) => {
-      const on = x.id === m.id;
-      return '<button type="button" data-sub="' + x.id + '" style="flex:0 0 auto;padding:8px 16px;border-radius:9px;border:none;cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:' + (on ? 800 : 600) + ';background:' + (on ? 'var(--bg-card, #fff)' : 'transparent') + ';color:' + (on ? 'var(--purple, #5B3FA6)' : 'var(--muted)') + ';box-shadow:' + (on ? '0 1px 4px rgba(30,24,56,0.12)' : 'none') + ';">' + esc(x.tab || x.label) + badgeHtml(badges[x.id]) + '</button>';
-    }).join('');
-    bar.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openMenu(b.dataset.sub)));
+  // ── 연 화면 맨 위 줄: 「전체 메뉴로」 + 같은 묶음의 다른 메뉴 ──
+  function renderBar(m, b) {
+    const bar = $('adBar'); if (!bar) return;
+    bar.hidden = m.id === 'board' || (inDesk && !b);
+    if (bar.hidden) { bar.innerHTML = ''; return; }
+    bar.innerHTML = (inDesk ? '' : '<button type="button" class="back" data-open="board">전체 메뉴로</button>') +
+      '<b>' + esc(b ? b.label : m.label) + '</b>' +
+      (b ? boardItems(b).map((x) => '<button type="button" class="m' + (x.id === m.id ? ' on' : '') + '" data-open="' + x.id + '">' + esc(x.label) + badgeHtml(badges[x.id]) + '</button>').join('') : '');
+    const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 60;
   }
 
   // ── 메뉴 열기: 숨겨진 기존 탭 버튼 클릭 → 기존 onclick(switchTab + 초기화) 실행 ──
@@ -268,15 +241,15 @@
     current = id;
     if (!goingBack && prev && prev !== id) { backStack.push(prev); if (backStack.length > 30) backStack.shift(); }
     syncActive();
-    if (id !== 'home') pushRecent(id);
-    renderRecentBlock();
+    if (id !== 'home' && id !== 'board') pushRecent(id);
+    renderSide();
     try { history.replaceState(null, '', '#' + id); } catch (e) {}
     if (window.SWCBack) SWCBack.update();
   };
   window.adminOpenMenu = (id) => openMenu(id);
   if (window.SWCBack) SWCBack.register({
-    canBack: () => current !== 'home',
-    back: () => { goingBack = true; try { openMenu(backStack.pop() || 'home', { force: true }); } finally { goingBack = false; } },
+    canBack: () => current !== 'board',
+    back: () => { goingBack = true; try { openMenu(backStack.pop() || 'board', { force: true }); } finally { goingBack = false; } },
   });
   window.adminMenuLabel = (id) => { const m = itemById[id]; return m ? (groupById[m.group].label + ' › ' + m.label) : id; };
   window.adminMenuVisible = (id) => { const m = itemById[id]; return !!m && isVisible(m.group); };
@@ -305,34 +278,35 @@
     const nameEl = $('adminName'); if (nameEl) nameEl.textContent = (a.name ? a.name + ' · ' : '') + ROLE_LABELS[role];
     document.querySelectorAll('#tab-home [data-group]').forEach((card) => { card.hidden = !isVisible(card.dataset.group); });
     // 지금 열려 있는 메뉴가 숨겨졌다면 홈으로
-    if (!isVisible(itemById[current].group)) openMenu('home', { force: true });
+    if (!canSee(itemById[current])) openMenu('board', { force: true });
   }
   window.addEventListener('admin:profile', applyProfile);
-  // 이 파일이 늦게 받아져서 로그인 확인(admin:profile)이 먼저 끝나 버린 경우 → 지금 바로 메뉴를 그림 (왼쪽 메뉴가 「오늘」만 보이던 문제)
+  // 이 파일이 늦게 받아져서 로그인 확인(admin:profile)이 먼저 끝나 버린 경우 → 지금 바로 메뉴를 그림 (메뉴가 안 보이던 문제)
   if (window.currentAdmin && window.currentAdmin.uid) applyProfile();
 
   // 로그인 확인 뒤 데이터까지 준비되면: 주소의 #메뉴로 이동 (새로고침해도 같은 메뉴 유지)
   function onAdminReady() {
     const want = (location.hash || '').replace('#', '');
-    if (want && want !== 'home' && itemById[want] && isVisible(itemById[want].group)) openMenu(want, { keepScroll: true });
+    if (want === 'home' && !inDesk) return;   // 예전 첫 화면 주소로 들어와도 전체 메뉴부터
+    if (want && want !== current && itemById[want] && isVisible(itemById[want].group)) openMenu(want, { keepScroll: true });
   }
   window.addEventListener('admin:ready', onAdminReady);
   if (window.__adminReady) onAdminReady();   // 이미 준비가 끝난 뒤에 이 파일이 실행된 경우
   // 업무 프로그램(메뉴판)에서 다른 메뉴를 누르면 주소의 #메뉴만 바뀜 → 그 메뉴 열기
   window.addEventListener('hashchange', () => {
-    const want = (location.hash || '').replace('#', '') || 'home';
+    const want = (location.hash || '').replace('#', '') || 'board';
     if (want !== current && itemById[want]) openMenu(want);
   });
 
   // ── 검색 ──
   const searchEl = $('menuSearch'), resultsEl = $('menuResults');
   let results = [], activeIdx = -1;
-  function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
   function runSearch() {
+    renderBoard();   // 메뉴판에서도 맞는 메뉴를 노랗게 표시
     const raw = searchEl.value.trim(), q = norm(raw);
     if (!q) { resultsEl.hidden = true; resultsEl.innerHTML = ''; results = []; groupsEl.hidden = false; return; }
-    results = items.filter((m) => m.id !== 'home' && isVisible(m.group)).map((m) => {
-      const label = norm(m.label), g = norm(groupById[m.group].label);
+    results = items.filter((m) => m.id !== 'board' && canSee(m)).map((m) => {
+      const label = norm(m.label), g = norm((boardOf[m.id] || groupById[m.group]).label);
       let score = 0;
       if (label.startsWith(q)) score = 100; else if (label.includes(q)) score = 80;
       else if ((m.keywords || []).some((k) => norm(k).startsWith(q))) score = 60;
@@ -344,7 +318,7 @@
     if (!results.length) { resultsEl.innerHTML = '<div class="ad-result-empty">일치하는 메뉴가 없어요</div>'; return; }
     resultsEl.innerHTML = results.map((r, i) => {
       const lb = esc(r.m.label), hi = raw ? lb.replace(new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), (x) => '<mark>' + x + '</mark>') : lb;
-      return '<div class="ad-result' + (i === activeIdx ? ' active' : '') + '" data-i="' + i + '"><span>' + hi + '<small>' + esc(groupById[r.m.group].label) + (r.m.desc ? ' · ' + esc(r.m.desc) : '') + '</small></span></div>';
+      return '<div class="ad-result' + (i === activeIdx ? ' active' : '') + '" data-i="' + i + '"><span>' + hi + '<small>' + esc((boardOf[r.m.id] || groupById[r.m.group]).label) + (r.m.desc ? ' · ' + esc(r.m.desc) : '') + '</small></span></div>';
     }).join('');
   }
   function clearSearch() { searchEl.value = ''; runSearch(); }

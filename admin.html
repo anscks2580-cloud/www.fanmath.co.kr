@@ -27,6 +27,7 @@
 <script src="/pwa.js?v=10" defer></script>
 <!-- 디자인 V2 (유리 질감·모션·화면 설정) — 이 두 줄을 지우면 예전 모습 -->
 <link rel="stylesheet" href="portal-v2.css?v=1796250000">
+<link rel="stylesheet" href="admin/board.css?v=20261222a">
 <script src="portal-v2.js?v=1795120000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
@@ -70,11 +71,11 @@
 </style>
 <nav class="ad-top">
   <button class="ad-menu-btn" id="adMenuBtn" type="button" aria-label="메뉴 열기" aria-controls="adSide">☰</button>
-  <a href="admin.html" class="ad-brand" title="관리자 페이지 첫 화면" onclick="event.preventDefault();if(window.adminOpenMenu)adminOpenMenu('home');">
-    <img src="swc-logo.svg" alt="SWC">
+  <a href="admin.html" class="ad-brand" title="관리자 페이지 첫 화면" onclick="event.preventDefault();if(window.adminOpenMenu)adminOpenMenu('board');">
+    <img src="assets/icons/icon-192.png" alt="SWC">
     <span>관리자 페이지</span>
   </a>
-  <div class="ad-top-title" id="adTopTitle">오늘</div>
+  <div class="ad-top-title" id="adTopTitle">전체 메뉴</div>
   <div class="ad-top-right">
     <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <span id="adminName" class="ad-top-who"></span>
@@ -96,12 +97,14 @@
 
 <main class="ad-main">
   <div class="ad-crumb" id="adCrumb"></div>
+  <div class="bd-bar" id="adBar" hidden></div>
 
   <!-- ══ 기존 탭 버튼 (화면에는 안 보임) — 각 메뉴의 switchTab + 초기화 함수를 그대로 보관.
        사이드바·검색·홈 바로가기는 이 버튼들을 클릭해 메뉴를 엽니다. 기존 코드의
        document.querySelector('[onclick*="…"]') 호출도 그대로 동작합니다. ══ -->
   <div class="admin-tabs" id="legacyTabs" hidden>
-    <button class="admin-tab active" onclick="switchTab('home',this);initHomeTab()">오늘</button>
+    <button class="admin-tab active" onclick="switchTab('board',this);initBoardTab()">전체 메뉴</button>
+    <button class="admin-tab" onclick="switchTab('home',this);initHomeTab()">오늘 현황</button>
     <button class="admin-tab" onclick="switchTab('roster',this);initRosterTab()">학생 관리 (새 화면)</button>
     <button class="admin-tab" onclick="switchTab('classes',this);initClassesTab()">반 · 수강료 설정</button>
     <button class="admin-tab" onclick="switchTab('students',this)">학생 관리</button>
@@ -154,8 +157,16 @@
     <button class="admin-tab" onclick="switchTab('homepopup',this);initHomePopupTab()">홈페이지 팝업</button>
   </div>
 
-  <!-- ══ 오늘 (홈 대시보드) ══ -->
-  <div class="tab-panel active" id="tab-home">
+  <!-- ══ 전체 메뉴 (첫 화면 · 2026.12.22) — 메뉴 목록은 admin/js/nav.js 의 BOARD, 확인할 일은 admin/js/board.js, 모양은 admin/board.css ══ -->
+  <div class="tab-panel active" id="tab-board">
+    <div class="bd-top">
+      <div><div class="bd-grid" id="bdGrid"></div><div class="bd-tip" id="bdTip">메뉴에 마우스를 올리면 설명이 여기에 나옵니다</div></div>
+      <section class="bd-todo"><h3>오늘 확인할 일</h3><table><thead><tr><th></th><th>평촌관</th><th>산본관</th></tr></thead><tbody id="bdTodo"></tbody></table><div class="ft" id="bdTodoAt">불러오는 중</div></section>
+    </div>
+    <div id="bdCal"></div>
+  </div>
+  <!-- ══ 오늘 현황 (홈 대시보드) — 이번 주 일정 달력(#ocCard)은 전체 메뉴 · 오늘 현황 중 열린 화면에 붙음 (nav.js placeCalendar) ══ -->
+  <div class="tab-panel" id="tab-home">
     <div class="hm-head">
       <div>
         <div class="hm-date" id="hmDate"></div>
@@ -290,7 +301,10 @@
         var sr = side ? side.getBoundingClientRect() : null;
         var sideOn = sr && window.innerWidth > 1023 && sr.width > 0 && sr.right > 0 && getComputedStyle(side).display !== 'none';
         p.style.left = (sideOn ? Math.ceil(sr.right) + 16 : 8) + 'px';
-        p.style.top = (top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8) + 'px';
+        var t = top ? Math.ceil(top.getBoundingClientRect().bottom) + 14 : 8;
+        var bar = document.getElementById('adBar');   // 맨 위 「전체 메뉴로」 줄이 있으면 그 아래부터
+        if (bar && !bar.hidden) t = Math.max(t, Math.ceil(bar.getBoundingClientRect().bottom + window.scrollY) + 8);
+        p.style.top = t + 'px';
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
@@ -2108,8 +2122,9 @@
     <div class="card">
       <h3>알림 마감 <span style="font-size:12px;color:var(--muted);font-weight:400;">숙제 입력 · HCS 시험지 출제 → 반별 확인 후 학생 · 학부모 앱 알림</span></h3>
       <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px;">
-        선생님이 숙제를 입력하거나 HCS에서 시험지를 출제해도 <b>바로 알림이 가지 않습니다.</b> 반별로 확인하고 「마감」을 누르면 학생별로 묶어서 한 번에 갑니다.<br>
-        (2026.12.22) 학부모 알림은 등원 · 하원만 바로 가고, 주간성취도 · 월말보고서 · 숙제 확인 결과 · 선생님 답글 · 결석 사유서 확인 · 공지는 다음 날 오전 10시에 숙제 안내와 함께 갑니다(급한 공지는 「바로 보내기」).
+        선생님이 숙제를 입력하거나 HCS에서 시험지를 출제해도 <b>바로 알림이 가지 않습니다.</b> 반별로 확인하고 「마감」을 누르면 학생별로 묶어서 <b>숙제 낸 다음 날 학생 앱 오전 8시 · 학부모 앱 오전 10시</b>에 갑니다. 앱 화면에는 입력한 때부터 보입니다.<br>
+        선생님 숙제 입력 마감은 <b>밤 10시 20분</b>입니다. 그 뒤에 늦게 입력되었거나 마감하지 않은 것은 다음 날 오전 8시~10시에 자동으로 마감되어 함께 나갑니다.<br>
+        (2026.12.22) 학부모 알림은 등원 · 하원 · 선생님 답글만 바로 가고, 주간성취도 · 월말보고서 · 숙제 확인 결과 · 결석 사유서 확인 · 공지는 다음 날 오전 10시에 숙제 안내와 함께 갑니다(급한 공지는 「바로 보내기」).
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <select id="pcBranch" class="form-input" style="width:auto;" onchange="pcSetBranch(this.value)"><option value="평촌관">평촌관</option><option value="산본관">산본관</option></select>
@@ -2833,10 +2848,14 @@
         휴원일을 등록하면 선생님 작성 기한이 자동으로 움직입니다 — 월요일이 쉬면 주간 성취도는 다음 근무일에 작성, 금요일이 쉬면 토요 추가클리닉은 수요일부터 목요일까지 작성, 토요일이 쉬면 그 주 토요클리닉은 없음.
         쉬는 날 일주일 전에는 관리부 앱으로 「휴원 공지 올릴 날」 알림이 갑니다. 대상을 「선생님 지정」으로 고른 휴무는 개인 휴무라 학원 쉬는 날로 보지 않습니다.
       </div>
+      <div style="font-size:13px;line-height:1.75;margin-bottom:14px;padding:11px 14px;border:1px solid rgba(91,63,166,0.3);border-radius:8px;background:rgba(91,63,166,0.05);">
+        <b style="color:#5B3FA6;">주간성취도 연기</b> — 사정상 월요일에 작성하지 못하는 주는 종류를 <b style="color:#5B3FA6;">주간성취도 연기</b>로, 날짜를 <b>새 작성 마감일</b>(그 주 토요일까지)로 등록하세요. 대상은 전체 · 평촌관 · 산본관 · 선생님 지정 가운데 고릅니다.<br>
+        그날까지 작성 화면이 열리고 다음 근무일에는 수정만 됩니다. 등록하는 즉시 해당 선생님에게 알림이 가고, 학부모 알림은 작성한 다음 날 오전 10시에 갑니다. 이미 지나간 주는 다시 열리지 않습니다.
+      </div>
       <div class="form-row">
         <div class="form-group"><label>제목</label><input type="text" id="sc-title" placeholder="예: 2학기 기말 대비 강사 회의"></div>
         <div class="form-group"><label>종류</label>
-          <select id="sc-type">
+          <select id="sc-type" onchange="onSchedTypeChange()">
             <option value="회의">회의</option>
             <option value="상담">상담</option>
             <option value="할 일">할 일</option>
@@ -2844,13 +2863,14 @@
             <option value="시험기간">시험기간</option>
             <option value="행사">행사</option>
             <option value="휴무">휴무 (휴원일 · 학원 쉬는 날)</option>
+            <option value="주간성취도 연기">주간성취도 연기 (작성 마감일 변경)</option>
             <option value="기타">기타</option>
           </select>
         </div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>날짜 (시작)</label><input type="date" id="sc-start" style="color-scheme:light;"></div>
-        <div class="form-group"><label>종료일 (하루면 비워두기)</label><input type="date" id="sc-end" style="color-scheme:light;"></div>
+        <div class="form-group"><label id="sc-start-label">날짜 (시작)</label><input type="date" id="sc-start" style="color-scheme:light;"></div>
+        <div class="form-group" id="sc-end-wrap"><label>종료일 (하루면 비워두기)</label><input type="date" id="sc-end" style="color-scheme:light;"></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>시간 (선택)</label><input type="text" id="sc-time" placeholder="예: 오후 2시"></div>
@@ -3227,8 +3247,8 @@
 <!-- ══ 스크립트: Firebase 초기화(모듈) → 메뉴별 파일(문서 순서대로 실행, 같은 전역 범위) ══
      메뉴를 고치려면 admin/js/ 안의 해당 파일만 열면 됩니다. -->
 <script type="module" src="admin/js/00-firebase.js?v=1792760000"></script>
-<script src="/off-days.js?v=20261222a"></script>
-<script src="/weekly-rule.js?v=20261222a"></script>
+<script src="/off-days.js?v=20261222b"></script>
+<script src="/weekly-rule.js?v=20261222b"></script>
 <script defer src="admin/js/01-core.js?v=20261213a"></script>
 <script defer src="admin/js/consultdeck.js"></script>
 <script defer src="admin/js/consultmaterials.js?v=1795350000"></script>
@@ -3246,7 +3266,7 @@
 <script defer src="admin/js/parents.js?v=1797010000f"></script>
 <script defer src="admin/js/homeworklog.js?v=1794660000"></script>
 <script defer src="admin/js/sheetstatus.js?v=1794660000"></script>
-<script defer src="admin/js/pushclose.js?v=20261214a"></script>
+<script defer src="admin/js/pushclose.js?v=20261222b"></script>
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261216a"></script>
@@ -3271,7 +3291,7 @@
 <script defer src="admin/js/consult-qr.js"></script>
 <script defer src="admin/js/seminar.js?v=20261216a"></script>
 <script defer src="admin/js/videocode.js"></script>
-<script defer src="admin/js/schedule.js?v=20261222a"></script>
+<script defer src="admin/js/schedule.js?v=20261222b"></script>
 <script defer src="admin/js/meetings.js"></script>
 <script defer src="admin/js/pastexams.js?v=1794000000"></script>
 <script defer src="admin/js/textbooks.js"></script>
@@ -3292,9 +3312,10 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261222b"></script>
+<script defer src="admin/js/nav.js?v=20261222d"></script>
+<script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
-<script defer src="admin/js/home.js?v=20261221a"></script>
+<script defer src="admin/js/home.js?v=20261222b"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>
 <script defer src="admin/js/deleterequests.js?v=1794900000"></script>
 <script defer src="admin/js/examorig-notice.js?v=1796432400"></script>
