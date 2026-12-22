@@ -10,6 +10,7 @@
        attendees,                                                    ← 회의일 때
        createdAt, createdBy, updatedAt, updatedBy }
    - 학원 일정(scheduleEvents)도 같은 주에 있으면 읽기 전용으로 함께 표시
+   - 선생님이 잡은 보충 일정(makeupClasses, 2026.12.22)도 읽기 전용으로 함께 표시 — 관리부와 담당 선생님만 봄
    - 평촌관 = 보라색, 산본관 = 노란색 글씨로 구분 / 왼쪽 위 펼침 메뉴로 관 선택
    ═══════════════════════════════════════════════════════════ */
 (function () {
@@ -26,8 +27,9 @@
     { v: 'admins', l: '관리자만', d: '관리자 페이지에서만 표시', ic: '' },
     { v: 'private', l: '나만', d: '입력한 본인 계정에서만 표시', ic: '' },
   ];
-  const visOf = (x) => (x && x._private) ? 'private' : (x && x.visibility === 'teachers' ? 'teachers' : 'admins');
-  const visInfo = (v) => VIS.find((o) => o.v === v) || VIS[1];
+  const VIS_MAKEUP = { v: 'makeup', l: '담당 선생님 · 관리부', d: '', ic: '' };
+  const visOf = (x) => (x && x._makeup) ? 'makeup' : (x && x._private) ? 'private' : (x && x.visibility === 'teachers' ? 'teachers' : 'admins');
+  const visInfo = (v) => v === 'makeup' ? VIS_MAKEUP : VIS.find((o) => o.v === v) || VIS[1];
   const myUid = () => auth.currentUser?.uid || '';
   const privCol = () => collection(db, 'officeCalendarPrivate', myUid(), 'events');
   const evDoc = (x) => x._private ? doc(db, 'officeCalendarPrivate', myUid(), 'events', x.id) : doc(db, 'officeCalendar', x.id);
@@ -75,14 +77,20 @@
     const s = weekStart(weekOffset), e = new Date(s); e.setDate(s.getDate() + 6);
     const from = ymd(s), to = ymd(e);
     try {
-      const [snap, sch, , psnap] = await Promise.all([
+      const [snap, sch, , psnap, mk] = await Promise.all([
         getDocs(query(collection(db, 'officeCalendar'), where('date', '>=', from), where('date', '<=', to))),
         getDocs(collection(db, 'scheduleEvents')).catch(() => null),
         Object.keys(teacherBranch).length ? null : getDocs(collection(db, 'teachers')).catch(() => null),
         myUid() ? getDocs(query(privCol(), where('date', '>=', from), where('date', '<=', to))).catch((e) => { console.warn('[달력] 나만 보기 일정', e.message); return null; }) : null,
+        getDocs(query(collection(db, 'makeupClasses'), where('date', '>=', from), where('date', '<=', to))).catch((e) => { console.warn('[달력] 보충 일정', e.message); return null; }),
       ]).then((r) => { if (r[2]) r[2].forEach((d) => { const b = norm(d.data().branch); if (b) teacherBranch[d.id] = b; }); return r; });
       events = []; snap.forEach((d) => events.push({ id: d.id, ...d.data() }));
       if (psnap) psnap.forEach((d) => events.push({ id: d.id, ...d.data(), visibility: 'private', _private: true }));
+      if (mk) mk.forEach((d) => {
+        const m = d.data(); if (m.status !== 'confirmed') return;
+        events.push({ id: d.id, _makeup: true, type: '보충', branch: m.branch, date: m.date, startTime: m.startTime, endTime: m.endTime,
+          title: `${m.studentName || '학생'} 보충`, attendees: `${m.teacherName || ''} 선생님 · ${m.classGroup || ''}`, memo: m.note || '' });
+      });
       schedules = [];
       if (sch) sch.forEach((d) => {
         const x = d.data(); const st = x.start || ''; const en = x.end || st;
@@ -145,6 +153,8 @@
     } else if (x.type === '회의') {
       main = x.title || '회의';
       sub = x.attendees ? '참석 ' + x.attendees : '';
+    } else if (x._makeup) {
+      main = x.title; sub = x.attendees;
     } else {
       main = x.title || x.type || '일정';
     }
@@ -189,6 +199,7 @@
       add('내용', x.title);
     } else {
       if (x.type === '회의') add('참석자', x.attendees);
+      if (x._makeup) add('담당 · 반', x.attendees);
     }
     return rows.join('');
   }
@@ -208,8 +219,8 @@
             <span class="vis ${visOf(x)}">${visInfo(visOf(x)).ic} ${esc(visInfo(visOf(x)).l)}</span>
             ${x.done ? '<span class="dn">완료</span>' : ''}
             <span style="flex:1"></span>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ocToggleDone('${esc(x.id)}')">${x.done ? '완료 취소' : '완료'}</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="ocOpen('${esc(x.id)}')">수정</button>
+            ${x._makeup ? '<small style="color:var(--muted);">변경 · 취소는 담당 선생님 화면에서</small>' : `<button type="button" class="btn btn-secondary btn-sm" onclick="ocToggleDone('${esc(x.id)}')">${x.done ? '완료 취소' : '완료'}</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="ocOpen('${esc(x.id)}')">수정</button>`}
           </div>
           <div class="oc-dhead">${esc(x.type === '상담' ? ([x.grade, x.studentName].filter(Boolean).join(' ') || x.title || '상담') : (x.title || x.type || '일정'))}</div>
           <div class="oc-dgrid">${detailRows(x)}</div>

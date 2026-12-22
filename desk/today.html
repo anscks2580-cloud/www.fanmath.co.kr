@@ -137,7 +137,7 @@ async function run() {
     const office = isAdmin ? query(collection(db, 'officeCalendar'), where('date', '==', day))
       : query(collection(db, 'officeCalendar'), where('visibility', '==', 'teachers'), where('date', '==', day));
     const mine = (c) => (isTeacher ? query(collection(db, c[0]), where('teacherUid', '==', P.uid), where(c[1], '==', c[2])) : query(collection(db, c[0]), where(c[1], '==', c[2])));
-    const [stS, attS, absS, hwS, ocS, seS, tS, wkS, pgS, moS, scS, scNextS, csS, mdS] = await Promise.all([
+    const [stS, attS, absS, hwS, ocS, seS, tS, wkS, pgS, moS, scS, scNextS, csS, mdS, mkS] = await Promise.all([
       // (2026.12.21) 선생님은 담당 학생 자료만 읽을 수 있음 → 학생 · 결석 · 숙제는 「내 것」만, 등원은 아래에서 학생마다
       safe(getDocs(isTeacher ? query(collection(db, 'students'), where('teacherUid', '==', P.uid)) : collection(db, 'students'))),
       isTeacher ? null : safe(getDocs(query(collection(db, 'attendance'), where('date', '==', day)))),
@@ -153,6 +153,7 @@ async function run() {
       isTeacher ? safe(getDocs(mine(['satClinicReports', 'date', ymd(nextSat)]))) : null,
       isAdmin ? safe(getDocs(query(collection(db, 'consultForms'), orderBy('createdAt', 'desc'), limit(400)))) : null,
       P.kind === 'ta' ? null : safe(getDocs(query(collection(db, 'meetingDocs'), orderBy('date', 'desc'), limit(5)))),
+      P.kind === 'ta' ? null : safe(getDocs(mine(['makeupClasses', 'date', day]))),   // 보충 일정 — 관리부 전체 · 선생님 본인 것 (2026.12.22)
     ]);
     const arr = (s) => { const a = []; if (s) s.forEach((x) => a.push({ id: x.id, ...x.data() })); return a; };
     try { window.swcOff.setEvents(arr(seS)); } catch (e) {}   // (2026.12.22) 휴원일 → 쉬는 날 달력
@@ -167,7 +168,7 @@ async function run() {
       students: allSt.filter((s) => s.status !== '퇴원'),
       withdrawn: allSt.filter((s) => s.status === '퇴원'),
       att, abs: isTeacher ? arr(absS).sort((a, b) => ((toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0))) : arr(absS), hw: arr(hwS),
-      office: arr(ocS), sched: arr(seS).filter((x) => { const s = x.start || x.date || '', e = x.end || s; return s && s <= day && e >= day; }),
+      office: arr(ocS), makeup: arr(mkS).filter((x) => x.status === 'confirmed'), sched: arr(seS).filter((x) => { const s = x.start || x.date || '', e = x.end || s; return s && s <= day && e >= day; }),
       teachers: arr(tS).filter((t) => t.role !== 'ta'),
       wk: arr(wkS), pg: arr(pgS), mo: arr(moS), sc: arr(scS), scNext: arr(scNextS),
       consults: arr(csS).map((c) => ({ ...c, at: toDate(c.createdAt) })),
@@ -193,6 +194,7 @@ function hwDone(br, cls) { return D.hw.some((h) => normBr(h.branch || '') === br
 function eventsRows() {
   const rows = [];
   D.office.filter((x) => inBr(x.branch)).forEach((x) => rows.push({ t: x.startTime || '', br: x.branch, h: `${x.type ? `<span class="pill">${esc(x.type)}</span>` : ''}${esc(x.title || '')}${x.studentName ? ` · ${esc(x.studentName)}${x.grade ? '(' + esc(x.grade) + ')' : ''}` : ''}` }));
+  D.makeup.filter((x) => inBr(x.branch)).forEach((x) => rows.push({ t: x.startTime || '', br: x.branch, h: `<span class="pill">보충</span>${esc(x.studentName || '')} · ${esc(x.teacherName || '')} 선생님` }));
   D.sched.forEach((x) => {
     if (P.kind !== 'admin' && x.target === 'teachers' && Array.isArray(x.teacherUids) && !x.teacherUids.includes(P.uid)) return;
     if (x.branch && !inBr(x.branch)) return;

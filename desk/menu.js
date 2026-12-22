@@ -79,6 +79,7 @@ export const ROLE_PRESETS = { master: null, office: ['home', 'student', 'billing
 export const TEACHER_GROUPS = [
   { id: 'home', label: '오늘', color: '#5B3FA6', items: [
     { id: 'calendar', label: '일정 · 오늘 할 일' },
+    { id: 'makeup', label: '보충 일정', k: '보충 보강 결석' },
     { id: '@today', label: '일일종합현황' },
     { id: '@chat', label: '메신저' },
   ] },

@@ -569,6 +569,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
     <button class="teacher-tab" onclick="switchTab('phoneconsult',this);csInit()">전화상담 요청</button>
+    <button class="teacher-tab" onclick="switchTab('makeup',this);window.mkInit&&mkInit()">보충 일정</button>
     <button class="teacher-tab" onclick="switchTab('progress',this)">반별 진도</button>
     <button class="teacher-tab" onclick="switchTab('clinic',this);initClinicTab()">토요클리닉</button>
     <button class="teacher-tab" onclick="switchTab('videos',this);loadTeacherVideos()">강의 목록</button>
@@ -1178,6 +1179,25 @@ select option:disabled { color:#6B6489; }
   </div>
 
   <!-- ══ 전화상담 요청 (2026.12.11): 학부모 앱에서 보낸 전화상담 요청 확인 · 답글 · 완료 ══ -->
+  <!-- ══ 보충 일정 (2026.12.22) — 내용은 makeup-classes.js 가 그림 ══ -->
+  <div class="tab-panel" id="tab-makeup">
+    <style>
+      .mk-sec { font-size:14px; font-weight:800; margin:18px 0 8px; } .mk-sec small { color:var(--muted); font-weight:600; } .mk-sec a { color:var(--muted); font-size:13px; }
+      .mk-card { border:1px solid var(--border-soft); border-radius:12px; padding:12px 14px; margin-bottom:8px; } .mk-card.off { opacity:.6; }
+      .mk-card .nm { font-size:15px; } .mk-card .ln { font-size:13px; line-height:1.6; margin-top:3px; } .mk-card .bt { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+      .mk-card .mt, .mk-box .mt { color:var(--muted); font-size:12px; } .mk-none { color:var(--muted); font-size:13px; padding:4px 0; }
+      .mk-ov { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; }
+      .mk-box { width:100%; max-width:420px; max-height:92vh; overflow:auto; background:#fff; border-radius:16px; padding:20px; }
+      .mk-box label { display:block; font-size:12px; font-weight:700; color:var(--muted); margin:12px 0 4px; }
+      .mk-box input, .mk-box select, .mk-box textarea { width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid rgba(30,24,56,.18); border-radius:8px; font-family:inherit; font-size:14px; background:#fff; color:#1E1838; color-scheme:light; }
+    </style>
+    <div class="card">
+      <div class="card-title" style="flex-wrap:wrap;">보충 일정
+        <button type="button" class="btn btn-gold btn-sm" style="margin-left:auto;" onclick="window.mkOpen&&mkOpen()">보충 일정 잡기</button></div>
+      <div id="mkBody"><div class="empty-state">불러오는 중…</div></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-phoneconsult">
     <style>
       .cs-card { border:1px solid var(--border-soft); border-radius:12px; padding:14px 16px; margin-bottom:10px; background:rgba(30,24,56,0.02); }
@@ -4534,6 +4554,7 @@ const CAL_TYPE_COLOR = {
   '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '기타':'#6B6489',
 };
 const CAL_DOW = ['일','월','화','수','목','금','토'];
+CAL_TYPE_COLOR['보충'] = '#B2533E';   // 내가 잡은 보충 일정 (2026.12.22)
 
 let calEvents = [];      // 나에게 해당하는 학원 일정
 let calTodos = [];       // 내 할 일
@@ -4594,6 +4615,16 @@ async function calLoadEvents() {
       });
     });
   } catch (e) { console.warn('[일정] 관리부 공유 일정 불러오기 실패:', e.message); }
+  // 내가 잡은 보충 일정 (2026.12.22) — 관리부와 나만 보임
+  try {
+    const mk = await getDocs(query(collection(db, 'makeupClasses'), where('teacherUid', '==', currentTeacher.uid)));
+    mk.forEach(d => {
+      const x = d.data();
+      if (x.status !== 'confirmed' || !x.date) return;
+      calEvents.push({ id: 'mk_' + d.id, type: '보충', title: `${x.studentName || '학생'} 보충`, start: x.date, end: x.date,
+        time: x.startTime + (x.endTime ? '~' + x.endTime : ''), memo: [x.classGroup, x.note].filter(Boolean).join(' · ') });
+    });
+  } catch (e) { console.warn('[일정] 보충 일정 불러오기 실패:', e.message); }
 }
 
 async function calLoadTodos() {
@@ -4651,6 +4682,14 @@ async function calBuildAutoTodos() {
     const sSnap = await pre.students;
     sSnap.forEach(d => { if (d.data().status !== '퇴원') my.push({ id: d.id, ...d.data() }); });
   } catch (e) { my = (typeof myStudents !== 'undefined' ? myStudents : []); }
+
+  // 결석 보충 정하기 (2026.12.22) — 관리부가 확인해 넘긴 사유서 중 아직 보충 방법을 안 정한 것 (최근 3주, makeup-classes.js 와 같은 기준)
+  {
+    const from = new Date(now); from.setDate(now.getDate() - 21);
+    const open = tAbs.filter(a => (a.source === 'phone' || a.verified) && !a.makeupPlan && (a.dates || []).some(d => d >= calYmd(from)));
+    if (open.length) list.push({ key: `makeup:${todayStr}`, level: 'due', tab: 'makeup', tabInit: 'mkInit',
+      title: `결석 보충 정하기 — ${open.length}건`, detail: open.slice(0, 6).map(a => a.studentName).join(', ') + (open.length > 6 ? ` 외 ${open.length - 6}건` : '') });
+  }
 
   // ① 주간성취도 (지난주분, 작성 기간은 weekly-rule.js) — 중등부 학생만
   try {
@@ -5107,7 +5146,10 @@ function calAbsHtml() {
   return `<div class="cal-sec" style="display:flex;align-items:center;gap:8px;">결석 사유서${unread ? ` <span style="color:#C8541F;">새로 ${unread}건</span><a href="#" onclick="absReadAll();return false;" style="margin-left:auto;font-size:12px;color:var(--muted);font-weight:600;">모두 확인</a>` : ''}</div>
     ${rows.map(({ a, ds }) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-radius:10px;margin-bottom:6px;background:${ds[0] === today ? '#FFF1EA' : '#FAF8FF'};border:1px solid ${a.readByTeacher ? 'rgba(30,24,56,0.08)' : 'rgba(200,84,31,0.4)'};">
       <div style="flex:1;font-size:13px;line-height:1.5;"><b>${calEsc(a.studentName || '')}</b> <span style="color:var(--muted);font-size:12px;">${calEsc(a.branch || '')} · ${calEsc(a.classGroup || '')}</span>${a.readByTeacher ? '' : ' <span style="color:#C8541F;font-size:11px;font-weight:800;">NEW</span>'}<br>
-        <span style="color:#C8541F;font-weight:700;">${ds.map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.source === 'phone' ? ' (전화 접수)' : ''}${a.detail ? `<br><span style="color:var(--muted);">${calEsc(a.detail)}</span>` : ''}</div>
+        <span style="color:#C8541F;font-weight:700;">${ds.map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.source === 'phone' ? ' (전화 접수)' : ''}${a.detail ? `<br><span style="color:var(--muted);">${calEsc(a.detail)}</span>` : ''}
+        <br>${!(a.source === 'phone' || a.verified) ? '<span style="color:#B26A00;font-size:12px;font-weight:700;">관리부 확인 중</span>'
+          : a.makeupPlan ? `<span style="color:#2E9E5B;font-size:12px;font-weight:700;">${a.makeupPlan === 'inclass' ? '수업 시간 중 보충' : '별도 보충 일정 잡음'}</span>`
+          : `<a href="#" onclick="calGoTab('makeup','mkInit');return false;" style="color:var(--purple, #5B3FA6);font-size:12px;font-weight:700;">보충 정하기</a>`}</div>
     </div>`).join('')}`;
 }
 window.absReadAll = async function () {
@@ -7131,6 +7173,9 @@ window.pcOpenStudent = function (sid) {
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRead') pcLoad(); });
 </script>
 
+<!-- ══════════ 보충 일정 (2026.12.22): makeupClasses ══════════ -->
+<script type="module" src="makeup-classes.js?v=20261222a"></script>
+
 <!-- ══════════ 전화상담 요청 (2026.12.11): phoneConsults(내 담당) — 상단 배지 · 로그인 시 팝업 · 답글 · 완료 ══════════ -->
 <script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -7248,6 +7293,7 @@ window.csReopen = async function (id) {
     { id: 'home',    label: '오늘',      icon: '', items: [
       { id: 'calendar', tab: '일정 · 할 일', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' },
       { id: 'phoneconsult', tab: '전화상담', label: '전화상담 요청', desc: '학부모님이 보낸 전화상담 요청 · 답글' },
+      { id: 'makeup', label: '보충 일정', desc: '결석한 학생 보충 정하기 · 보충 일정 잡기' },
     ] },
     { id: 'class',   label: '수업 기록', icon: '', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },

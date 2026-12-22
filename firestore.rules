@@ -460,6 +460,7 @@ service cloud.firestore {
     //  · 학부모: 자기 자녀 것만 제출(source='parent')·조회, 아직 지나지 않은 본인 제출분은 취소(삭제) 가능
     //  · 관리자: 전체 조회·전화 접수 입력·확인·삭제
     //  · 선생님: 조회, 「확인」 표시(readByTeacher)만 수정
+    //    + (2026.12.22) 관리부가 확인한 사유서(verified · 전화 접수)는 담당 선생님이 보충 방법(makeupPlan)을 정함
     match /absences/{docId} {
       allow read: if seesAll() || teacherCanSee('studentId') || (isParent() && resource.data.studentId in parentKids());
       allow create: if isAdmin() || (isParent()
@@ -471,9 +472,41 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
         && request.resource.data.detail is string && request.resource.data.detail.size() <= 1000);
       allow update: if isAdmin() ||
-        ((isTA() || teacherCanSee('studentId')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher']));
+        ((isTA() || teacherCanSee('studentId')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher'])) ||
+        (teacherCanSee('studentId') && (resource.data.source == 'phone' || resource.data.get('verified', false) == true)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher', 'makeupPlan', 'makeupAt', 'makeupBy'])
+          && request.resource.data.makeupPlan in ['', 'inclass', 'separate']);
       allow delete: if isAdmin() ||
         (isParent() && resource.data.studentId in parentKids() && resource.data.source == 'parent');
+    }
+
+    // ── makeupClasses: 보충 일정 (2026.12.22) — 문서 하나 = 보충 한 번 ──
+    //   읽기: 관리부 · 그 일정을 잡은 선생님 · 지금 담당 선생님 · 학생 본인 · 그 학부모 (다른 선생님 · 조교는 못 봄)
+    //   쓰기: 담당 선생님이 자기 학생 것만 잡고, 자기가 잡은 것의 날짜 · 시간 · 안내 · 취소만 고침. 지우기는 관리부만
+    function validMakeup(d) {
+      return d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.startTime is string && d.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.endTime is string && d.endTime.matches('^(([01][0-9]|2[0-3]):[0-5][0-9])?$')
+        && d.note is string && d.note.size() <= 300;
+    }
+    match /makeupClasses/{docId} {
+      allow read: if isAdmin()
+        || (isTeacher() && (resource.data.teacherUid == request.auth.uid || (!isTA() && isMyStudent(resource.data.studentId))))
+        || (isStudent() && resource.data.studentId == request.auth.uid)
+        || (isParent() && resource.data.studentId in parentKids());
+      allow create: if isAdmin()
+        || (isTeacher() && request.resource.data.teacherUid == request.auth.uid
+            && isMyStudent(request.resource.data.studentId)
+            && request.resource.data.status == 'confirmed'
+            && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'branch', 'grade', 'classGroup', 'teacherUid', 'teacherName',
+                 'date', 'startTime', 'endTime', 'note', 'status', 'absenceId', 'createdAt', 'updatedAt'])
+            && validMakeup(request.resource.data));
+      allow update: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'startTime', 'endTime', 'note', 'status', 'updatedAt'])
+            && request.resource.data.status in ['confirmed', 'canceled']
+            && validMakeup(request.resource.data));
+      allow delete: if isAdmin();
     }
 
     // appStatus: 앱(홈 화면 아이콘) 설치·알림 현황 — 본인이 앱으로 로그인할 때 기록, 관리자·선생님 조회
@@ -565,6 +598,13 @@ service cloud.firestore {
       match /history/{histId} {
         allow read, write: if isAdmin();
       }
+    }
+
+    // ── homePopups: 홈페이지 첫 화면 팝업(index.html). 로그인 안 한 방문자 포함 누구나 읽기,
+    //    등록·수정·삭제는 관리자만(admin.html "홈페이지 팝업" 탭) — 2026.12.21 ──
+    match /homePopups/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // ── seminarConfig: 설명회 안내 설정(seminar.html 첫 화면 · 홈 배너). 누구나 읽기, 수정은 관리자만 ──

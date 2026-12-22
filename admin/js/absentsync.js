@@ -126,14 +126,14 @@ window.absentWarnHtml = function (items, refreshFn) {
     <div style="font-weight:800;color:#B26A00;margin-bottom:4px;">※ 학부모가 앱으로 입력한 결석 ${rows.length}건 — 관리부에서 사실인지 꼭 확인해 주세요</div>
     ${rows.map((it) => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;">
       <span>${it.date ? `<b>${absSyncEsc(it.date)}</b> · ` : ''}<b>${absSyncEsc(it.name)}</b> <span style="color:var(--muted);">${absSyncEsc(it.cls || it.grade)} · ${absSyncEsc(it.teacher)}</span> — ${absSyncEsc(it.reason)}</span>
-      <button type="button" onclick="absVerify('${it.abs.id}', ${refreshFn})" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 완료</button>
+      <button type="button" onclick="absVerify('${it.abs.id}', ${refreshFn})" style="margin-left:auto;background:#2E9E5B;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;">✓ 확인 후 선생님께 전달</button>
     </div>`).join('')}
   </div>`;
 };
 
 // ══════════════════════════════════════════
 // 결석 사유서 → 출결 기록에 자동 반영 (2026.11.12)
-//  관리부가 「확인 완료」(또는 확인 댓글)하거나 전화 접수로 입력하면
+//  관리부가 「확인 후 선생님께 전달」(또는 확인 댓글)하거나 전화 접수로 입력하면
 //  사유서의 날짜마다 dailyDrafts/att_{학생 관}_{날짜} 에 그 학생을 결석으로만 저장 (사유는 관리부가 직접 입력)
 //  → 출결 체크 · 일일 업무보고 · 원장 페이지 출결에 그대로 잡힘
 //  사유서를 지우면 그 날짜 결석을 출석으로 되돌림 (입력한 사유는 그대로 둠)
