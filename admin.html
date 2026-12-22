@@ -126,6 +126,7 @@
     <button class="admin-tab" onclick="switchTab('pushclose',this);initPushCloseTab()">알림 마감</button>
     <button class="admin-tab" onclick="switchTab('parentmsg',this);initParentMsgTab()">학부모 발송</button>
     <button class="admin-tab" onclick="switchTab('satclinic',this);initSatClinicTab()">토요클리닉</button>
+    <button class="admin-tab" onclick="switchTab('preclinic',this);initPreClinicTab()">사전 클리닉 (산본관)</button>
     <button class="admin-tab" onclick="switchTab('examscore',this);initExamScoreTab()">시험 점수</button>
     <button class="admin-tab" onclick="switchTab('dailyreport',this);initDailyReportTab()">관리부 마감</button>
     <button class="admin-tab" onclick="switchTab('weeklylog',this);initWeeklyLogTab()">주간업무일지</button>
@@ -2266,6 +2267,14 @@
     </div>
   </div>
 
+  <!-- 산본관 사전 클리닉 (2026.12.22) — pre-clinic.js · 산본관 출결패드 등원 화면에 나옴 -->
+  <div class="tab-panel" id="tab-preclinic">
+    <div class="card">
+      <h3>산본관 사전 클리닉</h3>
+      <div id="preClinicBox"></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-satclinic">
 
     <!-- 필터 카드 -->
@@ -3279,7 +3288,18 @@ window.initClassTimetable = async function () {
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
-<script defer src="admin/js/nav.js?v=20261222a"></script>
+<script type="module">
+// 산본관 사전 클리닉 (2026.12.22) — pre-clinic.js (관리자 · 선생님 공용)
+let pclApi = null, pclBusy = false;
+window.initPreClinicTab = async function () {
+  if (pclBusy) return; pclBusy = true;
+  try {
+    if (pclApi) await pclApi.reload();
+    else { const m = await import('/pre-clinic.js?v=20261222a'); pclApi = await m.mountPreClinic(document.getElementById('preClinicBox')); }
+  } catch (e) { console.error('[사전 클리닉]', e); } finally { pclBusy = false; }
+};
+</script>
+<script defer src="admin/js/nav.js?v=20261222b"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261221a"></script>
 <script defer src="admin/js/home-v2.js?v=1795120000"></script>

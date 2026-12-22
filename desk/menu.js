@@ -25,6 +25,7 @@ export const ADMIN_GROUPS = [
     { id: 'monthly', label: '월말보고서', k: '월말 보고서 리포트' },
     { id: 'studyreport', label: '학습보고서 생성', k: '일일테스트 오답' },
     { id: 'satclinic', label: '토요클리닉', k: '토요 클리닉 보충' },
+    { id: 'preclinic', label: '사전 클리닉(산본관)', k: '사전 클리닉 산본관 출결패드' },
     { id: 'clinicroom', label: '클리닉실', k: '클리닉 시간표' },
   ] },
   { id: 'office', label: '관리부', color: '#E0457B', items: [

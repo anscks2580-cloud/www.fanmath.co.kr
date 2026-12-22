@@ -103,6 +103,12 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 .card .sub{font-size:16px;font-weight:600;opacity:.85;margin-top:12px;line-height:1.5;}
 @keyframes rise{from{transform:translateY(24px) scale(.94);opacity:0}to{transform:none;opacity:1}}
 
+/* (2026.12.22) 산본관 — 등원 체크할 때 오늘의 사전 클리닉 */
+.card .pre{margin-top:20px;background:#fff;color:var(--ink);border-radius:18px;padding:16px 18px;}
+.card .pre b{display:block;font-size:16px;font-weight:800;color:var(--p2);margin-bottom:4px;}
+.card .pre p{font-size:24px;font-weight:700;line-height:1.45;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;}
+.card .pre.sm{margin-top:8px;padding:10px 14px;} .card .pre.sm p{font-size:18px;}
+
 /* 형제 선택 */
 .card.pick{background:#fff;color:var(--ink);}
 .card.pick .msg{color:var(--p1);font-size:26px;}
@@ -204,6 +210,7 @@ body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;c
 //  · 기록(attendance)이 생기면 서버 함수가 자동으로 학부모에게 알림
 //      앱 설치 학부모 → 앱 알림 / 앱 없는 학부모 → 솔라피 카톡
 //  · 같은 번호 학생(형제·자매)이 여럿이면 이름을 골라서 체크 (함께 온 경우 「모두」)
+//  · (2026.12.22) 산본관 기기만: 미리 적어 둔 오늘의 사전 클리닉(preClinics, 입력은 pre-clinic.js)을 등원 체크 화면에 함께 보여 줌
 //  · 로고를 5번 연속 누르면 설정 (음성 안내 · 번호 가리기 · 로그아웃)
 // ══════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -237,6 +244,7 @@ let byLast4 = {};          // '1234' → [{ uid, ...학생 }]  (학생 + 조교 
 let stuBy = {}, staffBy = {};
 // (2026.12.11) 오늘 출결 · 출퇴근 기록을 미리 받아 둠 → 번호를 누르면 서버를 기다리지 않고 바로 등원 / 하원 판단
 let todayAtt = {}, todayStaff = {}, cacheDate = '', attReady = false, staffReady = false;   // 학생 · 조교 따로 받아서 합침
+let preClin = {};          // 학생uid → 오늘 사전 클리닉 내용 (산본관 기기에서만 채워짐)
 const mergeBy = () => { const m = {}; [stuBy, staffBy].forEach((src) => Object.entries(src).forEach(([k, arr]) => { (m[k] = m[k] || []).push(...arr); })); byLast4 = m; };
 let minOut = 30;           // 등원 후 이 시간(분)이 지나야 하원으로 처리
 let unsubs = [];
@@ -275,7 +283,7 @@ function drawSlots() {
 function setErr(t) { $('err').textContent = t || ''; if (t) { const s = $('slots'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); } }
 let autoT = null;
 // (2026.12.12) 결과가 뜬 뒤 1.5초 동안은 번호판·팝업을 눌러도 무시 — 메시지가 바로 사라져 다시 누르는 일 방지
-const POP_SHOW_MS = 3000, POP_MULTI_MS = 4000, POP_LOCK_MS = 1500;
+const POP_SHOW_MS = 3000, POP_MULTI_MS = 4000, POP_PRE_MS = 10000, POP_LOCK_MS = 1500;
 let popLockUntil = 0;
 const popLocked = () => $('pop').classList.contains('on') && Date.now() < popLockUntil;
 function press(k) {
@@ -455,11 +463,18 @@ async function checkOne(s) {
   return { kind: 'out', name: s.name, time, note: `등원 ${a.time || '-'}` };
 }
 
+// (2026.12.22) 산본관 사전 클리닉 — 등원 체크했을 때 · 하원 전에 번호를 다시 눌렀을 때 보여 줌
+const preBox = (r, sm) => (r.pre ? `<div class="pre${sm ? ' sm' : ''}"><b>오늘의 사전 클리닉</b><p>${esc(r.pre)}</p></div>` : '');
+
 async function checkMany(students) {
   busy = true; $('goBtn').disabled = true;
   const results = [];
   for (const s of students) {
-    try { results.push(await checkOne(s)); }
+    try {
+      const r = await checkOne(s);
+      if (r.kind === 'in' || r.kind === 'already') r.pre = preClin[s.uid] || '';
+      results.push(r);
+    }
     catch (e) { results.push({ kind: 'error', name: s.name, note: e.code === 'permission-denied' ? '권한이 없어요 (관리부에 알려 주세요)' : '인터넷 연결을 확인해 주세요' }); }
   }
   const LOOK = {
@@ -481,14 +496,15 @@ async function checkMany(students) {
     sin: `${r.time} 출근`, sout: `${r.time} · ${r.note} · 수고하셨습니다!`,
     salready: `${r.time} 출근 · 퇴근할 때 다시 입력해 주세요`, sdone: r.note,
   })[r.kind];
+  const hasPre = results.some((r) => r.pre);
   if (results.length === 1) {
     const r = results[0], L = LOOK[r.kind];
-    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} ${r.staff ? '조교' : '학생'}</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>`, L.cls, r.kind === 'error' ? 3500 : POP_SHOW_MS);
-    say(`${r.name} ${r.staff ? '조교' : '학생'} ${L.voice}`);
+    showPop(`<div class="ic">${L.ic}</div><div class="nm">${esc(r.name)} ${r.staff ? '조교' : '학생'}</div><div class="msg">${L.msg}</div><div class="sub">${esc(subOf(r))}</div>${preBox(r)}`, L.cls, r.kind === 'error' ? 3500 : hasPre ? POP_PRE_MS : POP_SHOW_MS);
+    say(`${r.name} ${r.staff ? '조교' : '학생'} ${L.voice}${hasPre ? '. 오늘의 사전 클리닉을 확인해 주세요' : ''}`);
   } else {
     const main = results.find((r) => r.kind === 'error') ? 'err' : (results.every((r) => r.kind === 'out') ? 'out' : '');
-    showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div></div>`).join('')}`, main, POP_MULTI_MS);
-    say(results.map((r) => `${r.name} ${LOOK[r.kind].voice}`).join('. '));
+    showPop(`<div class="ic">✓</div>${results.map((r) => `<div style="margin-top:10px;"><div class="nm" style="font-size:30px;">${esc(r.name)}</div><div class="sub" style="margin-top:2px;">${esc(LOOK[r.kind].msg)} ${r.time ? '· ' + esc(r.time) : ''}</div>${preBox(r, true)}</div>`).join('')}`, main, hasPre ? POP_PRE_MS : POP_MULTI_MS);
+    say(results.map((r) => `${r.name} ${LOOK[r.kind].voice}`).join('. ') + (hasPre ? '. 오늘의 사전 클리닉을 확인해 주세요' : ''));
   }
   try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
   busy = false; $('goBtn').disabled = false;
@@ -534,7 +550,7 @@ $('logo').addEventListener('click', () => {
 
 onAuthStateChanged(auth, async (user) => {
   unsubs.forEach((u) => { try { u(); } catch (e) {} }); unsubs = [];
-  kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {}; cacheDate = ''; attReady = false; staffReady = false;
+  kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {}; cacheDate = ''; attReady = false; staffReady = false; preClin = {};
   if (!user) { showLogin(); return; }
   const k = await getDoc(doc(db, 'kiosks', user.uid)).catch(() => null);
   if (!k || !k.exists()) {
@@ -577,7 +593,7 @@ onAuthStateChanged(auth, async (user) => {
   const watchToday = () => {
     const today = todayKST();
     if (cacheDate === today) return;
-    cacheDate = today; todayAtt = {}; todayStaff = {}; attReady = false; staffReady = false;
+    cacheDate = today; todayAtt = {}; todayStaff = {}; attReady = false; staffReady = false; preClin = {};
     // (2026.12.12) 평촌관 · 산본관 오늘 출결 모두 — 권한이 없으면(예전 규칙) 미리 받지 않고 찍을 때마다 확인
     unsubs.push(onSnapshot(query(collection(db, 'attendance'), where('date', '==', today)), (snap) => {
       if (cacheDate !== today) return;
@@ -591,6 +607,12 @@ onAuthStateChanged(auth, async (user) => {
       Object.entries(todayStaff).forEach(([k, v]) => { if (!m[k] && v._localAt) m[k] = v; });
       todayStaff = m; staffReady = true;
     }, (e) => { console.warn('[오늘 출퇴근]', e); staffReady = false; }));
+    // (2026.12.22) 오늘의 사전 클리닉 — 산본관 기기만. 못 읽어도 출결은 그대로 됨
+    if (kiosk.branch === '산본관') unsubs.push(onSnapshot(query(collection(db, 'preClinics'), where('branch', '==', '산본관'), where('date', '==', today)), (snap) => {
+      if (cacheDate !== today) return;
+      const m = {}; snap.forEach((d) => { const x = d.data(); if (x.studentId && x.content) m[x.studentId] = String(x.content); });
+      preClin = m;
+    }, (e) => { console.warn('[사전 클리닉]', e); }));
   };
   watchToday();
   const dayTimer = setInterval(watchToday, 60000); unsubs.push(() => clearInterval(dayTimer));
