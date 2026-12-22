@@ -319,6 +319,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -1955,7 +1956,7 @@ window.closeModal = function() {
   if (window.VideoChapters) VideoChapters.unmount(document.getElementById('modalChapters'));
   document.getElementById('modal').classList.remove('open');
   document.getElementById('resumePrompt').classList.remove('open');
-  document.getElementById('modalIframe').src = '';
+  SWCMenu.fresh('modalIframe');
   renderVideos(); // 목록의 시청률 표시 갱신
 };
 
@@ -1983,6 +1984,9 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
+
+// 영상을 보다가 뒤로 가기 = 영상만 닫기 (menu-back.js)
+SWCMenu.guard({ watch: document.getElementById('modal'), inner: () => document.getElementById('modal').classList.contains('open'), back: () => window.closeModal() });
 
 window.closeOnBg = function(e) {
   if (e.target === document.getElementById('modal')) window.closeModal();

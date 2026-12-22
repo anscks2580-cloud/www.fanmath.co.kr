@@ -58,6 +58,7 @@ body { background:var(--bg, #F7F6FB); margin:0; }
 }
 </style>
 <script src="session-limit.js?v=1794920000"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -138,12 +139,14 @@ body { background:var(--bg, #F7F6FB); margin:0; }
   window.showToast = function (msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTm); toastTm = setTimeout(() => t.classList.remove('show'), 2200); };
 
   // 메뉴 열기 (billing.js 안에서 다른 메뉴로 넘어갈 때도 사용)
+  let curMenu = '';
+  SWCMenu.on('billtoday', () => curMenu, (id) => { if (curMenu && MENUS[id]) openMenu(id); });   // 뒤로 가기 = 바로 전 메뉴
   function openMenu(id) {
     if (!MENUS[id]) id = 'billtoday';
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + id));
     document.querySelectorAll('.pg-nav').forEach((b) => b.classList.toggle('active', b.dataset.menu === id));
     document.title = MENUS[id] + (isTest ? ' (테스트)' : '') + ' | 수납 | 송우찬수학학원';
-    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    SWCMenu.go(id, 'billtoday'); curMenu = id;
     window.scrollTo({ top: 0 });
     const fn = window[INIT[id]]; if (typeof fn === 'function') fn();
   }

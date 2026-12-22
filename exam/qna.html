@@ -525,6 +525,7 @@
   }
 
 </style>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -744,7 +745,15 @@ window.switchTab = function(tab){
   document.getElementById('panelAnswer').classList.toggle('active', tab==='answer');
   if(tab === 'board') loadBoard();
   if(tab === 'answer') loadAllQuestions();
+  curTab = tab; SWCMenu.go(tab, 'board');
 };
+// 뒤로 가기 = 바로 전 탭 (menu-back.js)
+let curTab = 'board';
+SWCMenu.on('board', () => curTab, (tab) => {
+  if(!['board','ask','my','answer'].includes(tab)) return;
+  if(tab === 'answer' && document.getElementById('tabAnswer').style.display === 'none') return;
+  window.switchTab(tab);
+});
 
 // ── Firebase (songmath 프로젝트 공용) ──
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";

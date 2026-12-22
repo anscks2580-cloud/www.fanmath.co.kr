@@ -283,6 +283,7 @@ button { font-family:inherit; cursor:pointer; }
 <script src="native-app.js?v=1797468000"></script>
 <script src="/push-nudge.js?v=1796700000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -481,8 +482,9 @@ onAuthStateChanged(auth, async (user) => {
     await loadAll();
     $('boot').style.display = 'none';
     $('tabbar').style.display = '';
-    const want = (location.hash || '').replace('#', '');
-    go(['home', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
+    const want = SWCMenu.hash();
+    if (want.startsWith('class/')) { classView.course = want.slice(6); go('class', true); }
+    else go(['home', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
     if (want === 'notice' && notices.length) { noticeOpen = notices[0].id; renderNotices(); setTimeout(() => { try { $('hNoticeSec').scrollIntoView({ block: 'start' }); } catch (e) {} }, 200); }   // 공지 알림을 누르고 들어온 경우
     pushInit();
     setTimeout(newHwPopup, 400);
@@ -621,10 +623,19 @@ window.go = function (p, first) {
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
   render();
   window.scrollTo({ top: 0 });
-  try { history.replaceState(null, '', '#' + p); } catch (e) {}
+  SWCMenu.go(hashOf(), 'home');
 };
+// 뒤로 가기 = 바로 전 화면 (menu-back.js) — 강좌를 연 화면은 #class/강좌
+const hashOf = () => (cur === 'class' && classView.course ? 'class/' + classView.course : cur);
+SWCMenu.on('home', hashOf, (want) => {
+  if (!stu || !$('pg-' + want.split('/')[0])) return;
+  const i = want.indexOf('/');
+  classView.course = i > 0 ? want.slice(i + 1) : null;
+  go(i > 0 ? want.slice(0, i) : want);
+});
+SWCMenu.guard({ watch: $('player'), inner: () => $('player').classList.contains('on'), back: () => closePlayer() });   // 영상을 보다가 뒤로 가기 = 영상만 닫기
 // 강의실 탭을 누르면 항상 강좌 목록부터
-document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (classView.course) { classView.course = null; renderClass(); } });
+document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (classView.course) { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); } });
 
 function render() {
   renderBadges();
@@ -819,8 +830,8 @@ function renderHw() {
 // 강의실
 // ══════════════════════════════════════
 window.setClassFilter = (f) => { classView.filter = f; renderClass(); };
-window.openCourse = (tag) => { classView.course = tag; renderClass(); window.scrollTo({ top: 0 }); };
-window.closeCourse = () => { classView.course = null; renderClass(); window.scrollTo({ top: 0 }); };
+window.openCourse = (tag) => { classView.course = tag; renderClass(); SWCMenu.go(hashOf(), 'home'); window.scrollTo({ top: 0 }); };
+window.closeCourse = () => { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); window.scrollTo({ top: 0 }); };
 function lecBadge(p) {
   if (!p) return '<span class="badge no">미수강</span>';
   if (p.completed) return '<span class="badge done">완강 100%</span>';
@@ -1020,7 +1031,7 @@ window.openPlayer = function (vid) {
   if (!freeSeek) resumeAt = Math.min(resumeAt, prev.maxWatchedSeconds || 0);
   const ask = resumeAt > 3;
 
-  const iframe = $('plIframe');
+  const iframe = SWCMenu.fresh('plIframe');
   iframe.src = `https://player.vimeo.com/video/${v.vimeoId}?autoplay=${ask ? 0 : 1}&title=0&byline=0&portrait=0&playsinline=1&speed=${freeSeek ? 1 : 0}`;
   $('plResume').classList.toggle('on', ask);
   if (ask) $('plResumeAt').textContent = `${fmtTime(resumeAt)}부터`;
@@ -1096,7 +1107,7 @@ function stopPlayer() {
 }
 window.closePlayer = function () {
   stopPlayer();
-  $('plIframe').src = '';
+  SWCMenu.fresh('plIframe');
   $('plResume').classList.remove('on');
   $('player').classList.remove('on');
   document.body.style.overflow = '';

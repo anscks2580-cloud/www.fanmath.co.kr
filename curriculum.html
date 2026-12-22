@@ -136,6 +136,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -279,6 +280,7 @@ function switchTab(id, btn) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
   btn.classList.add('active');
+  SWCMenu.go(id, 'es');
 }
 function switchSub(id, btn) {
   var wrap = btn.closest('.tab-panel');
@@ -286,7 +288,16 @@ function switchSub(id, btn) {
   wrap.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('sub-' + id).classList.add('active');
   btn.classList.add('active');
+  SWCMenu.go(wrap.id.replace('tab-', '') + '/' + id, 'es');
 }
+// 뒤로 가기 = 바로 전 탭 (menu-back.js)
+function openByHash(want) {
+  var a = want.split('/'), b = document.querySelector('.tab-btn[onclick*="switchTab(\'' + a[0] + '\'"]');
+  if (!b) return; b.click();
+  var p = document.getElementById('tab-' + a[0]), s = a[1] ? p.querySelector('.sub-btn[onclick*="\'' + a[1] + '\'"]') : p.querySelector('.sub-btn');
+  if (s) s.click();
+}
+SWCMenu.on('es', function () { return ''; }, openByHash);
 </script>
 <script>
 function toggleMenu() {

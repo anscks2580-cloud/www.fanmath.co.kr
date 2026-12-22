@@ -176,6 +176,7 @@
 <script src="native-app.js?v=1797468000"></script>
 <script src="/push-nudge.js?v=1796700000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -229,6 +230,9 @@ let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
   }
 } catch (e) {} }
 { const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
+const P_HOME = cur;   // 처음 열린 탭 — 뒤로 가기는 바로 전 탭으로 (menu-back.js)
+if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(SWCMenu.hash())) cur = SWCMenu.hash();   // 새로고침해도 보던 탭
+SWCMenu.on(P_HOME, () => cur, (t) => { if (viewer && child && ['homework', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) pTab(t); });
 // 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
 const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
 const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
@@ -994,6 +998,7 @@ function hwMonthHtml() {
 }
 
 function render() {
+  SWCMenu.go(cur, P_HOME);
   const lvl = (v) => v >= 4 ? 'hi' : v <= 2 ? 'lo' : '';
   $app.innerHTML = `
     ${kidsHtml()}
