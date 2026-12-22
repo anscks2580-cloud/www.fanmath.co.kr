@@ -18,6 +18,7 @@ export const ADMIN_GROUPS = [
     { id: 'excel', label: '엑셀 일괄 등록', k: '엑셀 일괄 업로드' },
     { id: 'promotion', label: '일괄 진급', k: '학년 새학기' },
     { id: 'pwissue', label: '비밀번호 발급', k: '비번 암호 재발급' },
+    { id: 'lectureenroll', label: '강의 수강 신청', k: '수강 신청 해설 강의 7일 권한 연장' },
   ] },
   { id: 'reports', label: '수업 보고', color: '#159A8C', items: [
     { id: 'weekly', label: '주간성취도', k: '성취도 주간 점수' },

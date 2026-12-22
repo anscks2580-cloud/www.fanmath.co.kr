@@ -733,6 +733,7 @@
       </div>
     </div>
 
+    <div id="enrollInfo" style="display:none;font-size:12.5px;line-height:1.7;padding:12px 16px;margin-bottom:14px;border:1px solid var(--border-soft);border-radius:12px;background:var(--bg-card);"></div>
     <div class="video-grid" id="videoGrid"></div>
 
   </div>
@@ -788,6 +789,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, collection, setDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { createLectureEnroll, untilText } from "./lecture-enroll.js?v=20261222a";   // 자체 교재 해설 강의 7일 수강 신청 (고등부)
 
 
 const firebaseConfig = {
@@ -803,6 +805,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
+const enroll = createLectureEnroll({ app, db });   // 학생일 때만 load → 그 전에는 모두 열림
 let allVideos = [];
 let myVideos = [];
 let currentTag = 'all';
@@ -1060,6 +1063,7 @@ onAuthStateChanged(auth, async (user) => {
       // wcGrade: 주간 클리어를 볼 학년 — 반 편성으로 학년을 미리 올린 학생은 실제 학년(한 학년 아래)이 들어 있음. 없으면 학년 그대로
       myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName, wcGrade: String(sd.wcGrade || grade).trim() };
       await loadMyProgress();
+      await enroll.load(user.uid, grade);
 
       if (Array.isArray(sd.assignedTags)) {
         // ✅ 신규 시스템: 관리자가 직접 체크한 태그를 그대로 사용
@@ -1470,7 +1474,18 @@ window.selectDetail = function(detailKey, btn, subKey) {
 
 window.filterVideos = function() {}; // legacy 호환
 
+// 해설 강의 수강 신청 안내 줄 (고등부 학생만)
+function renderEnrollInfo() {
+  const el = document.getElementById('enrollInfo'), i = enroll.info();
+  const show = i.on && !IS_WC && myVideos.some(v => enroll.state(v.tag).k !== 'free');
+  el.style.display = show ? '' : 'none';
+  if (show) el.innerHTML = `<b>해설 강의 수강 ${i.using.length}/${i.max}</b> · 🔒 표시가 있는 자체 교재 강의는 눌러서 신청하면 바로 ${i.days}일 동안 들을 수 있어요. 보충강의실은 신청 없이 항상 열려 있어요.`
+    + i.using.map(t => `<br>· ${enrollLabel(t)} : ${untilText(enroll.state(t).end)}까지`).join('');
+}
+const enrollLabel = (tag) => videoGroupNames[tag] || String(tag).replace(/_/g, ' ');
+
 function renderVideos() {
+  renderEnrollInfo();
   const grid   = document.getElementById('videoGrid');
   const infoEl = document.getElementById('searchResultInfo');
   let list;
@@ -1724,7 +1739,7 @@ function renderRow(v, idx, highlight) {
       </div>` : '';
   return `
     <div class="video-card" onclick="openModal('${v.vimeoId}','${(v.title||'').replace(/'/g,"\\'")}','${v.id}','${(v.tag||'').replace(/'/g,"\\'")}')">
-      <span class="video-order">${v.order != null ? v.order : idx}</span>
+      <span class="video-order">${enroll.locked(v.tag) ? '🔒 ' : ''}${v.order != null ? v.order : idx}</span>
       <div class="video-play-icon">
         <svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="var(--gold)" stroke-width="0" xmlns="http://www.w3.org/2000/svg">
           <path d="M1 1L9 6L1 11V1Z" fill="var(--gold)"/>
@@ -1784,7 +1799,11 @@ window.chooseResume = function(resume) {
     });
 };
 
-window.openModal = function(id, title, videoDocId, tag) {
+window.openModal = async function(id, title, videoDocId, tag) {
+  // 신청 전이거나 수강 기간이 끝난 자체 교재 해설 강의 → 신청부터 (신청하면 바로 재생)
+  if (enroll.locked(tag)) {
+    if (!await enroll.ask(tag, enrollLabel(tag))) return;
+  }
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('resumePrompt').classList.remove('open');
 
