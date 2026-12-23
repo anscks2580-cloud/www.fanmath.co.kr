@@ -3734,6 +3734,14 @@ function bkAsgList(){ const q=($('ba_q').value||'').trim(); const list=STUDENTS.
   $('ba_sel').textContent=BA.sel.size?`${BA.sel.size}명 선택: ${[...BA.sel].map(id=>(STUDENTS.find(s=>s.id===id)||{}).name).filter(Boolean).slice(0,8).join(', ')}${BA.sel.size>8?' …':''}`:'선택된 학생 없음'; }
 
 // ═══ (2026.12.17) 교재 — 반 선택 · 숙제 출제하기(채점 화면과 분리) ═══
+// (2026.12.23) 반 화면에서 교재 출제 취소 — 그 반 학생 전원의 교재 출제를 한 번에 뺌(학생 화면 「출제 취소」와 같음: 채점 기록 · 나간 숙제는 그대로)
+async function bkUnassignCls(book){ const arr=bkClsStus().filter(s=>bkAssigned(s.id).has(book)); if(!arr.length){ toast('이 반에 출제된 학생이 없어요'); return; }
+  const g=arr.reduce((a,s)=>a+bkSum(s.id,book).g,0);
+  if(!confirm(`${BK.cls} 학생 ${arr.length}명의 「${book}」 출제를 취소할까요?\n${arr.map(s=>s.name).join(', ')}\n\n교재 목록에서만 빠지고, 채점 기록(${g}문제)과 이미 나간 숙제는 지워지지 않아요. 다시 출제하면 그대로 보여요.\n이미 나간 숙제를 빼려면 교재를 눌러 「숙제 출제하기」 아래 「나간 숙제」에서 취소해 주세요.`)) return;
+  busy(true); let ok=0, bad=0;
+  try{ for(const s of arr){ try{ await FB.saveBookMark(bkMarkId(book,s.id),{ ...bkIdent(book,s.id), assigned:false }); bkDoc(book,s.id,true).assigned=false; ok++; }catch(e){ console.warn('[교재 출제 취소]',s.name,e.message); bad++; } } }
+  finally{ busy(false); }
+  toast(bad?`${ok}명 취소 · ${bad}명 실패`:`${arr.length}명의 「${book}」 출제를 취소했어요`); bkRender(); }
 // · 왼쪽에서 반 이름을 누르면 그 반 전체가 골라짐 → 교재 출제하기 · 숙제 출제하기가 반 전체에 적용
 // · 숙제 출제하기: 출제된 교재 고르기 → (유형편) 단원 + 번호 / (그 밖) 쪽을 바퀴로 돌려서 고름 → 숙제 출제
 //   기본 범위는 지난 숙제 다음(1단원 1~12번 → 1단원 13~끝, 1단원 끝까지 → 2단원 1~끝)
@@ -3750,7 +3758,7 @@ function bkRenderClsCards(el){ const arr=bkClsStus(); const n=arr.length;
   el.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;min-height:0">${bkWarn()}<div class="bkcards">${books.map(b=>{ const have=arr.filter(s=>bkAssigned(s.id).has(b.book)).length; const L=bkLastHw(b.book,arr.map(s=>s.id));
     return `<div class="bkcard" onclick="bkHwOpen('${esc(b.book)}')"><h3>${esc(b.book)}</h3><span class="note">${have}/${n}명 출제됨</span>
       <div class="ln"><span>지난 숙제</span><b>${L?esc(L.text):'아직 없음'}</b></div>
-      <div class="ft"><span class="note">눌러서 숙제 출제하기 →</span></div></div>`; }).join('')}</div>
+      <div class="ft"><span class="note">눌러서 숙제 출제하기 →</span><button onclick="event.stopPropagation();bkUnassignCls('${esc(b.book)}')">출제 취소</button></div></div>`; }).join('')}</div>
     <div class="note" style="padding:0 18px 14px">학생 이름을 누르면 그 학생의 교재 채점 화면으로 가요.</div></div>`; }
 
 // 교재의 「바퀴 칸」: 유형편은 단원별 번호, 그 밖은 쪽
