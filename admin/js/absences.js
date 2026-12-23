@@ -76,6 +76,7 @@ window.renderAbsences = function () {
       ${absRepliesHtml(a)}
       <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12px;">
         ${a.source !== 'phone' ? `<a href="#" onclick="absReplyOpen('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">확인 댓글</a>` : ''}
+        ${a.source !== 'phone' && a.verified ? `<a href="#" onclick="absPingTeacher('${a.id}');return false;" style="color:#5B3FA6;" title="담당 선생님 앱으로 「댓글을 달 수 있어요」 알림">${a.teacherPingAt ? '선생님께 다시 알림' : '선생님께 알림'}</a>` : ''}
         ${(a.source !== 'phone' && !a.verified) ? `<a href="#" onclick="absVerify('${a.id}');return false;" style="color:#2E9E5B;font-weight:700;">✓ 확인 완료</a>` : (a.source !== 'phone' ? '<span style="color:#2E9E5B;">✓ 관리부 확인</span>' : '')}
         ${a.readByAdmin ? '<span style="color:#2E9E5B;">✓ 읽음</span>' : `<a href="#" onclick="absMarkRead('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">읽음</a>`}
         <a href="#" onclick="absDelete('${a.id}');return false;" style="color:var(--muted);">삭제</a>
@@ -87,6 +88,14 @@ window.renderAbsences = function () {
 window.absMarkRead = async function (id) {
   try { await updateDoc(doc(db, 'absences', id), { readByAdmin: true }); const a = absAll.find((x) => x.id === id); if (a) a.readByAdmin = true; renderAbsences(); if (typeof window.refreshHomeTab === 'function') window.refreshHomeTab(); }
   catch (e) { alert('처리 실패: ' + e.message); }
+};
+// (2026.12.23) 담당 선생님 앱으로 「댓글을 달 수 있어요」 알림 — 확인할 때 자동으로 가고, 이미 확인된 것은 이 버튼으로 (서버 notifyTeacherOnAbsenceVerified)
+window.absPingTeacher = async function (id) {
+  const a = absAll.find((x) => x.id === id); if (!a) return;
+  if (!confirm(`${a.teacherName || '담당'} 선생님께 알림을 보낼까요?\n\n${a.studentName} 학생 결석 사유서에 댓글을 달 수 있다고 앱 알림이 갑니다.`)) return;
+  const at = new Date().toISOString();
+  try { await updateDoc(doc(db, 'absences', id), { teacherPingAt: at }); a.teacherPingAt = at; renderAbsences(); alert('알림을 보냈습니다. 선생님이 앱 알림을 꺼 두었으면 가지 않습니다.'); }
+  catch (e) { alert('보내지 못했습니다: ' + e.message); }
 };
 window.absDelete = async function (id) {
   const a = absAll.find((x) => x.id === id); if (!a) return;

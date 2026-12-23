@@ -5108,6 +5108,7 @@ async function loadMyAbsences() {
   const today = calTodayStr();
   const unread = tAbs.filter((a) => !a.readByTeacher && (a.dates || []).some((d) => d >= today)).length;
   const b = document.getElementById('absBadge'); if (b) { b.textContent = unread || ''; b.style.display = unread ? 'inline-flex' : 'none'; }
+  if (absFromPush) { const id = absFromPush; absFromPush = ''; if (tAbs.some((a) => a.id === id)) absOpen(id); }
 }
 function calAbsHtml() {
   const today = calTodayStr();
@@ -5129,6 +5130,7 @@ function calAbsHtml() {
 //  · absences/{id}.replies 에 { role:'teacher', uid, by, text, at } 한 건씩 더함 → 학부모 앱 「출결」 탭에 보이고 바로 앱 알림
 //  · 최근 2주 + 앞으로 예정된 결석
 let absWrite = '';
+let absFromPush = new URLSearchParams(location.search).get('abs') || '';   // 「댓글을 달 수 있어요」 알림을 눌러 들어오면 그 사유서 댓글 칸을 바로 엶 (한 번만)
 window.absOpen = async function (id) {
   absWrite = id || '';
   let ov = document.getElementById('absModal');
