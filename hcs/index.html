@@ -1229,6 +1229,8 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
       </div>
       <div class="card s1right">
         <div class="opt" id="optMock" style="display:none">
+          <h4>기출 · 변형 <small>변형은 4점 문제를 새로 바꿔 만든 것</small></h4>
+          <div class="btnrow" id="moVar"><button class="on" data-v="o">기출만</button><button data-v="v">기출 변형만</button><button data-v="b">둘 다</button></div>
           <h4>배점 <small>여러 개 고를 수 있어요</small></h4>
           <div class="btnrow" id="moPt"><button data-p="" class="on">전체</button><button data-p="2">2점</button><button data-p="3">3점</button><button data-p="4">4점</button></div>
           <h4>문제 타입</h4>
@@ -2102,9 +2104,9 @@ let EDIT=null; // {i, copy, w}
 function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(!copy&&!wsMine(w)){ toast('다른 선생님 학습지는 「복제 후 수정」으로 고쳐 주세요'); return; } if(REMOTE&&!DB.length){ whenCore(()=>editWS(i,copy)); return; }
   if((w.opts||{}).wk){ if(!ME||ME.role!=='admin'){ toast('위클리 테스트는 관리자만 고칠 수 있어요'); return; } openWeekly(w,copy); return; }
   const ps=w.problemIds.map(byId).filter(Boolean); if(!ps.length){ toast('이 학습지의 문제를 찾을 수 없어요'); return; }
-  const isMo=ps.every(p=>p.mock&&!p.parent);
+  const isMo=ps.every(p=>p.mock);
   (isMo?cb=>needProbs(ps.map(p=>p.id),cb):cb=>needUnits([...new Set(ps.map(p=>p.unit))],cb))(()=>{
-    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab=isMo?'mock':'unit'; moReset(); srcUI(); if(isMo){ MO.done=true; ps.forEach(p=>{ const m=p.mock[0]; MO.g.add(m.g); MO.y.add(m.y); MO.m.add(m.m); MO.secs.add(moSk(m)); MO.ids.add(p.id); }); }
+    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab=isMo?'mock':'unit'; moReset(); srcUI(); if(isMo){ MO.done=true; MO.v=ps.every(p=>p.parent)?'v':ps.some(p=>p.parent)?'b':'o'; moVmark(); ps.forEach(p=>{ const m=p.mock[0]; MO.g.add(m.g); MO.y.add(m.y); MO.m.add(m.m); MO.secs.add(moSk(m)); MO.ids.add(p.id); }); }
     checked=new Set(ps.map(p=>tidOf(p))); SEL=ps.map(p=>p.id); curQ=null;
     const o=w.opts||{}; $('f_title').value=w.title; $('f_author').value=ME?ME.name:(o.author||'');
     if(w.grade) $('f_grade').value=w.grade;
@@ -2160,18 +2162,19 @@ document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.que
 //  문항의 mock 꼬리표: [{g:'고3',y:2026,m:11,t:'수능'|'모의평가'|'학력평가',s:'공통'|'확률과 통계'|'미적분'|'기하'|…,n:번호,pt:배점,out:1(22개정 밖)}]
 //  한 문항이 두 시험지에 실렸으면(가형 20번 = 나형 28번) 꼬리표를 여러 개 단다. 시험지를 더 올리면 학년·연도·월·과목이 저절로 늘어남.
 const MOSEC=['공통','확률과 통계','미적분','기하','가형','나형','A형','B형','미분과 적분','이산수학',''], MOSH={'확률과 통계':'확통'};
-let MO=null; const moNew=()=>({g:new Set(),y:new Set(),m:new Set(),mode:'num',done:false,hide:new Set(),secs:new Set(),ids:new Set(),pt:new Set(),kind:'',tried:false}); MO=moNew();
+let MO=null; const moNew=()=>({g:new Set(),y:new Set(),m:new Set(),mode:'num',done:false,hide:new Set(),secs:new Set(),ids:new Set(),pt:new Set(),kind:'',v:'o',tried:false}); MO=moNew();   // v(2026.12.23): o 기출만 · v 기출 변형만 · b 둘 다
+const moVok=e=>MO.v==='b'||(MO.v==='v')===!!e.p.parent;
 const moEx=m=>`${m.g}|${m.y}|${m.m}`, moSk=m=>moEx(m)+'|'+(m.s||'');
 const moExName=m=>m.t==='수능'?`${m.y}년 ${m.m}월 수능`:`${m.y}년 ${m.m}월 ${m.g} 모의고사`;
 const moSecN=s=>MOSH[s]||s||'수학';
-function mockSrc(p){ const b=p&&Array.isArray(p.mock)&&!p.parent?p.mock:null; if(!b||!b.length) return null; return (srcTab==='mock'&&b.find(m=>MO.secs.has(moSk(m))))||b[0]; }
-function mockTag(p){ const m=mockSrc(p); return m?`[${moExName(m)}${m.s&&m.s!=='공통'?' '+moSecN(m.s):''} ${m.n}번]`:''; }
+function mockSrc(p){ const b=p&&Array.isArray(p.mock)?p.mock:null; if(!b||!b.length) return null; return (srcTab==='mock'&&b.find(m=>MO.secs.has(moSk(m))))||b[0]; }
+function mockTag(p){ const m=mockSrc(p); return m?`[${moExName(m)}${m.s&&m.s!=='공통'?' '+moSecN(m.s):''} ${m.n}번${p.parent?' 변형':''}]`:''; }
 const mockHTML=p=>{ const t=mockTag(p); return t?`<span class="msrc">${esc(t)}</span>`:''; };
 let MOALL=null, MOALLn=-1;
-function moAll(){ if(MOALL&&MOALLn===DB.length) return MOALL; MOALL=[]; DB.forEach(p=>{ if(!p.parent&&Array.isArray(p.mock)) p.mock.forEach(m=>MOALL.push({p,m})); }); MOALLn=DB.length;
+function moAll(){ if(MOALL&&MOALLn===DB.length) return MOALL; MOALL=[]; DB.forEach(p=>{ if(Array.isArray(p.mock)) p.mock.forEach(m=>MOALL.push({p,m})); }); MOALLn=DB.length;
   const so=s=>{ const i=MOSEC.indexOf(s||''); return i<0?99:i; };
-  return MOALL.sort((a,b)=>b.m.y-a.m.y||b.m.m-a.m.m||String(b.m.g).localeCompare(a.m.g)||so(a.m.s)-so(b.m.s)||a.m.n-b.m.n); }
-const moShown=()=>moAll().filter(e=>MO.g.has(e.m.g)&&MO.y.has(e.m.y)&&MO.m.has(e.m.m)&&!MO.hide.has(moEx(e.m)));   // 고른 학년·연도·월의 시험지
+  return MOALL.sort((a,b)=>b.m.y-a.m.y||b.m.m-a.m.m||String(b.m.g).localeCompare(a.m.g)||so(a.m.s)-so(b.m.s)||a.m.n-b.m.n||!!a.p.parent-!!b.p.parent); }
+const moShown=()=>moAll().filter(e=>moVok(e)&&MO.g.has(e.m.g)&&MO.y.has(e.m.y)&&MO.m.has(e.m.m)&&!MO.hide.has(moEx(e.m)));   // 고른 학년·연도·월의 시험지
 const moOpen=()=>moShown().filter(e=>MO.secs.has(moSk(e.m)));   // 그중 과목까지 고른 것
 function moOk(e){ const {p,m}=e; return (!MO.pt.size||MO.pt.has(+m.pt))&&(!MO.kind||p.kind===MO.kind)&&!($('mo_out').checked&&m.out)&&!($('mo_ex').checked&&USED.has(p.id)); }
 function moPool(){ const seen=new Set(), out=[]; let l=moOpen(); if(MO.mode==='unit') l=l.slice().sort((a,b)=>moUo(a.p)-moUo(b.p));
@@ -2180,18 +2183,19 @@ const moUo=p=>{ const i=SECS.findIndex(s=>s.code===p.unit); return i<0?999:i; };
 function moSum(){ const n=moPool().length; $('sumN').textContent=Math.min(n,150); $('to2').disabled=!n; SEL=[]; $('sumNote').textContent=n>150?'(한 학습지는 최대 150문제라 앞에서부터 150문제만 들어가요)':''; }
 function moTitle(sel){ const l=[]; sel.forEach(p=>{ const m=mockSrc(p); if(m) l.push(m); }); if(!l.length) return ''; const ex=[...new Map(l.map(m=>[moEx(m),m])).values()];
   const ss=[...new Set(l.map(m=>m.s||''))].filter(Boolean).sort((a,b)=>MOSEC.indexOf(a)-MOSEC.indexOf(b)).map(moSecN).join('·');
-  if(ex.length===1) return moExName(ex[0])+(ss?` (${ss})`:''); return `${moExName(ex[0])} 외 ${ex.length-1}회${ss?` (${ss})`:''}`; }
+  const vt=sel.every(p=>p.parent)?' 변형':''; if(ex.length===1) return moExName(ex[0])+(ss?` (${ss})`:'')+vt; return `${moExName(ex[0])} 외 ${ex.length-1}회${ss?` (${ss})`:''}${vt}`; }
 function srcUI(){ const mk=srcTab==='mock'; $('lvlChips').style.display=mk?'none':''; $('tree').style.display=mk?'none':''; $('mockPane').style.display=mk?'flex':'none'; $('optMock').style.display=mk?'':'none'; $('optUnit').style.display=mk?'none':''; $('sumTw').style.display=mk?'none':''; $('b_repick').style.display=mk?'none':''; $('qsMock').style.display=mk?'':'none'; $('bookChips').style.display=srcTab==='book'?'flex':'none';
   document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.toggle('on',x.dataset.s===srcTab)); }
 function moTog(k,v){ const s=MO[k]; if(v===''){ const all=moVals(k); if(all.every(x=>s.has(x))) s.clear(); else all.forEach(x=>s.add(x)); } else s.has(v)?s.delete(v):s.add(v); MO.hide.clear(); moRender(); }
 const moVals=k=>[...new Set(moAll().map(e=>e.m[k]))];
-function moDone(){ if(!moShown().length){ toast('고른 조건에 올라온 시험지가 없어요'); return; } MO.done=true; const ok=new Set(moShown().map(e=>moSk(e.m))); [...MO.secs].forEach(k=>{ if(!ok.has(k)) moSec(k,false,true); }); moRender(); updateSum(); }
-function moSec(k,on,quiet){ if(on){ MO.secs.add(k); moAll().forEach(e=>{ if(moSk(e.m)===k) MO.ids.add(e.p.id); }); } else { MO.secs.delete(k); const keep=new Set(moOpen().map(e=>e.p.id)); moAll().forEach(e=>{ if(moSk(e.m)===k&&!keep.has(e.p.id)) MO.ids.delete(e.p.id); }); } if(!quiet){ moRender(); updateSum(); } }
+function moDone(){ if(!moShown().length){ toast(MO.v==='v'?'고른 시험지에는 아직 변형 문제가 없어요':'고른 조건에 올라온 시험지가 없어요'); return; } MO.done=true; const ok=new Set(moShown().map(e=>moSk(e.m))); [...MO.secs].forEach(k=>{ if(!ok.has(k)) moSec(k,false,true); }); moRender(); updateSum(); }
+function moSec(k,on,quiet){ if(on){ MO.secs.add(k); moAll().forEach(e=>{ if(moSk(e.m)===k) MO.ids.add(e.p.id); }); } else { MO.secs.delete(k); const keep=new Set(moAll().filter(e=>MO.secs.has(moSk(e.m))).map(e=>e.p.id)); moAll().forEach(e=>{ if(moSk(e.m)===k&&!keep.has(e.p.id)) MO.ids.delete(e.p.id); }); } if(!quiet){ moRender(); updateSum(); } }
 function moDrop(k){ [...MO.secs].filter(x=>x.startsWith(k+'|')).forEach(x=>moSec(x,false,true)); MO.hide.add(k); if(!moShown().length){ MO.done=false; MO.hide.clear(); } moRender(); updateSum(); }
 function moIds(ids){ const all=ids.every(i=>MO.ids.has(i)); ids.forEach(i=>all?MO.ids.delete(i):MO.ids.add(i)); moRender(); updateSum(); }
 function moNum(n){ moIds([...new Set(moOpen().filter(e=>e.m.n===n).map(e=>e.p.id))]); }
 function moGrp(i){ moIds(MO.grp[i]); }
-function moReset(){ MO=moNew(); document.querySelectorAll('#moPt button,#moKind button').forEach(b=>b.classList.toggle('on',!(b.dataset.p||b.dataset.k))); $('mo_ex').checked=false; $('mo_out').checked=false; }
+function moReset(){ MO=moNew(); document.querySelectorAll('#moPt button,#moKind button').forEach(b=>b.classList.toggle('on',!(b.dataset.p||b.dataset.k))); $('mo_ex').checked=false; $('mo_out').checked=false; moVmark(); }
+function moVmark(){ document.querySelectorAll('#moVar button').forEach(b=>b.classList.toggle('on',b.dataset.v===MO.v)); }
 function moRender(){ const el=$('mockPane'); if(!el) return; const all=moAll();
   if(!all.length){ el.innerHTML=`<div class="empty-note">${REMOTE&&!DB.length?'문제 데이터를 받는 중이에요…':'아직 올라온 모의고사가 없어요.'}</div>`; return; }
   const st=(el.querySelector('.exr')||{}).scrollTop||0, sl=(el.querySelector('.exl')||{}).scrollTop||0, sn=(el.querySelector('.nums')||{}).scrollLeft||0;
@@ -2209,16 +2213,17 @@ function moRender(){ const el=$('mockPane'); if(!el) return; const all=moAll();
   const L=ex.map(m=>{ const k=moEx(m), ss=[...new Set(sh.filter(e=>moEx(e.m)===k).map(e=>e.m.s||''))]; return `<div class="h">${esc(m.g)} | ${esc(moExName(m).replace(' '+m.g,''))}<span title="이 시험지 빼기" onclick="moDrop('${k}')">✕</span></div>`+ss.map(s=>`<label><input type="checkbox" ${MO.secs.has(k+'|'+s)?'checked':''} onchange="moSec('${k}|${s}',this.checked)">${esc(s||'수학')}</label>`).join(''); }).join('');
   let R='';
   if(!op.length) R='<div class="empty-note">왼쪽에서 과목을 체크해 주세요.<br>체크하면 그 과목 문제가 모두 선택되고, 여기서 번호를 눌러 뺄 수 있어요.</div>';
-  else if(MO.mode==='num') [...new Set(op.map(e=>moSk(e.m)))].forEach(k=>{ const l=op.filter(e=>moSk(e.m)===k), m=l[0].m; R+=`<h5>${esc(moExName(m))}${m.s?' · '+esc(m.s):''}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,e.m.n+'번')).join('')}</div>`; });
+  else if(MO.mode==='num') [...new Set(op.map(e=>moSk(e.m)))].forEach(k=>{ const l=op.filter(e=>moSk(e.m)===k), m=l[0].m; R+=`<h5>${esc(moExName(m))}${m.s?' · '+esc(m.s):''}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,e.m.n+'번'+(e.p.parent?' 변형':''))).join('')}</div>`; });
   else { let sj=''; const u=new Map(); op.slice().sort((a,b)=>moUo(a.p)-moUo(b.p)).forEach(e=>{ (u.get(e.p.unit)||u.set(e.p.unit,[]).get(e.p.unit)).push(e); });
     u.forEach((l,c)=>{ const s=subjectOf(c); if(s!==sj){ sj=s; const ids=op.filter(e=>subjectOf(e.p.unit)===s).map(e=>e.p.id); R+=`<h5 class="sj">${esc(subjShort(s))}${all1(ids)}</h5>`; }
-      R+=`<h5>${esc(unitNameOf(l[0].p))}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,`${ex.length>1?`${String(e.m.y).slice(2)}.${e.m.m} `:''}${e.m.s&&e.m.s!=='공통'?moSecN(e.m.s)+' ':''}${e.m.n}번`)).join('')}</div>`; }); }
+      R+=`<h5>${esc(unitNameOf(l[0].p))}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,`${ex.length>1?`${String(e.m.y).slice(2)}.${e.m.m} `:''}${e.m.s&&e.m.s!=='공통'?moSecN(e.m.s)+' ':''}${e.m.n}번${e.p.parent?' 변형':''}`)).join('')}</div>`; }); }
   const ns=[...new Set(op.map(e=>e.m.n))].sort((a,b)=>a-b);
   el.innerHTML=`<div class="mobar"><span class="tg" onclick="MO.done=false;moRender()">수능/모의고사 다시 고르기 ▾</span><span class="sm2">${esc([...MO.g].sort().join('·'))} · ${esc([...MO.y].sort((a,b)=>b-a).map(y=>y+'년').join(', '))} · ${esc([...MO.m].sort((a,b)=>a-b).map(m=>m+'월').join(', '))}</span><button class="sm" onclick="MO.mode=MO.mode==='num'?'unit':'num';moRender()">${MO.mode==='num'?'단원으로 보기':'번호로 보기'}</button><button class="sm" onclick="MO.ids.clear();MO.secs.clear();moRender();updateSum()">전체 해제</button></div>
     ${MO.mode==='num'&&ns.length?`<div class="nums"><b>같은 번호 한꺼번에</b>${ns.map(n=>`<span class="nc ${op.filter(e=>e.m.n===n).every(e=>MO.ids.has(e.p.id))?'on':''}" onclick="moNum(${n})">${n}번</span>`).join('')}</div>`:''}
     <div class="two"><div class="exl">${L}</div><div class="exr">${R}</div></div>`;
   const r1=el.querySelector('.exr'), l1=el.querySelector('.exl'), n1=el.querySelector('.nums'); if(r1) r1.scrollTop=st; if(l1) l1.scrollTop=sl; if(n1) n1.scrollLeft=sn; }
 document.querySelectorAll('#moPt button').forEach(b=>b.onclick=()=>{ const v=b.dataset.p; if(!v) MO.pt.clear(); else MO.pt.has(+v)?MO.pt.delete(+v):MO.pt.add(+v); if(MO.pt.size===3) MO.pt.clear(); document.querySelectorAll('#moPt button').forEach(x=>x.classList.toggle('on',x.dataset.p?MO.pt.has(+x.dataset.p):!MO.pt.size)); moRender(); updateSum(); });
+document.querySelectorAll('#moVar button').forEach(b=>b.onclick=()=>{ MO.v=b.dataset.v; moVmark(); MO.hide.clear(); if(MO.done&&!moShown().length){ MO.done=false; toast('고른 시험지에는 아직 변형 문제가 없어요'); } moRender(); updateSum(); });
 document.querySelectorAll('#moKind button').forEach(b=>b.onclick=()=>{ MO.kind=b.dataset.k; document.querySelectorAll('#moKind button').forEach(x=>x.classList.toggle('on',x===b)); moRender(); updateSum(); });
 ['mo_ex','mo_out'].forEach(id=>$(id).onchange=()=>{ const f=()=>{ moRender(); updateSum(); }; if(id==='mo_ex'&&$('mo_ex').checked&&!USED.size&&ME) loadUsed().then(f); f(); });
 function sortMock(){ const o=new Map(); moAll().forEach((e,i)=>{ if(!o.has(e.p.id)) o.set(e.p.id,i); }); SEL.sort((a,b)=>(o.has(a)?o.get(a):1e9)-(o.has(b)?o.get(b):1e9)); applyOrder(); QSORT='mock'; qsortMark(); }
@@ -2293,7 +2298,7 @@ let USED=new Set(); // 내가 출제했던 문항 id(기존 출제 문제 제외
 const isSubQ=p=>/^\s*\(\$?\s*1\s*\$?\)[\s\S]*\(\$?\s*2\s*\$?\)/.test(String(p.answer||''));
 function pool(){
   const nosub=$('o_nosub').checked, k=kindSel(), m=mode(), vs=variants(), ex=$('o_exclude').checked;
-  return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='book'||p.parent||p.book.split(' (')[0]===curBook)
+  return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='book'||(p.parent&&!p.mock)||p.book.split(' (')[0]===curBook)
     &&(!k||p.kind===k||(k==='주관식'&&p.kind==='서술형'))
     &&!(nosub&&isSubQ(p))
     &&(p.parent ? (m!=='orig'&&vs.includes(p.variant)) : (m!=='var')));
