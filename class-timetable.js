@@ -404,10 +404,19 @@ export async function mountTimetable(el, opts = {}) {
 
   // ── 그 날 수업 기준 숙제 (바로 전 수업에 낸 숙제 + 그 날이 기한인 숙제) ──
   const logsOfCls = (c) => S.logs.filter((l) => !l.absent && l.teacherUid === c.teacherUid && clsNorm(l.classGroup) === clsNorm(c.cls));
+  //   (2026.12.23) 「바로 전 수업」은 반의 수업 요일 기준(공휴일 · 휴원일은 건너뜀). 전 수업에 숙제가 없으면 숙제 없음
+  //   (예전엔 숙제가 기록된 마지막 날을 썼더니 전 수업에 숙제가 없으면 2주 전 숙제가 나왔음) — hw-due.js 와 같은 규칙
+  function prevClass(c, date) {
+    const days = (c.days || []).length ? c.days : [...new Set(c.students.flatMap(daysOf))];
+    if (!days.length) return '';
+    const off = window.swcOff || null;
+    for (let i = 1; i <= 28; i++) { const d = addDays(date, -i); if (days.includes(dowOf(d)) && !(off && off.isOff(d, c.branch))) return d; }
+    return '';
+  }
   function dueLogs(c, date) {
     const ls = logsOfCls(c).filter((l) => l.date < date);
-    const prev = ls.reduce((m, l) => (l.date > m ? l.date : m), '');
-    return ls.filter((l) => l.date === prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
+    const prev = prevClass(c, date) || ls.reduce((m, l) => (l.date > m ? l.date : m), '');
+    return ls.filter((l) => l.date >= prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
   }
   const attending = (c, date) => { const d = dowOf(date); return c.students.filter((s) => daysOf(s).includes(d)); };
   function checkStat(c, date) {

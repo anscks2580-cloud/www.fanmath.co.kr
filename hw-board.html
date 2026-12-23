@@ -85,6 +85,7 @@
   <button id="btnAll"></button>
   <button id="btnFs">전체 화면</button>
 </div>
+<script src="/off-days.js?v=20261222b"></script><!-- (2026.12.23) 공휴일 · 휴원일 → 바로 전 수업일 계산 -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -96,7 +97,7 @@ const app = initializeApp({
   messagingSenderId: '936295436575',
   appId: '1:936295436575:web:d1e201508719850cfbe02a',
 });
-const { loadDueData, classesOfDay, itemsOf, esc, ymd, mdw, DOW } = await import('/hw-due.js?v=20261222a');
+const { loadDueData, classesOfDay, itemsOf, esc, ymd, mdw, DOW } = await import('/hw-due.js?v=20261223a');
 
 const qs = new URLSearchParams(location.search);
 let branch = qs.get('branch') === '산본관' ? '산본관' : '평촌관';
@@ -135,7 +136,7 @@ function cardHtml(c) {
     return `<div class="hw"><div class="hd">${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <span class="due">기한 ${l.dueDate === D.date ? '오늘' : mdw(l.dueDate)}</span>` : ''}</div>
       <ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       ${(() => { const ids = new Set(l.studentIds || []); const ns = c.today.filter((s) => ids.has(s.id)).map((s) => esc(s.name)); return ns.length ? `<div class="nm"><small>${ns.length}명</small>${ns.join(' · ')}</div>` : ''; })()}</div>`;
-  }).join('') : '<div class="none">오늘 확인할 숙제가 없습니다.</div>';
+  }).join('') : `<div class="none">숙제 없음${c.prev ? `<small style="display:block;font-size:.7em;opacity:.75;margin-top:.4em;">${mdw(c.prev)} 수업에 낸 숙제가 없습니다</small>` : ''}</div>`;   // (2026.12.23) 전 수업에 숙제가 없으면 「숙제 없음」
   const now = nowMin();
   const st = c.start == null ? '' : `<span class="st" data-start="${c.start}"></span>`;
   return `<div class="card"><div class="ch">${st}<span class="tm">${time}</span><span class="cl">${esc(c.cls)}</span><span class="tn">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>
@@ -149,8 +150,9 @@ function draw() {
   const all = classesOfDay(D, D.date, branch);
   const now = nowMin();
   let list;
-  if (showAll) list = all.filter((c) => c.due.length);
-  else list = all.filter((c) => c.start != null && now >= c.start - BEFORE && now <= c.start + AFTER && c.due.length);
+  // (2026.12.23) 숙제가 없는 반도 「숙제 없음」으로 보여 줌
+  if (showAll) list = all;
+  else list = all.filter((c) => c.start != null && now >= c.start - BEFORE && now <= c.start + AFTER);
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   if (page >= pages) page = 0;
   const shown = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
@@ -160,9 +162,9 @@ function draw() {
   const same = key === lastKey; lastKey = key;
   if (same) { badges(); footer(list, all, pages); return; }
   if (!shown.length) {
-    const next = all.filter((c) => c.start != null && c.start > now + AFTER - BEFORE && c.due.length).slice(0, 8);
+    const next = all.filter((c) => c.start != null && c.start > now + AFTER - BEFORE).slice(0, 8);
     main.innerHTML = `<div class="empty"><b>지금 확인할 숙제가 없습니다</b>
-      <span>${next.length ? '다음 수업 숙제는 수업 시작 30분 전에 이 화면에 나옵니다.' : '오늘 남은 수업 중 확인할 숙제가 있는 반이 없습니다.'}</span>
+      <span>${next.length ? '다음 수업 숙제는 수업 시작 30분 전에 이 화면에 나옵니다.' : '오늘 남은 수업이 없습니다.'}</span>
       ${next.length ? `<div class="nx">${next.map((c) => `<div><em>${hm(c.start)}</em>${esc(c.cls)} <span style="font-size:2vh;color:#CFC6EA;">${esc(c.teacherName ? c.teacherName + 'T' : '')}</span></div>`).join('')}</div>` : ''}</div>`;
   } else {
     const n = shown.length;
@@ -177,8 +179,8 @@ function badges() {
   document.querySelectorAll('.st[data-start]').forEach((el) => { const s = +el.dataset.start; el.className = 'st ' + (now < s ? 'wait' : 'now'); el.textContent = now < s ? `${s - now}분 후 시작` : '수업 중'; });
 }
 function footer(list, all, pages) {
-  const untimed = all.filter((c) => c.start == null && c.due.length).length;
-  $('foot').innerHTML = `<span>${showAll ? '오늘 숙제가 있는 반 전체' : '수업 시작 30분 전부터 시작 후 30분까지 나옵니다'} · ${list.length}개 반</span>
+  const untimed = all.filter((c) => c.start == null).length;
+  $('foot').innerHTML = `<span>${showAll ? '오늘 수업 있는 반 전체' : '수업 시작 30분 전부터 시작 후 30분까지 나옵니다'} · ${list.length}개 반</span>
     ${!showAll && untimed ? `<span>(수업 시간 미정 ${untimed}개 반은 「오늘 반 전체 보기」에서)</span>` : ''}
     ${pages > 1 ? `<div class="pg">${Array.from({ length: pages }, (_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
 }
