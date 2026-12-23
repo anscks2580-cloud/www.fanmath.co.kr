@@ -72,7 +72,7 @@ window.renderAbsences = function () {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;">${ds.map((d) => `<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:${d === today ? '#C8541F' : '#FBE9E0'};color:${d === today ? '#fff' : '#C8541F'};">${absMD(d)}${d === today ? ' 오늘' : ''}</span>`).join('')}</div>
       <div style="font-size:13px;margin-top:6px;"><b>${absEsc(a.reason || '')}</b>${a.detail ? ` — <span style="white-space:pre-wrap;">${absEsc(a.detail)}</span>` : ''}</div>
-      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 완료」 또는 확인 댓글을 남겨 주세요</div>` : ''}
+      ${(a.source !== 'phone' && !a.verified) ? `<div style="margin-top:7px;padding:6px 10px;border:1.5px solid #E8A33D;background:#FFF8E8;border-radius:8px;font-size:12px;color:#B26A00;font-weight:700;">※ 학부모가 앱으로 입력한 결석입니다 — 사실인지 확인 후 「확인 완료」 또는 확인 댓글을 남겨 주세요 (그 뒤에 담당 선생님이 댓글을 달 수 있어요)</div>` : ''}
       ${absRepliesHtml(a)}
       <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:6px;font-size:12px;">
         ${a.source !== 'phone' ? `<a href="#" onclick="absReplyOpen('${a.id}');return false;" style="color:#5B3FA6;font-weight:700;">확인 댓글</a>` : ''}
@@ -172,6 +172,8 @@ window.absSubmitForm = async function () {
 // 확인 댓글 (2026.11.11) — 학부모가 낸 결석 사유서에 관리부가 확인·보충 안내를 남김
 //  absences/{id}.replies: [{ text, by, at }]  → 학부모 앱 결석 사유서에 「학원 확인」으로 보이고 앱 알림 발송
 //  댓글을 남기면 사실 확인(verified)·읽음도 같이 표시
+//  (2026.12.23) 관리부가 확인(댓글 또는 「확인 완료」)한 뒤에만 담당 선생님도 선생님 페이지에서 댓글을 달 수 있음 (role:'teacher' · 보안 규칙으로도 막음)
+//   서로 글을 덮어쓰지 않게 댓글은 통째로 저장하지 않고 한 건씩 더하고 뺌
 // ══════════════════════════════════════════
 const ABS_REPLY_PRESETS = [
   '확인했습니다. 결석 처리해 두겠습니다.',
@@ -214,10 +216,11 @@ window.absReplySend = async function (id) {
   if (!text) { alert('댓글 내용을 입력해 주세요.'); return; }
   const a = absAll.find((x) => x.id === id); if (!a) return;
   const me = window.currentAdmin || {};
-  const replies = [...(Array.isArray(a.replies) ? a.replies : []), { text, by: me.name || '관리부', at: new Date().toISOString() }];
+  const item = { text, by: me.name || '관리부', at: new Date().toISOString() };
+  const replies = [...(Array.isArray(a.replies) ? a.replies : []), item];
   const btn = document.getElementById('absReplyBtn'); if (btn) btn.disabled = true;
   try {
-    await updateDoc(doc(db, 'absences', id), { replies, verified: true, verifiedBy: me.name || me.email || '', verifiedAt: new Date().toISOString(), readByAdmin: true });
+    await updateDoc(doc(db, 'absences', id), { replies: arrayUnion(item), verified: true, verifiedBy: me.name || me.email || '', verifiedAt: new Date().toISOString(), readByAdmin: true });
     const wasVerified = !!a.verified;
     Object.assign(a, { replies, verified: true, readByAdmin: true });
     if (!wasVerified && a.source !== 'phone') await absApplyToAttendance(a, true);   // 확인 댓글 = 확인 완료 → 출결에 결석 반영
@@ -230,7 +233,7 @@ window.absReplySend = async function (id) {
 window.absReplyDelete = async function (id, idx) {
   const a = absAll.find((x) => x.id === id); if (!a || !Array.isArray(a.replies)) return;
   if (!confirm('이 댓글을 삭제할까요? (학부모 앱에서도 사라집니다)')) return;
-  const replies = a.replies.filter((_, i) => i !== idx);
-  try { await updateDoc(doc(db, 'absences', id), { replies }); a.replies = replies; renderAbsences(); }
+  const item = a.replies[idx], replies = a.replies.filter((_, i) => i !== idx);
+  try { await updateDoc(doc(db, 'absences', id), { replies: arrayRemove(item) }); a.replies = replies; renderAbsences(); }
   catch (e) { alert('삭제 실패: ' + e.message); }
 };

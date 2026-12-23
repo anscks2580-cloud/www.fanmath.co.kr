@@ -536,7 +536,7 @@ select option:disabled { color:#6B6489; }
   <div class="ad-top-right">
     <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;">오늘 할 일<span class="cal-badge" id="calTodayBadge"></span></button>
-    <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;" title="결석 사유서">결석 사유서<span class="cal-badge" id="absBadge"></span></button>
+    <button class="btn btn-outline btn-sm" onclick="absOpen()" style="display:inline-flex;align-items:center;" title="결석 사유서">결석 사유서<span class="cal-badge" id="absBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('parentcomments')" style="display:inline-flex;align-items:center;" title="학부모 댓글">학부모 댓글<span class="cal-badge" id="pcBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('phoneconsult')" style="display:inline-flex;align-items:center;" title="전화상담 요청">전화상담<span class="cal-badge" id="csBadge"></span></button>
     <span class="badge-name" id="teacherBadge">선생님</span>
@@ -1967,7 +1967,7 @@ import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll, deleteO
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp }
+import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp, arrayUnion }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import * as SC from "./sheet-core.js?v=1797659000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
 const HCS_OPEN = false;   // HCS 공지 전 — 선생님 화면에서 HCS 관련(메뉴·숙제 연결·할 일)을 숨김. 공지할 때 true 로
@@ -5121,8 +5121,67 @@ function calAbsHtml() {
     ${rows.map(({ a, ds }) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-radius:10px;margin-bottom:6px;background:${ds[0] === today ? '#FFF1EA' : '#FAF8FF'};border:1px solid ${a.readByTeacher ? 'rgba(30,24,56,0.08)' : 'rgba(200,84,31,0.4)'};">
       <div style="flex:1;font-size:13px;line-height:1.5;"><b>${calEsc(a.studentName || '')}</b> <span style="color:var(--muted);font-size:12px;">${calEsc(a.branch || '')} · ${calEsc(a.classGroup || '')}</span>${a.readByTeacher ? '' : ' <span style="color:#C8541F;font-size:11px;font-weight:800;">NEW</span>'}<br>
         <span style="color:#C8541F;font-weight:700;">${ds.map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.source === 'phone' ? ' (전화 접수)' : ''}${a.detail ? `<br><span style="color:var(--muted);">${calEsc(a.detail)}</span>` : ''}</div>
+      ${a.source !== 'phone' ? `<a href="#" onclick="absOpen('${a.id}');return false;" style="font-size:12px;font-weight:700;white-space:nowrap;color:${a.verified ? 'var(--purple, #5B3FA6)' : 'var(--muted)'};">${a.verified ? '댓글' + ((a.replies || []).length ? ' ' + a.replies.length : '') : '관리부 확인 전'}</a>` : ''}
     </div>`).join('')}`;
 }
+// ── 결석 사유서 창 + 선생님 댓글 (2026.12.23) ──
+//  · 관리부가 먼저 확인(확인 댓글 또는 「확인 완료」)해야 선생님 댓글 칸이 열림 — 같은 내용으로 겹쳐 안내하지 않게 (보안 규칙으로도 막음)
+//  · absences/{id}.replies 에 { role:'teacher', uid, by, text, at } 한 건씩 더함 → 학부모 앱 「출결」 탭에 보이고 바로 앱 알림
+//  · 최근 2주 + 앞으로 예정된 결석
+let absWrite = '';
+window.absOpen = async function (id) {
+  absWrite = id || '';
+  let ov = document.getElementById('absModal');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'absModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = `<div style="width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;background:#fff;color:#1E1838;border-radius:12px;box-shadow:0 20px 60px rgba(30,24,56,0.25);">
+      <div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(30,24,56,0.1);"><b style="font-size:16px;flex:1;">결석 사유서</b><button type="button" class="btn btn-outline btn-sm" onclick="absClose()">닫기</button></div>
+      <div id="absModalBody" style="padding:14px 18px;overflow-y:auto;"></div></div>`;
+    ov.addEventListener('click', (e) => { if (e.target === ov) absClose(); });
+    document.body.appendChild(ov);
+  }
+  absDraw();
+  await loadMyAbsences();
+  const ta = document.getElementById('absTa'); const keep = ta ? ta.value : '';
+  absDraw();
+  const t2 = document.getElementById('absTa'); if (t2) { t2.value = keep; t2.focus(); t2.scrollIntoView({ block: 'center' }); }
+};
+window.absClose = function () { const ov = document.getElementById('absModal'); if (ov) ov.remove(); absWrite = ''; };
+window.absWriteOpen = function (id) { absWrite = id; absDraw(); const t = document.getElementById('absTa'); if (t) t.focus(); };
+function absDraw() {
+  const el = document.getElementById('absModalBody'); if (!el) return;
+  const today = calTodayStr();
+  const f = new Date(today + 'T00:00:00'); f.setDate(f.getDate() - 14);
+  const from = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+  const md = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}(${CAL_DOW[d.getDay()]})`; };
+  const hm = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  const rows = tAbs.filter((a) => (a.dates || []).some((d) => d >= from)).sort((x, y) => (y.createdAt?.seconds || 0) - (x.createdAt?.seconds || 0));
+  if (!rows.length) { el.innerHTML = '<div class="cal-empty" style="padding:14px 0;">최근 2주와 앞으로 예정된 결석 사유서가 없습니다.</div>'; return; }
+  el.innerHTML = rows.map((a) => {
+    const rs = Array.isArray(a.replies) ? a.replies : [];
+    const foot = a.source === 'phone' ? '<div style="font-size:12px;color:#8A84A0;margin-top:8px;">관리부가 전화로 접수한 결석입니다.</div>'
+      : !a.verified ? '<div style="font-size:12.5px;color:#B26A00;margin-top:8px;font-weight:700;">관리부 확인 전입니다. 관리부가 먼저 확인하면 댓글을 달 수 있습니다.</div>'
+      : absWrite === a.id ? `<div style="margin-top:8px;"><textarea id="absTa" rows="3" maxlength="500" placeholder="학부모님 앱에 보이고 바로 알림이 갑니다" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(30,24,56,0.2);border-radius:8px;font-family:inherit;font-size:14px;line-height:1.5;resize:vertical;background:#fff;color:#1E1838;"></textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button type="button" class="btn btn-outline btn-sm" onclick="absWriteOpen('')">취소</button><button type="button" class="btn btn-gold btn-sm" id="absGo" onclick="absSend('${a.id}')">댓글 보내기</button></div></div>`
+      : `<div style="text-align:right;margin-top:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="absWriteOpen('${a.id}')">댓글 달기</button></div>`;
+    return `<div style="border:1px solid rgba(30,24,56,0.12);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+      <div style="font-size:14px;"><b>${calEsc(a.studentName || '')}</b> <span style="font-size:12px;color:#8A84A0;">${calEsc([a.branch, a.classGroup].filter(Boolean).join(' · '))}</span></div>
+      <div style="font-size:13.5px;line-height:1.6;margin-top:4px;"><span style="color:#C8541F;font-weight:700;">${[...(a.dates || [])].sort().map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.detail ? `<div style="color:#6B6580;white-space:pre-wrap;">${calEsc(a.detail)}</div>` : ''}</div>
+      ${rs.map((r) => `<div style="margin-top:7px;padding:8px 11px;border-radius:8px;background:${r.role === 'teacher' ? '#FFF8E1' : '#F3EFFB'};font-size:13px;line-height:1.55;"><div style="font-size:11.5px;color:#8A84A0;">${r.role === 'teacher' ? calEsc(r.by || '선생님') : '관리부 ' + calEsc(r.by || '')} · ${hm(r.at)}</div><div style="white-space:pre-wrap;">${calEsc(r.text)}</div></div>`).join('')}
+      ${a.verified && !rs.length ? '<div style="font-size:12px;color:#2E9E5B;margin-top:7px;">관리부 확인 완료</div>' : ''}${foot}</div>`;
+  }).join('');
+}
+window.absSend = async function (id) {
+  const ta = document.getElementById('absTa'), text = (ta ? ta.value : '').trim();
+  if (!text) { alert('댓글 내용을 적어 주세요.'); return; }
+  const btn = document.getElementById('absGo'); btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'absences', id), { replies: arrayUnion({ role: 'teacher', uid: currentTeacher.uid, by: `${currentTeacher.name || '담당'} 선생님`, text, at: new Date().toISOString() }), readByTeacher: true });
+    absWrite = ''; await loadMyAbsences(); absDraw();
+    try { calRenderAll(); } catch (e) {}
+  } catch (e) { btn.disabled = false; alert('댓글을 보내지 못했습니다: ' + e.message); }
+};
 window.absReadAll = async function () {
   const today = calTodayStr();
   const list = tAbs.filter((a) => !a.readByTeacher && (a.dates || []).some((d) => d >= today));
