@@ -1627,6 +1627,7 @@ window.FB = {
     return onSnapshot(q, (sn) => { if (sn.metadata.fromCache) return; const out = [], gone = []; sn.forEach((d) => { const s = { id: d.id, ...d.data() }; (s.status === '퇴원' ? gone : out).push(s); }); cb(out, gone.map((s) => s.id)); }, (e) => console.warn('[학생 명단 실시간]', e.message)); },
   async worksheets(me) { const snap = await getDocs((me.role === 'admin' || me.ta) ? collection(db, 'worksheets') : query(collection(db, 'worksheets'), where('teacherUid', '==', me.uid))); /* 관리자·조교는 선생님들이 만든 학습지까지 전부 (2026.12.10 조교 추가) */ const out = []; snap.forEach((d) => out.push({ id: d.id, ...d.data() })); return out; },
   async teacherList() { const snap = await getDocs(collection(db, 'teachers')); const m = {}; snap.forEach((d) => { const x = d.data(); m[d.id] = { name: x.name || '', branch: x.branch || '', ta: x.role === 'ta' }; }); return m; },
+  async getWorksheet(id) { const d = await getDoc(doc(db, 'worksheets', id)); return d.exists() ? { id: d.id, ...d.data() } : null; },
   async saveWorksheet(data) { const r = await addDoc(collection(db, 'worksheets'), { ...data, createdAt: serverTimestamp() }); return r.id; },
   async deleteWorksheet(id) { await deleteDoc(doc(db, 'worksheets', id)); },
   async updateWorksheet(id, data) { await updateDoc(doc(db, 'worksheets', id), { ...data, updatedAt: serverTimestamp() }); },
@@ -1943,7 +1944,7 @@ window.onLogin=async function(me){
   const pW=loadWorksheets();
   if(REMOTE) setTimeout(()=>loadCore().catch(e=>{ console.warn(e); toast('문제 데이터를 못 받았어요: '+e.message); }),400);
   const pS=FB.students(me).then(l=>{ STUDENTS=l.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')); renderStudents(); }).catch(e=>{ console.warn(e); toast('학생 목록 오류: '+e.message); });
-  await Promise.all([pW,pS,loadAssignments()]); renderAsg(); liveStart();
+  await Promise.all([pW,pS,loadAssignments()]); renderAsg(); liveStart(); autoWrongSheets();   // (2026.12.23) 학생 명단 · 학습지까지 다 받은 뒤 한 번 더 — 오답 시험지 자동 출제
   if($('v_book').classList.contains('on')) bkEnter();
 };
 // 문항 DB 관리 메뉴: 관리자만 보임. 선생님이면 숨기고, 그 화면이 열려 있었으면 수업 준비로 돌림
@@ -3126,7 +3127,10 @@ function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p
 // (2026.12.23) 만든 오답 시험지는 그 학생에게 바로 숙제로 출제(오늘 날짜 · 기한은 다음 수업일) → 학생 앱 제출 · 숙제 기록 · TV 숙제판
 let autoWsBusy=false;
 async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 낸 숙제의 오답 학습지는 담당 선생님 쪽에서 만들어짐
-  if(!ME||autoWsBusy) return;
+  if(!ME) return;
+  if(autoWsBusy){ autoWrongSheets.again=true; return; }   // 도는 중에 또 불리면 끝난 뒤 한 번 더
+  // (2026.12.23) HCS를 열 때 학생 명단 · 학습지를 아직 받는 중이면 기다렸다가 — 예전엔 명단이 비어 있어 자동 출제를 조용히 건너뜀
+  if(!STUDENTS.length||!WS.some(w=>w.id)){ if((autoWrongSheets.wait=(autoWrongSheets.wait||0)+1)<=15) setTimeout(autoWrongSheets,4000); return; }
   const cand=RESULTS.filter(r=>r.submitted&&r.graded&&!r.absent&&(r.wrong||[]).length&&!(r.needReview||[]).length&&!r.wrongSheetId&&!r.retakeOf);
   const from3=new Date(Date.now()-3*86400000).toISOString(); const pend=RESULTS.filter(r=>r.wrongSheetId&&!r.wrongSheetTestId&&!r.retakeOf&&String(r.wrongSheetAt||'')>=from3);
   if(!cand.length&&!pend.length) return;
@@ -3145,9 +3149,10 @@ async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 �
   }
   // 이번 수정 전에 만들어만 두고 출제하지 않은 오답 시험지(최근 3일)도 출제
   for(const r of pend.filter(r=>!r.wrongSheetTestId)){
-    const w=WS.find(x=>x.id===r.wrongSheetId&&x.autoWrong); if(!w) continue;
+    let w=WS.find(x=>x.id===r.wrongSheetId); if(!w){ try{ w=await FB.getWorksheet(r.wrongSheetId); }catch(e){ console.warn('[오답 시험지 읽기]',e.message); } }   // 다른 계정 화면에서 만든 오답 시험지
+    if(!w||!w.autoWrong||!(w.items||[]).length) continue;
     try{ if(await autoAssignWrong(w,r)) sent++; }catch(e){ console.warn('[오답 자동 출제]',r.studentName,e.message); }
-  } }finally{ autoWsBusy=false; }
+  } }finally{ autoWsBusy=false; if(autoWrongSheets.again){ autoWrongSheets.again=false; setTimeout(autoWrongSheets,500); } }
   if(made||sent){ renderWS(); if(sent) await loadAssignments(); else renderAsg(); toast(sent?`오답 시험지 ${sent}개를 학생에게 숙제로 냈어요`:`오답 시험지 ${made}개를 자동으로 만들었어요 (학습지 목록 맨 위)`); }
 }
 // (2026.12.23) 오답 시험지 한 장을 그 학생에게 숙제로 출제 — 「숙제로 출제」와 같은 문서(출제 · 채점 기록 · 학생 앱 시험지 · 숙제 기록)
