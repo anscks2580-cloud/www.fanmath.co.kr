@@ -459,7 +459,8 @@ service cloud.firestore {
     // absences: 결석 사유서
     //  · 학부모: 자기 자녀 것만 제출(source='parent')·조회, 아직 지나지 않은 본인 제출분은 취소(삭제) 가능
     //  · 관리자: 전체 조회·전화 접수 입력·확인·삭제
-    //  · 선생님: 조회, 「확인」 표시(readByTeacher)만 수정
+    //  · 선생님: 조회, 「확인」 표시(readByTeacher)
+    //    (2026.12.23) 관리부가 먼저 확인(verified)한 학부모 사유서에는 담당 선생님도 댓글을 한 건씩 더할 수 있음 — 있던 댓글은 못 고침
     match /absences/{docId} {
       allow read: if seesAll() || teacherCanSee('studentId') || (isParent() && resource.data.studentId in parentKids());
       allow create: if isAdmin() || (isParent()
@@ -471,7 +472,19 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
         && request.resource.data.detail is string && request.resource.data.detail.size() <= 1000);
       allow update: if isAdmin() ||
-        ((isTA() || teacherCanSee('studentId')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher']));
+        ((isTA() || teacherCanSee('studentId')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByTeacher']))
+        || (isTeacher() && !isTA() && teacherCanSee('studentId')
+            && resource.data.get('verified', false) == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies', 'readByTeacher'])
+            && request.resource.data.replies is list
+            && request.resource.data.replies.size() == resource.data.get('replies', []).size() + 1
+            && request.resource.data.replies.size() <= 60
+            && request.resource.data.replies.hasAll(resource.data.get('replies', []))
+            && request.resource.data.replies[resource.data.get('replies', []).size()].role == 'teacher'
+            && request.resource.data.replies[resource.data.get('replies', []).size()].uid == request.auth.uid
+            && request.resource.data.replies[resource.data.get('replies', []).size()].text is string
+            && request.resource.data.replies[resource.data.get('replies', []).size()].text.size() >= 1
+            && request.resource.data.replies[resource.data.get('replies', []).size()].text.size() <= 500);
       allow delete: if isAdmin() ||
         (isParent() && resource.data.studentId in parentKids() && resource.data.source == 'parent');
     }
@@ -565,6 +578,13 @@ service cloud.firestore {
       match /history/{histId} {
         allow read, write: if isAdmin();
       }
+    }
+
+    // ── homePopups: 홈페이지 첫 화면 팝업(index.html). 로그인 안 한 방문자 포함 누구나 읽기,
+    //    등록·수정·삭제는 관리자만(admin.html "홈페이지 팝업" 탭) — 2026.12.21 ──
+    match /homePopups/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // ── seminarConfig: 설명회 안내 설정(seminar.html 첫 화면 · 홈 배너). 누구나 읽기, 수정은 관리자만 ──
@@ -672,6 +692,28 @@ service cloud.firestore {
                 || (resource.data.status == 'requested' && request.resource.data.status == 'canceled'))
             && request.resource.data.replies is list && request.resource.data.replies.size() <= resource.data.replies.size() + 1 && request.resource.data.replies.size() <= 60);
       allow delete: if isAdmin();
+    }
+
+    // ── 학부모 개별 안내 (2026.12.23) — 선생님 · 관리부가 학생 한 명의 학부모님께 보낸 글 (parent-note.js, 알림은 서버 parentNote.js) ──
+    //   학부모: 자기 아이 것만 읽기 · 읽음 표시 / 선생님: 담당 학생에게만 쓰기 · 본인 글 지우기 / 관리자: 전체. 조교 · 학생은 못 봄
+    match /parentNotes/{docId} {
+      allow read: if isAdmin()
+        || (isTeacher() && !isTA() && teacherCanSee('studentId'))
+        || (isParent() && resource.data.studentId in parentKids());
+      allow create: if (isAdmin()
+            || (isTeacher() && !isTA() && request.resource.data.authorRole == 'teacher'
+                && request.resource.data.teacherUid == request.auth.uid && isMyStudent(request.resource.data.studentId)))
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorRole in ['teacher', 'admin']
+        && request.resource.data.studentId is string && request.resource.data.studentId != ''
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.readByParent == false
+        && !('pushRes' in request.resource.data);
+      allow update: if isParent() && resource.data.studentId in parentKids()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByParent', 'readAt'])
+        && request.resource.data.readByParent == true;
+      allow delete: if isAdmin() || (isTeacher() && resource.data.authorUid == request.auth.uid);
     }
 
     match /reportComments/{docId} {
@@ -802,6 +844,13 @@ service cloud.firestore {
 
     // ── classTimes/{관__선생님uid__반} (2026.12.11): 반별 수업 시간 — 관리부만 정함, 선생님·조교·관리자 읽기 ──
     match /classTimes/{docId} {
+      allow read: if isTeacher() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ── specialClasses (2026.12.22): 특강 시간표 — 관리부만 등록 · 수정, 선생님 · 조교는 읽기만
+    //   학생 · 학부모는 직접 못 읽음 (대상 학생 이름이 들어 있음) → 서버 함수 myTimetable 이 본인 것만 골라 줌 ──
+    match /specialClasses/{docId} {
       allow read: if isTeacher() || isAdmin();
       allow write: if isAdmin();
     }
