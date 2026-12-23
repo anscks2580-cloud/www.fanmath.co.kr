@@ -360,7 +360,7 @@ export function formsOf(answer) {
   return f.some(Boolean) ? f.join('‖') : '';
 }
 // 출제할 때 sheetTasks 에 넣는 소문제 수·입력 틀 (HCS·선생님 페이지 공용) — fv: 틀 만든 판
-export const FORM_VER = 3;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18)
+export const FORM_VER = 4;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18) / 4: ○× · 부등호 · 도형 이름 같은 글 답도 누르기 (2026.12.23)
 export function subsFormsOf(answers) {
   const a = (answers || []).map((x) => subCount(x)), fm = (answers || []).map((x) => formsOf(x));
   return { ...(a.some((x) => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: FORM_VER };
@@ -420,6 +420,7 @@ export function splitSubs(src) {
     if (s.startsWith(lab, i) && (i === 0 || /\s/.test(s[i - 1]))) { marks.push([i, lab.length]); next++; i += lab.length - 1; }
   }
   if (marks.length < 2) return null;
+  if (/^\(\d\)(\s*,\s*\(\d\))+$/.test(s)) return null;   // (2026.12.23) 「(1), (2), (4)」는 소문제 답이 아니라 「옳은 것 번호」 답
   return marks.map(([p, l], k) => s.slice(p + l, k + 1 < marks.length ? marks[k + 1][0] : s.length).trim());
 }
 export const subCount = (a) => (splitSubs(a) || []).length;
@@ -524,7 +525,7 @@ export const HCS_URL = 'https://www.fanmath.co.kr/hcs/';
 // ── 학생 앱 답안 제출 대상 (2026.12.15) ──
 //   · 앱에서 HCS 숙제 답을 제출하는 학생: 고1·고2만 (다른 학년은 앱에 시험지 답안 입력이 안 보임)
 //   · 앱을 열면 「숙제 답안 제출」 팝업이 뜨는 반: 시범 운영 반만 (확대할 때 여기에 반 이름만 더하면 됨)
-export const SUBMIT_GRADES = ['고1', '고2'];
+export const SUBMIT_GRADES = ['고1', '고2'];   // 중등을 켤 때: '중1', '중2', '중3' 을 더하면 학생 앱 답 제출 + 선생님 숙제 입력의 중등 세쌍둥이가 함께 켜짐
 export const SUBMIT_POPUP_CLASSES = ['고1 3-B'];
 const normCls = (c) => String(c || '').replace(/[\s\-()]/g, '');
 export function canSubmitSheets(stu) {
@@ -758,7 +759,7 @@ export function parseT_(form) { try { return String(form || '').startsWith('T') 
 //   두 군데를 바꿀 때는 (가,나)(가',나)(가,나')(가',나')로 고르게 섞어 「가장 많이 나온 수」로 정답을 짐작하지 못하게 함
 //   숫자가 없는 글 답 · ㄱㄴㄷ 고르기 · 풀이 참조 등 보기를 못 만드는 답은 예전 입력 칸 그대로
 // ═══════════════════════════════════════════════════════════
-const OK_TEX = /^(left|right|displaystyle|quad|qquad|d?frac|tfrac|text|mathrm|mathbf|textbf|sqrt|times|div|pm|mp|pi|leq?|geq?|neq?|cdot|circ|sin|cos|tan|log|ln|theta|alpha|beta|gamma|infty|overline|in|to|rightarrow)$/;
+const OK_TEX = /^(left|right|displaystyle|quad|qquad|d?frac|tfrac|text|mathrm|mathbf|textbf|sqrt|times|div|pm|mp|pi|leq?|geq?|neq?|cdot|circ|sin|cos|tan|log|ln|theta|alpha|beta|gamma|infty|overline|angle|triangle|in|to|rightarrow)$/;
 function plainOfAnswer(a) {
   let raw = String(a ?? '').trim(); if (!raw) return '';
   raw = raw.replace(/\\([dt]?frac)\s*(\d|\\pi)(?=\s*[\d{])/g, '\\$1{$2}').replace(/\\([dt]?frac)(\{[^{}]*\})\s*(\d)/g, '\\$1$2{$3}').replace(/\^\s*\{?\s*\\prime\s*\}?/g, "'").replace(/\\sqrt\s*(\d)/g, '\\sqrt{$1}').replace(/\^\s*\{?\s*\\circ\s*\}?/g, '°').replace(/\\middle\s*/g, '').replace(/\\(lvert|vert|mid)(?![a-zA-Z])/g, '|').replace(/\\(left|right)\s*(\.)/g, '').replace(/\\(left|right)(?![a-zA-Z])\s*/g, '');
@@ -768,7 +769,7 @@ function plainOfAnswer(a) {
   const st = /^\$?\s*\\\{((?:(?!\\[{}])[\s\S])*)\\\}\s*\$?$/.exec(raw);
   if (!st) { if (/\|/.test(raw) || /\\\{[^}]*[|,]/.test(raw)) return ''; raw = raw.replace(/\\\{/g, '(').replace(/\\\}/g, ')'); }
   if ((raw.match(/\\([a-zA-Z]+)/g) || []).some((x) => !OK_TEX.test(x.slice(1)))) return '';
-  const p = texToPlain(st ? st[1] : raw).replace(/\s+/g, ' ').replace(/·/g, '×').replace(/[−–—]/g, '-').replace(/[.。]$/, '').trim();
+  const p = texToPlain(st ? st[1] : raw).replace(/\s+/g, ' ').replace(/([∠△]) /g, '$1').replace(/·/g, '×').replace(/[−–—]/g, '-').replace(/[.。]$/, '').trim();
   if ((raw.match(/frac/g) || []).length > (p.match(/\//g) || []).length) return '';
   // 보기 글자를 짧게: (10)/(7) → 10/7, √(13) → √13, x^(2) → x^2
   const q = lbReplace(p, /\((\d+)\)\/\((\d+)\)(?!\d)/g, /[\w)√.]/, (m) => m[1] + '/' + m[2]).replace(/√\((\d+)\)(?![\d.])/g, '√$1').replace(/([\^_])\(([0-9]+|[a-zA-Z])\)(?!\d)/g, '$1$2');
@@ -797,7 +798,36 @@ export function pickOf(answer) {
   let r = null; try { r = pickOf0(key); } catch (e) { r = null; }
   PICK_MEMO.set(key, r); return r;
 }
+// (2026.12.23) 숫자가 없는 짧은 글 답 → 고를 보기. 같은 묶음 안의 말을 보여 주므로 보기 차례는 늘 같음
+const WORD_SETS = [['○', '×'], ['>', '<', '='], ['≥', '≤', '=', '>', '<'], ['유', '무'], ['양', '음', '없음'], ['유한소수', '무한소수'], ['유리수', '무리수'],
+  ['예각', '직각', '둔각', '평각'], ['예각삼각형', '직각삼각형', '둔각삼각형'], ['이등변삼각형', '정삼각형', '직각삼각형', '직각이등변삼각형'],
+  ['정사면체', '정육면체', '정팔면체', '정십이면체', '정이십면체'], ['원기둥', '원뿔', '원뿔대', '구', '반구'], ['현', '호', '할선', '부채꼴', '활꼴'],
+  ['사다리꼴', '평행사변형', '직사각형', '마름모', '정사각형'], ['평균', '중앙값', '최빈값'], ['양의 상관관계', '음의 상관관계', '상관관계가 없다'],
+  ['강한 양의 상관관계', '약한 양의 상관관계', '강한 음의 상관관계', '약한 음의 상관관계', '상관관계가 없다'],
+  ['SSS 합동', 'SAS 합동', 'ASA 합동', 'RHA 합동', 'RHS 합동'], ['SSS 닮음', 'SAS 닮음', 'AA 닮음'], ['동위각', '엇각', '맞꼭지각'], ['위로 볼록', '아래로 볼록']];
+const HAN_N = ['', '', '', '삼', '사', '오', '육', '칠', '팔', '구', '십', '십일', '십이', '십삼', '십사', '십오', '십육', '십칠', '십팔', '십구', '이십', '이십일', '이십이'];
+function wordPick(answer) {
+  if (/^[①-⑤]$/.test(String(answer ?? '').trim())) { const L = [...CIRC].slice(0, CIRC.indexOf(String(answer).trim()) < 3 ? 3 : 5); return { list: L, at: L.indexOf(String(answer).trim()) }; }   // 그림 보기 ①②③
+  const raw = String(answer ?? '').trim(); if (!raw || raw.length > 60 || /풀이|참조|그림/.test(raw)) return null;
+  const p = texToPlain(raw.replace(/\\bigcirc/g, '○')).replace(/\s+/g, ' ').replace(/^[oO◯]$/, '○').replace(/[.。]$/, '').trim(); if (!p || /\d/.test(p)) return null;
+  const k = p.replace(/\s/g, ''); const st = WORD_SETS.find((w) => w.some((x) => x.replace(/\s/g, '') === k));
+  if (st) return { list: [...st], at: st.findIndex((x) => x.replace(/\s/g, '') === k) };
+  const m = /^(정?)([일이삼사오육칠팔구십]+)(각형|각기둥|각뿔대|각뿔)$/.exec(k); const n = m ? HAN_N.indexOf(m[2], 3) : -1;
+  if (n >= 3 && n <= 20) { let h = n * 7; for (const c of k) h = (h * 31 + c.codePointAt(0)) % 9973; const lo = Math.max(3, n - (h % 5)); const list = [0, 1, 2, 3, 4].map((d) => m[1] + HAN_N[lo + d] + m[3]); return { list, at: n - lo }; }
+  return null;
+}
+// 「옳은 것을 모두 골라라」 답 (1), (3) → 번호 묶음 5개 (있는 번호 안에서만, 겹치지 않게)
+function numsPick(answer) {
+  const p = texToPlain(String(answer ?? '')).replace(/\s+/g, ''); if (!/^\(\d\)(,\(\d\))*$/.test(p)) return null;
+  const v = p.match(/\d/g).map(Number), N = Math.max(4, ...v); if (new Set(v).size !== v.length || v.some((x) => !x)) return null;
+  const all = []; for (let b = 1; b < 1 << N; b++) { const a = []; for (let i = 0; i < N; i++) if (b >> i & 1) a.push(i + 1); if (Math.abs(a.length - v.length) <= 1) all.push(a.join()); }
+  const me = [...v].sort((a, b) => a - b).join(); const rest = all.filter((x) => x !== me); let h = 17; for (const c of me) h = (h * 131 + c.codePointAt(0)) % 99991;
+  const got = [me]; while (got.length < 5 && rest.length) { h = (h * 7919 + 13) % 99991; got.push(rest.splice(h % rest.length, 1)[0]); }
+  got.sort((a, b) => a.length - b.length || (a < b ? -1 : 1)); return { list: got.map((x) => x.split(',').map((y) => `(${y})`).join(', ')), at: got.indexOf(me) };
+}
+const WORD_ALIAS = { '○': /^[oOㅇ0◯〇]$/, '×': /^[xXㄨ✕✖]$/ };
 function pickOf0(answer) {
+  const w = numsPick(answer) || wordPick(answer); if (w) return w;
   const p = plainOfAnswer(answer); if (!p || p.length > 70 || !/\d/.test(p)) return null;
   let h = 2166136261; for (const c of p) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
   const rnd = () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -855,7 +885,7 @@ function pickOf0(answer) {
   return best.length >= 4 ? finish(best) : null;
 }
 // 고른 보기로 낸 답이면 맞고 틀림이 바로 정해짐(선생님 확인 필요 없음)
-function judgePick(a, g) { const k = pickOf(a); const t = String(g ?? '').trim(); if (k) { const j = k.list.indexOf(t); if (j >= 0) return { ok: j === k.at, why: '' }; } return judgeWhy(a, g); }
+function judgePick(a, g) { const k = pickOf(a); const t = String(g ?? '').trim(); if (k) { let j = k.list.indexOf(t); if (j < 0) j = k.list.findIndex((x) => (WORD_ALIAS[x] && WORD_ALIAS[x].test(t)) || (!/\d/.test(x) && x.replace(/\s/g, '') === t.replace(/[\s.]/g, ''))); if (j >= 0) return { ok: j === k.at, why: '' }; } return judgeWhy(a, g); }
 export function pickFormOf(answer) { const k = pickOf(answer); return k ? 'B' + JSON.stringify(k.list) : ''; }
 
 // 「바로 앞 글자가 bad 이면 안 됨」을 직접 확인 — 예전 문법(?<!)은 구형 아이폰(16.3 이하)에서 이 파일 전체가 안 열려서 바꿈 (2026.12.19)

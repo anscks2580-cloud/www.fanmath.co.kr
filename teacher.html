@@ -1969,7 +1969,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPe
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp, arrayUnion }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import * as SC from "./sheet-core.js?v=1797659000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
+import * as SC from "./sheet-core.js?v=1798035000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
 const HCS_OPEN = false;   // HCS 공지 전 — 선생님 화면에서 HCS 관련(메뉴·숙제 연결·할 일)을 숨김. 공지할 때 true 로
 
 const firebaseConfig = {
@@ -3529,7 +3529,8 @@ const HWBM = new Map();   // 교재(문제DB 이름) → 이 교재가 출제된
 setTimeout(() => { try { hwBookRender(); } catch (e) {} }, 0);
 const hwBk = (id) => (window.HW_BOOKS || []).find(x => x.id === id);
 const hwIsFan = (b) => b && b.kind === '자체교재';
-const hwFanOn = (b) => hwIsFan(b) && b.level === '고등';   // (2026.12.17) 중등 세쌍둥이는 보류 — 고등만
+// (2026.12.23) 중등 세쌍둥이는 sheet-core.js 의 SUBMIT_GRADES 에 '중1' · '중2' · '중3' 을 넣으면 같이 켜짐 (지금은 고등만)
+const hwFanOn = (b) => hwIsFan(b) && (b.level === '고등' || (SC.SUBMIT_GRADES || []).some((g) => /^중/.test(g) && String(b.grade || '').startsWith(g)));
 const hwCheckedIds = () => [...document.querySelectorAll('#hwStudents input:checked')].map(c => c.value);
 async function hwLoadBookMarks() {
   HWBM.clear();
