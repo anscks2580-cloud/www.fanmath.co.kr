@@ -1690,6 +1690,7 @@ window.FB = {
     const keep = (x.studentIds || []).map((id, i) => [id, (x.studentNames || [])[i] || '']).filter(([id]) => !sids.includes(id));
     if (!keep.length) await deleteDoc(r); else await updateDoc(r, { studentIds: keep.map((k) => k[0]), studentNames: keep.map((k) => k[1]), updatedAt: new Date().toISOString() }); },
   async addHwLog(data) { const r = await addDoc(collection(db, 'homeworkLogs'), { ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return r.id; },
+  async getResult(id) { const d = await getDoc(doc(db, 'dailyTestResults', id)); return d.exists() ? { id: d.id, ...d.data() } : null; },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
   async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
   async updateTest(testId, patch) { await updateDoc(doc(db, 'dailyTests', testId), patch); },
@@ -3121,14 +3122,16 @@ async function syncFresh(){ if(!ME||ME.ta) return 0; let n=0; try{ n=await FB.sy
 function wrongPick(ids){ const out=[]; ids.forEach(id=>{ const p=byId(id); if(!p) return; const base=p.parent?byId(p.parent)||p:p;
   const fam=kidsOf(base.id).filter(x=>x.variant==='similar'||x.variant==='1'); const sim=DB.filter(x=>sameKind(x,base)&&!x.parent&&x.id!==base.id&&!ids.includes(x.id)&&!sameDG(x,base));
   const pick=fam[0]||shuffle(sim)[0]||base; out.push(pick.id); const more=shuffle(sim.filter(x=>x.id!==pick.id))[0]; if(more) out.push(more.id); }); return [...new Set(out)]; }
-// 제출·채점이 끝난 학생(오답 있음, 주관식 확인 끝)의 오답 시험지를 자동으로 만들어 학습지 목록에 넣음 — 출제 여부는 선생님이 결정
+// 제출·채점이 끝난 학생(오답 있음, 주관식 확인 끝)의 오답 시험지를 자동으로 만들어 학습지 목록에 넣음
+// (2026.12.23) 만든 오답 시험지는 그 학생에게 바로 숙제로 출제(오늘 날짜 · 기한은 다음 수업일) → 학생 앱 제출 · 숙제 기록 · TV 숙제판
 let autoWsBusy=false;
 async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 낸 숙제의 오답 학습지는 담당 선생님 쪽에서 만들어짐
   if(!ME||autoWsBusy) return;
   const cand=RESULTS.filter(r=>r.submitted&&r.graded&&!r.absent&&(r.wrong||[]).length&&!(r.needReview||[]).length&&!r.wrongSheetId&&!r.retakeOf);
-  if(!cand.length) return;
-  if(!DB.length){ if((autoWrongSheets.tries=(autoWrongSheets.tries||0)+1)<=15) setTimeout(autoWrongSheets,4000); return; }   // 문제 데이터를 아직 받는 중(1분까지만 기다림)
-  autoWsBusy=true; let made=0;
+  const from3=new Date(Date.now()-3*86400000).toISOString(); const pend=RESULTS.filter(r=>r.wrongSheetId&&!r.wrongSheetTestId&&!r.retakeOf&&String(r.wrongSheetAt||'')>=from3);
+  if(!cand.length&&!pend.length) return;
+  if(cand.length&&!DB.length){ if((autoWrongSheets.tries=(autoWrongSheets.tries||0)+1)<=15) setTimeout(autoWrongSheets,4000); return; }   // 문제 데이터를 아직 받는 중(1분까지만 기다림)
+  autoWsBusy=true; let made=0, sent=0;
   try{ for(const r of cand){ const t=TESTS.find(x=>x.id===r.testId); if(!t) continue;
     const ids=(r.wrong||[]).map(n=>(t.problemIds||[])[n-1]).filter(Boolean); if(!ids.length) continue;
     await new Promise(res=>needUnits([...new Set(ids.map(id=>(byId(id)||{}).unit).filter(Boolean))],res,true));
@@ -3137,10 +3140,36 @@ async function autoWrongSheets(){ if(ME&&ME.ta) return;   // 조교가 대신 �
     const w={ teacherUid:ME.uid, teacherName:ME.name, title, grade:t.grade||'', subject:subjectOf(sel[0].unit)||'', tags:['오답'], level:(src&&src.level)||'중', count:sel.length, levelDist:dist, range:rangeText(sel),
       problemIds:sel.map(p=>p.id), items:sel.map((p,i)=>({n:i+1,id:p.id,type:mfOf(p),subType:p.type,unit:p.unit,unitName:unitNameOf(p),level:lvOfSel(p),diff:diffOf(lvOfSel(p)),kind:p.kind,answer:String(p.answer||'')})),
       opts:{...((src&&src.opts)||sheetOpts()), title, author:ME.name}, createdAtStr:todayStr(), createdAtMs:Date.now(), autoWrong:true, sourceResultId:r.id, forStudentId:r.studentId, forStudentName:r.studentName };
-    try{ w.id=await FB.saveWorksheet(w); await FB.patchResult(r.id,{ wrongSheetId:w.id, wrongSheetAt:new Date().toISOString() }); r.wrongSheetId=w.id; WS.unshift(w); made++; }catch(e){ console.warn(e); }
+    try{ w.id=await FB.saveWorksheet(w); await FB.patchResult(r.id,{ wrongSheetId:w.id, wrongSheetAt:new Date().toISOString() }); r.wrongSheetId=w.id; WS.unshift(w); made++; }catch(e){ console.warn(e); continue; }
+    try{ if(await autoAssignWrong(w,r)) sent++; }catch(e){ console.warn('[오답 자동 출제]',r.studentName,e.message); }
+  }
+  // 이번 수정 전에 만들어만 두고 출제하지 않은 오답 시험지(최근 3일)도 출제
+  for(const r of pend.filter(r=>!r.wrongSheetTestId)){
+    const w=WS.find(x=>x.id===r.wrongSheetId&&x.autoWrong); if(!w) continue;
+    try{ if(await autoAssignWrong(w,r)) sent++; }catch(e){ console.warn('[오답 자동 출제]',r.studentName,e.message); }
   } }finally{ autoWsBusy=false; }
-  if(made){ renderWS(); renderAsg(); toast(`오답 시험지 ${made}개를 자동으로 만들었어요 (학습지 목록 맨 위)`); }
+  if(made||sent){ renderWS(); if(sent) await loadAssignments(); else renderAsg(); toast(sent?`오답 시험지 ${sent}개를 학생에게 숙제로 냈어요`:`오답 시험지 ${made}개를 자동으로 만들었어요 (학습지 목록 맨 위)`); }
 }
+// (2026.12.23) 오답 시험지 한 장을 그 학생에게 숙제로 출제 — 「숙제로 출제」와 같은 문서(출제 · 채점 기록 · 학생 앱 시험지 · 숙제 기록)
+//  두 화면에서 동시에 열려 있어도 두 번 나가지 않게, 내기 직전에 채점 기록을 다시 읽어 이미 출제됐는지 확인
+async function autoAssignWrong(w,r){
+  const cur=await FB.getResult(r.id); if(!cur||cur.wrongSheetTestId){ if(cur) r.wrongSheetTestId=cur.wrongSheetTestId; return false; }
+  const s0=STUDENTS.find(x=>x.id===r.studentId); if(!s0) return false;   // 퇴원 · 담당 아님
+  const [s]=await freshStus([s0]); if(!s) return false;
+  const own=(ME.role==='admin'&&r.teacherUid&&r.teacherUid!==ME.uid)?{ uid:r.teacherUid, name:r.teacherName||'', by:{assignedByUid:ME.uid,assignedByName:ME.name} }:{ uid:ME.uid, name:ME.name, by:{} };
+  const date=todayStr(), dueOf=x=>window.SC?SC.nextClassDate(SC.daysOf(x),date):'';
+  const kinds=w.items.map(it=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(it.answer||'')?'o':'s');
+  const sessionId=`${own.uid}_${Date.now()}`, cls=clsOf(s), due=dueOf(s);
+  const testId=await FB.createTest({ kinds, mode:'hw', retakeOf:r.id, teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id, date, grade:w.grade||'', classGroup:cls, branch:s.branch||'', title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
+    items:w.items.map(it=>({n:it.n,type:it.type||'',unit:it.unitName||'',diff:it.diff||'',kind:it.kind||''})), itemsParsed:true, itemsSource:'worksheet', problemIds:w.problemIds||[], answers:w.items.map(it=>it.answer),
+    fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A', autoWrong:true });
+  const id=`${testId}_${s.id}`;
+  await FB.writeResults([{ id, data:{ testId, mode:'hw', source:'worksheet', worksheetId:w.id, teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:cls, testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:due, logId:'', retakeOf:r.id } }]);
+  await FB.patchResult(r.id,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString(), wrongSheetAuto:true }); r.wrongSheetTestId=testId;
+  try{ await FB.createTasks([{ id, data:{ testId, worksheetId:w.id, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:cls, date, title:w.title, range:w.range||'', count:w.count, kinds, ...subsF(w.items.map(it=>it.answer)), dueDate:due, logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:r.id } }]); }
+  catch(e){ console.warn('[오답 자동 출제 · 학생 앱]',e.message); }
+  try{ await wsHwLogs(own,[s],{testId,title:w.title,count:w.count,date,dueOf}); }catch(e){ console.warn('[오답 자동 출제 · 숙제 기록]',e.message); }
+  return true; }
 // 출제한 시험지 보기 / 내려받기 — 출제 때 쓴 학습지(디자인 그대로). 학습지를 지웠으면 출제 기록의 문제로 다시 그림
 function showTestPrint(id,dl){ id=String(id).split(',')[0]; if(REMOTE&&!DB.length){ whenCore(()=>showTestPrint(id,dl)); return; }
   const t=TESTS.find(x=>x.id===id); if(!t) return;
