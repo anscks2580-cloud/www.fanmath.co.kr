@@ -283,6 +283,7 @@ button { font-family:inherit; cursor:pointer; }
 <script src="native-app.js?v=1797468000"></script>
 <script src="/push-nudge.js?v=1796700000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -492,8 +493,9 @@ onAuthStateChanged(auth, async (user) => {
     await loadAll();
     $('boot').style.display = 'none';
     $('tabbar').style.display = '';
-    const want = (location.hash || '').replace('#', '');
-    go(['home', 'tt', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
+    const want = SWCMenu.hash();
+    if (want.startsWith('class/')) { classView.course = want.slice(6); go('class', true); }
+    else go(['home', 'tt', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
     if (want === 'notice' && notices.length) { noticeOpen = notices[0].id; renderNotices(); setTimeout(() => { try { $('hNoticeSec').scrollIntoView({ block: 'start' }); } catch (e) {} }, 200); }   // 공지 알림을 누르고 들어온 경우
     pushInit();
     setTimeout(newHwPopup, 400);
@@ -518,8 +520,14 @@ async function loadAll() {
   // (2026.12.22) 학원 공지 — 관리자가 받는 사람을 「학생」까지 고른 공지만. 대상: 전체 / 우리 관 / 우리 반 / 나
   notices = [];
   try {
-    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40)));
-    ns.forEach((d) => {
+    // (2026.12.22) 최근 40건에 밀려도 우리 반 · 나에게 온 공지는 빠지지 않게 따로 한 번 더 찾아 합침
+    const [ns, own] = await Promise.all([
+      getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40))),
+      getDocs(query(collection(db, 'notices'), where('studentIds', 'array-contains', stu.id))).catch(() => null),
+    ]);
+    const found = new Map(ns.docs.map((d) => [d.id, d]));
+    if (own) own.forEach((d) => found.set(d.id, d));
+    [...found.values()].sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0)).forEach((d) => {
       const n = d.data();
       if (!(Array.isArray(n.audience) && n.audience.includes('student'))) return;
       const mine = n.target === 'all' || (n.target === 'branch' && (n.branches || []).includes(stu.branch))
@@ -549,6 +557,13 @@ async function loadAll() {
 
 // ── 볼 수 있는 강의 (videos.html과 같은 규칙) ──
 const isWcTag = (t) => String(t || '').startsWith('주간클리어_');
+// (2026.12.23) JOIN 시스템에 올려 둔 학년 그대로 자기 학년 것만 봄 — 중1·중2·중3·고1·고2 다섯 학년
+//   학년 칸이 비어 있으면 반 이름(예: 「고1 3-A」)에서 학년을 읽음. 예전의 wcGrade(반 편성 전 실제 학년)는 이제 쓰지 않음
+const WC_GRADES = ['중1', '중2', '중3', '고1', '고2'];
+const wcGradeOf = (s) => {
+  const g = String((s && s.grade) || '').replace(/\s+/g, '') || (String((s && s.classGroup) || '').replace(/[()\s]/g, '').match(/^[초중고][1-6]/) || [''])[0];
+  return WC_GRADES.includes(g) ? g : '';
+};
 function filterMine(all) {
   const grade = String(stu.grade || '').trim(), branch = String(stu.branch || '').trim(), teacherName = String(stu.teacherName || '').trim();
   let list;
@@ -566,10 +581,9 @@ function filterMine(all) {
       if (junior) return subj.includes(tag) || tTags.includes(tag);
       return subj.some((p) => tag === p || tag.startsWith(p + '_')) || (ex && tag.startsWith(ex)) || extra.includes(tag) || tTags.includes(tag); });
   }
-  // 주간 클리어: 내 학년 것은 자동 (wcGrade = 반 편성으로 학년을 미리 올린 학생의 실제 학년. 없으면 학년 그대로)
-  // (2026.12.17) 중등부 학생(학년이나 실제 학년이 중1·중2·중3)은 학년 구분 없이 주간 클리어 전체
-  const wcG = String(stu.wcGrade || grade).trim(), JR = ['중1', '중2', '중3'];
-  const wc = (JR.includes(wcG) || JR.includes(grade)) ? all.filter((v) => isWcTag(v.tag)) : all.filter((v) => v.tag === '주간클리어_' + wcG);
+  // 주간 클리어: 내 학년 것은 배정 없이 자동
+  const wcG = wcGradeOf(stu);
+  const wc = wcG ? all.filter((v) => v.tag === '주간클리어_' + wcG) : [];
   const ids = new Set(list.map((v) => v.id));
   wc.forEach((v) => { if (!ids.has(v.id)) list.push(v); });
   return list.filter((v) => v.vimeoId);
@@ -627,10 +641,19 @@ window.go = function (p, first) {
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
   render();
   window.scrollTo({ top: 0 });
-  try { history.replaceState(null, '', '#' + p); } catch (e) {}
+  SWCMenu.go(hashOf(), 'home');
 };
+// 뒤로 가기 = 바로 전 화면 (menu-back.js) — 강좌를 연 화면은 #class/강좌
+const hashOf = () => (cur === 'class' && classView.course ? 'class/' + classView.course : cur);
+SWCMenu.on('home', hashOf, (want) => {
+  if (!stu || !$('pg-' + want.split('/')[0])) return;
+  const i = want.indexOf('/');
+  classView.course = i > 0 ? want.slice(i + 1) : null;
+  go(i > 0 ? want.slice(0, i) : want);
+});
+SWCMenu.guard({ watch: $('player'), inner: () => $('player').classList.contains('on'), back: () => closePlayer() });   // 영상을 보다가 뒤로 가기 = 영상만 닫기
 // 강의실 탭을 누르면 항상 강좌 목록부터
-document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (classView.course) { classView.course = null; renderClass(); } });
+document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (classView.course) { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); } });
 
 function render() {
   renderBadges();
@@ -826,8 +849,8 @@ function renderHw() {
 // 강의실
 // ══════════════════════════════════════
 window.setClassFilter = (f) => { classView.filter = f; renderClass(); };
-window.openCourse = (tag) => { classView.course = tag; renderClass(); window.scrollTo({ top: 0 }); };
-window.closeCourse = () => { classView.course = null; renderClass(); window.scrollTo({ top: 0 }); };
+window.openCourse = (tag) => { classView.course = tag; renderClass(); SWCMenu.go(hashOf(), 'home'); window.scrollTo({ top: 0 }); };
+window.closeCourse = () => { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); window.scrollTo({ top: 0 }); };
 function lecBadge(p) {
   if (!p) return '<span class="badge no">미수강</span>';
   if (p.completed) return '<span class="badge done">완강 100%</span>';
@@ -1027,7 +1050,7 @@ window.openPlayer = function (vid) {
   if (!freeSeek) resumeAt = Math.min(resumeAt, prev.maxWatchedSeconds || 0);
   const ask = resumeAt > 3;
 
-  const iframe = $('plIframe');
+  const iframe = SWCMenu.fresh('plIframe');
   iframe.src = `https://player.vimeo.com/video/${v.vimeoId}?autoplay=${ask ? 0 : 1}&title=0&byline=0&portrait=0&playsinline=1&speed=${freeSeek ? 1 : 0}`;
   $('plResume').classList.toggle('on', ask);
   if (ask) $('plResumeAt').textContent = `${fmtTime(resumeAt)}부터`;
@@ -1103,7 +1126,7 @@ function stopPlayer() {
 }
 window.closePlayer = function () {
   stopPlayer();
-  $('plIframe').src = '';
+  SWCMenu.fresh('plIframe');
   $('plResume').classList.remove('on');
   $('player').classList.remove('on');
   document.body.style.overflow = '';

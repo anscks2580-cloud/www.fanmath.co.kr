@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>송우찬수학학원 HCS</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
@@ -127,6 +127,36 @@ table.ws .mini{font-size:14.5px;color:#444}
 .s1right .act{padding:16px 24px;display:flex;justify-content:flex-end;gap:8px}
 .s1right .act button{height:50px;padding:0 30px;font-size:16px}
 .empty-note{padding:60px 20px;text-align:center;color:#999;line-height:1.7}
+/* 수능/모의고사 탭 (2026.12.23) */
+.mo{flex:1;min-height:0;display:none;flex-direction:column}
+.mo .mobar{display:flex;align-items:center;gap:14px;padding:16px 30px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mo .mobar .tg{font-weight:700;color:var(--acc);cursor:pointer;font-size:16px;white-space:nowrap}
+.mo .mobar .sm2{color:#555;font-size:14.5px;flex:1;min-width:160px}
+.mo .pick{display:flex;flex-wrap:wrap;overflow:auto}
+.mo .pick>div{flex:1;min-width:190px;padding:24px 26px;border-right:1px solid var(--line)}
+.mo .pick>div:last-child{border-right:0}
+.mo .pick h4{margin:0 0 14px;font-size:15.5px;font-weight:700}.mo .pick h4 small{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
+.mo .gr{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mo .gr.one{grid-template-columns:1fr}
+.mo .gr button{padding:11px 4px;font-size:15px;color:#555}.mo .gr button.on{border-color:var(--p3);color:var(--acc);background:var(--p2);font-weight:600}.mo .gr button:disabled{color:#b3b7bd;background:#f7f8fa;opacity:1;cursor:default}
+.mo .pfoot{padding:16px 26px;border-top:1px solid var(--line);display:flex;justify-content:space-between}
+.mo .pfoot button{height:46px;padding:0 24px;font-size:15px}
+.mo .nums{display:flex;align-items:center;gap:8px;padding:12px 30px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;flex:none}
+.mo .nums b{font-size:14px;font-weight:600;white-space:nowrap;margin-right:6px}
+.mo .nc{flex:none;border:1px solid #dfe2e7;border-radius:999px;background:#fff;padding:7px 13px;font-size:14px;color:#444;cursor:pointer;white-space:nowrap}
+.mo .nc small{color:#9a9ea6;margin-left:4px;font-size:11.5px}
+.mo .nc.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.mo .nc.on small{color:#e6dfff}
+.mo .nc.off{opacity:.35;text-decoration:line-through}
+.mo .two{flex:1;min-height:0;display:flex}
+.mo .exl{width:270px;flex:none;border-right:1px solid var(--line);overflow:auto}
+.mo .exl .h{background:#f8f9fa;padding:12px 16px;font-size:14px;font-weight:700;color:#444;display:flex;align-items:center}.mo .exl .h span{margin-left:auto;cursor:pointer;color:#999;padding:0 4px}
+.mo .exl label{display:flex;align-items:center;gap:12px;padding:12px 20px;font-size:15px;cursor:pointer;margin:0;font-weight:400;color:#333}
+.mo .exr{flex:1;min-width:0;overflow:auto;padding:6px 26px 26px}
+.mo .exr h5{margin:18px 0 10px;font-size:15px;display:flex;align-items:center;gap:10px}.mo .exr h5 .all{font-size:13px;font-weight:500;color:var(--acc);cursor:pointer}
+.mo .exr h5.sj{color:var(--acc);font-size:16px;border-top:1px solid var(--line2);padding-top:16px}.mo .exr h5.sj:first-child{border-top:0}
+.mo .wrap{display:flex;flex-wrap:wrap;gap:8px}
+.msrc{font-size:12.5px;color:#7b7f87;white-space:nowrap;margin-left:auto}
+.sheet .msrc{display:block;font-size:9.5px;line-height:1.3;color:#777;text-align:right;margin:0 0 2px}
+@media(max-width:900px){.mo .two{flex-direction:column;overflow:auto}.mo .exl{width:auto;border-right:0;border-bottom:1px solid var(--line);overflow:visible}.mo .exr{overflow:visible}}
 /* step2 */
 .s2left{width:46%;flex:none;display:flex;flex-direction:column;overflow:hidden}
 #s2tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;padding:0;border-bottom:1px solid var(--line)}
@@ -640,6 +670,34 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
   .toast{width:90vw;text-align:center}
 }
 @media (max-width: 900px){ .sheet{zoom:1} .printview .pb .sheet,.s3right .pv .sheet{transform-origin:top left} }
+/* 휴대폰 화면 다듬기 (2026.12.23) — 버튼 글자 세로 쌓임 · 상태 표시줄 겹침 · 가로 밀림 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width: 900px){
+  html,body{overflow-x:hidden}
+  .nav{padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));gap:8px 12px;align-items:center}
+  .nav .logo{font-size:15px;gap:6px;flex:none}.nav .logo img{width:26px;height:26px}
+  .nav .menu{order:3;width:100%;gap:4px;font-size:15px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -4px}
+  .nav .menu::-webkit-scrollbar{display:none}
+  .nav .menu span{flex:none;padding:7px 8px;border-radius:999px}
+  .nav .menu span.on{background:var(--p2)}
+  .nav .user{order:2;width:100%;margin-left:0;gap:6px;flex-wrap:wrap}
+  .nav .user>*{flex:none;white-space:nowrap;margin-right:0!important}
+  .nav .user button{padding:7px 10px;font-size:13.5px}
+  .nav .user .who{order:-1;padding:6px 10px;font-size:13px;max-width:none}
+  .modal{align-items:flex-end}
+  .modal .box,.modal .box.w{width:100vw;max-width:100vw;max-height:calc(100dvh - env(safe-area-inset-top) - 24px);border-radius:14px 14px 0 0;position:relative;padding-bottom:env(safe-area-inset-bottom)}
+  .modal .mh{flex-wrap:wrap;gap:8px;padding:16px 52px 10px 16px;font-size:16px;line-height:1.3}
+  .modal .mh>*{flex:none;white-space:nowrap}
+  .modal .mh .note{font-size:12.5px;margin-left:0!important}
+  .modal .mh>span[style*="flex:1"]{flex:1 0 100%;height:0;padding:0}
+  .modal .mh .chk{display:inline-flex;align-items:center;gap:4px;margin:0!important}
+  .modal .mh button{margin:0!important;padding:6px 10px;font-size:13px}
+  .modal .mh button.ghost:last-child{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;font-size:17px}
+  .modal .mb{padding:6px 16px 16px}
+  .modal .mf{padding:10px 16px;flex-wrap:wrap}.modal .mf button{height:42px;padding:0 16px;white-space:nowrap}
+  .rpfilt{flex-wrap:wrap}.rpfilt button{white-space:nowrap}
+}
+
 
 @media print{
   html,body{background:#fff}
@@ -894,6 +952,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .sheet .q .txt .katex .mfrac,.sheet .sol .katex .mfrac,.sheet .q .tsol .katex .mfrac{vertical-align:middle}
 .sheet .q .tsol{margin-left:-33px;line-height:1.75}
 .sheet .sol .sbt,.sheet .sol .sqt{line-height:1.85}
+/* (2026.12.22 신고 EO9MYeQM) 해설에서 분수가 든 식이 줄마다 이어지면 위아래 줄이 맞닿았음 → 분수가 든 식은 위아래로 조금 띄움 */
+.sheet .sol .sbt .katex:has(.mfrac),.sheet .q .tsol .katex:has(.mfrac){display:inline-block;padding:.17em 0}
+/* 등호에서 나눈 긴 식이 그래도 한 줄에 안 들어갈 때: 다음 줄이 맨 왼쪽이 아니라 식이 시작한 자리 아래로 오게 */
+.sheet .eqg.one{white-space:nowrap}.sheet .eqg.one wbr{display:none}
+.sheet .eqg.hang{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:.12em;vertical-align:baseline}
 .sheet.wk .wkft{left:13mm;right:13mm}
 .sheet .dl{display:block;margin:2px 0}
 
@@ -909,6 +972,56 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .printview .pvzoom button:hover{background:#f2effb}
 .printview .pvzoom button.fit{font-size:13px;border-left:1px solid var(--line)}
 .printview .pvzoom #pvzv{min-width:56px;text-align:center;font-size:13.5px;font-weight:700;cursor:pointer;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:7px 4px}
+/* ═══ 2026.12.23 시험지 새 배치 (기본 시험지 .sheet.m) — 넓은 머리 · 문항 사이 여백 · 번호와 본문 사이를 실제 치수(mm)로 맞춤
+   머리 60mm / 이어지는 장 머리 18mm / 번호 칸 12.3mm / 단 86.2mm × 2 · 사이 12mm / 아래 쪽번호 칸 14mm. 위클리(.wk)는 그대로 */
+.sheet.m{padding:0 12.8mm 14.2mm;color:#1c1c1e}
+.sheet.m .hd{align-items:stretch;min-height:60.2mm;margin:0 -12.8mm;padding:12.6mm 11mm 8.4mm 14.4mm;border-bottom:1px solid #e4e4e6;box-sizing:border-box}
+.sheet.m .hd>div:first-child{display:flex;flex-direction:column}
+.sheet.m .hd .t1{font-size:35px;line-height:1.2;letter-spacing:-1px;color:#000}
+.sheet.m .hd .t1 em{margin-right:8px}
+.sheet.m .hd .t1.L1{font-size:31px}.sheet.m .hd .t1.L2{font-size:27px}.sheet.m .hd .t1.L3{font-size:23px}.sheet.m .hd .t1.L4{font-size:20px}
+.sheet.m .hd .t2{font-size:16.5px;color:#5c5c5c;margin-top:2.6mm;font-weight:500;letter-spacing:-.3px;line-height:1.35}
+.sheet.m .hd .t3{font-size:14.6px;color:#333;margin-top:auto;padding-top:3mm;line-height:1.3}
+.sheet.m .hd .t3 .au{color:#5c5c5c}
+.sheet.m .hd .nm{font-size:14.6px;margin-top:4mm;line-height:1.3;color:#000}
+.sheet.m .hd .nm i{width:93px;margin-left:5px;border-bottom:1px solid #000}
+.sheet.m .hd .logo{margin-top:1mm}
+.sheet.m .mhd{display:flex;justify-content:space-between;align-items:flex-start;flex:none;height:18mm;margin:0 -12.8mm;padding:6.8mm 7.3mm 0;border-bottom:1px solid #e4e4e6;box-sizing:border-box;font-size:14.4px;line-height:1.3;color:#000;letter-spacing:-.3px}
+.sheet.m .mhd b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150mm}
+.sheet.m .mhd span{font-size:13.2px;color:#5c5c5c}
+.sheet.m .vl{position:absolute;left:105mm;width:1px;bottom:14.2mm;top:60.2mm;background:#e4e4e6}
+.sheet.m .vl.c{top:18mm}
+.sheet.m .fl{position:absolute;left:0;right:0;bottom:14.2mm;height:1px;background:#efeff1}
+.sheet.m .pg{bottom:7.4mm;font-size:13.2px;line-height:1.2;color:#000}
+.sheet.m .solref{top:5.4mm;right:11mm}.sheet.m .solref.c{right:7.3mm;top:6mm}
+.sheet.m .cols,.sheet.m.pgd .cols.cont{column-gap:12mm;column-rule:0;margin:9.2mm 0 5mm}
+.sheet.m .q{gap:0;margin-bottom:var(--gap,66px);position:relative}
+.sheet.m .q .no{width:12.3mm;font-size:26px;line-height:1;letter-spacing:-.5px;margin-top:-1px}
+.sheet.m .q .ty{font-size:9.6px;color:#666;margin:0 0 6px;line-height:1.3}
+.sheet.m .q .txt{line-height:1.68}
+.sheet.m .q .txt .choices{margin-top:15px;row-gap:5px}
+.sheet.m .q .fg img{margin:12px auto 6px}
+.sheet.m .q .subq,.sheet.m .q .subq.sq1{margin-top:14px}
+.sheet.m .q .tsol{margin-left:-12.3mm}
+.sheet.m.spc .q{padding-bottom:calc(var(--gap,66px)*.5);margin-bottom:calc(var(--gap,66px)*.5)}
+.sheet.m.tch .tmark{left:14.4mm;top:5.4mm}
+/* 빠른정답: 원래 모양 그대로(원장님 12/23) — 자리(단 너비)만 새 배치에 맞춤. 빠른정답 아래로 해설이 이어지는 장은 단 가운데 선을 해설 칸에만 */
+.sheet.m .keyhd{width:calc(50% - 6mm);margin-top:8mm!important}
+.sheet.m .keylist{column-gap:12mm}
+.sheet.m.pgd .keylist.cont{margin-top:9.2mm}
+.sheet.m.pgd .cols.keyflow,.sheet.m.pgd .cols.keyflow.cont{margin:0 0 5mm;column-rule:1px solid #e4e4e6}
+.sheet.m .cols.keyflow>.keyhd{margin:18px 0 7mm!important}
+/* 해설 */
+.sheet.m .sol{position:relative;padding-left:13.7mm;margin-bottom:var(--sgap,30px);font-size:12px;color:#1c1c1e}
+.sheet.m .sol .sh{gap:0;align-items:center;min-height:6.6mm;padding-bottom:1.3mm;margin-bottom:4mm;border-bottom:1px solid #424242;box-sizing:border-box}
+.sheet.m .sol .sh b{position:absolute;left:0;top:0;font-size:26px;letter-spacing:-.5px;line-height:1}
+.sheet.m .sol .al{width:8.7mm;font-size:13px;font-weight:800;color:#787878;line-height:1.45}
+.sheet.m .sol .sh .al{margin-left:0;width:8.7mm;color:#241a17}
+.sheet.m .sol .sh .av{max-width:none;flex:1;min-width:0;text-align:left;font-size:13px;line-height:1.35;font-weight:500}
+.sheet.m .sol .sb,.sheet.m .sol .sq{gap:0}
+.sheet.m .sol .sbt,.sheet.m .sol .sqt{line-height:1.72}
+@media print{ .printview .pb .sheet.m.pgd{padding:0 12.8mm 14.2mm} }
+
 .printview .pb.zoomed .sheet{zoom:var(--pvz)!important}
 @media print{ .printview .pb.zoomed .sheet{zoom:1!important} }
 
@@ -1107,14 +1220,25 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
     <div class="pane on" id="p1">
       <div class="card s1left">
         <div class="tabs" id="srcTabs">
-          <div class="on" data-s="unit">단원·유형별</div><div data-s="book">시중교재</div>
+          <div class="on" data-s="unit">단원·유형별</div><div data-s="book">시중교재</div><div data-s="mock">수능/모의고사</div>
         </div>
         <div class="chips" id="lvlChips"></div>
         <div class="chips" id="bookChips" style="display:none"></div>
         <div class="tree" id="tree"></div>
+        <div class="mo" id="mockPane"></div>
       </div>
       <div class="card s1right">
-        <div class="opt">
+        <div class="opt" id="optMock" style="display:none">
+          <h4>배점 <small>여러 개 고를 수 있어요</small></h4>
+          <div class="btnrow" id="moPt"><button data-p="" class="on">전체</button><button data-p="2">2점</button><button data-p="3">3점</button><button data-p="4">4점</button></div>
+          <h4>문제 타입</h4>
+          <div class="btnrow" id="moKind"><button class="on" data-k="">전체</button><button data-k="객관식">객관식</button><button data-k="주관식">주관식</button></div>
+          <h4>추가 옵션</h4>
+          <div class="chk"><input type="checkbox" id="mo_ex"> 기존 출제 문제 제외 <span class="tag" style="background:var(--y2);color:#9a6b00;border-color:#f3e3a3">내가 출제했던 문제는 빼요</span></div>
+          <div class="chk"><input type="checkbox" id="mo_out"> 22개정 교육과정 밖 문제 빼기</div>
+          <div class="note" style="margin-top:14px;line-height:1.7">고른 문제에서 조건에 안 맞는 번호는 줄이 그어지고 학습지에 안 들어가요.</div>
+        </div>
+        <div class="opt" id="optUnit">
           <h4>문제 수 <small>최대 150문제</small></h4>
           <div class="btnrow" id="cntBtns"><button data-n="10">10</button><button data-n="20" class="on">20</button><button data-n="30">30</button><button data-n="50">50</button><span class="num"><input id="cnt" value="20"> 문제</span></div>
           <h4>난이도 <small>하나만 고르면 비율대로 섞여요</small><span class="cfg" onclick="openRatio()">난이도 설정</span></h4>
@@ -1128,7 +1252,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
           <div class="chk"><input type="checkbox" id="o_even" checked> 유형별 문제 수 균등 배분</div>
           <div class="chk"><input type="checkbox" id="o_shuffle" checked> 문제 무작위로 뽑기 <span class="note">(끄면 교재 번호 순)</span></div>
         </div>
-        <div class="sum">학습지 문제 수 <b id="sumN">0</b> 개 &nbsp;|&nbsp; 유형 <b id="sumT">0</b>개 <span class="note" id="sumNote"></span></div>
+        <div class="sum">학습지 문제 수 <b id="sumN">0</b> 개 <span id="sumTw">&nbsp;|&nbsp; 유형 <b id="sumT">0</b>개</span> <span class="note" id="sumNote"></span></div>
         <div class="act"><button class="pri" id="to2" onclick="goStep(2)" disabled>다음 단계 →</button></div>
       </div>
     </div>
@@ -1141,9 +1265,9 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
       </div>
       <div class="dark">
         <div class="dh">선택한 문제 목록 <small>카드를 누르면 왼쪽에 변형·유사 문제가 떠요</small></div>
-        <div class="qsort" id="qsort">정렬<button data-s="type" onclick="sortStep2('type')">유형 순</button><button data-s="lv" onclick="sortStep2('lv')">난이도 순</button><button data-s="unit" onclick="sortStep2('unit')">단원 순</button></div>
+        <div class="qsort" id="qsort">정렬<button data-s="type" onclick="sortStep2('type')">유형 순</button><button data-s="lv" onclick="sortStep2('lv')">난이도 순</button><button data-s="unit" onclick="sortStep2('unit')">단원 순</button><button data-s="mock" id="qsMock" style="display:none" onclick="sortMock()">시험지 번호 순</button></div>
         <div class="dl" id="qlist"></div>
-        <div class="df"><button onclick="backToStep1()">이전</button><button onclick="pickProblems(true);renderStep2();toast('다시 뽑았어요')">다시 뽑기</button><span class="cnt" id="cnt2"></span><button class="pri" onclick="goStep(3)">다음 단계 →</button></div>
+        <div class="df"><button onclick="backToStep1()">이전</button><button id="b_repick" onclick="pickProblems(true);renderStep2();toast('다시 뽑았어요')">다시 뽑기</button><span class="cnt" id="cnt2"></span><button class="pri" onclick="goStep(3)">다음 단계 →</button></div>
       </div>
     </div>
 
@@ -1165,8 +1289,8 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
           <i style="background:#5b3fd1" data-c="#5b3fd1">✓</i><i style="background:#3b82f6" data-c="#3b82f6"></i><i style="background:#e6a700" data-c="#e6a700"></i><i style="background:#f97316" data-c="#f97316"></i><i style="background:#e11d74" data-c="#e11d74"></i><i style="background:#16a34a" data-c="#16a34a"></i><i style="background:#0f766e" data-c="#0f766e"></i><i style="background:#555" data-c="#555"></i>
         </div>
         <div class="frow">
-          <div><label>글자 크기 <span class="note" id="f_fs_v">13.5px</span></label><input type="range" id="f_fs" min="11" max="17" step="0.5" value="13.5" style="padding:0"></div>
-          <div><label>문항 간격 <span class="note" id="f_gap_v">36px</span></label><input type="range" id="f_gap" min="8" max="90" step="2" value="36" style="padding:0"></div>
+          <div><label>글자 크기 <span class="note" id="f_fs_v">13px</span></label><input type="range" id="f_fs" min="11" max="17" step="0.5" value="13" style="padding:0"></div>
+          <div><label>문항 간격 <span class="note" id="f_gap_v">66px</span></label><input type="range" id="f_gap" min="8" max="160" step="2" value="66" style="padding:0"></div>
         </div>
         <label>문제 영역 옵션 <span class="note">(2단 구성 고정)</span></label>
         <div class="chk"><input type="checkbox" id="f_type"> 유형명 표시 <span class="note">(문항 위에 작게)</span></div>
@@ -1179,7 +1303,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
         <label style="margin-top:12px">쪽 표시</label>
         <div class="chk"><input type="checkbox" id="f_pgno" checked> 쪽 번호 <span class="note">(각 장 아래 가운데)</span></div>
         <div class="chk"><input type="checkbox" id="f_solref" checked> 해설 쪽 안내 <span class="note">(문제 장 오른쪽 위에 「해설 ○쪽」 — 정답 및 해설 페이지가 있을 때)</span></div>
-        <div class="frow" style="margin-top:14px"><div><label>해설 간격 <span class="note" id="f_sgap_v">34px</span></label><input type="range" id="f_sgap" min="8" max="90" step="2" value="34" style="padding:0"></div><div></div></div>
+        <div class="frow" style="margin-top:14px"><div><label>해설 간격 <span class="note" id="f_sgap_v">30px</span></label><input type="range" id="f_sgap" min="8" max="90" step="2" value="30" style="padding:0"></div><div></div></div>
       </div>
       <div class="card s3right">
         <div class="ph">학습지 미리보기 <small>인쇄 시 실제 크기로 나와요</small></div>
@@ -1677,7 +1801,7 @@ function eqBreak(h,minLen,ops){
     }
     if(!parts.length) return m;
     parts.push(tex.slice(last));
-    return pre+parts.map(t=>'$'+t+'$').join('<wbr>');
+    return pre+'<span class="eqg">'+parts.map(t=>'$'+t+'$').join('<wbr>')+'</span>';   // (2026.12.22) 한 식의 조각들을 묶어 둠 — 줄이 갈릴 때 fitMath가 묶음째 다룸
   });
 }
 // 빈칸 상자 (가)(나)…: 글자를 작게, 앞뒤에 조금 띄워 괄호·부등호에 붙지 않게
@@ -1790,7 +1914,7 @@ function levelOf(p){ return p.level==='중하'?'하':p.level; }
 const diffOf=l=>({'하':1,'중하':2,'중':3,'상':4,'최상':5}[l]||3);
 // 유형별 문항 수(원본/변형)
 const CNT={};
-function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
+function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); /* 숨긴 문항(색인의 HIDE_): 목록·자동 출제에는 안 나오고, 이미 만든 학습지에서만 열림 */ (window.HIDE_||[]).forEach(p=>{ if(!BYID.has(p.id)) BYID.set(p.id,p); }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
 applyData();
 
 // =================== 로그인 ===================
@@ -1978,14 +2102,15 @@ let EDIT=null; // {i, copy, w}
 function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!w) return; if(!copy&&!wsMine(w)){ toast('다른 선생님 학습지는 「복제 후 수정」으로 고쳐 주세요'); return; } if(REMOTE&&!DB.length){ whenCore(()=>editWS(i,copy)); return; }
   if((w.opts||{}).wk){ if(!ME||ME.role!=='admin'){ toast('위클리 테스트는 관리자만 고칠 수 있어요'); return; } openWeekly(w,copy); return; }
   const ps=w.problemIds.map(byId).filter(Boolean); if(!ps.length){ toast('이 학습지의 문제를 찾을 수 없어요'); return; }
-  needUnits([...new Set(ps.map(p=>p.unit))],()=>{
-    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab='unit';
+  const isMo=ps.every(p=>p.mock&&!p.parent);
+  (isMo?cb=>needProbs(ps.map(p=>p.id),cb):cb=>needUnits([...new Set(ps.map(p=>p.unit))],cb))(()=>{
+    EDIT={i,copy,w}; pendingContinue=false; open.clear(); curSubject=w.subject||subjectOf(ps[0].unit); curSubs=[curSubject]; curLvl=lvlOf(curSubject); curBook=''; srcTab=isMo?'mock':'unit'; moReset(); srcUI(); if(isMo){ MO.done=true; ps.forEach(p=>{ const m=p.mock[0]; MO.g.add(m.g); MO.y.add(m.y); MO.m.add(m.m); MO.secs.add(moSk(m)); MO.ids.add(p.id); }); }
     checked=new Set(ps.map(p=>tidOf(p))); SEL=ps.map(p=>p.id); curQ=null;
     const o=w.opts||{}; $('f_title').value=w.title; $('f_author').value=ME?ME.name:(o.author||'');
     if(w.grade) $('f_grade').value=w.grade;
     document.querySelectorAll('#tagRow .chip').forEach(c=>c.classList.toggle('on',(w.tags||[]).includes(c.textContent)));
     color=o.color||'#5b3fd1'; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':'');
-    if(o.fs) $('f_fs').value=parseFloat(o.fs); if(o.gap) $('f_gap').value=parseFloat(o.gap); $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap').value=parseFloat(o.sgap||34); $('f_sgap_v').textContent=$('f_sgap').value+'px';
+    { const l=layV(o); $('f_fs').value=parseFloat(l.fs); $('f_gap').value=parseFloat(l.gap); $('f_sgap').value=parseFloat(l.sgap); } $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px';
     $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher; $('f_frame').value=o.frame==='weekly'?'weekly':'basic';
     $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2); toast(copy?'복제한 학습지를 고쳐요 — 저장할 때 새 이름으로 저장돼요':'학습지를 고쳐요');
   }); }
@@ -1996,12 +2121,14 @@ async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w
 let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curSubs=[], curBook='', srcTab='unit';
 let RATIO={ '하':[70,30,0,0], '중':[20,70,10,0], '상':[0,30,60,10], '최상':[0,10,50,40] };
 const RATIO_DEFAULT=JSON.parse(JSON.stringify(RATIO));
-function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
-function closeWiz(force){ if(!force&&(SEL.length||checked.size)&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
+function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); moReset(); srcUI(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
+function closeWiz(force){ if(!force&&(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size))&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
 function backToStep1(){ if(!confirm('지금 구성된 시험지는 삭제됩니다. 범위 선택으로 돌아갈까요?')) return; SEL=[]; curQ=null; goStep(1); }
 function goStep(n){
   if(n>=2&&REMOTE&&!DB.length) return whenCore(()=>goStep(n));
-  if(n>=2){ const us=[...new Set([...checked].map(unitOfType))].concat(SEL.map(id=>(byId(id)||{}).unit).filter(Boolean)); if(us.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)))) return needUnits(us,()=>goStep(n)); }
+  if(n>=2&&srcTab==='mock'){   // 모의고사는 그 문제가 든 파일만 받음(단원의 모든 교재를 받지 않음)
+    if(!SEL.length) pickProblems(); if(!MO.tried&&SEL.some(id=>!(byId(id)||{})._full)){ MO.tried=true; return needProbs(SEL,()=>goStep(n)); } MO.tried=false; }
+  else if(n>=2){ const us=[...new Set([...checked].map(unitOfType))].concat(SEL.map(id=>(byId(id)||{}).unit).filter(Boolean)); if(us.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)))) return needUnits(us,()=>goStep(n)); }
   step=n; [1,2,3].forEach(i=>{$('p'+i).classList.toggle('on',i===n);$('i'+i).classList.toggle('on',i===n);});
   $('w_step').textContent='STEP '+n; $('w_title').textContent=['','학습지 종류 및 범위 선택','학습지 상세 편집','학습지 설정'][n];
   if(n===2){ if(!SEL.length) pickProblems(); renderStep2(); }
@@ -2023,12 +2150,78 @@ function setSubject(n){   // 학기(과목) 칩은 눌러서 켜고 끔 — 여�
   else curSubs=[...curSubs,n].sort((a,b)=>subjects().indexOf(a)-subjects().indexOf(b));
   curSubject=curSubs[0]||''; SEL=[]; curBook=''; renderLvlChips(); renderTree(); updateSum(); }
 function renderBookChips(){
-  const books=[...new Set(DB.filter(p=>!p.parent&&curSubs.includes(subjectOf(p.unit))).map(p=>p.book.split(' (')[0]))].sort();
+  const books=[...new Set(DB.filter(p=>!p.parent&&!p.mock&&curSubs.includes(subjectOf(p.unit))).map(p=>p.book.split(' (')[0]))].sort();
   if(!books.includes(curBook)) curBook=books[0]||'';
   $('bookChips').innerHTML='<span class="note" style="margin-right:6px">교재</span>'+books.map(b=>`<span class="chip ${b===curBook?'on':''}" onclick="setBook('${esc(b)}')">${esc(b)}</span>`).join('');
 }
 function setBook(b){ curBook=b; open.clear(); checked.clear(); SEL=[]; renderBookChips(); renderTree(); updateSum(); }
-document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.remove('on'));t.classList.add('on');srcTab=t.dataset.s;$('bookChips').style.display=srcTab==='book'?'flex':'none';checked.clear();SEL=[];if(srcTab==='book')renderBookChips();renderTree();updateSum();});
+document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.remove('on'));t.classList.add('on');srcTab=t.dataset.s;srcUI();checked.clear();SEL=[];if(srcTab==='book')renderBookChips();renderTree();updateSum();});
+// =================== 수능/모의고사 탭 (2026.12.23) ===================
+//  문항의 mock 꼬리표: [{g:'고3',y:2026,m:11,t:'수능'|'모의평가'|'학력평가',s:'공통'|'확률과 통계'|'미적분'|'기하'|…,n:번호,pt:배점,out:1(22개정 밖)}]
+//  한 문항이 두 시험지에 실렸으면(가형 20번 = 나형 28번) 꼬리표를 여러 개 단다. 시험지를 더 올리면 학년·연도·월·과목이 저절로 늘어남.
+const MOSEC=['공통','확률과 통계','미적분','기하','가형','나형','A형','B형','미분과 적분','이산수학',''], MOSH={'확률과 통계':'확통'};
+let MO=null; const moNew=()=>({g:new Set(),y:new Set(),m:new Set(),mode:'num',done:false,hide:new Set(),secs:new Set(),ids:new Set(),pt:new Set(),kind:'',tried:false}); MO=moNew();
+const moEx=m=>`${m.g}|${m.y}|${m.m}`, moSk=m=>moEx(m)+'|'+(m.s||'');
+const moExName=m=>m.t==='수능'?`${m.y}년 ${m.m}월 수능`:`${m.y}년 ${m.m}월 ${m.g} 모의고사`;
+const moSecN=s=>MOSH[s]||s||'수학';
+function mockSrc(p){ const b=p&&Array.isArray(p.mock)&&!p.parent?p.mock:null; if(!b||!b.length) return null; return (srcTab==='mock'&&b.find(m=>MO.secs.has(moSk(m))))||b[0]; }
+function mockTag(p){ const m=mockSrc(p); return m?`[${moExName(m)}${m.s&&m.s!=='공통'?' '+moSecN(m.s):''} ${m.n}번]`:''; }
+const mockHTML=p=>{ const t=mockTag(p); return t?`<span class="msrc">${esc(t)}</span>`:''; };
+let MOALL=null, MOALLn=-1;
+function moAll(){ if(MOALL&&MOALLn===DB.length) return MOALL; MOALL=[]; DB.forEach(p=>{ if(!p.parent&&Array.isArray(p.mock)) p.mock.forEach(m=>MOALL.push({p,m})); }); MOALLn=DB.length;
+  const so=s=>{ const i=MOSEC.indexOf(s||''); return i<0?99:i; };
+  return MOALL.sort((a,b)=>b.m.y-a.m.y||b.m.m-a.m.m||String(b.m.g).localeCompare(a.m.g)||so(a.m.s)-so(b.m.s)||a.m.n-b.m.n); }
+const moShown=()=>moAll().filter(e=>MO.g.has(e.m.g)&&MO.y.has(e.m.y)&&MO.m.has(e.m.m)&&!MO.hide.has(moEx(e.m)));   // 고른 학년·연도·월의 시험지
+const moOpen=()=>moShown().filter(e=>MO.secs.has(moSk(e.m)));   // 그중 과목까지 고른 것
+function moOk(e){ const {p,m}=e; return (!MO.pt.size||MO.pt.has(+m.pt))&&(!MO.kind||p.kind===MO.kind)&&!($('mo_out').checked&&m.out)&&!($('mo_ex').checked&&USED.has(p.id)); }
+function moPool(){ const seen=new Set(), out=[]; let l=moOpen(); if(MO.mode==='unit') l=l.slice().sort((a,b)=>moUo(a.p)-moUo(b.p));
+  l.forEach(e=>{ if(MO.ids.has(e.p.id)&&!seen.has(e.p.id)&&moOk(e)){ seen.add(e.p.id); out.push(e.p); } }); return out; }
+const moUo=p=>{ const i=SECS.findIndex(s=>s.code===p.unit); return i<0?999:i; };
+function moSum(){ const n=moPool().length; $('sumN').textContent=Math.min(n,150); $('to2').disabled=!n; SEL=[]; $('sumNote').textContent=n>150?'(한 학습지는 최대 150문제라 앞에서부터 150문제만 들어가요)':''; }
+function moTitle(sel){ const l=[]; sel.forEach(p=>{ const m=mockSrc(p); if(m) l.push(m); }); if(!l.length) return ''; const ex=[...new Map(l.map(m=>[moEx(m),m])).values()];
+  const ss=[...new Set(l.map(m=>m.s||''))].filter(Boolean).sort((a,b)=>MOSEC.indexOf(a)-MOSEC.indexOf(b)).map(moSecN).join('·');
+  if(ex.length===1) return moExName(ex[0])+(ss?` (${ss})`:''); return `${moExName(ex[0])} 외 ${ex.length-1}회${ss?` (${ss})`:''}`; }
+function srcUI(){ const mk=srcTab==='mock'; $('lvlChips').style.display=mk?'none':''; $('tree').style.display=mk?'none':''; $('mockPane').style.display=mk?'flex':'none'; $('optMock').style.display=mk?'':'none'; $('optUnit').style.display=mk?'none':''; $('sumTw').style.display=mk?'none':''; $('b_repick').style.display=mk?'none':''; $('qsMock').style.display=mk?'':'none'; $('bookChips').style.display=srcTab==='book'?'flex':'none';
+  document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.toggle('on',x.dataset.s===srcTab)); }
+function moTog(k,v){ const s=MO[k]; if(v===''){ const all=moVals(k); if(all.every(x=>s.has(x))) s.clear(); else all.forEach(x=>s.add(x)); } else s.has(v)?s.delete(v):s.add(v); MO.hide.clear(); moRender(); }
+const moVals=k=>[...new Set(moAll().map(e=>e.m[k]))];
+function moDone(){ if(!moShown().length){ toast('고른 조건에 올라온 시험지가 없어요'); return; } MO.done=true; const ok=new Set(moShown().map(e=>moSk(e.m))); [...MO.secs].forEach(k=>{ if(!ok.has(k)) moSec(k,false,true); }); moRender(); updateSum(); }
+function moSec(k,on,quiet){ if(on){ MO.secs.add(k); moAll().forEach(e=>{ if(moSk(e.m)===k) MO.ids.add(e.p.id); }); } else { MO.secs.delete(k); const keep=new Set(moOpen().map(e=>e.p.id)); moAll().forEach(e=>{ if(moSk(e.m)===k&&!keep.has(e.p.id)) MO.ids.delete(e.p.id); }); } if(!quiet){ moRender(); updateSum(); } }
+function moDrop(k){ [...MO.secs].filter(x=>x.startsWith(k+'|')).forEach(x=>moSec(x,false,true)); MO.hide.add(k); if(!moShown().length){ MO.done=false; MO.hide.clear(); } moRender(); updateSum(); }
+function moIds(ids){ const all=ids.every(i=>MO.ids.has(i)); ids.forEach(i=>all?MO.ids.delete(i):MO.ids.add(i)); moRender(); updateSum(); }
+function moNum(n){ moIds([...new Set(moOpen().filter(e=>e.m.n===n).map(e=>e.p.id))]); }
+function moGrp(i){ moIds(MO.grp[i]); }
+function moReset(){ MO=moNew(); document.querySelectorAll('#moPt button,#moKind button').forEach(b=>b.classList.toggle('on',!(b.dataset.p||b.dataset.k))); $('mo_ex').checked=false; $('mo_out').checked=false; }
+function moRender(){ const el=$('mockPane'); if(!el) return; const all=moAll();
+  if(!all.length){ el.innerHTML=`<div class="empty-note">${REMOTE&&!DB.length?'문제 데이터를 받는 중이에요…':'아직 올라온 모의고사가 없어요.'}</div>`; return; }
+  const st=(el.querySelector('.exr')||{}).scrollTop||0, sl=(el.querySelector('.exl')||{}).scrollTop||0, sn=(el.querySelector('.nums')||{}).scrollLeft||0;
+  if(!MO.done){ const Y=moVals('y').sort((a,b)=>b-a), G=new Set(moVals('g')), M=new Set(moVals('m'));
+    const b=(k,v,t,dis)=>`<button class="${MO[k].has(v)?'on':''}" ${dis?'disabled title="아직 올라온 시험지가 없어요"':''} onclick="moTog('${k}',${typeof v==='string'?`'${v}'`:v})">${t}</button>`;
+    const a=k=>{ const l=moVals(k); return `<button class="${l.length&&l.every(x=>MO[k].has(x))?'on':''}" onclick="moTog('${k}','')">전체</button>`; };
+    el.innerHTML=`<div class="pick"><div><h4>학년 선택<small>여러 개 가능</small></h4><div class="gr one">${a('g')}${['고1','고2','고3'].map(g=>b('g',g,g,!G.has(g))).join('')}</div></div>
+      <div><h4>연도 선택<small>시행 연도 · 여러 개 가능</small></h4><div class="gr">${a('y')}${Y.map(y=>b('y',y,y+'년')).join('')}</div></div>
+      <div><h4>월 선택<small>여러 개 가능</small></h4><div class="gr">${a('m')}${[3,4,5,6,7,8,9,10,11].filter(m=>m!==8||M.has(8)).map(m=>b('m',m,m+'월',!M.has(m))).join('')}</div></div>
+      <div><h4>문제 추가 방법</h4><div class="gr one"><button class="${MO.mode==='num'?'on':''}" onclick="MO.mode='num';moRender()">문제 번호로 추가</button><button class="${MO.mode==='unit'?'on':''}" onclick="MO.mode='unit';moRender()">단원으로 추가</button></div></div></div>
+      <div style="flex:1"></div><div class="pfoot"><button onclick="moReset();moRender();updateSum()">↻ 초기화</button><button class="pri" ${MO.g.size&&MO.y.size&&MO.m.size?'':'disabled'} onclick="moDone()">선택 완료</button></div>`; return; }
+  const sh=moShown(), op=moOpen(), ex=[...new Map(sh.map(e=>[moEx(e.m),e.m])).values()];
+  const chip=(e,t)=>`<span class="nc ${MO.ids.has(e.p.id)?'on':''} ${moOk(e)?'':'off'}" title="${esc(unitNameOf(e.p))}${e.m.pt?` · ${e.m.pt}점`:''}${e.m.out?' · 22개정 교육과정 밖':''}" onclick="moIds(['${e.p.id}'])">${t}${e.m.pt?`<small>${e.m.pt}점</small>`:''}</span>`;
+  MO.grp=[]; const all1=(ids)=>{ MO.grp.push(ids); return `<span class="all" onclick="moGrp(${MO.grp.length-1})">${ids.every(i=>MO.ids.has(i))?'모두 빼기':'모두 고르기'}</span>`; };
+  const L=ex.map(m=>{ const k=moEx(m), ss=[...new Set(sh.filter(e=>moEx(e.m)===k).map(e=>e.m.s||''))]; return `<div class="h">${esc(m.g)} | ${esc(moExName(m).replace(' '+m.g,''))}<span title="이 시험지 빼기" onclick="moDrop('${k}')">✕</span></div>`+ss.map(s=>`<label><input type="checkbox" ${MO.secs.has(k+'|'+s)?'checked':''} onchange="moSec('${k}|${s}',this.checked)">${esc(s||'수학')}</label>`).join(''); }).join('');
+  let R='';
+  if(!op.length) R='<div class="empty-note">왼쪽에서 과목을 체크해 주세요.<br>체크하면 그 과목 문제가 모두 선택되고, 여기서 번호를 눌러 뺄 수 있어요.</div>';
+  else if(MO.mode==='num') [...new Set(op.map(e=>moSk(e.m)))].forEach(k=>{ const l=op.filter(e=>moSk(e.m)===k), m=l[0].m; R+=`<h5>${esc(moExName(m))}${m.s?' · '+esc(m.s):''}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,e.m.n+'번')).join('')}</div>`; });
+  else { let sj=''; const u=new Map(); op.slice().sort((a,b)=>moUo(a.p)-moUo(b.p)).forEach(e=>{ (u.get(e.p.unit)||u.set(e.p.unit,[]).get(e.p.unit)).push(e); });
+    u.forEach((l,c)=>{ const s=subjectOf(c); if(s!==sj){ sj=s; const ids=op.filter(e=>subjectOf(e.p.unit)===s).map(e=>e.p.id); R+=`<h5 class="sj">${esc(subjShort(s))}${all1(ids)}</h5>`; }
+      R+=`<h5>${esc(unitNameOf(l[0].p))}${all1(l.map(e=>e.p.id))}</h5><div class="wrap">${l.map(e=>chip(e,`${ex.length>1?`${String(e.m.y).slice(2)}.${e.m.m} `:''}${e.m.s&&e.m.s!=='공통'?moSecN(e.m.s)+' ':''}${e.m.n}번`)).join('')}</div>`; }); }
+  const ns=[...new Set(op.map(e=>e.m.n))].sort((a,b)=>a-b);
+  el.innerHTML=`<div class="mobar"><span class="tg" onclick="MO.done=false;moRender()">수능/모의고사 다시 고르기 ▾</span><span class="sm2">${esc([...MO.g].sort().join('·'))} · ${esc([...MO.y].sort((a,b)=>b-a).map(y=>y+'년').join(', '))} · ${esc([...MO.m].sort((a,b)=>a-b).map(m=>m+'월').join(', '))}</span><button class="sm" onclick="MO.mode=MO.mode==='num'?'unit':'num';moRender()">${MO.mode==='num'?'단원으로 보기':'번호로 보기'}</button><button class="sm" onclick="MO.ids.clear();MO.secs.clear();moRender();updateSum()">전체 해제</button></div>
+    ${MO.mode==='num'&&ns.length?`<div class="nums"><b>같은 번호 한꺼번에</b>${ns.map(n=>`<span class="nc ${op.filter(e=>e.m.n===n).every(e=>MO.ids.has(e.p.id))?'on':''}" onclick="moNum(${n})">${n}번</span>`).join('')}</div>`:''}
+    <div class="two"><div class="exl">${L}</div><div class="exr">${R}</div></div>`;
+  const r1=el.querySelector('.exr'), l1=el.querySelector('.exl'), n1=el.querySelector('.nums'); if(r1) r1.scrollTop=st; if(l1) l1.scrollTop=sl; if(n1) n1.scrollLeft=sn; }
+document.querySelectorAll('#moPt button').forEach(b=>b.onclick=()=>{ const v=b.dataset.p; if(!v) MO.pt.clear(); else MO.pt.has(+v)?MO.pt.delete(+v):MO.pt.add(+v); if(MO.pt.size===3) MO.pt.clear(); document.querySelectorAll('#moPt button').forEach(x=>x.classList.toggle('on',x.dataset.p?MO.pt.has(+x.dataset.p):!MO.pt.size)); moRender(); updateSum(); });
+document.querySelectorAll('#moKind button').forEach(b=>b.onclick=()=>{ MO.kind=b.dataset.k; document.querySelectorAll('#moKind button').forEach(x=>x.classList.toggle('on',x===b)); moRender(); updateSum(); });
+['mo_ex','mo_out'].forEach(id=>$(id).onchange=()=>{ const f=()=>{ moRender(); updateSum(); }; if(id==='mo_ex'&&$('mo_ex').checked&&!USED.size&&ME) loadUsed().then(f); f(); });
+function sortMock(){ const o=new Map(); moAll().forEach((e,i)=>{ if(!o.has(e.p.id)) o.set(e.p.id,i); }); SEL.sort((a,b)=>(o.has(a)?o.get(a):1e9)-(o.has(b)?o.get(b):1e9)); applyOrder(); QSORT='mock'; qsortMark(); }
 // --- 트리(매쓰플랫 단원·유형 구조): 대단원 › 중단원 › 소단원 › 유형 › 세부 유형(교재 유형)
 const open=new Set();
 function mfTree(sj){ sj=sj||curSubject; return MFT.find(t=>t.subject===sj); }
@@ -2050,6 +2243,7 @@ function typeNodes(sj,pre){
 let TN=[]; // 현재 과목의 트리 노드
 function cntOf(tid){ const c=CNT[tid]||{o:0,v:0,books:{}}; if(srcTab==='book') return {o:c.books[curBook]||0,v:0}; return c; }
 function renderTree(){
+  if(srcTab==='mock'){ TN=[]; moRender(); return; }
   if(!curSubs.length){ TN=[]; $('tree').innerHTML='<div class="empty-note">학년과 학기를 선택해주세요. (여러 학기를 함께 고를 수 있어요)</div>'; return; }
   const typeName=tid=>{ const b=tidBase(tid), s=SEC_BY_CODE[unitOfType(b)]; const ty=s&&s.types.find(x=>x.id===b); return ty?ty.name:b.slice(b.indexOf('/')+1); };
   let h=''; TN=[]; const multi=curSubs.length>1;
@@ -2105,6 +2299,7 @@ function pool(){
     &&(p.parent ? (m!=='orig'&&vs.includes(p.variant)) : (m!=='var')));
 }
 function updateSum(){
+  if(srcTab==='mock') return moSum();
   try{ if(checked.size) needUnits([...new Set([...checked].map(unitOfType))].filter(Boolean),null,true); }catch(e){}
   const po=pool(), n=Math.min(po.length,+$('cnt').value||0);
   $('sumN').textContent=n; $('sumT').textContent=new Set(po.map(p=>p.type)).size; $('to2').disabled=!n; SEL=[];
@@ -2134,6 +2329,7 @@ async function saveRatio(){ const r={}; let bad=false; LV.forEach(sel=>{ r[sel]=
 const sameDG=(a,b)=>!!(a.dg&&a.dg===(b.dg||b.id))||!!(b.dg&&b.dg===a.id); // 같은 문제 묶음인지 (2026-12-12)
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pickProblems(force){
+  if(srcTab==='mock'){ SEL=moPool().slice(0,150).map(p=>p.id); return; }
   const all=pool(), n=Math.min(all.length,+$('cnt').value||0); if(!n){ SEL=[]; return; }
   if($('o_exclude').checked&&USED.size){ const fresh=all.filter(p=>!USED.has(p.id)), used=all.filter(p=>USED.has(p.id));
     const a=pickFrom(fresh,Math.min(n,fresh.length)); const b=a.length<n?pickFrom(used,n-a.length):[];
@@ -2165,7 +2361,7 @@ function pickFrom(po,n){ if(!n||!po.length) return [];
 // --- STEP 2
 function lvOfSel(p){ return p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p); }
 function cardHTML(p,i){ return `<div class="qcard ${curQ===p.id?'on':''}" data-id="${p.id}">
-    <div class="qh"><b class="qn">${i+1}</b><span class="ty">${esc(mfOf(p))}</span><span class="sub">${esc(p.type)}</span><span class="mvb"><button data-a="up" title="위로">▲</button><button data-a="dn" title="아래로">▼</button></span></div>
+    <div class="qh"><b class="qn">${i+1}</b><span class="ty">${esc(mfOf(p))}</span><span class="sub">${esc(p.type)}</span>${mockHTML(p)}<span class="mvb"><button data-a="up" title="위로">▲</button><button data-a="dn" title="아래로">▼</button></span></div>
     <div class="qb"><div class="meta"><span class="badge-lv l${LV.indexOf(lvOfSel(p))}">${lvOfSel(p)}</span><span class="badge-lv">${p.kind}</span></div>
       <div class="qtext">${qK(p)}</div>${p.figure?`<img class="fig" src="${p.figure}">`:''}
       <div class="qa"><button class="del" data-a="rm" title="빼기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg></button><button class="tw" data-a="tw">변형 · 유사</button><button class="rp" data-a="rp" title="문제 · 해설 이상 신고">🚨 신고</button></div></div></div>`; }
@@ -2242,6 +2438,7 @@ function renderS2Left(){
     const p=byId(curQ);
     if(!p){ $('s2body').innerHTML='<div class="empty-note">오른쪽 문제 카드를 누르면<br>그 문제의 변형 문제와 유사 문제가 여기에 떠요.</div>'; return; }
     const base=p.parent?byId(p.parent):p;
+    if(srcTab==='mock'&&MO.tw!==p.unit&&(FILES[p.unit]||[]).some(f=>!LOADED.has(f))){ $('s2body').innerHTML='<div class="empty-note">같은 유형의 문제를 불러오는 중…</div>'; needUnits([p.unit],()=>{ MO.tw=p.unit; if(document.querySelector('#s2tabs div.on').dataset.t==='twin') renderS2Left(); },true); return; }
     // (2026.12.18) 이미 학습지에 들어간 문제는 왼쪽에 안 보여 줌
     const inS=new Set(SEL); const fam=kidsOf(base.id).filter(x=>!inS.has(x.id)); const simA=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id&&!sameDG(x,base)), sim=simA.filter(x=>!inS.has(x.id));
     const idx=SEL.indexOf(p.id)+1;
@@ -2280,7 +2477,7 @@ function adList(cand,loaded){ if(cand===undefined){ renderAddTab(); const i=$('a
   $('adlist').innerHTML=!AD.node?'<div class="note">단원이나 유형 이름을 누르면 그 범위의 문제가 아래에 떠요.</div>':(!loaded?'<div class="note">문제를 불러오는 중…</div>':`${cand.slice(0,40).map((t,j)=>tcard(null,t,j)).join('')}${cand.length>40?`<div class="empty-note">더 있어요 — 검색으로 좁혀 주세요.</div>`:''}`); }
 function adTog(id){ AD.open.has(id)?AD.open.delete(id):AD.open.add(id); renderAddTab(); }
 function adPick(id){ AD.node=AD.node===id?'':id; AD.open.add(id); renderAddTab(); }
-function tcard(p,t,j){ return `<div class="tcard"><div class="qh"><b>${j+1}</b><span style="color:var(--acc);font-weight:600">${esc(mfOf(t))}</span><span class="note">${esc(t.type)}</span><span class="badge-lv l${LV.indexOf(lvOfSel(t))}" style="margin-left:4px">${lvOfSel(t)}</span><div class="acts"><span class="rpspan" onclick="openReport('${t.id}')">🚨 신고</span>${p?`<span onclick="replaceQ('${p.id}','${t.id}')">⇄ 교체</span>`:''}<span class="${SEL.includes(t.id)?'added':''}" onclick="addQ('${t.id}'${p?`,'${p.id}'`:''})">${SEL.includes(t.id)?'✓ 추가됨':'＋ 추가'}</span></div></div>
+function tcard(p,t,j){ return `<div class="tcard"><div class="qh"><b>${j+1}</b><span style="color:var(--acc);font-weight:600">${esc(mfOf(t))}</span><span class="note">${esc(t.type)}</span><span class="badge-lv l${LV.indexOf(lvOfSel(t))}" style="margin-left:4px">${lvOfSel(t)}</span>${mockHTML(t)}<div class="acts"><span class="rpspan" onclick="openReport('${t.id}')">🚨 신고</span>${p?`<span onclick="replaceQ('${p.id}','${t.id}')">⇄ 교체</span>`:''}<span class="${SEL.includes(t.id)?'added':''}" onclick="addQ('${t.id}'${p?`,'${p.id}'`:''})">${SEL.includes(t.id)?'✓ 추가됨':'＋ 추가'}</span></div></div>
   <div class="qb"><div class="meta"><span class="badge-lv">${t.kind}</span></div><div style="flex:1">${qK(t)}</div>${t.figure?`<img src="${t.figure}" style="max-width:90px">`:''}</div></div>`; }
 function twinGroup(p,fam,v,title,desc){ const l=fam.filter(x=>x.variant===v&&x.id!==p.id); if(!l.length) return ''; return `<h5>● ${title} <span style="color:var(--sub);font-weight:400">${desc}</span></h5>${l.length?l.map((t,j)=>tcard(p,t,j)).join(''):'<div class="empty-note" style="padding:14px">아직 없어요.</div>'}`; }
 // (2026.12.18) under: 「변형 · 유사」를 누른 문제 → 그 문제 바로 아래에 끼워 넣음(여러 개를 추가하면 추가한 차례대로). 없으면 맨 끝
@@ -2310,17 +2507,21 @@ function chapText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); con
 function fillStep3Defaults(){
   const sel=SEL.map(byId).filter(Boolean); if(!sel.length) return;
   const subj=subjShort(curSubject);
-  if(!$('f_title').value) $('f_title').value=chapText(sel)||rangeText(sel);
-  const gm=subj.match(/^(초|중)(\d)-\d/); const g=gm?gm[1]+gm[2]:({'공통수학1':'고1','공통수학2':'고1','대수':'고2','미적분Ⅰ':'고2','미적분1':'고2','확률과 통계':'고3'}[subj]); if(g) $('f_grade').value=g;
+  if(!$('f_title').value) $('f_title').value=(srcTab==='mock'&&moTitle(sel))||chapText(sel)||rangeText(sel);
+  { const m0=srcTab==='mock'&&mockSrc(sel[0]); if(m0) $('f_grade').value=m0.g; }
+  const gm=subj.match(/^(초|중)(\d)-\d/); const g=gm?gm[1]+gm[2]:({'공통수학1':'고1','공통수학2':'고1','대수':'고2','미적분Ⅰ':'고2','미적분1':'고2','확률과 통계':'고3','미적분Ⅱ':'고3','기하':'고3'}[subj]); if(g) $('f_grade').value=g;
   if(ME) $('f_author').value=ME.name;
 }
-function sheetOpts(){ return {title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
+// (2026.12.23) 새 배치(lay:2) 전에 저장된 학습지·설정: 예전 기본값 그대로였던 것만 새 기본값으로 바꿔 봄 (직접 고친 값은 그대로)
+function layV(o){ if(!o||o.lay===2) return o||{}; const r={...o}; if(!r.fs||r.fs==='13.5px') r.fs='13px'; if(!r.gap||r.gap==='36px') r.gap='66px'; if(!r.sgap||r.sgap==='34px') r.sgap='30px'; return r; }
+function sheetOpts(){ return {lay:2,title:$('f_title').value,author:$('f_author').value,color,fs:$('f_fs').value+'px',gap:$('f_gap').value+'px',sgap:$('f_sgap').value+'px',space:$('f_space').checked,showType:$('f_type').checked,key:$('f_key').checked,sol:$('f_sol').checked,solq:$('f_solq').checked,pgno:$('f_pgno').checked,solref:$('f_solref').checked,teacher:$('f_teacher').checked,frame:$('f_frame').value==='weekly'?'weekly':''}; }
 // 선생님별 학습지 설정 기억 — 문항·해설 간격, 글자 크기, 색상, 교사용·해설지·쪽 표시 등. 바꾸면 바로 저장되고 다음 학습지도 직전과 같게 시작
 let PREFS=null, prefT=0;
 function prefKey(uid){ return 'hcs:sheetPrefs:'+((ME&&ME.uids&&ME.uids[0])||uid||(ME&&ME.uid)||'_'); }
-function curPrefs(){ const o=sheetOpts(); return {color:o.color,fs:o.fs,gap:o.gap,sgap:o.sgap,space:o.space,showType:o.showType,key:o.key,sol:o.sol,solq:o.solq,pgno:o.pgno,solref:o.solref,teacher:o.teacher,frame:o.frame,at:Date.now()}; }
+function curPrefs(){ const o=sheetOpts(); return {lay:2,color:o.color,fs:o.fs,gap:o.gap,sgap:o.sgap,space:o.space,showType:o.showType,key:o.key,sol:o.sol,solq:o.solq,pgno:o.pgno,solref:o.solref,teacher:o.teacher,frame:o.frame,at:Date.now()}; }
 function applyPrefs(p){ if(!p) return;
   if(p.color){ color=p.color; document.querySelectorAll('#colors i').forEach(x=>x.textContent=x.dataset.c===color?'✓':''); }
+  p=layV(p);
   if(p.fs) $('f_fs').value=parseFloat(p.fs); if(p.gap) $('f_gap').value=parseFloat(p.gap); if(p.sgap) $('f_sgap').value=parseFloat(p.sgap);
   $('f_fs_v').textContent=$('f_fs').value+'px'; $('f_gap_v').textContent=$('f_gap').value+'px'; $('f_sgap_v').textContent=$('f_sgap').value+'px';
   [['f_type','showType'],['f_space','space'],['f_key','key'],['f_sol','sol'],['f_solq','solq'],['f_pgno','pgno'],['f_solref','solref'],['f_teacher','teacher']].forEach(([id,k])=>{ if(typeof p[k]==='boolean') $(id).checked=p[k]; }); if(typeof p.frame==='string'&&$('f_frame_row').style.display!=='none') $('f_frame').value=p.frame==='weekly'?'weekly':'basic'; }
@@ -2332,8 +2533,8 @@ function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),crea
 // 빠른정답: 한 줄을 세 칸으로 — 짧은 답 1칸, 좀 긴 답 2칸, 아주 긴 답 3칸(6 기준 2·4·6), 번호 순서 유지
 function keyW(ans){ const t=plain(String(ans||'')).replace(/\\(left|right|quad|qquad|displaystyle|text|mathrm)/g,'').replace(/\\[a-zA-Z]+/g,'#').replace(/[{}\s]/g,''); const n=t.length; return n<=14?2:n<=30?4:6; }   // 세 칸 기준(2·4·6) — 세로줄이 모든 줄에서 맞도록
 function keyRows(sel){ let out='', row=[], used=0;
-  const flush=()=>{ if(!row.length) return; if(used<6) row[row.length-1].w+=6-used; out+='<div class="kr">'+row.map(c=>`<div class="ki w${c.w===2?1:c.w===6?3:0}" style="grid-column:span ${c.w}"><b>${String(c.i+1).padStart(2,'0')}</b><span>${ansK(c.p)}</span></div>`).join('')+'</div>'; row=[]; used=0; };
-  sel.forEach((p,i)=>{ const w=longAns(p.answer)?2:keyW(p.answer); if(used+w>6) flush(); row.push({p,i,w}); used+=w; if(used>=6) flush(); }); flush(); return out; }
+  const flush=()=>{ if(!row.length) return; if(used<6) row[row.length-1].w+=6-used; out+='<div class="kr">'+row.map(c=>`<div class="ki w${c.w===2?1:c.w===6?3:0}" data-w="${c.w0}" style="grid-column:span ${c.w}"><b>${String(c.i+1).padStart(2,'0')}</b><span>${ansK(c.p)}</span></div>`).join('')+'</div>'; row=[]; used=0; };
+  sel.forEach((p,i)=>{ const w=longAns(p.answer)?2:keyW(p.answer); if(used+w>6) flush(); row.push({p,i,w,w0:w}); used+=w; if(used>=6) flush(); }); flush(); return out; }
 // 제목 길이에 따라 글자 크기 단계 (공백 빼고 센 글자 수)
 function t1Cls(v){ const n=String(v||'').replace(/\s+/g,'').length; return n>34?'L4':n>24?'L3':n>17?'L2':n>12?'L1':''; }
 // 미리보기용: 조교는 선생님이 빠른정답을 안 넣었어도 빠른정답이 항상 보임 (다운로드는 고른 대로)
@@ -2343,29 +2544,33 @@ function sheetHTMLFrom(w){
   const o=w.opts||{}; const sel=w.problemIds.map(byId).filter(Boolean);
   // (2026.12.15) 고른 표지 제목(클리닉 · 숙제 …)을 프린트 맨 앞 제목에 [클리닉] 처럼 붙임
   const fullT=tagPre(w.tags,o.title)+(o.title||''); const t=esc(fullT), au=esc(o.author); const ds=(w.createdAtStr||todayStr()).replace(/-/g,'.');
-  const st=`--sc:${o.color||'#5b3fd1'};--fs:${o.fs||'13.5px'};--gap:${o.gap||'36px'};--sgap:${o.sgap||'34px'};--sp:${o.sp||'50px'}`;
-  const hd=(x,noName)=>`<div class="hd"><div><div class="t1 ${t1Cls(fullT)}">${t}</div>${x?`<div class="t2 kind">${x}</div>`:''}<div class="t3">${ds} &nbsp;|&nbsp; ${sel.length}문제 &nbsp;|&nbsp; <span class="au">${au}</span></div>${x||noName?'':'<div class="nm">이름<i></i></div>'}</div>
+  const lv=layV(o);
+  const st=`--sc:${o.color||'#5b3fd1'};--fs:${lv.fs};--gap:${lv.gap};--sgap:${lv.sgap};--sp:${o.sp||'50px'}`;
+  // (2026.12.23) 제목 앞에 학년을 색으로 · 제목 아래 단원 범위 · 이어지는 장에는 작은 머리(제목 / 학년)
+  const gr=String(w.grade||'').trim(), tH=gr?(fullT.startsWith(gr)?`<em>${esc(gr)}</em>${esc(fullT.slice(gr.length).trim())}`:`<em>${esc(gr)}</em>${t}`):t, tLen=fullT.startsWith(gr)?fullT:gr+fullT;
+  const mtit=`data-mt="${t}" data-ms="${esc(gr)}"`, rgT=esc(rangeText(sel));
+  const hd=(x,noName)=>`<div class="hd"><div><div class="t1 ${t1Cls(tLen)}">${tH}</div><div class="t2">${rgT}${x?`${rgT?' · ':''}<b>${x}</b>`:''}</div><div class="t3">${ds} &nbsp;|&nbsp; ${sel.length}문제 &nbsp;|&nbsp; <span class="au">${au}</span></div>${x||noName?'':'<div class="nm">이름<i></i></div>'}</div>
     <div style="text-align:right"><div class="logo"><img src="data:image/png;base64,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" alt="">송우찬수학학원 <small>HCS</small></div></div></div>`;
   let pages=[];
-  let h=`<div class="sheet ${o.space?'spc':''}" data-sec="q" style="${st}">${hd('')}<div class="cols ${o.space?'c1':'c2'}">`;
+  let h=`<div class="sheet m ${o.space?'spc':''}" ${mtit} data-sec="q" style="${st}">${hd('')}<div class="cols ${o.space?'c1':'c2'}">`;
   // 교사용 만들기: 학생용·교사용 모두 문항 아래에 같은 크기의 해설 칸을 두어 배치(쪽 나눔)를 똑같이 맞춤 — 학생용은 그 칸이 비어 풀이 공간이 됨
   const tans=(p,show)=>o.teacher?`<div class="tans${show?'':' hide'}"><span class="tbx"><b>정답</b>${ansK(p)}</span></div>`:'';
   const tsol=(p,show)=>o.teacher?`<div class="tsol${show?'':' hide'}"><span class="tl">해설</span>${solK(p)}</div>`:'';
-  const qBlocks=(show)=>sel.map((p,i)=>`<div class="q" data-n="${i+1}"><div class="no">${String(i+1).padStart(2,'0')}</div><div class="qc">${o.showType?`<div class="ty">${esc(mfOf(p))}</div>`:''}<div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div>${tans(p,show)}${tsol(p,show)}</div>${o.space?'<div class="ws"><span>풀이</span></div>':''}</div>`).join('');
+  const qBlocks=(show)=>sel.map((p,i)=>`<div class="q" data-n="${i+1}"><div class="no">${String(i+1).padStart(2,'0')}</div><div class="qc">${mockHTML(p)}${o.showType?`<div class="ty">${esc(mfOf(p))}</div>`:''}<div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div>${tans(p,show)}${tsol(p,show)}</div>${o.space?'<div class="ws"><span>풀이</span></div>':''}</div>`).join('');
   h+=qBlocks(false);
   h+=`</div></div>`; pages.push(h);
   if(o.key){
-    let k=`<div class="sheet" data-sec="key" style="${st}">${o.sol?hd('정답과 해설'):hd('',true)}<div class="keyhd"><span>빠른정답</span></div><div class="keylist">`;
+    let k=`<div class="sheet m" ${mtit} data-sec="key" style="${st}">${o.sol?hd('정답과 해설'):hd('',true)}<div class="keyhd"><span>빠른정답</span></div><div class="keylist">`;
     k+=keyRows(sel);
     k+=`</div></div>`; pages.push(k);
   }
   if(o.sol){
-    let s=`<div class="sheet" data-sec="sol" style="${st}">${hd('정답 및 해설')}<div class="cols c2">`;
+    let s=`<div class="sheet m" ${mtit} data-sec="sol" style="${st}">${hd('정답 및 해설')}<div class="cols c2">`;
     s+=sel.map((p,i)=>`<div class="sol" data-n="${i+1}"><div class="sh"><b>${String(i+1).padStart(2,'0')}</b><span class="al">정답</span><span class="av">${ansK(p)}</span></div>${o.solq?`<div class="sq"><span class="al">문제</span><div class="sqt">${qK(p)}${p.figure?`<img src="${p.figure}" style="max-width:28mm;display:block;margin-top:4px">`:''}</div></div>`:''}<div class="sb"><span class="al">해설</span><div class="sbt">${solK(p)}</div></div></div>`).join('');
     s+=`</div></div>`; pages.push(s);
   }
   if(o.teacher){
-    pages.push(`<div class="sheet ${o.space?'spc':''} tch" data-sec="t" style="${st}"><div class="tmark">교사용</div>${hd('')}<div class="cols ${o.space?'c1':'c2'}">${qBlocks(true)}</div></div>`);
+    pages.push(`<div class="sheet m ${o.space?'spc':''} tch" ${mtit} data-sec="t" style="${st}"><div class="tmark">교사용</div>${hd('')}<div class="cols ${o.space?'c1':'c2'}">${qBlocks(true)}</div></div>`);
   }
   return `<div class="wsdoc" data-pgno="${o.pgno!==false?1:0}" data-solref="${o.sol&&o.solref!==false?1:0}" data-keysol="${o.key&&o.sol?1:0}">${pages.join('')}</div>`;
 }
@@ -2393,7 +2598,7 @@ function weeklyHTMLFrom(w){
   const gHead=(x,brk)=>`<div class="wkgrp${brk?' wkbrk':' sbar'}"><div class="gb">${esc(x.name)}</div>${brk&&x.concept?`<div class="gc">${wkCK(x.concept)}</div>`:''}</div>`;
   const tans=(p,show)=>o.teacher?`<div class="tans${show?'':' hide'}"><span class="tbx"><b>정답</b>${ansK(p)}</span></div>`:'';
   const tsol=(p,show)=>o.teacher?`<div class="tsol${show?'':' hide'}"><span class="tl">해설</span>${solK(p)}</div>`:'';
-  const qOne=(e,show)=>{ const p=e.p; const lab=e.g>=0?gs[e.g].name:mfOf(p); return `<div class="q" data-n="${E.indexOf(e)+1}"><div class="qc"><div class="wty">| ${esc(lab)} |</div><div class="wrow"><div class="no">${e.lb}</div><div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div></div>${tans(p,show)}${tsol(p,show)}</div></div>`; };
+  const qOne=(e,show)=>{ const p=e.p; const lab=e.g>=0?gs[e.g].name:mfOf(p); return `<div class="q" data-n="${E.indexOf(e)+1}"><div class="qc">${mockHTML(p)}<div class="wty">| ${esc(lab)} |</div><div class="wrow"><div class="no">${e.lb}</div><div class="fg"><div class="txt" style="flex:1">${qK(p)}</div>${p.figure?`<img src="${p.figure}">`:''}</div></div>${tans(p,show)}${tsol(p,show)}</div></div>`; };
   const qBlocks=(show)=>E.map((e,i)=>(gs.length&&gs[e.g].start===i?gHead(gs[e.g],true):'')+qOne(e,show)).join('');
   const pages=[];
   pages.push(`<div class="sheet wk" data-sec="q" ${dat} style="${st}">${head}<div class="cols c2">${qBlocks(false)}</div></div>`);
@@ -2498,7 +2703,7 @@ async function renderSheets(el,html){
   el.innerHTML=html; el.querySelectorAll('.wsdoc').forEach(d=>d.classList.add('paging')); km(el);
   try{ await Promise.race([Promise.all([document.fonts?document.fonts.ready:0,...[...el.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{ i.onload=i.onerror=r; }))]),new Promise(r=>setTimeout(r,2500))]); }catch(e){}
   if(tok!==el._pgTok) return false;
-  fitFigs(el); fitMath(el);
+  fitFigs(el); fitKey(el); fitMath(el);
   el.querySelectorAll('.wsdoc').forEach(paginateDoc);
   return true;
 }
@@ -2511,6 +2716,26 @@ function fitFigs(root){
     const mm=svg ? Math.min(inSol?45:75,Math.max(inSol?20:30,w*(inSol?0.13:0.21)))
                  : Math.min(inSol?45:70,Math.max(inSol?20:28,w*(inSol?0.06:0.085)));
     i.style.width=mm.toFixed(1)+'mm'; i.style.maxWidth='100%'; }); }
+// (2026.12.23) 빠른정답: 끊을 수 없는 긴 수식이 옆 칸을 침범하지 않게 — 실제 너비를 재서 좁으면 칸을 1칸 → 2칸 → 한 줄 전체로 넓히고 줄을 다시 짬 (번호 순서 유지)
+//  한 줄 전체로도 모자라면 fitMath가 글자를 줄임
+function fitKey(root){
+  root.querySelectorAll('.sheet .keylist').forEach(list=>{
+    const its=[...list.querySelectorAll('.ki')]; if(!its.length) return;
+    const kr=its[0].closest('.kr'), kw=kr.getBoundingClientRect().width, z=kw/(kr.offsetWidth||kw||1); if(!kw) return;
+    const m=its.map(el=>{ const w=parseInt((el.style.gridColumn||'').replace(/\D+/g,''))||2; const b=el.querySelector(':scope > b'), sp=el.querySelector(':scope > span'), cs=getComputedStyle(el);
+      let need=0; if(sp) sp.querySelectorAll('.katex').forEach(k=>{ need=Math.max(need,k.getBoundingClientRect().width); });
+      const etc=(parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+(parseFloat(cs.columnGap)||0)+3)*z+(b?b.getBoundingClientRect().width+(parseFloat(getComputedStyle(b).marginRight)||0)*z:0);
+      return {el,w0:w,need:need*.87+etc}; });   // 13%까지는 칸을 넓히지 않고 글자를 조금 줄여 넣음(fitMath)
+    // 원래 칸 수: 줄 끝을 채우느라 늘어난 폭은 빼고 답 길이로 정해진 폭(ki의 data-w)에서 시작
+    let ch=false; m.forEach(o=>{ let w=+o.el.dataset.w||o.w0; const w1=w; while(w<6&&o.need>kw*w/6) w+=2; o.w=w; if(w!==w1) ch=true; });
+    if(!ch) return;
+    const rows=[]; let row=[], used=0; const flush=()=>{ if(!row.length) return; if(used<6) row[row.length-1].w+=6-used; rows.push(row); row=[]; used=0; };
+    m.forEach(o=>{ if(used+o.w>6) flush(); row.push(o); used+=o.w; if(used>=6) flush(); }); flush();
+    const fr=document.createDocumentFragment();
+    rows.forEach(r=>{ const d=document.createElement('div'); d.className='kr'; r.forEach(o=>{ o.el.className='ki w'+(o.w===2?1:o.w===6?3:0); o.el.style.gridColumn='span '+o.w; d.appendChild(o.el); }); fr.appendChild(d); });
+    list.textContent=''; list.appendChild(fr);
+  });
+}
 function fitMath(root){
   // 보기: 수식을 한 줄로 폈을 때 칸에 안 들어가면 칸 수를 줄임 (보기 안에서 수식이 여러 줄로 쪼개지지 않게)
   // (2026.12.12 속도) 재기와 고치기를 번갈아 하면 그때마다 시험지 전체 배치를 다시 계산함 → 한꺼번에 재고, 한꺼번에 고침 (결과는 같음)
@@ -2521,15 +2746,32 @@ function fitMath(root){
   const w2=w1.filter(wide); w2.forEach(c=>{ c.style.gridTemplateColumns='1fr'; });
   const ws=cs.map(c=>[...c.children].map(d=>d.scrollWidth>d.clientWidth+1));
   cs.forEach((c,i)=>{ [...c.children].forEach((d,j)=>{ d.style.whiteSpace=ws[i][j]?'normal':'nowrap'; }); c.classList.remove('measure'); });
+  // (2026.12.22 신고 EO9MYeQM) 등호에서 나눠 둔 긴 식(eqg)이 두 줄로 갈릴 때:
+  //  ① 글자를 85%까지만 줄여 한 줄에 들어가면 한 줄로 ② 안 들어가면 그대로 나누되, 번호(①②…) 뒤에서 시작해 줄 끝까지 가는 식은 다음 줄이 식이 시작한 자리 아래로 옴
+  const eg=[...root.querySelectorAll('.sheet .sol .eqg, .sheet .q .tsol .eqg')].filter(g=>!g.closest('.dl,.choices'))
+    .map(g=>{ const ps=[...g.children].filter(c=>c.nodeName!=='WBR'); if(ps.length<2) return null;
+      const rs=ps.map(c=>c.getBoundingClientRect()); if(rs[rs.length-1].top<rs[0].bottom-1) return null;   // 한 줄에 다 들어감
+      const box=g.closest('.sbt,.tsol,.sqt')||g.parentElement, br=box.getBoundingClientRect(), cs=getComputedStyle(box), z=br.width/(box.offsetWidth||br.width);
+      const pl=parseFloat(cs.paddingLeft)*z, avail=br.width-pl-parseFloat(cs.paddingRight)*z;
+      let pre=Math.max(0,rs[0].left-br.left-pl); const pv=g.previousSibling;
+      if(pre<2&&pv&&!(pv.nodeType===3&&/\n\s*$/.test(pv.nodeValue))&&pv.nodeName!=='BR'){ const rg=document.createRange(); rg.setStart(pv,pv.nodeType===3?Math.max(0,pv.nodeValue.lastIndexOf('\n')+1):0); rg.setEnd(g,0); const pr=rg.getClientRects(); if(pr.length) pre=Math.max(0,pr[pr.length-1].right-br.left-pl); }   // 식이 통째로 다음 줄로 밀린 경우: 앞 글자(번호 등) 너비
+      const nx=g.nextSibling, alone=!nx||nx.nodeName==='BR'||(nx.nodeType===3&&/^\s*(\n|$)/.test(nx.nodeValue));
+      return {g,avail,pre,alone,w:rs.reduce((a,r)=>a+r.width,0)}; }).filter(Boolean);
+  eg.forEach(o=>{ const r=o.w?(o.avail-o.pre)/o.w:1;
+    if(r>=.85){ o.g.classList.add('one'); if(r<1.01) o.g.style.fontSize=Math.max(.85,r*.98).toFixed(3)+'em'; return; }
+    if(o.alone&&o.pre<o.avail*.2){ o.g.classList.add('hang'); o.g.style.maxWidth=(100*(o.avail-o.pre)/o.avail-.5).toFixed(2)+'%'; } });
   const todo=[];
-  root.querySelectorAll('.sheet .q .katex, .sheet .sol .katex, .sheet .keylist .katex').forEach(k=>{ if(k.parentElement&&k.parentElement.closest('.katex')) return;
-    const box=k.closest('.choices>div')||k.closest('.qbox,.tans,.tsol,.txt,.sqt,.sbt,.av,.ki span')||k.parentElement; if(!box) return;
+  root.querySelectorAll('.sheet .q .katex, .sheet .sol .katex, .sheet .keylist .katex, .sheet .wkkey td .katex').forEach(k=>{ if(k.parentElement&&k.parentElement.closest('.katex')) return;
+    const kc=k.closest('.ki,.wkkey td');   // 빠른정답 칸 — 예전엔 '.ki span'이 수식 자신(.katex도 span)을 잡아 줄지 않았음
+    const box=kc?(kc.querySelector(':scope > span:not(.katex)')||kc):(k.closest('.choices>div')||k.closest('.qbox,.tans,.tsol,.txt,.sqt,.sbt,.av')||k.parentElement); if(!box) return;
     let avail=box.getBoundingClientRect().width; if(!avail) return;
+    if(kc&&kc.classList.contains('ki')&&box!==kc){ const cs=getComputedStyle(kc), r=kc.getBoundingClientRect(), z=r.width/(kc.offsetWidth||r.width); avail=Math.min(avail,r.right-(parseFloat(cs.paddingRight)+1)*z-box.getBoundingClientRect().left); }
+    else if(kc){ const cs=getComputedStyle(kc); avail-=(parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2)*(avail/(kc.offsetWidth||avail)); }
     if(box.classList.contains('qbox')){ const cs=getComputedStyle(box); avail-=(parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2)*(avail/(box.offsetWidth||avail)); }   // 화면 축소(zoom) 상태에서도 같은 기준이 되도록 둘 다 화면 크기로 잼
     const disp=k.parentElement&&k.parentElement.classList.contains('katex-display');
     const need=disp?(k.querySelector('.katex-html')||k).scrollWidth*(k.getBoundingClientRect().width/(k.offsetWidth||1)):k.getBoundingClientRect().width;   // 수식은 끊지 않으므로 통째 너비로 잼 (가운데 줄 수식은 안쪽 실제 너비)
     const ratio=need?avail/need:1;
-    if(need&&ratio<1) todo.push([k,(Math.max(.5,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx')?1.08:1)).toFixed(3)+'em']); });
+    if(need&&ratio<1) todo.push([k,(Math.max(.5,ratio*0.97)*(k.closest('.sheet')&&!k.closest('.keylist,.tbx,.wkkey')?1.08:1)).toFixed(3)+'em']); });
   todo.forEach(([k,fs])=>{ k.style.fontSize=fs; });
   // 표가 칸보다 넓으면 표 글자를 줄여 칸 안에 맞춤 (2026-12-12 품질검사: 제곱근표·표준정규분포표 등이 칸 밖으로 나갔음)
   const tb=[...root.querySelectorAll('.sheet .q table, .sheet .sol table')].map(t=>{ const box=t.closest('.qbox,.txt,.sqt,.sbt,.tsol')||t.parentElement; const avail=box?box.getBoundingClientRect().width:0, need=t.getBoundingClientRect().width; return [t,avail,need]; }).filter(([t,a,n])=>a&&n>a+1);
@@ -2538,6 +2780,7 @@ function fitMath(root){
 function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
   const over=(c)=>{ const r=c.getBoundingClientRect(), l=c.lastElementChild; if(!l) return false; return [...l.getClientRects()].some(x=>x.left>=r.right-2||x.bottom>r.bottom+2); };   // (2026.12.18) 긴 해설이 오른쪽 단에서 시작해 세 번째 단으로 이어지면 조각마다 봐야 넘침을 앎 — 예전엔 뒷부분이 잘리고 인쇄 전체가 작게 줄었음
+  const mHead=pg=>{ if(!pg.classList.contains('m')) return; const h=document.createElement('div'); h.className='mhd'; const b=document.createElement('b'), sp=document.createElement('span'); b.textContent=pg.dataset.mt||''; sp.textContent=pg.dataset.ms||''; h.append(b,sp); pg.appendChild(h); };   // 이어지는 장의 작은 머리
   const raws=[...doc.children].filter(x=>x.classList.contains('sheet')&&!x.classList.contains('pgd'));
   const pages=[];
   const keysol=doc.dataset.keysol==='1';
@@ -2574,12 +2817,13 @@ function paginateDoc(doc){
       cur={el:lastKey.el,box:b,sec:'sol'}; first=false; lastKey.sec='keysol';
       items.forEach(it=>{ cur.box.appendChild(it); if(over(cur.box)&&cur.box.children.length>=1){ cur.box.removeChild(it);
         if(cur.el===lastKey.el&&cur.box.lastElementChild===sh) sh.remove();
-        const pg=raw.cloneNode(false); pg.classList.add('pgd'); const nb=box.cloneNode(false); nb.classList.add('cont'); pg.appendChild(nb); doc.insertBefore(pg,raw); cur={el:pg,box:nb,sec:'sol'}; pages.push(cur); cur.box.appendChild(it); } });
+        const pg=raw.cloneNode(false); pg.classList.add('pgd'); mHead(pg); const nb=box.cloneNode(false); nb.classList.add('cont'); pg.appendChild(nb); doc.insertBefore(pg,raw); cur={el:pg,box:nb,sec:'sol'}; pages.push(cur); cur.box.appendChild(it); } });
       raw.remove(); return;
     }
     const newPage=()=>{ const pg=raw.cloneNode(false); pg.classList.add('pgd');
       if(first){ [...raw.children].forEach(ch=>{ if(ch!==box&&!ch.classList.contains('pg')) pg.appendChild(ch.cloneNode(true)); }); }
       if(!first&&raw.dataset.wkt!==undefined&&(sec==='q'||sec==='t')){ const m=document.createElement('div'); m.className='wkmini'; const bb=document.createElement('b'); bb.textContent=raw.dataset.wkt; const sp=document.createElement('span'); sp.textContent=raw.dataset.wks||''; m.append(bb,sp); pg.appendChild(m); }
+      if(!first) mHead(pg);
       const b=box.cloneNode(false); if(!first) b.classList.add('cont'); pg.appendChild(b);
       doc.insertBefore(pg,raw); first=false; cur={el:pg,box:b,sec}; pages.push(cur); };
     newPage();
@@ -2593,9 +2837,11 @@ function paginateDoc(doc){
   const wk=doc.dataset.frame==='wk';
   pages.forEach((p,i)=>{
     if(wk){ const d=document.createElement('div'); d.className='wkft'; const l=document.createElement('span'); l.className='l'; l.textContent=(p.sec==='q'||p.sec==='t')?(p.el.dataset.wkt||''):'정답과 해설'; const c=document.createElement('span'); c.textContent=`${i+1} / ${pages.length}`; const r=document.createElement('span'); r.textContent='송우찬 수학학원'; d.append(l,c,r); p.el.appendChild(d); return; }
-    if(pgno){ const d=document.createElement('div'); d.className='pg'; d.textContent=String(i+1); p.el.appendChild(d); }
+    if(p.el.classList.contains('m')){ const c=!!p.el.querySelector(':scope > .mhd'), f=document.createElement('i'); f.className='fl'; p.el.appendChild(f);
+      if(p.el.querySelector(':scope > .cols.c2:not(.keyflow)')&&!p.el.querySelector(':scope > .keyflow')){ const v=document.createElement('i'); v.className='vl'+(c?' c':''); const h=!c&&p.el.querySelector(':scope > .hd'); if(h&&h.offsetHeight>229) v.style.top=h.offsetHeight+'px'; p.el.appendChild(v); } }
+    if(pgno){ const d=document.createElement('div'); d.className='pg'; d.textContent=p.el.classList.contains('m')?String(i+1).padStart(2,'0'):String(i+1); p.el.appendChild(d); }
     if(solref&&p.sec==='q'){ const ps=[...new Set([...p.el.querySelectorAll('.q[data-n]')].map(x=>solPg[x.dataset.n]).filter(Boolean))].sort((a,b)=>a-b);
-      if(ps.length){ const d=document.createElement('div'); d.className='solref'; d.innerHTML=`해설 <b>${ps.length>1?ps[0]+'~'+ps[ps.length-1]:ps[0]}</b>쪽`; p.el.appendChild(d); } }
+      if(ps.length){ const d=document.createElement('div'); d.className='solref'; const mh=p.el.querySelector(':scope > .mhd'); if(mh){ d.classList.add('c'); mh.lastChild.textContent=''; } d.innerHTML=`해설 <b>${ps.length>1?ps[0]+'~'+ps[ps.length-1]:ps[0]}</b>쪽`; p.el.appendChild(d); } }
   });
   doc.classList.remove('paging');
 }
@@ -2614,7 +2860,7 @@ async function confirmMake(){
   const cont=$('mk_cont').checked, asg=$('mk_assign').checked&&!!ME; $('m_make').classList.remove('on');
   const sel=SEL.map(byId).filter(Boolean); const o=sheetOpts();
   const tags=[...document.querySelectorAll('#tagRow .chip.on')].map(c=>c.textContent); const dist={}; sel.forEach(p=>{ const l=lvOfSel(p); dist[l]=(dist[l]||0)+1; });
-  const w={ teacherUid:ME?ME.uid:'', teacherName:o.author, title:o.title.trim(), grade:$('f_grade').value, subject:curSubject, tags, level:levelSel(), count:sel.length, levelDist:dist, range:rangeText(sel),
+  const w={ teacherUid:ME?ME.uid:'', teacherName:o.author, title:o.title.trim(), grade:$('f_grade').value, subject:srcTab==='mock'?subjectOf(sel[0].unit):curSubject, tags, level:levelSel(), count:sel.length, levelDist:dist, range:(srcTab==='mock'&&moTitle(sel))||rangeText(sel),
     problemIds:sel.map(p=>p.id), items:sel.map((p,i)=>({n:i+1,id:p.id,type:mfOf(p),subType:p.type,unit:p.unit,unitName:unitNameOf(p),level:lvOfSel(p),diff:diffOf(lvOfSel(p)),kind:p.kind,answer:String(p.answer||'')})),
     opts:o, createdAtStr:todayStr(), createdAtMs:Date.now() };
   const wsrc=window.WRONG_SRC; window.WRONG_SRC=null;

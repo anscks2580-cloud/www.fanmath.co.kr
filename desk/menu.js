@@ -30,6 +30,7 @@ export const ADMIN_GROUPS = [
   { id: 'office', label: '관리부', color: '#E0457B', items: [
     { id: 'attendance', label: '학생 출결', k: '출석 결석 지각 등원 하원' },
     { id: 'homeworklog', label: '숙제 입력', k: '숙제 과제' },
+    { id: 'parentnote', label: '학부모 개별 안내', k: '개별 안내 귀가 조퇴 컨디션 알림' },
     { id: 'parentmsg', label: '학부모 발송', k: '카톡 문자 알림 솔라피' },
     { id: 'dailyreport', label: '관리부 마감', k: '마감 일일 업무보고' },
     { id: 'weeklylog', label: '주간업무일지', k: '업무일지 일지' },
@@ -43,6 +44,7 @@ export const ADMIN_GROUPS = [
     { id: '@bill:billbooks', label: '교재 (테스트)', url: '/p-e02aac283561d66a.html#billbooks', k: '교재 판매 입고 재고' },
   ] },
   { id: 'consult', label: '상담', color: '#16A34A', items: [
+    { id: 'calldesk', label: '상담 전화', k: '전화 문의 신규 수신 발신번호 수강료 커리큘럼 시간표' },
     { id: 'consult', label: '상담 신청', k: '상담 문의 입학 QR 설문' },
     { id: 'consultdeck', label: '상담자료 관리', k: '상담자료 프레젠테이션 설명회 학교별' },
     { id: 'seminar', label: '설명회 신청', k: '설명회 참석 명단' },
@@ -88,6 +90,7 @@ export const TEACHER_GROUPS = [
     { id: 'dailytest', label: '일일테스트', k: '시험지 오답', until: '2027-01-01T00:00:00+09:00' },   // 2027.1.1(한국 시간)부터 숨김
     { id: 'reportreview', label: '보고서 검수', k: '학습보고서' },
     { id: 'parentcomments', label: '학부모 댓글', k: '댓글 답글' },
+    { id: 'parentnote', label: '학부모 개별 안내', k: '개별 안내 귀가 조퇴 컨디션 알림' },
     { id: 'monthly', label: '월말보고서', k: '월말' },
     // { id: 'tests', label: '누적테스트', k: '테스트 점수' },   // 2026.12.22 없앰
     { id: 'examscore', label: '시험 점수 입력', k: '기말고사 점수 내신' },

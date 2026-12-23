@@ -176,6 +176,7 @@
 <script src="native-app.js?v=1797468000"></script>
 <script src="/push-nudge.js?v=1796700000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -231,6 +232,9 @@ let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
   }
 } catch (e) {} }
 { const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'tt', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) cur = t; }
+const P_HOME = cur;   // 처음 열린 탭 — 뒤로 가기는 바로 전 탭으로 (menu-back.js)
+if (['homework', 'tt', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(SWCMenu.hash())) cur = SWCMenu.hash();   // 새로고침해도 보던 탭
+SWCMenu.on(P_HOME, () => cur, (t) => { if (viewer && child && ['homework', 'tt', 'att', 'weekly', 'monthly', 'consult', 'notice'].includes(t)) pTab(t); });
 // 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
 const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
 const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
@@ -345,8 +349,8 @@ async function loadChild(studentId) {
     if (viewer.role === 'parent') weekly = weekly.filter(weeklyReleased);
     monthly = []; ms.forEach((d) => monthly.push({ id: d.id, ...d.data() }));
     monthly.sort((a, b) => (b.month || '').localeCompare(a.month || ''));
-    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
-    if (cur === 'notice') markNoticesSeen();
+    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults(), loadNotes()]);
+    if (cur === 'notice') { markNoticesSeen(); markNotesRead(); }
     render();
     pFocusPushItem();
     if (!PUSH_TAB || PUSH_TAB === 'homework' || pushFocusDone === 'skip') setTimeout(pNewHwPopup, 400);
@@ -418,8 +422,14 @@ async function loadAttendance() {
 async function loadNotices() {
   notices = [];
   try {
-    const ns = await getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40)));
-    ns.forEach((d) => {
+    // (2026.12.22) 최근 40건에 밀려도 우리 반 · 우리 아이에게 온 공지는 빠지지 않게 따로 한 번 더 찾아 합침
+    const [ns, own] = await Promise.all([
+      getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(40))),
+      getDocs(query(collection(db, 'notices'), where('studentIds', 'array-contains', child.id))).catch(() => null),
+    ]);
+    const found = new Map(ns.docs.map((d) => [d.id, d]));
+    if (own) own.forEach((d) => found.set(d.id, d));
+    [...found.values()].sort((a, b) => (b.data().createdAt?.seconds || 0) - (a.data().createdAt?.seconds || 0)).forEach((d) => {
       const n = d.data();
       const mine = n.target === 'all'
         || (n.target === 'branch' && (n.branches || []).includes(child.branch))
@@ -428,6 +438,26 @@ async function loadNotices() {
       if (mine && forParent) notices.push({ id: d.id, ...n });
     });
   } catch (e) { /* 공지를 못 불러와도 나머지 화면은 보이게 */ }
+}
+// ══ 우리 아이 안내 (2026.12.23) — 선생님 · 학원이 이 아이 학부모님께만 보낸 개별 안내 (parentNotes · 보내는 화면 parent-note.js) ══
+let notes = [];
+async function loadNotes() {
+  const sid = child.id, list = [];
+  try { (await getDocs(query(collection(db, 'parentNotes'), where('studentId', '==', sid)))).forEach((d) => list.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[개별 안내]', e.message); }
+  list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  if (child && child.id === sid) notes = list;
+}
+const newNoteCount = () => (viewer.role === 'parent' && !isTeacherView() ? notes.filter((n) => n.readByParent === false).length : 0);
+async function markNotesRead() {
+  if (viewer.role !== 'parent' || isTeacherView()) return;
+  for (const n of notes.filter((x) => x.readByParent === false)) { n.readByParent = true; try { await updateDoc(doc(db, 'parentNotes', n.id), { readByParent: true, readAt: serverTimestamp() }); } catch (e) {} }
+}
+function notesHtml() {
+  if (!notes.length) return '';
+  return `<div class="card"><h2>우리 아이 안내</h2>${notes.slice(0, 30).map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt" id="nt-${esc(n.id)}">
+    <span class="cat">${n.authorRole === 'teacher' ? esc(n.authorName || '담당') + ' 선생님' : '송우찬수학학원 ' + esc(n.branch || '')}</span>
+    <div class="bd" style="margin-top:2px;">${esc(n.text || '')}</div>
+    <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : ''}</div></div>`; }).join('')}</div>`;
 }
 const NOTICE_SEEN_KEY = () => `swc_notice_seen_${me ? me.uid : ''}`;
 const newNoticeCount = () => { let seen = 0; try { seen = Number(localStorage.getItem(NOTICE_SEEN_KEY()) || 0); } catch (e) {} return notices.filter((n) => (n.createdAt?.seconds || 0) > seen).length; };
@@ -457,7 +487,7 @@ function absListHtml() {
       <div class="h"><span>📝 ${esc(a.reason || '결석')}${a.source === 'phone' ? ' <small style="color:var(--muted);font-weight:600;">(전화 접수)</small>' : ''}</span><small>${a.createdAt?.toDate ? (() => { const d = a.createdAt.toDate(); return `${d.getMonth() + 1}/${d.getDate()} 제출`; })() : ''}</small></div>
       <div class="ds">${ds.map((x) => `<span>${fmtMD(x)}</span>`).join('')}</div>
       ${a.detail ? `<div class="r">${esc(a.detail)}</div>` : ''}
-      ${(Array.isArray(a.replies) ? a.replies : []).map((r) => { const t = new Date(r.at); return `<div style="margin-top:8px;padding:9px 12px;background:var(--accent-soft);border-radius:10px;font-size:13.5px;line-height:1.55;"><div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:2px;">🏫 학원 확인${isNaN(t) ? '' : ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`}</div><div style="white-space:pre-wrap;color:var(--ink);">${esc(r.text)}</div></div>`; }).join('')}
+      ${(Array.isArray(a.replies) ? a.replies : []).map((r) => { const t = new Date(r.at); return `<div style="margin-top:8px;padding:9px 12px;background:var(--accent-soft);border-radius:10px;font-size:13.5px;line-height:1.55;"><div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:2px;">${r.role === 'teacher' ? '💬 ' + esc(r.by || '담당 선생님') : '🏫 학원 확인'}${isNaN(t) ? '' : ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`}</div><div style="white-space:pre-wrap;color:var(--ink);">${esc(r.text)}</div></div>`; }).join('')}
       ${canCancel ? `<div style="text-align:right;margin-top:6px;"><a href="#" onclick="pAbsCancel('${a.id}');return false;" style="font-size:12px;color:var(--muted);">제출 취소</a></div>` : ''}
     </div>`;
   }).join('');
@@ -670,7 +700,7 @@ function pFocusPushItem() {
   setTimeout(() => {
     try {
       if (PUSH_TAB === 'notice') {
-        const n = PUSH_NID ? notices.find((x) => x.id === PUSH_NID) : notices[0];
+        const n = PUSH_NID ? (notices.find((x) => x.id === PUSH_NID) || notes.find((x) => x.id === PUSH_NID)) : notices[0];
         const el = n && document.getElementById('nt-' + n.id);
         if (!el) { window.scrollTo({ top: 0 }); return; }
         el.classList.add('nt-hot');
@@ -695,9 +725,9 @@ function noticeTabHtml() {
     ${(n.imageUrls || []).map((u, i) => `<img src="${esc(u)}" alt="" data-g="${esc(n.id)}" data-i="${i}" onclick="ntView(this)">`).join('')}
     ${(n.imageUrls || []).length ? '<div class="nt-hint">사진을 누르면 크게 볼 수 있어요</div>' : ''}
     <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}` : ''}</div></div>`; }).join('');
-  return `<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
+  return `${notesHtml()}<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
 }
-window.pTab = (t) => { cur = t; if (t === 'notice') markNoticesSeen(); if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
+window.pTab = (t) => { cur = t; if (t === 'notice') { markNoticesSeen(); markNotesRead(); } if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
 const threadOf = (type, id) => comments.filter((c) => c.targetType === type && c.targetId === id);
 const isTeacherView = () => viewer.role === 'teacher';
 // 안 읽은 글: 학부모 화면에선 선생님 답글, 선생님 화면에선 학부모 댓글
@@ -991,6 +1021,7 @@ function hwMonthHtml() {
 }
 
 function render() {
+  SWCMenu.go(cur, P_HOME);
   const lvl = (v) => v >= 4 ? 'hi' : v <= 2 ? 'lo' : '';
   $app.innerHTML = `
     ${kidsHtml()}
@@ -1008,7 +1039,7 @@ function render() {
       <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
       <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
       ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
-      <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
+      <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() || newNoteCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
     </div>
     ${cur === 'tt' ? myTT.html() : ''}
     ${cur === 'att' ? attTabHtml() : ''}

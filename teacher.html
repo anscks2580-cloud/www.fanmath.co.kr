@@ -466,8 +466,8 @@ select option:disabled { color:#6B6489; }
 }
 </style>
 <script src="session-limit.js?v=1794920000"></script>
-<script src="/off-days.js?v=20261222a"></script>
-<script src="/weekly-rule.js?v=20261222a"></script>
+<script src="/off-days.js?v=20261222b"></script>
+<script src="/weekly-rule.js?v=20261222b"></script>
 <script src="https://player.vimeo.com/api/player.js"></script>
 <script src="video-chapters.js?v=1794130000"></script>
 <script src="hw-books.js?v=1797660000"></script>
@@ -486,6 +486,7 @@ select option:disabled { color:#6B6489; }
 <script defer src="teacher-v2-dash.js?v=20261221a"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <style>
 /* HCS 바로가기 (상단 오른쪽 큰 버튼) — 2026.12.09 */
@@ -535,7 +536,7 @@ select option:disabled { color:#6B6489; }
   <div class="ad-top-right">
     <a href="hcs/" class="hcs-portal" title="HCS 문제은행 열기"><span class="hp-ic">H</span>HCS<span class="hp-sub"> 문제은행</span> →</a>
     <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;">오늘 할 일<span class="cal-badge" id="calTodayBadge"></span></button>
-    <button class="btn btn-outline btn-sm" onclick="openTodayPopup()" style="display:inline-flex;align-items:center;" title="결석 사유서">결석 사유서<span class="cal-badge" id="absBadge"></span></button>
+    <button class="btn btn-outline btn-sm" onclick="absOpen()" style="display:inline-flex;align-items:center;" title="결석 사유서">결석 사유서<span class="cal-badge" id="absBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('parentcomments')" style="display:inline-flex;align-items:center;" title="학부모 댓글">학부모 댓글<span class="cal-badge" id="pcBadge"></span></button>
     <button class="btn btn-outline btn-sm" onclick="teacherOpenMenu('phoneconsult')" style="display:inline-flex;align-items:center;" title="전화상담 요청">전화상담<span class="cal-badge" id="csBadge"></span></button>
     <span class="badge-name" id="teacherBadge">선생님</span>
@@ -569,6 +570,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
     <button class="teacher-tab" onclick="switchTab('phoneconsult',this);csInit()">전화상담 요청</button>
+    <button class="teacher-tab" onclick="switchTab('parentnote',this);window.initParentNote&&initParentNote('teacher')">학부모 개별 안내</button>
     <button class="teacher-tab" onclick="switchTab('progress',this)">반별 진도</button>
     <button class="teacher-tab" onclick="switchTab('clinic',this);initClinicTab()">토요클리닉</button>
     <button class="teacher-tab" onclick="switchTab('videos',this);loadTeacherVideos()">강의 목록</button>
@@ -670,6 +672,7 @@ select option:disabled { color:#6B6489; }
         여기서 저장한 숙제는 관리부 「숙제 입력」 화면의 <b>같은 날짜</b>에 바로 들어가고, 학부모 페이지 숙제 탭에도 함께 보입니다.<br>
         관리부가 대신 입력한 내 반 숙제도 여기서 보이고 고칠 수 있어요.
       </div>
+      <div style="font-size:12.5px;color:var(--muted);margin:-4px 0 12px;line-height:1.6;">숙제 입력 마감은 수업 당일 <b>밤 10시 20분</b>입니다. 저장하면 학생 · 학부모 앱 화면에는 바로 보이고, 알림은 다음 날 학생 오전 8시 · 학부모 오전 10시에 갑니다.</div>
       <div class="alert ok" id="hw-ok"></div>
       <div class="alert err" id="hw-err"></div>
 
@@ -1215,6 +1218,9 @@ select option:disabled { color:#6B6489; }
       <div id="csList"><div class="empty-state">아직 전화상담 요청이 없습니다.</div></div>
     </div>
   </div>
+
+  <!-- ══ 학부모 개별 안내 (2026.12.23 · parent-note.js) — 담당 학생 한 명의 학부모님께 바로 앱 알림 (고등부 포함) ══ -->
+  <div class="tab-panel" id="tab-parentnote"><div class="card"><div class="card-title">학부모 개별 안내</div><div id="pnRoot"></div></div></div>
 
   <!-- ══ 학부모 댓글: 주간성취도·월간보고서에 학부모가 남긴 댓글 확인 · 답글 ══ -->
   <div class="tab-panel" id="tab-parentcomments">
@@ -1961,7 +1967,7 @@ import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll, deleteO
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp }
+import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, addDoc, collection, query, where, orderBy, deleteDoc, serverTimestamp, arrayUnion }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import * as SC from "./sheet-core.js?v=1797659000";   // HCS 시험지 ↔ 숙제·답안 제출·채점 연동 공용 모듈
 const HCS_OPEN = false;   // HCS 공지 전 — 선생님 화면에서 HCS 관련(메뉴·숙제 연결·할 일)을 숨김. 공지할 때 true 로
@@ -2848,6 +2854,7 @@ const TWS_FIXED_TAG_CATEGORIES = [
   ]},
   { label: '주간 클리어', tags: [
       {v:'주간클리어_중1', l:'주간 클리어 중1'}, {v:'주간클리어_중2', l:'주간 클리어 중2'}, {v:'주간클리어_중3', l:'주간 클리어 중3'},
+      {v:'주간클리어_고1', l:'주간 클리어 고1'}, {v:'주간클리어_고2', l:'주간 클리어 고2'},
   ]},
 ];
 
@@ -2934,7 +2941,7 @@ window.loadTeacherWatchStatus = async function(force) {
     myStudents.forEach(s => {
       const tags = [...new Set((Array.isArray(s.assignedTags) ? s.assignedTags : [])
         .map(t => (t || '').trim()).filter(Boolean)
-        .concat(['중1','중2','중3'].includes(String(s.wcGrade || s.grade || '').trim()) ? ['주간클리어_' + String(s.wcGrade || s.grade).trim()] : []))];
+        .concat(wcGradeOf(s) ? ['주간클리어_' + wcGradeOf(s)] : []))];
       tags.forEach(a => {
         if (!videosByTag.has(a)) videosByTag.set(a, twsVideosForTag(a, twsAllVideosCache));
         const vids = videosByTag.get(a);
@@ -3248,8 +3255,14 @@ function renderTeacherVideos() {
     </div>`).join('');
 }
 
-// ══ 주간 클리어 (Weekly Clear): 태그 주간클리어_중1 / 중2 / 중3 ══
-const WC_GRADES = ['중1','중2','중3'];
+// ══ 주간 클리어 (Weekly Clear): 태그 주간클리어_중1 / 중2 / 중3 / 고1 / 고2 ══
+// (2026.12.23) JOIN 시스템에 올려 둔 학년 그대로 자기 학년 것만 봄 — 중1·중2·중3·고1·고2 다섯 학년
+//   학년 칸이 비어 있으면 반 이름(예: 「고1 3-A」)에서 학년을 읽음. 예전의 wcGrade(반 편성 전 실제 학년)는 이제 쓰지 않음
+const WC_GRADES = ['중1', '중2', '중3', '고1', '고2'];
+const wcGradeOf = (s) => {
+  const g = String((s && s.grade) || '').replace(/\s+/g, '') || (String((s && s.classGroup) || '').replace(/[()\s]/g, '').match(/^[초중고][1-6]/) || [''])[0];
+  return WC_GRADES.includes(g) ? g : '';
+};
 let wcVideos = [];
 let wcLoaded = false;
 let wcGrade = '';
@@ -4531,7 +4544,7 @@ window.selectRating = function(btn, field) {
 const KR_HOLIDAYS = window.swcOff.KR;   // (2026.12.22) 공휴일 목록은 쉬는 날 달력(off-days.js)으로 옮김
 
 const CAL_TYPE_COLOR = {
-  '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '기타':'#6B6489',
+  '휴무':'#D64545', '회의':'#2F7FD6', '상담':'#0E9384', '설명회':'#6B4FBB', '시험기간':'#D97B1A', '행사':'#2E9E5B', '할 일':'#F5C518', '주간성취도 연기':'#5B3FA6', '기타':'#6B6489',
 };
 const CAL_DOW = ['일','월','화','수','목','금','토'];
 
@@ -4797,7 +4810,7 @@ function tRenderNotices() {
   const fresh = tNotices.filter((n) => (n.createdAt?.seconds || 0) > seen).length;
   document.getElementById('tNoticeNew').textContent = fresh ? `새 공지 ${fresh}건` : '';
   document.getElementById('tNoticeMore').textContent = tNotices.length > 3 ? (tNoticeAll ? '접기' : `전체 ${tNotices.length}건 보기`) : '';
-  const target = (n) => n.target === 'all' ? '전체' : n.target === 'branch' ? (n.branches || []).join(' · ') : [...(n.classGroups || []), (n.studentIds || []).length ? `학생 ${(n.studentIds || []).length}명` : ''].filter(Boolean).join(', ');
+  const target = (n) => n.target === 'all' ? '전체' : n.target === 'branch' ? (n.branches || []).join(' · ') : n.targetLabel ? n.targetLabel : [...(n.classGroups || []), (n.studentIds || []).length ? `학생 ${(n.studentIds || []).length}명` : ''].filter(Boolean).join(', ');
   document.getElementById('tNoticeList').innerHTML = (tNoticeAll ? tNotices : tNotices.slice(0, 3)).map((n) => {
     const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null, open = tNoticeOpen === n.id, isNew = (n.createdAt?.seconds || 0) > seen;
     return `<div style="padding:10px 2px;border-bottom:1px solid var(--border-soft, rgba(30,24,56,0.08));">
@@ -5108,8 +5121,67 @@ function calAbsHtml() {
     ${rows.map(({ a, ds }) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-radius:10px;margin-bottom:6px;background:${ds[0] === today ? '#FFF1EA' : '#FAF8FF'};border:1px solid ${a.readByTeacher ? 'rgba(30,24,56,0.08)' : 'rgba(200,84,31,0.4)'};">
       <div style="flex:1;font-size:13px;line-height:1.5;"><b>${calEsc(a.studentName || '')}</b> <span style="color:var(--muted);font-size:12px;">${calEsc(a.branch || '')} · ${calEsc(a.classGroup || '')}</span>${a.readByTeacher ? '' : ' <span style="color:#C8541F;font-size:11px;font-weight:800;">NEW</span>'}<br>
         <span style="color:#C8541F;font-weight:700;">${ds.map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.source === 'phone' ? ' (전화 접수)' : ''}${a.detail ? `<br><span style="color:var(--muted);">${calEsc(a.detail)}</span>` : ''}</div>
+      ${a.source !== 'phone' ? `<a href="#" onclick="absOpen('${a.id}');return false;" style="font-size:12px;font-weight:700;white-space:nowrap;color:${a.verified ? 'var(--purple, #5B3FA6)' : 'var(--muted)'};">${a.verified ? '댓글' + ((a.replies || []).length ? ' ' + a.replies.length : '') : '관리부 확인 전'}</a>` : ''}
     </div>`).join('')}`;
 }
+// ── 결석 사유서 창 + 선생님 댓글 (2026.12.23) ──
+//  · 관리부가 먼저 확인(확인 댓글 또는 「확인 완료」)해야 선생님 댓글 칸이 열림 — 같은 내용으로 겹쳐 안내하지 않게 (보안 규칙으로도 막음)
+//  · absences/{id}.replies 에 { role:'teacher', uid, by, text, at } 한 건씩 더함 → 학부모 앱 「출결」 탭에 보이고 바로 앱 알림
+//  · 최근 2주 + 앞으로 예정된 결석
+let absWrite = '';
+window.absOpen = async function (id) {
+  absWrite = id || '';
+  let ov = document.getElementById('absModal');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'absModal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = `<div style="width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;background:#fff;color:#1E1838;border-radius:12px;box-shadow:0 20px 60px rgba(30,24,56,0.25);">
+      <div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(30,24,56,0.1);"><b style="font-size:16px;flex:1;">결석 사유서</b><button type="button" class="btn btn-outline btn-sm" onclick="absClose()">닫기</button></div>
+      <div id="absModalBody" style="padding:14px 18px;overflow-y:auto;"></div></div>`;
+    ov.addEventListener('click', (e) => { if (e.target === ov) absClose(); });
+    document.body.appendChild(ov);
+  }
+  absDraw();
+  await loadMyAbsences();
+  const ta = document.getElementById('absTa'); const keep = ta ? ta.value : '';
+  absDraw();
+  const t2 = document.getElementById('absTa'); if (t2) { t2.value = keep; t2.focus(); t2.scrollIntoView({ block: 'center' }); }
+};
+window.absClose = function () { const ov = document.getElementById('absModal'); if (ov) ov.remove(); absWrite = ''; };
+window.absWriteOpen = function (id) { absWrite = id; absDraw(); const t = document.getElementById('absTa'); if (t) t.focus(); };
+function absDraw() {
+  const el = document.getElementById('absModalBody'); if (!el) return;
+  const today = calTodayStr();
+  const f = new Date(today + 'T00:00:00'); f.setDate(f.getDate() - 14);
+  const from = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+  const md = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}(${CAL_DOW[d.getDay()]})`; };
+  const hm = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+  const rows = tAbs.filter((a) => (a.dates || []).some((d) => d >= from)).sort((x, y) => (y.createdAt?.seconds || 0) - (x.createdAt?.seconds || 0));
+  if (!rows.length) { el.innerHTML = '<div class="cal-empty" style="padding:14px 0;">최근 2주와 앞으로 예정된 결석 사유서가 없습니다.</div>'; return; }
+  el.innerHTML = rows.map((a) => {
+    const rs = Array.isArray(a.replies) ? a.replies : [];
+    const foot = a.source === 'phone' ? '<div style="font-size:12px;color:#8A84A0;margin-top:8px;">관리부가 전화로 접수한 결석입니다.</div>'
+      : !a.verified ? '<div style="font-size:12.5px;color:#B26A00;margin-top:8px;font-weight:700;">관리부 확인 전입니다. 관리부가 먼저 확인하면 댓글을 달 수 있습니다.</div>'
+      : absWrite === a.id ? `<div style="margin-top:8px;"><textarea id="absTa" rows="3" maxlength="500" placeholder="학부모님 앱에 보이고 바로 알림이 갑니다" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(30,24,56,0.2);border-radius:8px;font-family:inherit;font-size:14px;line-height:1.5;resize:vertical;background:#fff;color:#1E1838;"></textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button type="button" class="btn btn-outline btn-sm" onclick="absWriteOpen('')">취소</button><button type="button" class="btn btn-gold btn-sm" id="absGo" onclick="absSend('${a.id}')">댓글 보내기</button></div></div>`
+      : `<div style="text-align:right;margin-top:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="absWriteOpen('${a.id}')">댓글 달기</button></div>`;
+    return `<div style="border:1px solid rgba(30,24,56,0.12);border-radius:10px;padding:12px 14px;margin-bottom:10px;">
+      <div style="font-size:14px;"><b>${calEsc(a.studentName || '')}</b> <span style="font-size:12px;color:#8A84A0;">${calEsc([a.branch, a.classGroup].filter(Boolean).join(' · '))}</span></div>
+      <div style="font-size:13.5px;line-height:1.6;margin-top:4px;"><span style="color:#C8541F;font-weight:700;">${[...(a.dates || [])].sort().map((d) => d === today ? '오늘' : md(d)).join(', ')} 결석</span> · ${calEsc(a.reason || '')}${a.detail ? `<div style="color:#6B6580;white-space:pre-wrap;">${calEsc(a.detail)}</div>` : ''}</div>
+      ${rs.map((r) => `<div style="margin-top:7px;padding:8px 11px;border-radius:8px;background:${r.role === 'teacher' ? '#FFF8E1' : '#F3EFFB'};font-size:13px;line-height:1.55;"><div style="font-size:11.5px;color:#8A84A0;">${r.role === 'teacher' ? calEsc(r.by || '선생님') : '관리부 ' + calEsc(r.by || '')} · ${hm(r.at)}</div><div style="white-space:pre-wrap;">${calEsc(r.text)}</div></div>`).join('')}
+      ${a.verified && !rs.length ? '<div style="font-size:12px;color:#2E9E5B;margin-top:7px;">관리부 확인 완료</div>' : ''}${foot}</div>`;
+  }).join('');
+}
+window.absSend = async function (id) {
+  const ta = document.getElementById('absTa'), text = (ta ? ta.value : '').trim();
+  if (!text) { alert('댓글 내용을 적어 주세요.'); return; }
+  const btn = document.getElementById('absGo'); btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'absences', id), { replies: arrayUnion({ role: 'teacher', uid: currentTeacher.uid, by: `${currentTeacher.name || '담당'} 선생님`, text, at: new Date().toISOString() }), readByTeacher: true });
+    absWrite = ''; await loadMyAbsences(); absDraw();
+    try { calRenderAll(); } catch (e) {}
+  } catch (e) { btn.disabled = false; alert('댓글을 보내지 못했습니다: ' + e.message); }
+};
 window.absReadAll = async function () {
   const today = calTodayStr();
   const list = tAbs.filter((a) => !a.readByTeacher && (a.dates || []).some((d) => d >= today));
@@ -7131,6 +7203,7 @@ window.pcOpenStudent = function (sid) {
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRead') pcLoad(); });
 </script>
 
+<script type="module" src="parent-note.js?v=20261223a"></script>
 <!-- ══════════ 전화상담 요청 (2026.12.11): phoneConsults(내 담당) — 상단 배지 · 로그인 시 팝업 · 답글 · 완료 ══════════ -->
 <script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -7248,6 +7321,7 @@ window.csReopen = async function (id) {
     { id: 'home',    label: '오늘',      icon: '', items: [
       { id: 'calendar', tab: '일정 · 할 일', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' },
       { id: 'phoneconsult', tab: '전화상담', label: '전화상담 요청', desc: '학부모님이 보낸 전화상담 요청 · 답글' },
+      { id: 'parentnote', tab: '학부모 안내', label: '학부모 개별 안내', desc: '학생 한 명의 학부모님께 바로 앱 알림 · 일찍 귀가 · 컨디션 등' },
     ] },
     { id: 'class',   label: '수업 기록', icon: '', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },
@@ -7266,7 +7340,7 @@ window.csReopen = async function (id) {
     ] },
     { id: 'video',   label: '영상',      icon: '', items: [
       { id: 'videos',      label: '강의 목록',        desc: '학원 강의 영상' },
-      { id: 'weeklyclear', label: '주간 클리어',      desc: 'Weekly Clear · 중1·중2·중3 강의 · 영상 코드 · PDF 내려받기' },
+      { id: 'weeklyclear', label: '주간 클리어',      desc: 'Weekly Clear · 중1~고2 강의 · 영상 코드 · PDF 내려받기' },
       { id: 'watchstatus', tab: '시청현황', label: '학생 시청현황',    desc: '담당 학생 시청 기록' },
       { id: 'myroom',      tab: '보충강의실 업로드', label: '보충강의실 업로드', desc: '내 비메오 폴더에 직접 업로드' },
     ] },
@@ -7361,7 +7435,7 @@ window.csReopen = async function (id) {
     current = id;
     if (!goingBack && prev && prev !== id) { backStack.push(prev); if (backStack.length > 30) backStack.shift(); }
     render();
-    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    SWCMenu.go(id, 'calendar');   // 뒤로 가기 = 바로 전 메뉴 (menu-back.js)
     if (window.SWCBack) SWCBack.update();
   };
   window.teacherOpenMenu = open;

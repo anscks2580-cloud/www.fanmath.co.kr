@@ -555,6 +555,7 @@ body[data-screen="result"] .foot,body[data-screen="more"] .foot{opacity:0}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
 </style>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body data-screen="intro">
@@ -1072,7 +1073,7 @@ async function showResult(typeId, dir){
 async function goMore(){
   if (state.busy) return; state.busy = true;
   destroyVideo(); pulse();
-  try { history.pushState({ s: 'more' }, ''); } catch(_) {}
+  try { history.pushState({ s: 'more', swcGuard: 1 }, ''); } catch(_) {}
   await transition('yes', renderMore);
   state.busy = false;
 }
@@ -1084,6 +1085,13 @@ async function backToResult(fromPop){
   state.busy = false;
 }
 window.addEventListener('popstate', () => { if (state.screen === 'more') backToResult(true); });
+
+/* 뒤로 가기 = 바로 전 질문 (menu-back.js) */
+SWCMenu.guard({
+  watch: document.body,
+  inner: () => document.body.dataset.screen !== 'intro',
+  back: () => { if (state.screen === 'result'){ destroyVideo(); resetOrb(); goBack(); } else if (state.screen === 'question') goBack(); },
+});
 
 async function goBack(){
   if (state.busy) return; state.busy = true;
@@ -1100,7 +1108,7 @@ function resetOrb(){
 async function restart(){
   if (state.busy) return; state.busy = true;
   destroyVideo();
-  if (state.screen === 'more'){ try { history.replaceState(null, ''); } catch(_) {} }
+  if (state.screen === 'more'){ try { history.replaceState({ swcGuard: 1 }, ''); } catch(_) {} }
   state.history = []; state.current = null; state.result = null;
   pulse(); resetOrb();
   await transition('up', renderIntro);

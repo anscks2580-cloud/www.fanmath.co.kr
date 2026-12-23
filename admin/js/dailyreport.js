@@ -35,10 +35,15 @@ window.initDailyReportTab = function() {
     document.getElementById('dr-branch').addEventListener('change', () => drFillNote(false));
     document.getElementById('dr-date').addEventListener('change', () => drFillNote(false));
     document.getElementById('dr-note').addEventListener('input', () => { drNoteAuto = null; });
+    // 전화문의: 그날 상담 전화 화면에서 저장한 통화
+    document.getElementById('dr-branch').addEventListener('change', () => drFillPhone(false));
+    document.getElementById('dr-date').addEventListener('change', () => drFillPhone(false));
+    document.getElementById('dr-phone').addEventListener('input', () => { drPhoneAuto = null; });
   }
   drFillAbsent(false);
   drFillConsult(false);
   drFillNote(false);
+  drFillPhone(false);
   drFillHomework();
   // 이미 적어 둔 수업반이 있으면(불러오기 등) 그대로 두고 체크만 맞춤, 비어 있으면 자동 선택
   const apply = () => {
@@ -654,4 +659,63 @@ window.drFillNote = async function (force) {
   if (force && cur && !canAuto && cur !== text && !confirm('비고(신규/퇴원) 칸에 직접 적은 내용이 있습니다.\n학생 명단 기준으로 바꿀까요?')) return;
   if (force || canAuto) { ta.value = text; drNoteAuto = text; }
   if (info) info.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">학생 명단 기준 신규 ${fresh.length}명 · 퇴원 ${left.length}명 (${branch})</div>`;
+};
+
+
+// ══════════════════════════════════════════
+// 전화문의 자동 입력 (2026.12.22)
+//  - 「상담 전화」 화면에서 그날 저장한 통화(phoneCalls) 를 이 관 것만 시간 순서대로
+//    예) 신규 박한빛(중2 · 평촌중) - 방문 상담 12/24 18:30 / 겨울 특강 문의
+//        재원 김근우(고1 3-A) - 보충 일정 문의
+//  - 수신 시험(test)은 뺌 · 손으로 고친 뒤에는 「통화 기록에서 불러오기」 버튼으로만 덮어씀
+// ══════════════════════════════════════════
+let drPhoneAuto = '';
+let drPhoneSeq = 0;
+function drPhoneBox() {
+  const ta = document.getElementById('dr-phone');
+  if (!ta) return null;
+  const lbl = ta.parentElement.querySelector('label');
+  if (lbl && !document.getElementById('drPhoneBtn')) {
+    lbl.style.display = 'flex'; lbl.style.alignItems = 'center'; lbl.style.gap = '8px';
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'drPhoneBtn'; b.textContent = '통화 기록에서 불러오기';
+    b.style.cssText = 'margin-left:auto;font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid rgba(91,63,166,0.35);background:#fff;color:#5B3FA6;cursor:pointer;font-family:inherit;font-weight:700;';
+    b.onclick = () => drFillPhone(true);
+    lbl.appendChild(b);
+  }
+  let el = document.getElementById('drPhoneInfo');
+  if (!el) { el = document.createElement('div'); el.id = 'drPhoneInfo'; ta.insertAdjacentElement('afterend', el); }
+  return el;
+}
+window.drFillPhone = async function (force) {
+  const ta = document.getElementById('dr-phone');
+  const branch = document.getElementById('dr-branch')?.value;
+  const date = document.getElementById('dr-date')?.value;
+  const info = drPhoneBox();
+  if (!ta || !branch || !date) return;
+  const my = ++drPhoneSeq;
+  const list = [];
+  try {
+    const start = new Date(date + 'T00:00:00'), end = new Date(start.getTime() + 86400000);
+    const snap = await getDocs(query(collection(db, 'phoneCalls'), where('at', '>=', Timestamp.fromDate(start)), where('at', '<', Timestamp.fromDate(end))));
+    snap.forEach((d) => { const x = d.data() || {}; if (x.done && x.src !== 'test' && x.branch === branch) list.push(x); });
+  } catch (e) {
+    if (my === drPhoneSeq && info) info.innerHTML = `<div style="font-size:11.5px;color:#D64545;margin-top:4px;">통화 기록을 불러오지 못했어요: ${String(e.message || e.code).replace(/</g, '&lt;')}</div>`;
+    return;
+  }
+  if (my !== drPhoneSeq) return;
+  list.sort((a, b) => (a.at?.toMillis?.() || 0) - (b.at?.toMillis?.() || 0));
+  const K = { in: '재원', out: '퇴원생', cs: '신규' };
+  const text = list.map((x) => {
+    const who = [x.kind === 'in' ? (x.classGroup || x.grade) : x.grade, x.kind === 'in' ? '' : x.school].filter(Boolean).join(' · ');
+    const vd = String(x.visitDate || '').split('-');
+    const res = x.result === 'visit' && vd.length === 3 ? `방문 상담 ${+vd[1]}/${+vd[2]}${x.visitTime ? ' ' + x.visitTime : ''}` : x.result === 'later' ? '다시 연락하기로 함' : '';
+    const memo = String(x.memo || '').split('\n').map((t) => t.trim()).filter(Boolean).join(', ').slice(0, 80);
+    return `${K[x.kind] || '문의'} ${x.name || '이름 미확인'}${who ? `(${who})` : ''}${res || memo ? ' - ' + [res, memo].filter(Boolean).join(' / ') : ''}`;
+  }).join('\n');
+  const cur = ta.value.trim();
+  const canAuto = !cur || cur === '-' || (drPhoneAuto !== null && cur === String(drPhoneAuto).trim());
+  if (force && cur && !canAuto && cur !== text && !confirm('전화문의 칸에 직접 적은 내용이 있습니다.\n그날 통화 기록으로 바꿀까요?')) return;
+  if (force || canAuto) { ta.value = text; drPhoneAuto = text; }
+  if (info) info.innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:4px;">상담 전화 기록 ${list.length}건 (${branch})</div>`;
 };

@@ -231,9 +231,10 @@ a.lk:hover { text-decoration:underline; }
 .oc-ev .l3.memo { white-space:pre-wrap; color:var(--off-white); }
 </style>
 <script src="session-limit.js?v=1794920000"></script>
-<script src="/off-days.js?v=20261222a"></script>
-<script src="/weekly-rule.js?v=20261222a"></script>
+<script src="/off-days.js?v=20261222b"></script>
+<script src="/weekly-rule.js?v=20261222b"></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <script src="/fresh.js?v=20261219b" defer></script>
 </head>
@@ -450,12 +451,13 @@ window.drTab = (t) => {
   S.tab = t;
   document.querySelectorAll('.dr-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.dr-panel').forEach((p) => p.classList.toggle('on', p.id === 'pn-' + t));
-  try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  SWCMenu.go(t, 'day');
   if (t === 'comment') renderComments();
   if (t === 'cal') renderOfficeCal();
   if (t === 'act') renderActivity();
   if (t === 'app' && window.SWCAppBoard) SWCAppBoard.mount($('appBoard'), { db, collection, getDocs, branch: S.branch });
 };
+SWCMenu.on('day', () => S.tab, (t) => { if ($('pn-' + t)) drTab(t); });   // 뒤로 가기 = 바로 전 탭
 window.drSetBranch = (b) => { S.branch = b; try { localStorage.setItem('swc_director_branch', b); } catch (e) {} renderAll(); clRender(); if (S.tab === 'cal') renderOfficeCal(); if (S.tab === 'act') renderActivity(); if (S.tab === 'app' && window.SWCAppBoard) SWCAppBoard.set('branch', b); };
 window.drReload = async () => { await loadBase(); S.comments = null; S.absences = null; OC.admins = null; renderAll(); if (S.tab === 'cal') renderOfficeCal(); if (S.tab === 'act') renderActivity(); };
 window.drDayMove = (n) => { S.day = ymd(addDays(parseYmd(S.day), n)); renderDay(); };
@@ -742,16 +744,18 @@ async function renderWeek() {
     wk = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', key)));
   } catch (e) { if (token === weekToken) $('weekWeekly').innerHTML = `<div class="err">불러오지 못했습니다 (${esc(e.message)})</div>`; return; }
   if (token !== weekToken) return;
-  const pastDue = new Date() > addDays(due, 1);
 
   // 주간성취도
   const reps = {}; wk.forEach((d) => { const r = d.data(); reps[r.teacherUid + '|' + r.studentId] = r; });
   const ts = activeTeachers(isJunior);
-  let tot = 0, done = 0;
+  let tot = 0, done = 0, late = 0, lateDay = 0;   // late: 작성 마감이 지난 명수 (연기된 선생님은 새 마감일 기준)
   const blocks = ts.map((t) => {
     const list = t.students.slice().sort((a, b) => clsCmp(a.classGroup, b.classGroup) || koCmp(a.name, b.name));
     const n = list.filter((s) => reps[t.id + '|' + s.id]).length;
     tot += list.length; done += n;
+    const tDue = addDays(mon, swcWeeklyDueDays(mon, t.branch, t.name));
+    if (new Date() > addDays(tDue, 1)) late += list.length - n;
+    if (new Date() >= tDue) lateDay += list.length - n;
     const pct = list.length ? Math.round(n / list.length * 100) : 100;
     const full = n >= list.length;
     const lastAt = Object.values(reps).filter((r) => r.teacherUid === t.id).map((r) => tsDate(r.submittedAt)).filter(Boolean).sort((a, b) => b - a)[0];
@@ -762,11 +766,11 @@ async function renderWeek() {
           : `<tr class="miss"><td class="nm">${esc(s.name)}</td><td>${esc(s.classGroup || '')}</td><td colspan="4">미입력</td></tr>`; }).join('') +
       '</tbody></table></div></details>';
   });
-  const wSt = !ts.length ? '<span class="st mute">대상 없음</span>' : done >= tot ? '<span class="st ok">전원 입력</span>' : `<span class="st ${pastDue ? 'bad' : 'warn'}">${tot - done}명분 남음${pastDue ? ' · 마감 지남' : ''}</span>`;
+  const wSt = !ts.length ? '<span class="st mute">대상 없음</span>' : done >= tot ? '<span class="st ok">전원 입력</span>' : `<span class="st ${late ? 'bad' : 'warn'}">${tot - done}명분 남음${late ? ' · 마감 지남' : ''}</span>`;
   $('weekWeekly').innerHTML = `<div class="card-hd"><h3>주간성취도 <span style="font-weight:500;font-size:13px;color:var(--muted)">(중등부)</span></h3><div class="r">${ts.length ? `<span class="sm" style="font-size:12.5px;color:var(--muted)">${done} / ${tot}명</span>` : ''}${wSt}${fix('weekly')}</div></div>` +
     (ts.length ? blocks.join('') + '<div class="note">선생님 이름을 누르면 학생별로 입력한 내용을 볼 수 있습니다. 빨간 줄은 아직 입력하지 않은 학생입니다.</div>' : '<div class="empty">중등부 담당 학생이 있는 선생님이 없습니다.</div>');
 
-  if (rel === 1) { S.alerts.weekly = pastDue || new Date() >= due ? tot - done : 0; S.alerts.weeklyLeft = tot - done; renderAlerts(); }
+  if (rel === 1) { S.alerts.weekly = lateDay; S.alerts.weeklyLeft = tot - done; renderAlerts(); }
 }
 
 // ── 토요 추가 클리닉 (기본: 이번 주 토요일) — forAlert면 화면은 그리지 않고 빨간불만 계산 ──

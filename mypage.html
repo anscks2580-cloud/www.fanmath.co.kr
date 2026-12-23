@@ -76,6 +76,7 @@
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -229,7 +230,9 @@ function render() {
     <div class="foot">송우찬수학학원 · 숙제는 선생님·관리부가 등록한 내용이에요.</div>`;
 }
 
-window.mpView = (v) => { view = v; render(); };
+window.mpView = (v) => { view = v; render(); SWCMenu.go(v, MP_HOME); };
+const MP_HOME = view;
+SWCMenu.on(MP_HOME, () => view, (v) => { if (v === 'cal' || v === 'list') mpView(v); });   // 뒤로 가기 = 바로 전 보기
 window.mpPick = (k) => { selDate = k; render(); };
 window.mpMonth = (dir) => { const [y, m] = calMonth.split('-').map(Number); const d = new Date(y, m - 1 + dir, 1); calMonth = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; render(); };
 window.mpMore = () => { listShow += 20; render(); };

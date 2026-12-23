@@ -50,6 +50,7 @@ table.fa th { background:#FAF9FD; color:var(--muted); font-weight:700; font-size
 .fa-consent label { display:flex; gap:8px; align-items:flex-start; font-weight:700; margin-top:6px; cursor:pointer; }
 .fa-err { color:#C8341F; font-size:12.5px; min-height:18px; margin-top:6px; }
 </style>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -154,7 +155,8 @@ function render() {
   $app.innerHTML = `<div class="fa-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="faTab('${k}')">${l}</button>`).join('')}</div><div id="faBody"></div>`;
   ({ reg: renderReg, kiosk: renderKiosk, staff: renderStaff, set: renderSet, help: renderHelp })[tab]();
 }
-window.faTab = (k) => { tab = k; render(); };
+window.faTab = (k) => { tab = k; render(); SWCMenu.go(k, 'reg'); };
+SWCMenu.on('reg', () => tab, (k) => { if (['reg', 'kiosk', 'staff', 'set', 'help'].includes(k)) faTab(k); });   // 뒤로 가기 = 바로 전 탭
 
 // ── 얼굴 등록 목록 ──
 function renderReg() {

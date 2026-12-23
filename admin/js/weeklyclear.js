@@ -1,7 +1,7 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════
    주간 클리어 (Weekly Clear) — 관리자 전용 업로드
-   - 영상: 비메오 「주간 클리어(Weekly Clear)」 › 중1·중2·중3 폴더로 바로 업로드
+   - 영상: 비메오 「주간 클리어(Weekly Clear)」 › 중1·중2·중3·고1·고2 폴더로 바로 업로드
            (서버 함수 adminVideo — 강의 목록 등록 + 영상 코드 자동 배정, 카테고리 주간클리어_중N)
    - PDF : 영상마다 여러 개 붙일 수 있음
            Storage weeklyClear/학년/영상ID/시각_파일명.pdf
@@ -14,7 +14,7 @@
            (학생 홈페이지·선생님 페이지 영상 아래에 번호 버튼으로 표시 — video-chapters.js)
    (vimeo-upload.js 의 auApi · auTus 를 같이 씀)
    ═══════════════════════════════════════════════════════════ */
-const WCA_GRADES = ['중1', '중2', '중3'];
+const WCA_GRADES = ['중1', '중2', '중3', '고1', '고2'];
 const WCA_PDF_MAX_MB = 50;
 const wca = { folders: {}, videos: [], busy: false, loaded: false };
 const wcaEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,17 +30,17 @@ window.initWeeklyClearAdmin = async () => {
   await Promise.all([wcaLoadFolders(), wcaLoadVideos()]);
 };
 
-// 비메오 주간 클리어 하위 폴더 (중1·중2·중3) 위치 확인
+// 비메오 주간 클리어 하위 폴더 (중1·중2·중3·고1·고2) 위치 확인
 async function wcaLoadFolders() {
   const st = document.getElementById('wca-folderstate');
   try {
     const r = await auApi('folders');
     wca.folders = {};
-    (r.folders || []).forEach((f) => { const m = String(f.tag || '').match(/^주간클리어_(중[123])$/); if (m) wca.folders[m[1]] = f.uri; });
+    (r.folders || []).forEach((f) => { const m = String(f.tag || '').match(/^주간클리어_(중[123]|고[12])$/); if (m) wca.folders[m[1]] = f.uri; });
     const miss = WCA_GRADES.filter((g) => !wca.folders[g]);
     if (st) st.innerHTML = miss.length
-      ? `<span style="color:#D64545;">비메오 「주간 클리어(Weekly Clear)」 안에서 ${miss.join('·')} 폴더를 찾지 못했어요. (서버 배포 전이면 퇴원연동_배포.bat 을 먼저 실행해 주세요)</span>`
-      : '<span style="color:#2E9E5B;">✓ 비메오 주간 클리어 › 중1·중2·중3 폴더 연결됨</span>';
+      ? `<span style="color:#D64545;">비메오 「주간 클리어(Weekly Clear)」 안에서 ${miss.join('·')} 폴더를 찾지 못했어요. 새로고침하면 다시 만들어요. 계속 이러면 알려 주세요.</span>`
+      : `<span style="color:#2E9E5B;">✓ 비메오 주간 클리어 › ${WCA_GRADES.join('·')} 폴더 연결됨</span>`;
   } catch (e) {
     if (st) st.innerHTML = `<span style="color:#D64545;">비메오 폴더 확인 실패: ${wcaEsc(auErr(e))}</span>`;
   }

@@ -319,6 +319,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <script src="/pwa.js?v=10" defer></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -808,8 +809,15 @@ let currentTag = 'all';
 let isLoggedIn = false;
 
 // ── 주간 클리어 (Weekly Clear) ──
-// 주소가 videos.html?cat=weekly 이면 주간 클리어 화면. 영상 태그: 주간클리어_중1 / 중2 / 중3
-// 중1·중2·중3 학생은 별도 배정 없이 자기 학년 것을 자동으로 볼 수 있음
+// 주소가 videos.html?cat=weekly 이면 주간 클리어 화면. 영상 태그: 주간클리어_중1 / 중2 / 중3 / 고1 / 고2
+// 별도 배정 없이 자기 학년 것을 자동으로 볼 수 있음
+// (2026.12.23) JOIN 시스템에 올려 둔 학년 그대로 자기 학년 것만 봄 — 중1·중2·중3·고1·고2 다섯 학년
+//   학년 칸이 비어 있으면 반 이름(예: 「고1 3-A」)에서 학년을 읽음. 예전의 wcGrade(반 편성 전 실제 학년)는 이제 쓰지 않음
+const WC_GRADES = ['중1', '중2', '중3', '고1', '고2'];
+const wcGradeOf = (s) => {
+  const g = String((s && s.grade) || '').replace(/\s+/g, '') || (String((s && s.classGroup) || '').replace(/[()\s]/g, '').match(/^[초중고][1-6]/) || [''])[0];
+  return WC_GRADES.includes(g) ? g : '';
+};
 const IS_WC = new URLSearchParams(location.search).get('cat') === 'weekly';
 const WC_PREFIX = '주간클리어_';
 const isWcTag = (t) => String(t || '').startsWith(WC_PREFIX);
@@ -820,7 +828,7 @@ if (IS_WC) {
   const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
   setTxt('pageCrumb', '주간 클리어');
   setTxt('pageTitle', '주간 클리어 (Weekly Clear)');
-  setTxt('pageDesc', '매주 배운 내용을 영상으로 정리합니다. 중1·중2·중3 학생은 자기 학년 강의를 바로 볼 수 있어요.');
+  setTxt('pageDesc', '매주 배운 내용을 영상으로 정리합니다. 중1·중2·중3·고1·고2 학생은 자기 학년 강의를 바로 볼 수 있어요.');
   const fw = document.querySelector('.filter-wrap'); if (fw) fw.style.display = 'none';
   // 메뉴 표시: 동영상강의 대신 주간 클리어에 불
   document.querySelectorAll('.nav-links a, .mobile-menu a').forEach(a => {
@@ -832,7 +840,7 @@ window.wcSelect = function(g) { wcGrade = g; renderVideos(); };
 function renderWcBar() {
   const bar = document.getElementById('wcBar');
   if (!bar || !IS_WC) return;
-  const grades = ['중1','중2','중3'].filter(g => wcIsStaff || myVideos.some(v => v.tag === WC_PREFIX + g));
+  const grades = WC_GRADES.filter(g => wcIsStaff || myVideos.some(v => v.tag === WC_PREFIX + g));
   if (grades.length <= 1) { bar.style.display = 'none'; return; }
   bar.style.display = '';
   bar.innerHTML = ['', ...grades].map(g =>
@@ -1056,8 +1064,8 @@ onAuthStateChanged(auth, async (user) => {
       const teacherName = (sd.teacherName || '').trim();
 
       // 시청 진행률 기록용 학생 프로필
-      // wcGrade: 주간 클리어를 볼 학년 — 반 편성으로 학년을 미리 올린 학생은 실제 학년(한 학년 아래)이 들어 있음. 없으면 학년 그대로
-      myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName, wcGrade: String(sd.wcGrade || grade).trim() };
+      // wcGrade: 주간 클리어를 볼 학년 (JOIN 학년 그대로, 대상 학년이 아니면 빈칸)
+      myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName, wcGrade: wcGradeOf(sd) };
       await loadMyProgress();
 
       if (Array.isArray(sd.assignedTags)) {
@@ -1134,11 +1142,9 @@ onAuthStateChanged(auth, async (user) => {
       // 주간 클리어: 일반 동영상강의 화면에서는 빼고, 주간 클리어 화면에서만 보여줌
       wcIsStaff = isAdmin || isTeacher;
       const wcAll = allVideos.filter(v => isWcTag(v.tag));
-      // (2026.12.17) 중등부 학생(학년이나 실제 학년이 중1·중2·중3)은 학년 구분 없이 주간 클리어 전체 (위 학년 버튼으로 골라 볼 수 있음)
-      const myGrade = myProfile ? (myProfile.wcGrade || myProfile.grade || '').trim() : '';
-      const JR = ['중1', '중2', '중3'];
-      const wcJunior = !!myProfile && (JR.includes(myGrade) || JR.includes(String(myProfile.grade || '').trim()));
-      const wcMine = (wcIsStaff || wcJunior) ? wcAll : wcAll.filter(v => v.tag === WC_PREFIX + myGrade || myVideos.includes(v));
+      // 학생은 자기 학년 것만 (관리자가 따로 배정한 주간 클리어가 있으면 그것도)
+      const myWcGrade = myProfile ? myProfile.wcGrade : '';
+      const wcMine = wcIsStaff ? wcAll : wcAll.filter(v => (myWcGrade && v.tag === WC_PREFIX + myWcGrade) || myVideos.includes(v));
       myVideos = IS_WC ? wcMine : myVideos.filter(v => !isWcTag(v.tag));
       renderVideos();
     });
@@ -1539,7 +1545,7 @@ function renderVideos() {
 
   if (!list.length) {
     grid.innerHTML = `<div style="text-align:center;padding:60px;color:var(--muted);">
-      ${isLoggedIn ? (q ? `"${currentSearch}"에 해당하는 강의가 없습니다.` : (IS_WC && !wcIsStaff && myProfile && !['중1','중2','중3'].includes((myProfile.wcGrade || myProfile.grade || '').trim()) ? '주간 클리어는 중1·중2·중3 학생 대상 강의입니다.' : '등록된 강의가 없습니다.')) : ''}
+      ${isLoggedIn ? (q ? `"${currentSearch}"에 해당하는 강의가 없습니다.` : (IS_WC && !wcIsStaff && myProfile && !myProfile.wcGrade ? '주간 클리어는 중1·중2·중3·고1·고2 학생 대상 강의입니다.' : '등록된 강의가 없습니다.')) : ''}
     </div>`;
     return;
   }
@@ -1955,7 +1961,7 @@ window.closeModal = function() {
   if (window.VideoChapters) VideoChapters.unmount(document.getElementById('modalChapters'));
   document.getElementById('modal').classList.remove('open');
   document.getElementById('resumePrompt').classList.remove('open');
-  document.getElementById('modalIframe').src = '';
+  SWCMenu.fresh('modalIframe');
   renderVideos(); // 목록의 시청률 표시 갱신
 };
 
@@ -1983,6 +1989,9 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
+
+// 영상을 보다가 뒤로 가기 = 영상만 닫기 (menu-back.js)
+SWCMenu.guard({ watch: document.getElementById('modal'), inner: () => document.getElementById('modal').classList.contains('open'), back: () => window.closeModal() });
 
 window.closeOnBg = function(e) {
   if (e.target === document.getElementById('modal')) window.closeModal();

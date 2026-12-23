@@ -4,9 +4,10 @@
    - 선생님이 입력한 숙제(homeworkLogs)와 HCS에서 출제한 시험지(sheetTasks)는 바로 알림이 가지 않음
    - 관리부가 날짜 · 관(평촌관 / 산본관)을 고르고 반별로 확인한 뒤 「마감」을 누르면
      서버 함수 closeHomeworkPush 가 학생별로 묶어서 예약함 (2026.12.11)
-       · 학생 앱: 그날 밤 10시 30분 · 학부모 앱: 숙제 낸 날 다음 날 오전 10시 (서버 hwPushRun 이 시간에 맞춰 보냄)
+       · 학생 앱: 숙제 낸 날 다음 날 오전 8시 · 학부모 앱: 숙제 낸 날 다음 날 오전 10시 (서버 hwPushRun 이 시간에 맞춰 보냄)
+   - 마감하지 않은 것(늦게 입력된 숙제 포함)은 다음 날 오전 8시~10시에 서버가 자동으로 마감해 함께 보냄 (마감한 사람: 「자동 마감」)
    - 보낸 기록은 각 문서의 pushSentAt · pushClosedBy (다시 누르면 아직 안 보낸 것만 보냄)
-   - (2026.12.22) 학부모 알림은 등원 · 하원만 바로 감 — 주간성취도 · 월말보고서 · 숙제 확인 결과 · 답글 · 결석 사유서 확인 · 공지는
+   - (2026.12.22) 학부모 알림은 등원 · 하원 · 선생님 답글만 바로 감 — 주간성취도 · 월말보고서 · 숙제 확인 결과 · 결석 사유서 확인 · 공지는
      다음 날 오전 10시에 숙제 안내와 함께 한 번으로 묶여 감 (서버 parentDigest.js)
    - (2026.12.14) 그날 「결석」으로 기록된 학생은 다른 숙제 · 시험지가 있어도 알림을 보내지 않음 (서버에서 빼고 마감만 함)
    ═══════════════════════════════════════════════════════════ */
@@ -121,13 +122,13 @@ window.pcClose = async function (classes) {
   const sheetIds = [...new Set(groups.flatMap((g) => g.pending.filter((x) => pcSheets.includes(x)).map((x) => x.id)))];
   const nStu = new Set(groups.flatMap((g) => g.notify)).size;
   const nAb = new Set(groups.flatMap((g) => g.absent)).size;
-  if (!confirm(`${pcBranch} ${groups.map((g) => g.cls).join(', ')}\n\n숙제 ${homeworkIds.length}건 · 시험지 ${sheetIds.length}건을 마감하고\n앱 알림을 예약할까요? (약 ${nStu}명)${nAb ? `\n결석 ${nAb}명은 알림을 보내지 않습니다.` : ''}\n\n· 학생 앱: 오늘 밤 10시 30분\n· 학부모 앱: 숙제 낸 날 다음 날 오전 10시`)) return;
+  if (!confirm(`${pcBranch} ${groups.map((g) => g.cls).join(', ')}\n\n숙제 ${homeworkIds.length}건 · 시험지 ${sheetIds.length}건을 마감하고\n앱 알림을 예약할까요? (약 ${nStu}명)${nAb ? `\n결석 ${nAb}명은 알림을 보내지 않습니다.` : ''}\n\n· 학생 앱: 숙제 낸 날 다음 날 오전 8시\n· 학부모 앱: 숙제 낸 날 다음 날 오전 10시`)) return;
   const btns = document.querySelectorAll('#tab-pushclose button'); btns.forEach((b) => b.disabled = true);
   try {
     const fn = httpsCallable(functionsInstance, 'closeHomeworkPush', { timeout: 300000 });
     const r = (await fn({ homeworkIds, sheetIds })).data || {};
     const pcWhen = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}시${d.getMinutes() ? ' ' + d.getMinutes() + '분' : ''}`; };
-    alert(r.scheduled ? `마감 완료 — 학생 ${r.students || 0}명 알림 예약${r.skippedAbsent ? ` (결석 ${r.skippedAbsent}명 제외)` : ''}\n\n· 학생 앱: ${r.studentNow ? '밤 10시 30분이 지나서 바로 보냈어요 (' + (r.stuOk || 0) + '명 받음)' : pcWhen(r.studentAt)}\n· 학부모 앱: ${r.parentNow ? '숙제 낸 다음 날 오전 10시가 지나서 바로 보냈어요 (' + (r.parOk || 0) + '명 받음)' : pcWhen(r.parentAt)}\n\n(알림을 안 켠 학생 · 학부모는 앱에서 확인)` : `마감 완료\n학생 ${r.students || 0}명 · 학생 앱 알림 ${r.stuOk || 0}건 · 학부모 앱 알림 ${r.parOk || 0}건`);
+    alert(r.scheduled ? `마감 완료 — 학생 ${r.students || 0}명 알림 예약${r.skippedAbsent ? ` (결석 ${r.skippedAbsent}명 제외)` : ''}\n\n· 학생 앱: ${r.studentNow ? '숙제 낸 다음 날 오전 8시가 지나서 바로 보냈어요 (' + (r.stuOk || 0) + '명 받음)' : pcWhen(r.studentAt)}\n· 학부모 앱: ${r.parentNow ? '숙제 낸 다음 날 오전 10시가 지나서 바로 보냈어요 (' + (r.parOk || 0) + '명 받음)' : pcWhen(r.parentAt)}\n\n(알림을 안 켠 학생 · 학부모는 앱에서 확인)` : `마감 완료\n학생 ${r.students || 0}명 · 학생 앱 알림 ${r.stuOk || 0}건 · 학부모 앱 알림 ${r.parOk || 0}건`);
     groups.forEach((g) => pcPick.delete(g.cls));
   } catch (e) { alert('마감하지 못했습니다: ' + e.message); }
   btns.forEach((b) => b.disabled = false);

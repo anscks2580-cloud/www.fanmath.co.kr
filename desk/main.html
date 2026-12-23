@@ -159,9 +159,9 @@ body{display:flex;height:100vh;overflow:hidden;background:#fff}
 </main>
 
 <script type="module">
-import { auth, db, APP, IN_PROGRAM, requireStaff, signOut, collection, doc, getDocs, query, where, onSnapshot,
+import { app, auth, db, APP, IN_PROGRAM, requireStaff, signOut, collection, doc, getDocs, query, where, onSnapshot,
   esc, ymd, pad, normBr, openWork, openDeskWindow, toast } from './desk-fb.js?v=4';
-import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=6';
+import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 let P = null, GROUPS = [], PAGE = 'admin.html', view = 'all';
@@ -198,6 +198,8 @@ requireStaff((p, user) => {
   render();
   loadSchedule();
   watchUnread();
+  // 학원 전화 수신 알림창 (2026.12.22) — 관리부 · 원장 계정만
+  if (p.kind === 'admin') import('/call-pop.js?v=20261223a').then((m) => m.startCallPop({ app, who: () => p.name, open: () => openTab('admin.html', 'calldesk'), notify: APP && APP.notify ? (t, b) => APP.notify(t, b) : null })).catch((e) => console.warn('[전화 수신]', e));
   if (new URLSearchParams(location.search).get('start') === '1') { inner.mount('today', true, '?auto=1'); history.replaceState(null, '', 'main.html'); }
 });
 

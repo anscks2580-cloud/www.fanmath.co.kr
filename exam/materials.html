@@ -602,6 +602,7 @@
 
 </style>
 <script src="/mobile-file.js?v=20261219b"></script>
+<script src="/menu-back.js?v=20261222a"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
 <body>
@@ -1102,7 +1103,7 @@ function openVimeoModal(vimeoId, title){
 }
 // 유튜브·비메오 등 iframe 재생
 function openPlayerModal(src, title){
-  const frame = document.getElementById('vimeoModalFrame');
+  const frame = SWCMenu.fresh('vimeoModalFrame');
   const video = document.getElementById('fileVideoEl');
   video.pause(); video.removeAttribute('src'); video.style.display = 'none';
   frame.style.display = '';
@@ -1115,9 +1116,9 @@ function openPlayerModal(src, title){
 }
 // 선생님이 직접 올린 영상 파일 재생
 function openFileVideoModal(url, title){
-  const frame = document.getElementById('vimeoModalFrame');
+  const frame = SWCMenu.fresh('vimeoModalFrame');
   const video = document.getElementById('fileVideoEl');
-  frame.src = ''; frame.style.display = 'none';
+  frame.style.display = 'none';
   video.style.display = '';
   video.src = url;
   try{ window.examTrack && window.examTrack.open('file', url, title); }catch(e){}
@@ -1129,15 +1130,16 @@ function openFileVideoModal(url, title){
 
 function closeVimeoModal(){
   const modal = document.getElementById('vimeoModal');
-  const frame = document.getElementById('vimeoModalFrame');
+  const frame = SWCMenu.fresh('vimeoModalFrame');
   const video = document.getElementById('fileVideoEl');
   try{ window.examTrack && window.examTrack.close(); }catch(e){}
   modal.style.display = 'none';
-  frame.src = ''; // 닫을 때 재생 중지
   video.pause(); video.removeAttribute('src'); video.load();
   document.body.style.overflow = '';
 }
 window.closeVimeoModal = closeVimeoModal;
+// 영상을 보다가 뒤로 가기 = 영상만 닫기 (menu-back.js)
+SWCMenu.guard({ watch: document.getElementById('vimeoModal'), inner: () => document.getElementById('vimeoModal').style.display !== 'none', back: closeVimeoModal });
 
 document.getElementById('vimeoModalOverlay').addEventListener('click', closeVimeoModal);
 document.getElementById('vimeoModalClose').addEventListener('click', closeVimeoModal);
