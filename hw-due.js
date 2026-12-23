@@ -51,12 +51,22 @@ export function itemsOf(log) {
   // 맞춤법 정리 (숙제 없슴 → 숙제 없음)
   return out.slice(0, 12).map((x) => x.replace(/없슴/g, '없음'));
 }
+// (2026.12.23) 그 반의 바로 전 수업일 — 수업 요일 중 그 날보다 앞선 가장 가까운 날 (공휴일 · 휴원일은 건너뜀, 쉬는 날 달력 off-days.js)
+//   days: ['월','수',…]. 요일을 모르면 '' → 예전처럼 숙제가 기록된 마지막 날 기준
+export function prevClassDate(days, date, branch) {
+  if (!days || !days.length) return '';
+  const off = (typeof window !== 'undefined' && window.swcOff) || null;
+  for (let i = 1; i <= 28; i++) { const d = addDays(date, -i); if (days.includes(dowOf(d)) && !(off && off.isOff(d, branch))) return d; }
+  return '';
+}
 // 한 반(선생님 + 반 이름)의 그 날 확인할 숙제
-export function dueLogsOf(logs, teacherUid, cls, date) {
+//   (2026.12.23) 바로 전 수업일(prev) 이후에 낸 숙제 + 그 날이 기한인 숙제. 전 수업에 숙제가 없으면 「숙제 없음」
+//   (예전엔 숙제가 기록된 마지막 날을 썼더니, 전 수업에 숙제가 없으면 2주 전 숙제가 떴음)
+export function dueLogsOf(logs, teacherUid, cls, date, prev) {
   const n = clsNorm(cls);
   const ls = logs.filter((l) => !l.absent && l.teacherUid === teacherUid && clsNorm(l.classGroup) === n && l.date < date);
-  const prev = ls.reduce((m, l) => (l.date > m ? l.date : m), '');
-  return ls.filter((l) => l.date === prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
+  if (!prev) prev = ls.reduce((m, l) => (l.date > m ? l.date : m), '');
+  return ls.filter((l) => l.date >= prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
 }
 export function todayLogsOf(logs, teacherUid, cls, date) {
   const n = clsNorm(cls);
@@ -72,13 +82,15 @@ export async function loadDueData(date, opts = {}) {
     soft(getDocs(query(collection(db, 'homeworkLogs'), where('date', '>=', addDays(date, -35)))), '숙제'),
     soft(getDocs(query(collection(db, 'hwStatus'), where('classDate', '>=', addDays(date, -7)))), '숙제 확인'),
     soft(getDocs(query(collection(db, 'homeworkChecks'), where('date', '>=', addDays(date, -35)))), '학생 체크'),
+    soft(getDocs(collection(db, 'scheduleEvents')), '학원 일정'),   // 휴원일 → 바로 전 수업일 계산
   ];
   if (opts.full) jobs.push(
     soft(getDocs(collection(db, 'students')), '학생'),
     soft(getDocs(collection(db, 'teachers')), '선생님'),
     soft(getDocs(collection(db, 'classTimes')), '수업 시간'),
   );
-  const [lg, st, sc, ss, ts, ct] = await Promise.all(jobs);
+  const [lg, st, sc, ev, ss, ts, ct] = await Promise.all(jobs);
+  if (ev && typeof window !== 'undefined' && window.swcOff) { const list = []; ev.forEach((d) => list.push(d.data())); try { window.swcOff.setEvents(list); } catch (e) {} }
   const D = { date, logs: [], status: {}, selfChk: new Set(), students: [], teachers: {}, times: {} };
   lg && lg.forEach((d) => { const x = d.data(); if (x.date && x.date <= date) D.logs.push({ id: d.id, ...x }); });
   st && st.forEach((d) => { D.status[d.id] = d.data(); });
@@ -115,7 +127,9 @@ export function classesOfDay(D, date, branch) {
     if (!c.today.length) return;
     c.start = c.segs.length ? toMin(c.segs[0].s) : null;
     c.end = c.segs.length ? toMin(c.segs[c.segs.length - 1].e) : null;
-    c.due = dueLogsOf(D.logs, c.teacherUid, c.cls, date);
+    const cdays = timed ? Object.keys(saved.times).filter((d) => normSeg(saved.times[d]).length) : [...new Set(c.students.flatMap(daysOf))];
+    c.prev = prevClassDate(cdays, date, c.branch);
+    c.due = dueLogsOf(D.logs, c.teacherUid, c.cls, date, c.prev);
     out.push(c);
   });
   return out.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || a.branch.localeCompare(b.branch) || clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko'));
@@ -209,7 +223,10 @@ function fillSlot(slot, date) {
   groups.forEach((g) => {
     const tName = (tCache().find((t) => t.id === g.teacherUid) || {}).name || g.studs[0].teacherName || '';
     const here = new Set(g.studs.map((s) => s.id));
-    const due = dueLogsOf(D.logs, g.teacherUid, g.cls, date).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
+    const all = cache().filter((s) => (s.teacherUid || '') === g.teacherUid && clsNorm(s.classGroup) === clsNorm(g.cls));
+    const ct = D.times && D.times[ctId(g.branch, g.teacherUid, g.cls)];
+    const cdays = ct && ct.times && Object.keys(ct.times).some((d) => normSeg(ct.times[d]).length) ? Object.keys(ct.times).filter((d) => normSeg(ct.times[d]).length) : [...new Set((all.length ? all : g.studs).flatMap(daysOf))];
+    const due = dueLogsOf(D.logs, g.teacherUid, g.cls, date, prevClassDate(cdays, date, g.branch)).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
     const todays = todayLogsOf(D.logs, g.teacherUid, g.cls, date).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
     if (!due.length && !todays.length) return;
     due.forEach((l) => {

@@ -1676,6 +1676,7 @@ window.FB = {
     if (on ? x.submitted : !(x.submitted && x.byTeacher && !own)) return null;
     const p = on ? { submitted: true, submittedAt: new Date(), synced: true, gv, byTeacher: true } : { submitted: false, submittedAt: null, synced: false, byTeacher: false };
     await updateDoc(r, p); return p; },
+  async getTask(id) { const d = await getDoc(doc(db, 'sheetTasks', id)); return d.exists() ? { id: d.id, ...d.data() } : null; },
   async patchTask(id, patch) { await updateDoc(doc(db, 'sheetTasks', id), patch); },
   // (2026.12.17) 교재 숙제 → 선생님 숙제 기록(homeworkLogs)도 같이: 관리부 숙제표·숙제 체크·학부모 앱 문제 수 집계에 그대로 들어감
   async hwLogDrop(logId, sids) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return; const x = d.data();
@@ -3045,7 +3046,22 @@ async function loadAssignments(){ if(!ME) return;
   await dropOut();
   try{ const n=await backfillTasks(); if(n){ TASKS=(await FB.tasks(ME)).filter(t=>!OUT.has(t.studentId)); toast(`학생 앱 답안 제출칸 ${n}건을 채웠어요`); } }catch(e){ console.warn('[답안 제출칸]',e); }
   backfillDone();
+  try{ const n=await backfillHwLogs(); if(n){ TASKS=(await FB.tasks(ME)).filter(t=>!OUT.has(t.studentId)); toast(`HCS로 낸 숙제 ${n}건을 숙제 기록(TV 숙제판)에 넣었어요`); } }catch(e){ console.warn('[숙제 기록 채우기]',e); }
   renderAsg(); renderWS(); autoWrongSheets(); if($('v_book').classList.contains('on')) bkRender(); }
+// (2026.12.23) 자동 입력 전에 HCS로 낸 숙제(최근 14일) 가운데 숙제 기록에 연결되지 않은 것을 한 번 채움 → 관리부 숙제표 · TV 숙제판에 나옴
+//  선생님이 숙제 입력에서 시험지를 체크해 연결한 것(logId 있음)과 교재 숙제는 건드리지 않음. 넣기 직전에 다시 읽어 두 번 들어가지 않게
+async function backfillHwLogs(){ if(!ME) return 0;
+  const d=new Date(Date.now()-14*86400000), from=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, to=todayStr();
+  const mine=t=>ME.role==='admin'||t.teacherUid===ME.uid||(ME.ta&&t.assignedByUid===ME.uid);
+  const G=new Map(); TASKS.filter(t=>!t.logId&&t.kind!=='book'&&t.testId&&t.date&&t.date>=from&&t.date<=to&&!OUT.has(t.studentId)&&mine(t))
+    .forEach(t=>{ const k=[t.testId,t.teacherUid,t.classGroup].join('|'); (G.get(k)||G.set(k,[]).get(k)).push(t); });
+  let n=0;
+  for(const ts of G.values()){ const t=ts[0];
+    try{ const cur=await FB.getTask(t.id); if(!cur||cur.logId) continue;
+      const own={ uid:t.teacherUid, name:t.teacherName||'', by:t.assignedByUid?{assignedByUid:t.assignedByUid,assignedByName:t.assignedByName||''}:{} };
+      await wsHwLogs(own,ts.map(x=>({id:x.studentId,name:x.studentName||'',classGroup:x.classGroup,branch:x.branch||'',teacherUid:x.teacherUid})),{testId:t.testId,title:t.title||'',count:t.count||0,date:t.date,dueOf:()=>t.dueDate||''});
+      n++; }catch(e){ console.warn('[숙제 기록 채우기]',t.title,e.message); } }
+  return n; }
 // (2026.12.15) 퇴원생 빼기 — 학생 명단(JOIN)에서 퇴원하면 출제 목록·채점·교재 숙제에서 사라짐
 //   기록(dailyTestResults·sheetTasks)은 지우지 않으므로 「복귀」하면 다시 보임. 퇴원생만 받은 출제는 목록에서 통째로 빠짐
 var OUT=new Set();
