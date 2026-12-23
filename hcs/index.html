@@ -743,6 +743,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .dlc input:checked+span{border-color:#5b3fd1;color:#5b3fd1;background:#f1edff;font-weight:700}
 .dlc.off{opacity:.4;pointer-events:none}
 #dlbody{position:fixed;left:-30000px;top:0;width:230mm;background:#fff}
+/* (2026.12.24) PDF로 받을 때 큰 괄호·절댓값·행렬 괄호가 아래로 밀리고 잘리던 것: 찍는 도구가 괄호 그림의 자리값(top)을 그림 안에도 한 번 더 넣음 → 자리값이 없게 */
+#dlbody .katex .delimsizing svg{position:static}
 
 /* 빠른정답 장: 빠른정답 + 해설을 한 흐름(2단)으로 — 왼쪽 단 위 빠른정답, 그 아래·오른쪽 단 위부터 해설 */
 .sheet .cols.keyflow{margin-top:0}
@@ -950,6 +952,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet .sq .sqt img{display:block;margin:6px auto 2px;max-width:100%;height:auto;max-height:45mm;object-fit:contain}
 .sheet .katex .mfrac{padding:0 .04em}
 .sheet .q .txt .katex .mfrac,.sheet .sol .katex .mfrac,.sheet .q .tsol .katex .mfrac{vertical-align:middle}
+/* (2026.12.24) 지수·아래첨자 속 분수와 번분수(분수 속 분수)까지 위 규칙에 밀려 밑 글자 옆으로 내려오거나 분수선과 겹치던 것 → 그 안에서는 원래 자리 */
+.sheet .q .txt .katex .mfrac .mfrac,.sheet .sol .katex .mfrac .mfrac,.sheet .q .tsol .katex .mfrac .mfrac{vertical-align:baseline}
+.sheet .q .txt .katex .msupsub .mfrac,.sheet .sol .katex .msupsub .mfrac,.sheet .q .tsol .katex .msupsub .mfrac{vertical-align:baseline;padding:0}
 .sheet .q .tsol{margin-left:-33px;line-height:1.75}
 .sheet .sol .sbt,.sheet .sol .sqt{line-height:1.85}
 /* (2026.12.22 신고 EO9MYeQM) 해설에서 분수가 든 식이 줄마다 이어지면 위아래 줄이 맞닿았음 → 분수가 든 식은 위아래로 조금 띄움 */
@@ -1820,7 +1825,19 @@ function texFix(h){ return h.replace(/\\boxed\{\s*\\text\{\s*\(([가-힣]{1,2})\
 let BYID=new Map(), KIDS=new Map(); const byId=id=>BYID.get(id); const kidsOf=id=>KIDS.get(id)||[];
 function km(el){ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,macros:{'\\overparen':'\\overgroup'},preProcess:texPre}); }
 // 빈칸 기호(\, \; \quad 등) 바로 뒤에 ^ _ 가 오면 KaTeX가 못 읽어 빨간 글자로 나옴(예: 3\,^\circ\mathrm{C}) → 사이에 {} 를 넣어 읽게 함
-function texPre(m){ return m.replace(/(\\[,:;!> ]|\\q?quad|\\enspace|\\thinspace)(\s*)(?=[\^_])/g,'$1{}'); }
+// (2026.12.24) 지수·아래첨자 안의 분수가 \dfrac(본문 크기)로 적힌 문항이 많아 6^{1/3}의 분수가 6만큼 크게 나왔음 → 첨자 안에서는 \frac(작은 분수)로 바꿔 그림
+function scriptFrac(m){ if(!/\\(?:[dtc]frac|displaystyle|textstyle)/.test(m)) return m;
+  const small=x=>x.replace(/\\[dtc]frac(?![a-zA-Z])/g,'\\frac').replace(/\\(?:displaystyle|textstyle)(?![a-zA-Z])\s*/g,'');
+  let out='', i=0;
+  while(i<m.length){ const ch=m[i];
+    if(ch==='\\'){ out+=m.substr(i,2); i+=2; continue; }
+    if(ch!=='^'&&ch!=='_'){ out+=ch; i++; continue; }
+    let j=i+1; while(/\s/.test(m[j]||'')) j++;
+    if(m[j]==='{'){ let d=0,k=j; for(;k<m.length;k++){ if(m[k]==='\\'){ k++; continue; } if(m[k]==='{') d++; else if(m[k]==='}'&&!--d) break; } out+=small(m.slice(i,k+1)); i=k+1; continue; }
+    const f=/^\\[dtc]frac(?![a-zA-Z])/.exec(m.slice(j)); if(f){ out+=m.slice(i,j)+'\\frac'; i=j+f[0].length; continue; }
+    out+=ch; i++; }
+  return out; }
+function texPre(m){ return scriptFrac(m).replace(/(\\[,:;!> ]|\\q?quad|\\enspace|\\thinspace)(\s*)(?=[\^_])/g,'$1{}'); }
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1900);}
 window.toast=toast;
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
