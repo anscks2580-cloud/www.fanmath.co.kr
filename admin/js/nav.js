@@ -36,7 +36,7 @@
     ] },
     { id: 'video', label: '영상', icon: '', items: [
       { id: 'videos',      bundle: '영상', tab: '강의 목록', label: '강의 목록',      desc: '영상 등록 · 태그 · 비메오 동기화 · 업로드', keywords: ['강의', '강의목록', '영상', '동영상', '폴더', '비메오', 'vimeo', '인강', '업로드'] },
-      { id: 'weeklyclear', bundle: '영상', tab: '주간 클리어', label: '주간 클리어',    desc: '중1·중2·중3 주간 영상 + PDF 올리기 (선생님 페이지에서 PDF 내려받기)', keywords: ['주간', '주간클리어', '주간 클리어', 'weekly', 'weekly clear', '위클리', '중등', 'pdf', '자료', '업로드'] },
+      { id: 'weeklyclear', bundle: '영상', tab: '주간 클리어', label: '주간 클리어',    desc: '중1·중2·중3·고1·고2 주간 영상 + PDF 올리기 (선생님 페이지에서 PDF 내려받기)', keywords: ['주간', '주간클리어', '주간 클리어', 'weekly', 'weekly clear', '위클리', '중등', 'pdf', '자료', '업로드'] },
       { id: 'apexvideo',   bundle: '영상', tab: '에이펙스 영상', label: '에이펙스 영상',  desc: '에이펙스관 전용 영상', keywords: ['영상', '에이펙스', 'apex', '동영상'] },
       { id: 'exammaterials', bundle: '영상', tab: '기말고사 자료', label: '기말고사 자료', desc: '평촌 학원 연합 /exam 자료실 (비메오 영상 · PDF)', keywords: ['기말고사', '기말', '시험대비', '연합', 'exam', '자료실', '중간고사', '학원연합', '인어스', '에이펙스', '레몬'] },
     ] },

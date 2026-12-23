@@ -49,6 +49,8 @@ const VIDEO_GROUPS = [
   { label: '주간 클리어 — 중1', tags: ['주간클리어_중1'] },
   { label: '주간 클리어 — 중2', tags: ['주간클리어_중2'] },
   { label: '주간 클리어 — 중3', tags: ['주간클리어_중3'] },
+  { label: '주간 클리어 — 고1', tags: ['주간클리어_고1'] },
+  { label: '주간 클리어 — 고2', tags: ['주간클리어_고2'] },
   ...genGroups('공통수학1','고1', SUBJ_T1, BOOKS_F),
   ...genGroups('공통수학2','고1', SUBJ_T1, BOOKS_F),
   ...genGroups('대수',     '고2', SUBJ_T2, BOOKS_F),
@@ -88,7 +90,7 @@ const VIDEO_GROUPS = [
 ];
 const VIDEO_CAT_TAGS = {
   '중등':    ['중1','중2','중3'],
-  '주간 클리어': ['주간클리어_중1','주간클리어_중2','주간클리어_중3'],
+  '주간 클리어': ['주간클리어_중1','주간클리어_중2','주간클리어_중3','주간클리어_고1','주간클리어_고2'],
   '고등':    ['공통수학1','공통수학2','대수','미적분1','확통','미적분2','기하'],
   '기출해설': [
     ...EXAM_YEARS.flatMap(y => ['고1','고2','고3'].map(g => `기출_${g}_${y}`)),
@@ -130,6 +132,8 @@ function renderVideos() {
     { group:'주간 클리어', value:'주간클리어_중1', label:'주간 클리어 중1' },
     { group:'주간 클리어', value:'주간클리어_중2', label:'주간 클리어 중2' },
     { group:'주간 클리어', value:'주간클리어_중3', label:'주간 클리어 중3' },
+    { group:'주간 클리어', value:'주간클리어_고1', label:'주간 클리어 고1' },
+    { group:'주간 클리어', value:'주간클리어_고2', label:'주간 클리어 고2' },
     { group:'고등 — 고1',     value:'공통수학1' },
     { group:'고등 — 고1',     value:'공통수학2' },
     { group:'고등 — 고2',     value:'대수' },
@@ -406,7 +410,7 @@ function buildTagTree() {
   }
   // 주간 클리어
   items.push({ label: '── 주간 클리어 ──', value: null, indent: 0 });
-  for (const g of ['중1','중2','중3']) {
+  for (const g of ['중1','중2','중3','고1','고2']) {
     items.push({ label: `  주간 클리어 ${g}`, value: `주간클리어_${g}`, indent: 1 });
   }
   // 보충강의실
@@ -943,7 +947,7 @@ const FOLDER_TREE = [
   { group:'수리논술', folders:['수리논술'] },
   { group:'선생님전용', folders:['선생님전용'] },
   { group:'중등', folders:['중1','중2','중3'] },
-  { group:'주간 클리어', folders:['주간클리어_중1','주간클리어_중2','주간클리어_중3'] },
+  { group:'주간 클리어', folders:['주간클리어_중1','주간클리어_중2','주간클리어_중3','주간클리어_고1','주간클리어_고2'] },
   { group:'보충강의실', folders:['보충_평촌_송우찬 원장T','보충_평촌_송문찬 원장T','보충_평촌_조현주 부원장T','보충_평촌_김영진T','보충_평촌_신민훈T','보충_평촌_장미현T','보충_평촌_공민정T','보충_산본_송우찬 원장T','보충_산본_송문찬 원장T','보충_산본_조현주 부원장T','보충_산본_공민정T','보충_산본_장미현T','보충_산본_김영진T','보충_산본_신민훈T','보충_산본_박예지T','보충_산본_송우찬 원장T 예비고1'] },
   { group:"Song's Tip", folders:['송팁_공통수학1','송팁_공통수학2'] },
 ];
@@ -1040,7 +1044,7 @@ const VIMEO_TOKEN = 'b94a395d9de9ac2f507bf8f9c2563d1b';
 
 const KNOWN_TAGS_SYNC = [
   '중1','중2','중3',
-  '주간클리어_중1','주간클리어_중2','주간클리어_중3',
+  '주간클리어_중1','주간클리어_중2','주간클리어_중3','주간클리어_고1','주간클리어_고2',
   // 공통수학1
   '공통수학1_세쌍둥이개념_송우찬 원장T','공통수학1_세쌍둥이개념_송문찬 원장T','공통수학1_세쌍둥이개념_공민정T',
   '공통수학1_세쌍둥이심화_송우찬 원장T','공통수학1_세쌍둥이심화_송문찬 원장T','공통수학1_세쌍둥이심화_공민정T',
@@ -1170,8 +1174,8 @@ async function fetchVimeoFolders() {
 }
 
 // ── 주간 클리어 (Weekly Clear) ──
-// 비메오 폴더: 「주간 클리어(Weekly Clear)」 안에 하위 폴더 중1·중2·중3
-// 강의 카테고리(태그): 주간클리어_중1 / 주간클리어_중2 / 주간클리어_중3
+// 비메오 폴더: 「주간 클리어(Weekly Clear)」 안에 하위 폴더 중1·중2·중3·고1·고2
+// 강의 카테고리(태그): 주간클리어_중1 / 중2 / 중3 / 고1 / 고2
 const WC_ROOT_RE = /주간\s*클리어|weekly\s*clear/i;
 const WC_TAG_PREFIX = '주간클리어_';
 function vimeoFolderId(uri) { return String(uri || '').split('/').filter(Boolean).pop(); }
@@ -1198,7 +1202,7 @@ function vimeoFolderTag(f) {
   const anc = f?.metadata?.connections?.ancestor_path || [];
   const inWc = !!f?._wcParent || anc.some(a => WC_ROOT_RE.test(a?.name || ''));
   if (inWc) {
-    const g = name.replace(/\s+/g, '').match(/중[123]/);
+    const g = name.replace(/\s+/g, '').match(/중[123]|고[12]/);
     return g ? WC_TAG_PREFIX + g[0] : WC_TAG_PREFIX + name.replace(/\s+/g, '');
   }
   return name;

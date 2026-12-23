@@ -2850,6 +2850,7 @@ const TWS_FIXED_TAG_CATEGORIES = [
   ]},
   { label: '주간 클리어', tags: [
       {v:'주간클리어_중1', l:'주간 클리어 중1'}, {v:'주간클리어_중2', l:'주간 클리어 중2'}, {v:'주간클리어_중3', l:'주간 클리어 중3'},
+      {v:'주간클리어_고1', l:'주간 클리어 고1'}, {v:'주간클리어_고2', l:'주간 클리어 고2'},
   ]},
 ];
 
@@ -2936,7 +2937,7 @@ window.loadTeacherWatchStatus = async function(force) {
     myStudents.forEach(s => {
       const tags = [...new Set((Array.isArray(s.assignedTags) ? s.assignedTags : [])
         .map(t => (t || '').trim()).filter(Boolean)
-        .concat(['중1','중2','중3'].includes(String(s.wcGrade || s.grade || '').trim()) ? ['주간클리어_' + String(s.wcGrade || s.grade).trim()] : []))];
+        .concat(wcGradeOf(s) ? ['주간클리어_' + wcGradeOf(s)] : []))];
       tags.forEach(a => {
         if (!videosByTag.has(a)) videosByTag.set(a, twsVideosForTag(a, twsAllVideosCache));
         const vids = videosByTag.get(a);
@@ -3250,8 +3251,14 @@ function renderTeacherVideos() {
     </div>`).join('');
 }
 
-// ══ 주간 클리어 (Weekly Clear): 태그 주간클리어_중1 / 중2 / 중3 ══
-const WC_GRADES = ['중1','중2','중3'];
+// ══ 주간 클리어 (Weekly Clear): 태그 주간클리어_중1 / 중2 / 중3 / 고1 / 고2 ══
+// (2026.12.23) JOIN 시스템에 올려 둔 학년 그대로 자기 학년 것만 봄 — 중1·중2·중3·고1·고2 다섯 학년
+//   학년 칸이 비어 있으면 반 이름(예: 「고1 3-A」)에서 학년을 읽음. 예전의 wcGrade(반 편성 전 실제 학년)는 이제 쓰지 않음
+const WC_GRADES = ['중1', '중2', '중3', '고1', '고2'];
+const wcGradeOf = (s) => {
+  const g = String((s && s.grade) || '').replace(/\s+/g, '') || (String((s && s.classGroup) || '').replace(/[()\s]/g, '').match(/^[초중고][1-6]/) || [''])[0];
+  return WC_GRADES.includes(g) ? g : '';
+};
 let wcVideos = [];
 let wcLoaded = false;
 let wcGrade = '';
@@ -7268,7 +7275,7 @@ window.csReopen = async function (id) {
     ] },
     { id: 'video',   label: '영상',      icon: '', items: [
       { id: 'videos',      label: '강의 목록',        desc: '학원 강의 영상' },
-      { id: 'weeklyclear', label: '주간 클리어',      desc: 'Weekly Clear · 중1·중2·중3 강의 · 영상 코드 · PDF 내려받기' },
+      { id: 'weeklyclear', label: '주간 클리어',      desc: 'Weekly Clear · 중1~고2 강의 · 영상 코드 · PDF 내려받기' },
       { id: 'watchstatus', tab: '시청현황', label: '학생 시청현황',    desc: '담당 학생 시청 기록' },
       { id: 'myroom',      tab: '보충강의실 업로드', label: '보충강의실 업로드', desc: '내 비메오 폴더에 직접 업로드' },
     ] },

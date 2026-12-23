@@ -68,9 +68,10 @@ function vcParseTag(tagRaw) {
     return { prefix:`0${m[1]}00`, type:'중등', grade:`중${m[1]}`, when:`중${m[1]}`, subject:`중${m[1]} 수학`, book:'', teacher:'' };
   }
 
-  // 주간 클리어: 주간클리어_중1 → 4100
-  if ((m = tag.match(/^주간클리어_중([123])$/))) {
-    return { prefix:`4${m[1]}00`, type:'주간 클리어', grade:`중${m[1]}`, when:`중${m[1]} 매주`, subject:`주간 클리어 중${m[1]}`, book:'', teacher:'' };
+  // 주간 클리어: 주간클리어_중1 → 4100 / 중2 4200 / 중3 4300 / 고1 4400 / 고2 4500 (서버 index.js vcPrefix 와 같은 규칙)
+  if ((m = tag.match(/^주간클리어_(중[123]|고[12])$/))) {
+    const g = m[1], n = g[0] === '고' ? 3 + Number(g[1]) : Number(g[1]);
+    return { prefix:`4${n}00`, type:'주간 클리어', grade:g, when:`${g} 매주`, subject:`주간 클리어 ${g}`, book:'', teacher:'' };
   }
 
   // 고등 강의: 과목 / 과목_교재 / 과목_교재_선생님
