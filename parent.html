@@ -346,8 +346,8 @@ async function loadChild(studentId) {
     if (viewer.role === 'parent') weekly = weekly.filter(weeklyReleased);
     monthly = []; ms.forEach((d) => monthly.push({ id: d.id, ...d.data() }));
     monthly.sort((a, b) => (b.month || '').localeCompare(a.month || ''));
-    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults()]);
-    if (cur === 'notice') markNoticesSeen();
+    await Promise.all([loadAttendance(), loadNotices(), loadAbsences(), loadConsults(), loadNotes()]);
+    if (cur === 'notice') { markNoticesSeen(); markNotesRead(); }
     render();
     pFocusPushItem();
     if (!PUSH_TAB || PUSH_TAB === 'homework' || pushFocusDone === 'skip') setTimeout(pNewHwPopup, 400);
@@ -435,6 +435,26 @@ async function loadNotices() {
       if (mine && forParent) notices.push({ id: d.id, ...n });
     });
   } catch (e) { /* 공지를 못 불러와도 나머지 화면은 보이게 */ }
+}
+// ══ 우리 아이 안내 (2026.12.23) — 선생님 · 학원이 이 아이 학부모님께만 보낸 개별 안내 (parentNotes · 보내는 화면 parent-note.js) ══
+let notes = [];
+async function loadNotes() {
+  const sid = child.id, list = [];
+  try { (await getDocs(query(collection(db, 'parentNotes'), where('studentId', '==', sid)))).forEach((d) => list.push({ id: d.id, ...d.data() })); } catch (e) { console.warn('[개별 안내]', e.message); }
+  list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  if (child && child.id === sid) notes = list;
+}
+const newNoteCount = () => (viewer.role === 'parent' && !isTeacherView() ? notes.filter((n) => n.readByParent === false).length : 0);
+async function markNotesRead() {
+  if (viewer.role !== 'parent' || isTeacherView()) return;
+  for (const n of notes.filter((x) => x.readByParent === false)) { n.readByParent = true; try { await updateDoc(doc(db, 'parentNotes', n.id), { readByParent: true, readAt: serverTimestamp() }); } catch (e) {} }
+}
+function notesHtml() {
+  if (!notes.length) return '';
+  return `<div class="card"><h2>우리 아이 안내</h2>${notes.slice(0, 30).map((n) => { const dt = n.createdAt?.toDate ? n.createdAt.toDate() : null; return `<div class="nt" id="nt-${esc(n.id)}">
+    <span class="cat">${n.authorRole === 'teacher' ? esc(n.authorName || '담당') + ' 선생님' : '송우찬수학학원 ' + esc(n.branch || '')}</span>
+    <div class="bd" style="margin-top:2px;">${esc(n.text || '')}</div>
+    <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : ''}</div></div>`; }).join('')}</div>`;
 }
 const NOTICE_SEEN_KEY = () => `swc_notice_seen_${me ? me.uid : ''}`;
 const newNoticeCount = () => { let seen = 0; try { seen = Number(localStorage.getItem(NOTICE_SEEN_KEY()) || 0); } catch (e) {} return notices.filter((n) => (n.createdAt?.seconds || 0) > seen).length; };
@@ -677,7 +697,7 @@ function pFocusPushItem() {
   setTimeout(() => {
     try {
       if (PUSH_TAB === 'notice') {
-        const n = PUSH_NID ? notices.find((x) => x.id === PUSH_NID) : notices[0];
+        const n = PUSH_NID ? (notices.find((x) => x.id === PUSH_NID) || notes.find((x) => x.id === PUSH_NID)) : notices[0];
         const el = n && document.getElementById('nt-' + n.id);
         if (!el) { window.scrollTo({ top: 0 }); return; }
         el.classList.add('nt-hot');
@@ -702,9 +722,9 @@ function noticeTabHtml() {
     ${(n.imageUrls || []).map((u, i) => `<img src="${esc(u)}" alt="" data-g="${esc(n.id)}" data-i="${i}" onclick="ntView(this)">`).join('')}
     ${(n.imageUrls || []).length ? '<div class="nt-hint">사진을 누르면 크게 볼 수 있어요</div>' : ''}
     <div class="dt">${dt ? `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}` : ''}</div></div>`; }).join('');
-  return `<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
+  return `${notesHtml()}<div class="card"><h2>공지사항</h2>${items || '<div class="empty">아직 공지가 없습니다.</div>'}</div>`;
 }
-window.pTab = (t) => { cur = t; if (t === 'notice') markNoticesSeen(); if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
+window.pTab = (t) => { cur = t; if (t === 'notice') { markNoticesSeen(); markNotesRead(); } if (t === 'consult') csMarkRead().then(() => render()); render(); if (t === 'monthly' && monthly[0] && !monthly[0].parentViewedAt && !isTeacherView()) pOpenNewReport(monthly[0].id); };
 const threadOf = (type, id) => comments.filter((c) => c.targetType === type && c.targetId === id);
 const isTeacherView = () => viewer.role === 'teacher';
 // 안 읽은 글: 학부모 화면에선 선생님 답글, 선생님 화면에선 학부모 댓글
@@ -1015,7 +1035,7 @@ function render() {
       <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
       <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
       ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
-      <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
+      <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() || newNoteCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
     </div>
     ${cur === 'att' ? attTabHtml() : ''}
     ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}

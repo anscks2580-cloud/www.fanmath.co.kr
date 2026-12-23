@@ -131,6 +131,7 @@
     <button class="admin-tab" onclick="switchTab('timetable',this);initClassTimetable()">시간표</button>
     <button class="admin-tab" onclick="switchTab('homeworklog',this);initHomeworkLogTab();shsInit()">숙제 입력</button>
     <button class="admin-tab" onclick="switchTab('pushclose',this);initPushCloseTab()">알림 마감</button>
+    <button class="admin-tab" onclick="switchTab('parentnote',this);window.initParentNote&&initParentNote('admin')">개별 안내</button>
     <button class="admin-tab" onclick="switchTab('parentmsg',this);initParentMsgTab()">학부모 발송</button>
     <button class="admin-tab" onclick="switchTab('satclinic',this);initSatClinicTab()">토요클리닉</button>
     <button class="admin-tab" onclick="switchTab('examscore',this);initExamScoreTab()">시험 점수</button>
@@ -2023,6 +2024,9 @@
   </div>
 
   <!-- 숙제 입력 (관리부): 날짜별 담당 › 반 › 학생 › 내용 → 학부모 페이지 "숙제" 탭 -->
+  <!-- ══ 학부모 개별 안내 (2026.12.23 · parent-note.js) — 학생 한 명의 학부모님께 바로 앱 알림 (평촌관 · 산본관) ══ -->
+  <div class="tab-panel" id="tab-parentnote"><div class="card"><h3>학부모 개별 안내</h3><div id="pnRoot"></div></div></div>
+
   <!-- ══ 학부모 발송 (카톡 · 문자 · 앱 알림) — admin/js/parentmsg.js ══ -->
   <div class="tab-panel" id="tab-parentmsg">
     <!-- (2026.12.12) 보내기를 맨 위로 · 상태와 카톡 못 받은 분은 반반 · 받는 방법은 「앱 설치 현황」으로 · 등원하원 자동 알림 · 연동 설정은 화면에서 뺌(설정값은 그대로) -->
@@ -3285,6 +3289,7 @@
 <script type="module">import('/hw-due.js?v=20261222a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261211a"></script>
 <script defer src="admin/js/phoneconsult.js?v=20261222a"></script>
+<script type="module" src="parent-note.js?v=20261223a"></script>
 <script defer src="admin/js/absentsync.js?v=20261216a"></script>
 <script defer src="admin/js/checkinout.js?v=20261217a"></script>
 <script defer src="admin/js/parentmsg.js?v=1797469000"></script>
@@ -3335,7 +3340,7 @@ const start = async () => {
 };
 window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 </script>
-<script defer src="admin/js/nav.js?v=20261223w"></script>
+<script defer src="admin/js/nav.js?v=20261223x"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>

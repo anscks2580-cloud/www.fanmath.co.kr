@@ -570,6 +570,7 @@ select option:disabled { color:#6B6489; }
     <button class="teacher-tab" onclick="switchTab('reportreview',this);rvInit()">보고서 검수</button>
     <button class="teacher-tab" onclick="switchTab('parentcomments',this);pcInit()">학부모 댓글</button>
     <button class="teacher-tab" onclick="switchTab('phoneconsult',this);csInit()">전화상담 요청</button>
+    <button class="teacher-tab" onclick="switchTab('parentnote',this);window.initParentNote&&initParentNote('teacher')">학부모 개별 안내</button>
     <button class="teacher-tab" onclick="switchTab('progress',this)">반별 진도</button>
     <button class="teacher-tab" onclick="switchTab('clinic',this);initClinicTab()">토요클리닉</button>
     <button class="teacher-tab" onclick="switchTab('videos',this);loadTeacherVideos()">강의 목록</button>
@@ -1217,6 +1218,9 @@ select option:disabled { color:#6B6489; }
       <div id="csList"><div class="empty-state">아직 전화상담 요청이 없습니다.</div></div>
     </div>
   </div>
+
+  <!-- ══ 학부모 개별 안내 (2026.12.23 · parent-note.js) — 담당 학생 한 명의 학부모님께 바로 앱 알림 (고등부 포함) ══ -->
+  <div class="tab-panel" id="tab-parentnote"><div class="card"><div class="card-title">학부모 개별 안내</div><div id="pnRoot"></div></div></div>
 
   <!-- ══ 학부모 댓글: 주간성취도·월간보고서에 학부모가 남긴 댓글 확인 · 답글 ══ -->
   <div class="tab-panel" id="tab-parentcomments">
@@ -7140,6 +7144,7 @@ window.pcOpenStudent = function (sid) {
 window.addEventListener('message', (e) => { if (e.data && e.data.type === 'pcRead') pcLoad(); });
 </script>
 
+<script type="module" src="parent-note.js?v=20261223a"></script>
 <!-- ══════════ 전화상담 요청 (2026.12.11): phoneConsults(내 담당) — 상단 배지 · 로그인 시 팝업 · 답글 · 완료 ══════════ -->
 <script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -7257,6 +7262,7 @@ window.csReopen = async function (id) {
     { id: 'home',    label: '오늘',      icon: '', items: [
       { id: 'calendar', tab: '일정 · 할 일', label: '일정 · 오늘 할 일', desc: '달력 · 할 일 · 마감' },
       { id: 'phoneconsult', tab: '전화상담', label: '전화상담 요청', desc: '학부모님이 보낸 전화상담 요청 · 답글' },
+      { id: 'parentnote', tab: '학부모 안내', label: '학부모 개별 안내', desc: '학생 한 명의 학부모님께 바로 앱 알림 · 일찍 귀가 · 컨디션 등' },
     ] },
     { id: 'class',   label: '수업 기록', icon: '', items: [
       { id: 'hwlog',    label: '숙제 입력', desc: '내 반 숙제 · 관리부 숙제표에 날짜별 자동 연동' },
