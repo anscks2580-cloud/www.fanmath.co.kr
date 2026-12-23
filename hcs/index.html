@@ -1681,6 +1681,14 @@ window.FB = {
   async hwLogDrop(logId, sids) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return; const x = d.data();
     const keep = (x.studentIds || []).map((id, i) => [id, (x.studentNames || [])[i] || '']).filter(([id]) => !sids.includes(id));
     if (!keep.length) await deleteDoc(r); else await updateDoc(r, { studentIds: keep.map((k) => k[0]), studentNames: keep.map((k) => k[1]), updatedAt: new Date().toISOString() }); },
+  // (2026.12.23) HCS가 만든 숙제 기록(source 'hcs')에만 학생을 더하거나 뺌 — 선생님이 직접 쓴 숙제 기록은 건드리지 않음
+  async hwLogAddHcs(logId, stus) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return false; const x = d.data(); if (x.source !== 'hcs') return false;
+    const ids = (x.studentIds || []).slice(), ns = (x.studentNames || []).slice(); stus.forEach((s) => { if (!ids.includes(s.id)) { ids.push(s.id); ns.push(s.name || ''); } });
+    await updateDoc(r, { studentIds: ids, studentNames: ns, updatedAt: new Date().toISOString() }); return true; },
+  async hwLogDropHcs(logId, testIds, sids) { const r = doc(db, 'homeworkLogs', logId); const d = await getDoc(r); if (!d.exists()) return; const x = d.data();
+    if (x.source !== 'hcs' || (x.sheets || []).some((sh) => !testIds.includes(sh.testId))) return;
+    const keep = (x.studentIds || []).map((id, i) => [id, (x.studentNames || [])[i] || '']).filter(([id]) => !sids.includes(id));
+    if (!keep.length) await deleteDoc(r); else await updateDoc(r, { studentIds: keep.map((k) => k[0]), studentNames: keep.map((k) => k[1]), updatedAt: new Date().toISOString() }); },
   async addHwLog(data) { const r = await addDoc(collection(db, 'homeworkLogs'), { ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); return r.id; },
   async patchResult(id, patch) { await setDoc(doc(db, 'dailyTestResults', id), { ...patch, updatedAt: serverTimestamp() }, { merge: true }); },
   async syncSheets(me) { return SC && !me.ta ? SC.syncSubmitted(db, me.role === 'admin' ? { admin: true } : { teacherUid: me.uid }) : 0; },   // (2026.12.15) 관리자는 전체 제출분 채점
@@ -2967,6 +2975,22 @@ function renderAssignList(){
 }
 function assignGrp(v,ids){ ids.split(',').forEach(id=>v?assignSel.add(id):assignSel.delete(id)); renderAssignList(); }
 function assignOne(id,v){ v?assignSel.add(id):assignSel.delete(id); renderAssignList(); }
+// (2026.12.23) 프린트(학습지 · 기출 PDF · 오답 학습지)를 숙제로 내면 반별로 숙제 기록을 남기고 학생 시험지와 연결
+//  선생님 페이지 숙제 입력에서 시험지를 체크해 연결한 것과 같은 모양(sheets) — TV 숙제판에는 「HCS 시험지 이름」으로 나옴
+//  같은 날 같은 프린트를 같은 반에 더 내면(추가 출제) 그때 만든 숙제 기록에 학생만 더함
+//  관리자(원장)가 다른 선생님 반 학생에게 내면 숙제 기록은 학생 담당 선생님 이름으로(TV 숙제판 · 관리부 숙제표는 담당 선생님 + 반으로 묶음)
+async function wsHwLogs(own,stus,o){ const n=o.count||0; const adm=ME&&ME.role==='admin'&&!ME.ta&&own.uid===ME.uid;
+  const byCls=new Map(); stus.forEach(s=>{ const tu=adm&&s.teacherUid?s.teacherUid:own.uid; const c=clsOf(s), k=tu+'\u0000'+c; (byCls.get(k)||byCls.set(k,[]).get(k)).push(s); });
+  for(const [key,arr] of byCls){ const cls=clsOf(arr[0]); const tu=key.split('\u0000')[0];
+    const lo=tu===own.uid?own:{ uid:tu, name:arr[0].teacherName||'', by:{assignedByUid:ME.uid,assignedByName:ME.name} };
+    let logId='';
+    const old=(o.prevRs||[]).find(r=>r.logId&&r.classGroup===cls);
+    if(old){ try{ if(await FB.hwLogAddHcs(old.logId,arr)) logId=old.logId; }catch(e){ console.warn('[숙제 기록 더하기]',e.message); } }
+    if(!logId){ const cnt={}; arr.forEach(s=>{ if(s.branch) cnt[s.branch]=(cnt[s.branch]||0)+1; }); const br=(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
+      logId=await FB.addHwLog({ date:o.date, branch:br, teacherUid:lo.uid, teacherName:lo.name||'', ...lo.by, classGroup:cls, studentIds:arr.map(s=>s.id), studentNames:arr.map(s=>s.name||''), content:`HCS 시험지 「${o.title}」 ${n}문제`, absent:false, dueDate:o.dueOf(arr[0])||'',
+        sheets:[{ testId:o.testId, title:o.title, count:n }], books:[], memo:'', problemCount:n, source:'hcs', updatedBy:(ME.name||'')+(ME.ta?' 조교':' 선생님')+' (HCS)' }); }
+    for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
+  } }
 async function saveAssign(){
   if(!assignMode){ toast('숙제인지 수업 테스트인지 먼저 골라 주세요'); const a=document.querySelector('#m_assign .amode'); if(a){ a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } return; }
   if(!assignSel.size){ toast('학생을 골라 주세요'); return; }
@@ -2987,6 +3011,7 @@ async function saveAssign(){
       await FB.writeResults(add.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
       if(mode==='hw') try{ await FB.createTasks(add.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past'}:{}), ...(LBL?{labels:LBL}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, ...subsF(w.items.map(it=>it.answer)), dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:'' } }))); }
       catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
+      if(mode==='hw') try{ await wsHwLogs(own,add,{testId,title:w.title,count:w.count,date,dueOf,prevRs:RESULTS.filter(r=>r.testId===testId)}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
       const br=[...new Set(String(prev.branch||'').split(', ').concat(add.map(s=>s.branch)).filter(Boolean))].join(', '); if(br!==(prev.branch||'')) try{ await FB.updateTest(testId,{branch:br}); }catch(e){ console.warn(e); } }
     continue; }
   const sessionId=`${own.uid}_${Date.now()}`;
@@ -2999,6 +3024,8 @@ async function saveAssign(){
     // 수업 테스트는 학생 앱·숙제 목록에 올리지 않음(학원에서 종이로 풀고 선생님이 채점)
     if(mode==='hw') try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:w.id||'', ...(w.px?{kind:'past'}:{}), ...(LBL?{labels:LBL}:{}), studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title:w.title, range:w.range||'', count:w.count, kinds, ...subsF(w.items.map(it=>it.answer)), dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:w.sourceResultId||'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
+    // (2026.12.23) 숙제로 낸 프린트는 선생님 숙제 기록(homeworkLogs)에도 자동 입력 → 관리부 숙제표 · 로비 TV 숙제판 · 학부모 앱에 그대로 나옴
+    if(mode==='hw') try{ await wsHwLogs(own,stus,{testId,title:w.title,count:w.count,date,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
     // 오답 시험지를 출제한 것이면 원래 결과에 「오답 시험지 출제함」 표시 → 선생님 페이지·관리부·원장 페이지에 반영
     if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString() }); }catch(e){ console.warn(e); } }
   }
@@ -3172,7 +3199,7 @@ function asgRow(t,rs,names,scope){
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>idl.includes(r.testId)); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;
-  try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
+  try{ for(const x of idl){ await FB.deleteTest(x); try{ await FB.deleteTasks(x); }catch(e){ console.warn(e); } } await hcsLogsDrop(rs,idl); toast('출제를 취소했어요'); await loadAssignments(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // (2026.12.16) 인쇄할 때는 미리보기 확대·축소를 잠시 풀어 A4 원래 크기로
 (function(){ let z=false; window.addEventListener('beforeprint',()=>{ const b=document.getElementById('printbody'); z=!!(b&&b.classList.contains('zoomed')); if(z) b.classList.remove('zoomed'); });
   window.addEventListener('afterprint',()=>{ const b=document.getElementById('printbody'); if(z&&b) b.classList.add('zoomed'); z=false; }); })();
@@ -3187,10 +3214,13 @@ function cxRender(){ if(!CXQ) return; $('cx_title').textContent=`출제 취소 �
   $('cx_body').innerHTML=`<div class="note" style="line-height:1.5;margin-bottom:10px">취소하면 그 학생의 앱·학부모 화면에서 시험지가 사라지고 채점 기록도 지워져요. 학습지는 그대로 남아 다시 출제할 수 있어요.</div>`+ts.map(x=>{ const t=x.t||{}; const md=t.kind==='book'?'교재 숙제':t.mode==='class'?'수업 테스트':'숙제';
     return `<div style="border:1px solid #e6e6ec;border-radius:6px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#faf9fd;border-bottom:1px solid #eee"><b>${esc(t.date||'')}</b><span class="note">${md} · ${esc(t.classGroup||'')} · ${x.rs.length}명</span><span style="flex:1"></span><button class="sm ghost" style="color:#c0262d" onclick="cxAll('${x.id}')">이 출제 전체 취소</button></div>`+
       x.rs.slice().sort((a,b)=>String(a.classGroup||'').localeCompare(String(b.classGroup||''))||String(a.studentName||'').localeCompare(String(b.studentName||''))).map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #f3f3f5"><span style="min-width:70px;font-weight:600">${esc(r.studentName||'')}</span><span class="note" style="min-width:80px">${esc(r.classGroup||'')}</span>${stOf(r)}<span style="flex:1"></span><button class="sm ghost" onclick="cxOne('${x.id}','${r.studentId}')">취소</button></div>`).join('')+`</div>`; }).join(''); }
+// (2026.12.23) 출제를 취소하면 HCS가 자동으로 만든 숙제 기록에서도 그 학생을 뺌(아무도 안 남으면 기록을 지움)
+async function hcsLogsDrop(rs,tids){ const by=new Map(); rs.forEach(r=>{ if(r&&r.logId&&r.studentId){ (by.get(r.logId)||by.set(r.logId,[]).get(r.logId)).push(r.studentId); } });
+  for(const [id,sids] of by){ try{ await FB.hwLogDropHcs(id,tids,sids); }catch(e){ console.warn('[숙제 기록 정리]',id,e.message); } } }
 async function cxAll(id){ await delTest(id); cxRender(); }
 async function cxOne(tid,sid){ const t=TESTS.find(x=>x.id===tid)||{}; const r=RESULTS.find(x=>x.testId===tid&&x.studentId===sid)||{};
   if(!confirm(`「${t.title||CXQ.title}」(${t.date||''})\n${r.studentName||''} 학생만 출제를 취소할까요?\n\n· 이 학생의 앱·학부모 화면에서 시험지가 사라져요.\n· 이 학생의 채점·오답 기록도 지워져요.${r.submitted||r.graded?'\n\n이미 답안 제출·채점 기록이 있어요. 지우면 되돌릴 수 없어요.':''}`)) return;
-  try{ await FB.cancelOne(tid,sid); toast(`${r.studentName||''} 학생 출제를 취소했어요`); await loadAssignments(); cxRender(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
+  try{ await FB.cancelOne(tid,sid); await hcsLogsDrop([r],[tid]); toast(`${r.studentName||''} 학생 출제를 취소했어요`); await loadAssignments(); cxRender(); }catch(e){ toast('출제 취소 실패: '+e.message); } }
 // --- 채점
 let G=null; // {test, rows:[{res, wrong:Set, absent}]}
 async function openGrade(testId){
