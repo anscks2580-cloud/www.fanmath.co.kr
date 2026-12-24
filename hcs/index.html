@@ -1034,6 +1034,24 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet.m .sol .sb,.sheet.m .sol .sq{gap:0}
 .sheet.m .sol .sbt,.sheet.m .sol .sqt{line-height:1.72}
 @media print{ .printview .pb .sheet.m.pgd{padding:0 12.8mm 14.2mm} }
+/* ═══ 2026.12.25 시험지 다듬기 (.sheet.m) — 원장님 지수 숙제 PDF에서 잡은 흠 ═══ */
+/* ① 본문 한글 굵게(600): 같은 글자 높이(3mm)에서 세로획이 매쓰플랫 0.40mm, 우리 0.27mm였음. 수식 글자는 그대로 */
+.sheet.m .q .txt,.sheet.m .sol .sbt,.sheet.m .sol .sqt,.sheet.m .q .tsol{font-weight:600}
+.sheet.m .q .txt .katex .hangul_fallback,.sheet.m .sol .katex .hangul_fallback,.sheet.m .q .tsol .katex .hangul_fallback{font-weight:600}
+/* ② 분수가 든 식이 다음 줄로 넘어갈 때 윗줄 분모와 아랫줄 분자가 붙지 않게 (해설에는 이미 있던 규칙을 문제에도) */
+.sheet.m .q .txt .katex:has(.mfrac),.sheet.m .sol .sqt .katex:has(.mfrac){display:inline-block;padding:.17em 0}
+/* ③ 보기 글이 두 줄이면 둘째 줄은 번호(②) 밑이 아니라 글 밑에서 시작 */
+.sheet.m .choices:not(.cfg)>div{padding-left:calc(1.05em + 4px);text-indent:calc(-1.05em - 4px)}
+.sheet.m .choices>div>.c{text-indent:0}
+/* ④ 모의고사 출처 꼬리표는 문항 위 여백으로 올림 — 번호와 본문 첫 줄 높이가 맞게 */
+.sheet.m .q>.qc>.msrc{position:absolute;right:0;top:-15px;margin:0;color:#555}
+/* ⑤ 지수·아래첨자 크기 0.7 → 0.63배 (분수 지수는 12/24에 맞춘 0.7배 그대로) */
+.sheet .katex .msupsub .sizing.reset-size6.size3{font-size:.63em}
+.sheet .katex .msupsub .sizing.reset-size6.size3:has(.mfrac){font-size:.7em}
+/* ⑥ 거듭제곱근의 지수: 조금 작게(0.5 → 0.46배) · 조금 내려 근호 꼬리 안쪽에 앉힘 */
+.sheet .katex .sqrt>.root{position:relative;top:.07em}
+.sheet .katex .sqrt>.root .sizing.reset-size6.size1{font-size:.46em}
+
 
 .printview .pb.zoomed .sheet{zoom:var(--pvz)!important}
 @media print{ .printview .pb.zoomed .sheet{zoom:1!important} }
