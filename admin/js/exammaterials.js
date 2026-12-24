@@ -119,7 +119,7 @@ async function fetchExamSubfolders(parentUri) {
   let subs = [];
   let url = `https://api.vimeo.com${parentUri}/items?per_page=100&page=1`;
   while (url) {
-    const res = await fetch(url, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+    const res = await vimeoGet(url);
     if (!res.ok) break;
     const data = await res.json();
     (data.data || []).forEach(item => { if (item.folder) subs.push(item.folder); });
