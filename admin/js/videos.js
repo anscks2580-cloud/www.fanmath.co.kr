@@ -1040,7 +1040,11 @@ function updateFolderCount() {
 }
 
 // ── Vimeo 동기화 (폴더 기준) ──
-const VIMEO_TOKEN = 'b94a395d9de9ac2f507bf8f9c2563d1b';
+// (2026.12.25) 비메오 목록은 서버 함수 vimeoRead 가 대신 읽음 (열쇠는 서버에만 있음). 쓰는 모양은 fetch 와 같게 맞춤
+async function vimeoGet(url) {
+  const { data: r } = await httpsCallable(functionsInstance, 'vimeoRead')({ path: String(url).replace('https://api.vimeo.com', '') });
+  return { ok: r.ok, status: r.status, json: async () => r.data };
+}
 
 const KNOWN_TAGS_SYNC = [
   '중1','중2','중3',
@@ -1113,7 +1117,7 @@ async function fetchVimeoFolders() {
   // 개인 라이브러리 폴더
   let url = 'https://api.vimeo.com/me/projects?per_page=100&page=1';
   while (url) {
-    const res = await fetch(url, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+    const res = await vimeoGet(url);
     if (!res.ok) break;
     const data = await res.json();
     folders = folders.concat(data.data || []);
@@ -1123,9 +1127,7 @@ async function fetchVimeoFolders() {
   // 팀 라이브러리 폴더
   try {
     // 팀 목록 가져오기
-    const teamRes = await fetch('https://api.vimeo.com/me/teams?per_page=10', {
-      headers: { Authorization: `bearer ${VIMEO_TOKEN}` }
-    });
+    const teamRes = await vimeoGet('https://api.vimeo.com/me/teams?per_page=10');
     if (teamRes.ok) {
       const teamData = await teamRes.json();
       const teams = teamData.data || [];
@@ -1134,11 +1136,11 @@ async function fetchVimeoFolders() {
         // 팀 라이브러리 폴더 목록
         let teamUrl = `https://api.vimeo.com${teamUri}/folders?per_page=100&page=1`;
         while (teamUrl) {
-          const res = await fetch(teamUrl, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+          const res = await vimeoGet(teamUrl);
           if (!res.ok) {
             // folders 안되면 projects로 시도
             let altUrl = `https://api.vimeo.com${teamUri}/projects?per_page=100&page=1`;
-            const res2 = await fetch(altUrl, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+            const res2 = await vimeoGet(altUrl);
             if (res2.ok) {
               const data2 = await res2.json();
               folders = folders.concat(data2.data || []);
@@ -1183,7 +1185,7 @@ async function fetchWcSubfolders(rootUri) {
   let out = [];
   let url = `https://api.vimeo.com${rootUri}/items?per_page=100&page=1`;
   while (url) {
-    const res = await fetch(url, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+    const res = await vimeoGet(url);
     if (!res.ok) break;
     const data = await res.json();
     (data.data || []).forEach(it => { if (it.type === 'folder' && it.folder) out.push(it.folder); });
@@ -1225,9 +1227,7 @@ async function fetchFolderVideos(folderUri) {
   // folderUri 예: /users/12345678/projects/9876543
   let url = `https://api.vimeo.com${folderUri}/videos?fields=uri,name,created_time&per_page=100&page=1`;
   while (url) {
-    const res = await fetch(url, {
-      headers: { Authorization: `bearer ${VIMEO_TOKEN}` }
-    });
+    const res = await vimeoGet(url);
     if (!res.ok) break;
     const data = await res.json();
     videos = videos.concat(data.data || []);
@@ -1241,9 +1241,7 @@ async function fetchAllAccountVideos() {
   let videos = [];
   let url = 'https://api.vimeo.com/me/videos?fields=uri,name,created_time&per_page=100&page=1';
   while (url) {
-    const res = await fetch(url, {
-      headers: { Authorization: `bearer ${VIMEO_TOKEN}` }
-    });
+    const res = await vimeoGet(url);
     if (!res.ok) break;
     const data = await res.json();
     videos = videos.concat(data.data || []);
@@ -1353,7 +1351,7 @@ async function fetchAccountVideoIdSet() {
   const ids = new Set();
   let url = 'https://api.vimeo.com/me/videos?fields=uri&per_page=100&page=1';
   while (url) {
-    const res = await fetch(url, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+    const res = await vimeoGet(url);
     if (!res.ok) throw new Error('Vimeo 영상 목록을 불러오지 못했습니다 (' + res.status + ')');
     const data = await res.json();
     (data.data || []).forEach(v => ids.add(v.uri.replace('/videos/', '')));
@@ -1365,7 +1363,7 @@ async function fetchAccountVideoIdSet() {
 // 영상 하나씩 직접 확인: 'gone'(404 — 삭제됨) / 'ok'(있음) / 'unknown'(판단 불가)
 async function checkVimeoVideo(id) {
   try {
-    const res = await fetch(`https://api.vimeo.com/videos/${id}?fields=uri`, { headers: { Authorization: `bearer ${VIMEO_TOKEN}` } });
+    const res = await vimeoGet(`https://api.vimeo.com/videos/${id}?fields=uri`);
     if (res.ok) return 'ok';
     if (res.status === 404) return 'gone';
     return 'unknown';

@@ -79,6 +79,13 @@
 
   .hidden { display:none !important; }
 
+  .agree-box {
+    display:flex; align-items:flex-start; gap:10px; cursor:pointer;
+    font-size:13px; color:var(--off-white); line-height:1.6;
+  }
+  .agree-box input { margin-top:4px; accent-color: var(--gold); width:16px; height:16px; flex-shrink:0; }
+  .agree-detail { font-size:11.5px; color:var(--muted); line-height:1.6; margin-top:10px; padding-left:26px; }
+
   .submit-btn {
     width:100%; padding:16px; margin-top: 8px;
     background: var(--gold); color: var(--on-gold, #2A1E55); font-weight:700; font-size:15px;
@@ -136,22 +143,22 @@
       <div class="f-section">
         <div class="f-row">
           <div class="f-field">
-            <label>성명</label>
-            <input type="text" name="studentName" required placeholder="학생 이름">
+            <label for="fld-1">성명</label>
+            <input id="fld-1" type="text" name="studentName" required placeholder="학생 이름">
           </div>
           <div class="f-field">
-            <label>학교 / 학년</label>
-            <input type="text" name="schoolGrade" required placeholder="예: OO초 5학년">
+            <label for="fld-2">학교 / 학년</label>
+            <input id="fld-2" type="text" name="schoolGrade" required placeholder="예: OO초 5학년">
           </div>
         </div>
         <div class="f-row">
           <div class="f-field">
-            <label>연락처 (학부모)</label>
-            <input type="tel" name="parentPhone" required placeholder="010-0000-0000">
+            <label for="fld-3">연락처 (학부모)</label>
+            <input id="fld-3" type="tel" inputmode="numeric" maxlength="20" name="parentPhone" required placeholder="010-0000-0000">
           </div>
           <div class="f-field">
-            <label>연락처 (학생)</label>
-            <input type="tel" name="studentPhone" placeholder="010-0000-0000">
+            <label for="fld-4">연락처 (학생)</label>
+            <input id="fld-4" type="tel" inputmode="numeric" maxlength="20" name="studentPhone" placeholder="010-0000-0000">
           </div>
         </div>
       </div>
@@ -169,7 +176,7 @@
         </div>
         <div class="f-row" style="margin-top:10px;">
           <div class="f-field">
-            <input type="text" name="visitPathEtc" placeholder="기타 (직접 입력)">
+            <input type="text" name="visitPathEtc" placeholder="기타 (직접 입력)" aria-label="방문 경로 기타 (직접 입력)">
           </div>
         </div>
       </div>
@@ -189,16 +196,16 @@
         <div class="f-label">진도 상황</div>
         <div class="f-row">
           <div class="f-field">
-            <label id="progressSchoolLabel">초등학교 학년</label>
-            <input type="text" name="progressGrade" placeholder="예: 5학년">
+            <label for="fld-5" id="progressSchoolLabel">초등학교 학년</label>
+            <input id="fld-5" type="text" name="progressGrade" placeholder="예: 5학년">
           </div>
           <div class="f-field">
-            <label>학기</label>
-            <input type="text" name="progressSemester" placeholder="예: 2학기">
+            <label for="fld-6">학기</label>
+            <input id="fld-6" type="text" name="progressSemester" placeholder="예: 2학기">
           </div>
           <div class="f-field">
-            <label>까지 진행</label>
-            <input type="text" name="progressUnit" placeholder="예: 분수의 나눗셈까지">
+            <label for="fld-7">까지 진행</label>
+            <input id="fld-7" type="text" name="progressUnit" placeholder="예: 분수의 나눗셈까지">
           </div>
         </div>
       </div>
@@ -227,12 +234,12 @@
       <div class="f-section">
         <div class="f-label">최근 시험 결과<span class="f-sub">대략적 점수대 기입 가능, 선택 입력</span></div>
         <div class="f-row">
-          <div class="f-field"><label>1회</label><input type="text" name="exam1" placeholder="점수"></div>
-          <div class="f-field"><label>2회</label><input type="text" name="exam2" placeholder="점수"></div>
+          <div class="f-field"><label for="fld-8">1회</label><input id="fld-8" type="text" name="exam1" placeholder="점수"></div>
+          <div class="f-field"><label for="fld-9">2회</label><input id="fld-9" type="text" name="exam2" placeholder="점수"></div>
         </div>
         <div class="f-row">
-          <div class="f-field"><label>3회</label><input type="text" name="exam3" placeholder="점수"></div>
-          <div class="f-field"><label>4회</label><input type="text" name="exam4" placeholder="점수"></div>
+          <div class="f-field"><label for="fld-10">3회</label><input id="fld-10" type="text" name="exam3" placeholder="점수"></div>
+          <div class="f-field"><label for="fld-11">4회</label><input id="fld-11" type="text" name="exam4" placeholder="점수"></div>
         </div>
       </div>
 
@@ -271,17 +278,17 @@
           <div class="sc-title">학생 본인이 생각하는 점수</div>
           <div class="self-check">
             <span>연산 능력</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('calcScoreVal').textContent=this.value">
+            <input type="range" aria-label="연산 능력 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('calcScoreVal').textContent=this.value">
             <span class="val" id="calcScoreVal">5</span>
           </div>
           <div class="self-check">
             <span>풀이 정확도</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('accuracyScoreVal').textContent=this.value">
+            <input type="range" aria-label="풀이 정확도 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('accuracyScoreVal').textContent=this.value">
             <span class="val" id="accuracyScoreVal">5</span>
           </div>
           <div class="self-check">
             <span>수학 흥미도</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('interestScoreVal').textContent=this.value">
+            <input type="range" aria-label="수학 흥미도 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('interestScoreVal').textContent=this.value">
             <span class="val" id="interestScoreVal">5</span>
           </div>
         </div>
@@ -289,19 +296,30 @@
           <div class="sc-title">학부모님이 보시는 학생 점수</div>
           <div class="self-check">
             <span>연산 능력</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('pCalcScoreVal').textContent=this.value">
+            <input type="range" aria-label="연산 능력 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('pCalcScoreVal').textContent=this.value">
             <span class="val" id="pCalcScoreVal">5</span>
           </div>
           <div class="self-check">
             <span>풀이 정확도</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('pAccuracyScoreVal').textContent=this.value">
+            <input type="range" aria-label="풀이 정확도 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('pAccuracyScoreVal').textContent=this.value">
             <span class="val" id="pAccuracyScoreVal">5</span>
           </div>
           <div class="self-check">
             <span>수학 흥미도</span>
-            <input type="range" min="0" max="10" value="5" oninput="document.getElementById('pInterestScoreVal').textContent=this.value">
+            <input type="range" aria-label="수학 흥미도 (0~10)" min="0" max="10" value="5" oninput="document.getElementById('pInterestScoreVal').textContent=this.value">
             <span class="val" id="pInterestScoreVal">5</span>
           </div>
+        </div>
+      </div>
+
+      <!-- 개인정보 동의 (2026.12.25) — 보유 기간은 개인정보처리방침과 같음 -->
+      <div class="f-section">
+        <label class="agree-box">
+          <input type="checkbox" name="agree" required>
+          <span>개인정보 수집·이용에 동의합니다. <span class="req" style="color:var(--purple, #5B3FA6);">*</span></span>
+        </label>
+        <div class="agree-detail">
+          수집 항목: 학생 이름, 학교·학년, 학부모·학생 연락처, 방문 경로, 진도와 성적, 자가진단 결과 &nbsp;|&nbsp; 이용 목적: 상담 신청 접수와 상담 &nbsp;|&nbsp; 보유 기간: 신청일부터 1년 뒤 파기 &nbsp;|&nbsp; <a href="privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">개인정보처리방침</a>
         </div>
       </div>
 
@@ -340,8 +358,6 @@ const EMAILJS_TEMPLATE_ID = 'template_dl76m0d';
 emailjs.init(EMAILJS_PUBLIC_KEY);
 
 // ── 텔레그램 알림 설정 ──
-const TELEGRAM_BOT_TOKEN = '8802440196:AAHh9EWYtR7ITLkXYlbYe5N4xD_sQ2JSS78';
-const TELEGRAM_CHAT_ID = '8913371664';
 
 function buildTelegramMessage(d) {
   const join = (arr) => (arr && arr.length ? arr.join(', ') : '-');
@@ -377,17 +393,9 @@ function buildTelegramMessage(d) {
 
 async function sendTelegram(d) {
   const text = buildTelegramMessage(d);
-  // (2026.12.12) 텔레그램과 함께 관리부 앱 알림 — 둘 중 하나만 가도 접수된 것으로 봄
-  const [tg, ap] = await Promise.allSettled([
-    fetch('https://api.telegram.org/bot' + TELEGRAM_BOT_TOKEN + '/sendMessage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text })
-    }).then((res) => { if (!res.ok) throw new Error('Telegram ' + res.status); }),
-    import('./office-alert.js?v=20261212').then((m) => m.sendOfficeAlert('consult', text)),
-  ]);
-  if (ap.status === 'rejected') console.error('관리부 앱 알림 실패:', ap.reason);
-  if (tg.status === 'rejected' && ap.status === 'rejected') throw tg.reason;
+  // (2026.12.25) 신청 내용을 남기면 서버가 텔레그램 · 관리부 앱으로 보냄
+  const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
+  await sendOfficeAlert('consult', text);
 }
 
 let currentLevel = '초등';
@@ -466,6 +474,7 @@ form.addEventListener('submit', async (e) => {
     strongAreas: getCheckedValues('highAreaGroup'),
     weakAreas: getCheckedValues('lowAreaGroup'),
     selfCheck: collectSelfCheck(),
+    agreePrivacy: true,
     createdAt: serverTimestamp(),
     status: 'new'
   };
