@@ -6,6 +6,7 @@
        → 저장하면 서버(notifyHwStatus)가 학부모 앱 알림을 예약 (2026.12.22: 다음 날 오전 10시에 다른 알림과 함께)
    · 관리부 출결 화면 : attendance.js 가 반마다 <div class="att-hw-slot"> 을 만들고 window.attHwFill(날짜) 를 부름
    · TV 숙제판       : hw-board.html 이 loadDueData · classesOfDay 를 씀
+       (2026.12.24) HCS로 숙제 출제한 시험지는 숙제 기록에 없어도 출제 기록(dailyTestResults)에서 바로 읽어 보여 줌
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -88,17 +89,42 @@ export async function loadDueData(date, opts = {}) {
     soft(getDocs(collection(db, 'students')), '학생'),
     soft(getDocs(collection(db, 'teachers')), '선생님'),
     soft(getDocs(collection(db, 'classTimes')), '수업 시간'),
+    // (2026.12.24) HCS로 숙제 출제한 시험지 — 숙제 기록(homeworkLogs)에 안 들어간 것도 TV 숙제판에 나오게 출제 기록을 직접 읽음
+    soft(getDocs(query(collection(db, 'dailyTestResults'), where('date', '>=', addDays(date, -35)))), 'HCS 시험지'),
   );
-  const [lg, st, sc, ev, ss, ts, ct] = await Promise.all(jobs);
+  const [lg, st, sc, ev, ss, ts, ct, hc] = await Promise.all(jobs);
   if (ev && typeof window !== 'undefined' && window.swcOff) { const list = []; ev.forEach((d) => list.push(d.data())); try { window.swcOff.setEvents(list); } catch (e) {} }
-  const D = { date, logs: [], status: {}, selfChk: new Set(), students: [], teachers: {}, times: {} };
+  const D = { date, logs: [], status: {}, selfChk: new Set(), students: [], teachers: {}, times: {}, hcs: [], sheetCov: new Set() };
   lg && lg.forEach((d) => { const x = d.data(); if (x.date && x.date <= date) D.logs.push({ id: d.id, ...x }); });
   st && st.forEach((d) => { D.status[d.id] = d.data(); });
   sc && sc.forEach((d) => { const x = d.data(); if (x.done) D.selfChk.add(stId(x.logId, x.studentId)); });
   ss && ss.forEach((d) => { const x = d.data(); if (!isOut(x)) D.students.push({ id: d.id, ...x }); });
   ts && ts.forEach((d) => { D.teachers[d.id] = { uid: d.id, ...d.data() }; });
   ct && ct.forEach((d) => { D.times[d.id] = { id: d.id, ...d.data() }; });
+  // HCS 숙제 시험지(수업 테스트 · 교재 숙제 · 예전 일일테스트 제외) — 학생별 한 건
+  hc && hc.forEach((d) => { const x = d.data();
+    if (x.source !== 'worksheet' || x.mode === 'class' || x.kind === 'book' || x.absent || !x.testId || !x.studentId || !x.date || x.date > date) return;
+    D.hcs.push({ id: d.id, testId: x.testId, studentId: x.studentId, title: x.testTitle || x.title || '시험지', count: x.total || 0, date: x.date, dueDate: x.dueDate || '' }); });
+  // 숙제 기록에 이미 들어 있는 시험지(시험지 + 학생) — 두 번 나오지 않게
+  D.logs.forEach((l) => { if (l.absent) return; (Array.isArray(l.sheets) ? l.sheets : []).forEach((sh) => (l.studentIds || []).forEach((id) => D.sheetCov.add(`${sh.testId}_${id}`))); });
   return D;
+}
+
+// (2026.12.24) 숙제 기록에 없는 HCS 숙제 시험지 → 그 반의 그 날 확인할 숙제로
+//   반 이름 · 담당 선생님이 아니라 「그 반 학생이 받은 시험지」로 찾음 (원장 · 조교가 대신 냈거나 반 이름이 달라도 나옴)
+//   기준은 숙제 기록과 같음: 바로 전 수업일 이후에 낸 것 + 그 날이 기한인 것 (같은 시험지 · 낸 날 · 기한끼리 한 줄)
+export function hcsDueOf(D, c, date) {
+  if (!D.hcs || !D.hcs.length) return [];
+  const ids = new Set(c.students.map((s) => s.id));
+  const G = new Map();
+  D.hcs.forEach((t) => {
+    if (!ids.has(t.studentId) || D.sheetCov.has(`${t.testId}_${t.studentId}`)) return;
+    if (!(t.dueDate === date || (c.prev && t.date < date && t.date >= c.prev))) return;
+    const k = `${t.testId}|${t.date}|${t.dueDate}`;
+    if (!G.has(k)) G.set(k, { id: `hcs:${k}:${c.id}`, hcsOnly: true, date: t.date, dueDate: t.dueDate, teacherUid: c.teacherUid, classGroup: c.cls, studentIds: [], sheets: [{ testId: t.testId, title: t.title, count: t.count }], books: [], memo: '', content: '' });
+    const g = G.get(k); if (!g.studentIds.includes(t.studentId)) g.studentIds.push(t.studentId);
+  });
+  return [...G.values()].map((g) => ({ ...g, updatedAt: g.studentIds.slice().sort().join(',') }));
 }
 
 // ── 그 날 수업 있는 반 (TV 숙제판) — 학생 명단 기준 반 + 수업 시간 설정 ──
@@ -129,7 +155,7 @@ export function classesOfDay(D, date, branch) {
     c.end = c.segs.length ? toMin(c.segs[c.segs.length - 1].e) : null;
     const cdays = timed ? Object.keys(saved.times).filter((d) => normSeg(saved.times[d]).length) : [...new Set(c.students.flatMap(daysOf))];
     c.prev = prevClassDate(cdays, date, c.branch);
-    c.due = dueLogsOf(D.logs, c.teacherUid, c.cls, date, c.prev);
+    c.due = dueLogsOf(D.logs, c.teacherUid, c.cls, date, c.prev).concat(hcsDueOf(D, c, date)).sort((x, y) => x.date.localeCompare(y.date));
     out.push(c);
   });
   return out.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || a.branch.localeCompare(b.branch) || clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko'));
