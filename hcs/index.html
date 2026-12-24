@@ -1773,17 +1773,32 @@ window.HCS_FIX={};
 async function loadFixes(){ try{ const list=await FB.fixes(); const m={}; list.forEach(f=>{ if(f&&f.fields&&typeof f.fields==='object') m[f.problemId||f.id]=f.fields; }); window.HCS_FIX=m; }catch(e){ console.warn('hcsFixes',e); } }
 function applyFix(p){ const f=p&&window.HCS_FIX[p.id]; if(!f) return; FIX_KEYS.forEach(k=>{ if(f[k]!==undefined) p[k]=f[k]; }); p._fixed=1; }
 function applyFixesAll(){ if(!Object.keys(window.HCS_FIX).length) return; DB.forEach(applyFix); }
+// ══ (2026.12.25 속도) 「학습지 만들기」 첫 화면(과목 · 단원 목록)을 바로 띄우기 ══
+//   과목·단원 목록은 문항 색인(23만 문항, 82MB)을 다 읽어야 그려졌음 → 지난번에 읽은 「틀」(과목·단원·유형별 문항 수, 1~2MB)을 브라우저에 따로 저장해 두고
+//   다음에 열 때는 그 틀로 먼저 그림. 색인은 뒤에서 읽고, 다 읽으면 최신 내용으로 다시 그림. 문제를 고르는 2단계부터는 예전처럼 색인을 기다림
+let SUBJ_HAS=null, SHELL_ON=false;
+function shellDB(){ return new Promise((res,rej)=>{ const q=indexedDB.open('hcs-shell',1); q.onupgradeneeded=()=>q.result.createObjectStore('s'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function shellPut(){ try{ if(!REMOTE||!window.UNITS_||!SUBJ_HAS) return; const txt=JSON.stringify({t:Date.now(),UNITS_:window.UNITS_,FILES_:window.FILES_||{},BOOKDIR_:window.BOOKDIR_||{},MF_:window.MF_||null,CNT,DTK,subj:[...SUBJ_HAS]});
+    const d=await shellDB(); await new Promise((res,rej)=>{ const tx=d.transaction('s','readwrite'); tx.objectStore('s').put(txt,'shell'); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }catch(e){ console.warn('틀 저장',e); } }
+async function shellLoad(){ if(!REMOTE||DB.length||UNITS.length) return false;
+  try{ const d=await shellDB(); const txt=await new Promise((res,rej)=>{ const q=d.transaction('s').objectStore('s').get('shell'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); if(!txt) return false;
+    const v=JSON.parse(txt); if(DB.length||UNITS.length||!Array.isArray(v.UNITS_)) return false;   // 그사이 진짜 자료가 먼저 왔으면 그대로 둠
+    UNITS=v.UNITS_; FILES=v.FILES_||{}; if(!window.BOOKDIR_) window.BOOKDIR_=v.BOOKDIR_||{}; MFT=(v.MF_&&v.MF_.tree)||[]; TMAP=(v.MF_&&v.MF_.map)||{};
+    SECS=UNITS.flatMap(b=>b.ch.map(c=>({...c,subject:b.name}))).flatMap(c=>c.sec.map(s=>({...s,chName:c.name,subject:c.subject}))); SEC_BY_CODE=Object.fromEntries(SECS.map(s=>[s.code,s]));
+    for(const k in CNT) delete CNT[k]; Object.assign(CNT,v.CNT||{}); DTK=v.DTK||{}; SUBJ_HAS=new Set(v.subj||[]); SHELL_ON=true;
+    if($('wiz')&&$('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); }
+    return true; }catch(e){ console.warn('틀 불러오기',e); return false; } }
 const idle=()=>new Promise(r=>(window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:300}):setTimeout(r,16)));
 let CORE=null;
 function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) return CORE;
-  return CORE=(async()=>{ const [a,b]=await Promise.all([FB.getText('색인.js'),FB.getText('유형.js'),loadFixes()]); await idle(); runJS(a); await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+  return CORE=(async()=>{ const [a,b]=await Promise.all([FB.getText('색인.js'),FB.getText('유형.js'),loadFixes()]); await idle(); runJS(a); await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
 // (2026.12.12) 본문에 조립제법 표가 글로 들어 있는데 같은 조립제법이 그림으로도 붙어 있으면 두 번 나옴 → 그림은 빼고 글(조립제법 틀)만 보여 줌. 뺀 그림은 figSyn에 둠
 window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ if(q.figure&&typeof q.figure==='string'&&bodyHasSyn(q.body)){ q.figSyn=q.figure; q.figure=''; } applyFix(q); const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
 function loadFile(f){ if(LOADED.has(f)) return Promise.resolve(); if(LOADING[f]) return LOADING[f];
-  if(REMOTE) return LOADING[f]=FB.getText(f).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); toast('불러오기 실패: '+f); });
+  if(REMOTE) return LOADING[f]=(DB.length?Promise.resolve():loadCore()).then(()=>FB.getText(f)).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); delete LOADING[f]; toast('불러오기 실패: '+f); });
   return LOADING[f]=new Promise(res=>{ const sc=document.createElement('script'); sc.src='데이터/'+f; sc.onload=()=>{LOADED.add(f);res();}; sc.onerror=()=>{toast('불러오기 실패: '+f);res();}; document.head.appendChild(sc); }); }
 function needUnits(codes,cb,quiet){ const fs=[...new Set(codes.flatMap(c=>FILES[c]||[]))].filter(f=>!LOADED.has(f));
   if(!fs.length){ cb&&cb(); return; } if(!quiet) busy(true); Promise.all(fs.map(loadFile)).then(()=>{ if(!quiet) busy(false); cb&&cb(); }); }
@@ -2009,7 +2024,7 @@ function levelOf(p){ return p.level==='중하'?'하':p.level; }
 const diffOf=l=>({'하':1,'중하':2,'중':3,'상':4,'최상':5}[l]||3);
 // 유형별 문항 수(원본/변형)
 const CNT={};
-function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); /* 숨긴 문항(색인의 HIDE_): 목록·자동 출제에는 안 나오고, 이미 만든 학습지에서만 열림 */ (window.HIDE_||[]).forEach(p=>{ if(!BYID.has(p.id)) BYID.set(p.id,p); }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); }
+function buildCnt(){ for(const k in CNT) delete CNT[k]; BYID=new Map(); KIDS=new Map(); CONS={}; DTK={}; DB.forEach(p=>{ BYID.set(p.id,p); if(p._t) delete p._t; }); /* 숨긴 문항(색인의 HIDE_): 목록·자동 출제에는 안 나오고, 이미 만든 학습지에서만 열림 */ (window.HIDE_||[]).forEach(p=>{ if(!BYID.has(p.id)) BYID.set(p.id,p); }); DB.forEach(p=>{ if(p.parent){ const a=KIDS.get(p.parent); a?a.push(p):KIDS.set(p.parent,[p]); } const k=tidOf(p); if(!CNT[k]&&k.indexOf(DSEP)>=0){ const sj=subjectOf(p.unit); (DTK[sj]||(DTK[sj]=[])).push(k); } const c=CNT[k]||(CNT[k]={o:0,v:0,books:{}}); if(p.parent)c.v++; else{c.o++; const b=p.book.split(' (')[0]; c.books[b]=(c.books[b]||0)+1;} }); { const hs=new Set(), seen=new Set(); DB.forEach(p=>{ if(!seen.has(p.unit)){ seen.add(p.unit); hs.add(subjectOf(p.unit)); } }); SUBJ_HAS=hs; } }
 applyData();
 
 // =================== 로그인 ===================
@@ -2033,6 +2048,7 @@ window.onLogin=async function(me){
 // 문항 DB 관리 메뉴: 관리자만 보임. 선생님이면 숨기고, 그 화면이 열려 있었으면 수업 준비로 돌림
 function dbMenuShow(on){ const m=$('dbMenu'); if(!m) return; m.style.display=on?'':'none'; if(!on&&$('v_db').classList.contains('on')) document.querySelector('.nav .menu span[data-v="ws"]').click(); }
 if(!REMOTE) dbMenuShow(true);   // 문제DB 폴더에서 바로 여는 작업용 화면은 그대로 보임
+if(REMOTE) setTimeout(()=>{ shellLoad(); },0);   // (2026.12.25) 지난번 틀로 과목·단원 목록을 먼저 띄움
 window.onLogout=function(){ liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
 function openLogin(){ $('m_login').classList.add('on'); $('l_err').textContent=''; setTimeout(()=>$('l_email').focus(),50); }
 async function doLogin(){ $('l_err').textContent=''; const id=$('l_email').value.trim(); const email=id.includes('@')?id:id+'@songmath.kr'; // 홈페이지 login.html과 같은 규칙: 이름 → 이름@songmath.kr
@@ -2259,7 +2275,7 @@ const isMiddle=n=>/^중|^초/.test(n);
 const lvlOf=n=>/^초/.test(n)?'초':/^중/.test(n)?'중':'고';
 function renderLvlChips(){
   const subs=curLvl?subjects().filter(n=>lvlOf(n)===curLvl):[];
-  const has=n=>DB.some(p=>subjectOf(p.unit)===n);
+  const has=n=>SUBJ_HAS?SUBJ_HAS.has(n):DB.some(p=>subjectOf(p.unit)===n);
   $('lvlChips').innerHTML=`<span class="chip sq ${curLvl==='초'?'on':''}" onclick="setLvl('초')">초</span><span class="chip sq ${curLvl==='중'?'on':''}" onclick="setLvl('중')">중</span><span class="chip sq ${curLvl==='고'?'on':''}" onclick="setLvl('고')">고</span><span class="sep"></span>`+subs.map(n=>`<span class="chip ${curSubs.includes(n)?'on':''} ${has(n)?'':'dis'}" onclick="${has(n)?`setSubject('${n}')`:''}">${subjShort(n)}</span>`).join('');
   if(srcTab==='book') renderBookChips();
 }
@@ -2908,6 +2924,16 @@ function paginateDoc(doc){
   // 넘침: 마지막 문항이 칸 밖(세 번째 단 또는 아래)으로 나갔는지
   const over=(c)=>{ const r=c.getBoundingClientRect(), l=c.lastElementChild; if(!l) return false; return [...l.getClientRects()].some(x=>x.left>=r.right-2||x.bottom>r.bottom+2); };   // (2026.12.18) 긴 해설이 오른쪽 단에서 시작해 세 번째 단으로 이어지면 조각마다 봐야 넘침을 앎 — 예전엔 뒷부분이 잘리고 인쇄 전체가 작게 줄었음
   const mHead=pg=>{ if(!pg.classList.contains('m')) return; const h=document.createElement('div'); h.className='mhd'; const b=document.createElement('b'), sp=document.createElement('span'); b.textContent=pg.dataset.mt||''; sp.textContent=pg.dataset.ms||''; h.append(b,sp); pg.appendChild(h); };   // 이어지는 장의 작은 머리
+  // (2026.12.25 속도) 한 장 채우기: 문항을 하나 넣을 때마다 넘침을 확인하던 것 → 지난 장에 들어간 개수만큼 한꺼번에 넣어 보고, 넘치면 뒤에서 덜고 남으면 하나씩 더 넣음
+  //   넘침 확인(화면 다시 재기) 횟수가 문항 수에서 장마다 두세 번으로 줄어듦. 어느 문항이 어느 장에 들어가는지는 예전과 똑같음
+  //   minKeep: 그 장에 꼭 남길 개수(새 장은 1 — 혼자서 넘치는 긴 문항도 그 장에 둠, 빠른정답에 이어 붙는 장은 0). 돌려주는 값: 다음에 넣을 문항 번호
+  const fillPage=(bx,items,i,minKeep,guess)=>{
+    let end=items.length; for(let j=i+1;j<items.length;j++){ if(items[j].classList.contains('wkbrk')){ end=j; break; } }
+    let n=Math.min(Math.max(1,guess|0),end-i); if(n<=0) return i;
+    { const fr=document.createDocumentFragment(); for(let j=i;j<i+n;j++) fr.appendChild(items[j]); bx.appendChild(fr); }
+    if(n>minKeep&&over(bx)){ while(n>minKeep){ bx.removeChild(items[i+n-1]); n--; if(n<=minKeep||!over(bx)) break; } }
+    else { while(i+n<end){ const it=items[i+n]; bx.appendChild(it); if(over(bx)){ bx.removeChild(it); break; } n++; } }
+    return i+n; };
   const raws=[...doc.children].filter(x=>x.classList.contains('sheet')&&!x.classList.contains('pgd'));
   const pages=[];
   const keysol=doc.dataset.keysol==='1';
@@ -2942,9 +2968,10 @@ function paginateDoc(doc){
       const sh=document.createElement('div'); sh.className='keyhd solhd'; sh.innerHTML='<span>정답 및 해설</span>';
       const b=flowBox; b.appendChild(sh);
       cur={el:lastKey.el,box:b,sec:'sol'}; first=false; lastKey.sec='keysol';
-      items.forEach(it=>{ cur.box.appendChild(it); if(over(cur.box)&&cur.box.children.length>=1){ cur.box.removeChild(it);
-        if(cur.el===lastKey.el&&cur.box.lastElementChild===sh) sh.remove();
-        const pg=raw.cloneNode(false); pg.classList.add('pgd'); mHead(pg); const nb=box.cloneNode(false); nb.classList.add('cont'); pg.appendChild(nb); doc.insertBefore(pg,raw); cur={el:pg,box:nb,sec:'sol'}; pages.push(cur); cur.box.appendChild(it); } });
+      { let i=fillPage(cur.box,items,0,0,3), g=Math.max(2,i);
+        if(i<items.length&&cur.box.lastElementChild===sh) sh.remove();   // 해설이 하나도 안 들어갔으면 머리도 뺌
+        while(i<items.length){ const pg=raw.cloneNode(false); pg.classList.add('pgd'); mHead(pg); const nb=box.cloneNode(false); nb.classList.add('cont'); pg.appendChild(nb); doc.insertBefore(pg,raw); cur={el:pg,box:nb,sec:'sol'}; pages.push(cur);
+          const k=fillPage(cur.box,items,i,1,g); g=Math.max(2,k-i); i=k; } }
       raw.remove(); return;
     }
     const newPage=()=>{ const pg=raw.cloneNode(false); pg.classList.add('pgd');
@@ -2954,7 +2981,7 @@ function paginateDoc(doc){
       const b=box.cloneNode(false); if(!first) b.classList.add('cont'); pg.appendChild(b);
       doc.insertBefore(pg,raw); first=false; cur={el:pg,box:b,sec}; pages.push(cur); };
     newPage();
-    items.forEach(it=>{ if(it.classList.contains('wkbrk')&&cur.box.children.length) newPage(); cur.box.appendChild(it); if(over(cur.box)&&cur.box.children.length>1){ cur.box.removeChild(it); newPage(); cur.box.appendChild(it); } });
+    { let i=0, g=4, fresh=true; while(i<items.length){ if(!fresh) newPage(); const k=fillPage(cur.box,items,i,1,g); g=Math.max(2,k-i); i=k; fresh=false; } }
     raw.remove();
   });
   // 빠른정답: 각 단 맨 위 줄에 윗선
