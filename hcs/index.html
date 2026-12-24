@@ -745,10 +745,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #dlbody{position:fixed;left:-30000px;top:0;width:230mm;background:#fff}
 /* (2026.12.24) 분수 지수를 감싸는 괄호는 매쓰플랫처럼 글자 크기의 2배 남짓 높이로 (scriptFrac가 만든 겹친 mopen/mclose에만 걸림) */
 .katex .mopen>.mopen>.delimsizing.size2,.katex .mclose>.mclose>.delimsizing.size2{font-size:1.15em}
+/* (2026.12.25) 아래 두 줄은 예전 방식(쪽을 사진으로 찍는 PDF, #dlbody.h2c)에서만 — 글자 그대로 PDF(pdf-vec.js)는 화면 자리를 그대로 읽으므로 필요 없음 */
 /* PDF로 찍으면 글자만 조금 아래로 내려가 분자가 분수선에 붙음 → 지수 속 분수선도 그만큼 내림 */
-#dlbody .katex .msupsub .mfrac .frac-line{position:relative;top:.07em}
+#dlbody.h2c .katex .msupsub .mfrac .frac-line{position:relative;top:.07em}
 /* (2026.12.24) PDF로 받을 때 큰 괄호·절댓값·행렬 괄호가 아래로 밀리고 잘리던 것: 찍는 도구가 괄호 그림의 자리값(top)을 그림 안에도 한 번 더 넣음 → 자리값이 없게 */
-#dlbody .katex .delimsizing svg{position:static}
+#dlbody.h2c .katex .delimsizing svg{position:static}
 
 /* 빠른정답 장: 빠른정답 + 해설을 한 흐름(2단)으로 — 왼쪽 단 위 빠른정답, 그 아래·오른쪽 단 위부터 해설 */
 .sheet .cols.keyflow{margin-top:0}
@@ -948,6 +949,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet .q .no{width:26px;font-size:18px}
 .sheet .q .txt{line-height:1.75}
 .sheet .katex{font-size:1.08em}
+/* (2026.12.25) 수식 속 한글·기호(❶ 등)가 컴퓨터마다 다른 글꼴(명조)로 나오던 것 → 본문과 같은 글꼴로. 수식 글자는 그대로(KaTeX 글꼴이 먼저) */
+.sheet .katex{font-family:KaTeX_Main,Pretendard,"Times New Roman",serif}
 .sheet .keylist .ki span .katex,.sheet .q .tans .tbx .katex{font-size:1em}
 .sheet .q .fg{display:block}
 .sheet .q .fg>.txt{flex:none}
@@ -2091,7 +2094,8 @@ function dlOpenModal(){
   const hasT=DLWS.some(w=>(w.opts||{}).teacher);
   const t=$('dl_tch'); t.classList.toggle('off',!hasT); t.title=hasT?'':'교사용을 만든 학습지가 아니에요 (구성 설정에서 「교사용 만들기」)';
   t.querySelector('input').checked=hasT;
-  $('dl_msg').textContent=''; $('dl_go').disabled=false; $('m_down').classList.add('on'); }
+  $('dl_msg').textContent=''; $('dl_go').disabled=false; $('m_down').classList.add('on');
+  if(dlVecOn()) loadLib('pdf-vec.js?v=20261225a',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); }   // 창이 열린 동안 글꼴을 미리 읽어 둠
 const DLNAME={q:'문제지',key:'빠른정답',sol:'정답해설',t:'교사용'};
 function loadLib(src,test){ return new Promise((res,rej)=>{ if(test()) return res(); const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(); sc.onerror=()=>rej(new Error('PDF 도구를 불러오지 못했어요')); document.head.appendChild(sc); }); }
 async function dlLibs(){
@@ -2120,6 +2124,34 @@ async function dlAddPages(pdf,pages,first){ let k=0; const msg=$('dl_msg'), base
   }
 }
 const dlSafe=s=>String(s||'학습지').replace(/[\\/:*?"<>|]+/g,'_').trim()||'학습지';
+// (2026.12.25) PDF 만드는 방식 바꿈: 쪽을 사진으로 찍어 붙이던 것 → 글자는 글꼴 그대로, 선·그림은 선 그림 그대로(pdf-vec.js)
+//   50문제 문제지+해설 8MB → 0.3MB 안팎, 확대해도 깨지지 않고 글자 검색·복사가 됨. 만드는 시간도 쪽당 1~2초 → 0.2초
+//   새 방식이 실패하면(오래된 기기 등) 예전 방식으로 자동으로 넘어감. 일부러 예전 방식을 쓰려면 주소창 콘솔에서 localStorage.setItem('hcs:pdfOld','1')
+//   새 방식은 크롬 계열(크롬 · 엣지 · 웨일 · 안드로이드 앱)에서만 켬 — 아이폰·아이패드(사파리 계열)와 파이어폭스는 실제 기기 확인 전이라 예전 방식 그대로. 시험해 보려면 localStorage.setItem('hcs:pdfNew','1')
+const dlVecOn=()=>{ try{ if(localStorage.getItem('hcs:pdfOld')==='1') return false; if(localStorage.getItem('hcs:pdfNew')==='1') return true; }catch(e){} const ua=navigator.userAgent||''; return /Chrome\/\d+/.test(ua)&&!/iPhone|iPad|iPod/.test(ua); };
+function dlSave(bytes,name){ const u=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); const a=document.createElement('a'); a.href=u; a.download=name; a.style.display='none'; document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); try{ URL.revokeObjectURL(u); }catch(e){} },40000); }
+// jobs: [{w, kinds, label}] → PDF 한 개. 넣을 쪽이 하나도 없으면 false
+async function dlBuild(jobs,name){
+  const msg=$('dl_msg');
+  if(dlVecOn()){
+    try{
+      await loadLib('pdf-vec.js?v=20261225a',()=>window.HCSPDF);
+      const d=HCSPDF.create({title:name}); let any=false;
+      for(const j of jobs){ msg.textContent=j.label; const pages=await dlPages(j.w,j.kinds); if(!pages.length) continue; any=true;
+        await d.addPages(pages,(k,n)=>{ msg.textContent=`${j.label} (${k}/${n}쪽)`; }); }
+      if(!any) return false;
+      const bytes=await d.finish(); if(!bytes||bytes.length<200) throw new Error('빈 파일');
+      dlSave(bytes,name+'.pdf'); window.HCS_PDF_STAT=d.stat; return true;
+    }catch(e){ console.warn('[글자 PDF를 만들지 못해 예전 방식으로 넘어감]',e); }
+  }
+  await dlLibs(); const { jsPDF }=window.jspdf; const box=$('dlbody'); box.classList.add('h2c');
+  try{
+    const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); try{ pdf.viewerPreferences({PrintScaling:'None'}); }catch(e){} const first={v:true};
+    for(const j of jobs){ msg.textContent=j.label; await dlAddPages(pdf,await dlPages(j.w,j.kinds),first); }
+    if(first.v) return false;
+    pdf.save(name+'.pdf'); return true;
+  }finally{ box.classList.remove('h2c'); }
+}
 async function doDown(){
   const kinds=[...document.querySelectorAll('#dl_kinds input:checked')].map(x=>x.value).filter(v=>v!=='t'||!$('dl_tch').classList.contains('off'));
   if(!kinds.length){ $('dl_msg').textContent='받을 분류를 하나 이상 골라 주세요'; return; }
@@ -2128,21 +2160,16 @@ async function doDown(){
   $('dl_go').disabled=true;
   needProbs(DLWS.flatMap(w=>w.problemIds),async()=>{
     try{
-      $('dl_msg').textContent='PDF를 만드는 중이에요… (쪽이 많으면 조금 걸려요)';
-      await dlLibs(); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
-      const { jsPDF }=window.jspdf;
+      $('dl_msg').textContent='PDF를 만드는 중이에요…';
+      if(document.fonts&&document.fonts.ready) await document.fonts.ready;
       const order=['q','key','sol','t'].filter(x=>kinds.includes(x));
       if(one){
-        const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); try{ pdf.viewerPreferences({PrintScaling:'None'}); }catch(e){} const first={v:true};
-        for(const w of DLWS){ $('dl_msg').textContent=`「${w.title}」 만드는 중…`; await dlAddPages(pdf,await dlPages(w,order),first); }
         const nm=DLWS.length===1?`${dlSafe(DLWS[0].title)}_${order.map(x=>DLNAME[x]).join('+')}`:`학습지_${DLWS.length}개`;
-        pdf.save(nm+'.pdf');
+        await dlBuild(DLWS.map(w=>({w,kinds:order,label:`「${w.title}」 만드는 중…`})),nm);
       }else{
         for(const w of DLWS) for(const kd of order){
-          $('dl_msg').textContent=`「${w.title}」 ${DLNAME[kd]} 만드는 중…`;
-          const pages=await dlPages(w,[kd]); if(!pages.length) continue;
-          const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true}); try{ pdf.viewerPreferences({PrintScaling:'None'}); }catch(e){} await dlAddPages(pdf,pages,{v:true});
-          pdf.save(`${dlSafe(w.title)}_${DLNAME[kd]}.pdf`); await new Promise(r=>setTimeout(r,400));
+          const ok=await dlBuild([{w,kinds:[kd],label:`「${w.title}」 ${DLNAME[kd]} 만드는 중…`}],`${dlSafe(w.title)}_${DLNAME[kd]}`);
+          if(ok) await new Promise(r=>setTimeout(r,400));
         }
       }
       $('dlbody').innerHTML=''; $('m_down').classList.remove('on'); toast('PDF를 내려받았어요');
