@@ -103,7 +103,7 @@ function suAutoEnroll(branch, grade, teacherUid, teacherName, classGroup, skipId
 function suMergeCands(r) {
   const ph = String(r.phone || '').replace(/[^0-9]/g, ''), pp = String(r.parentPhone || '').replace(/[^0-9]/g, '');
   const d = (v) => String(v || '').replace(/[^0-9]/g, '');
-  return suStudents.filter((s) => s.id !== r.id && !s.selfSignup)
+  return suStudents.filter((s) => s.id !== r.id)   // (2026.12.24) 전에 직접 가입했던 학생이 또 가입한 경우도 통합
     .map((s) => {
       let sc = 0; const why = [];
       if (s.name === r.name) { sc += 3; why.push('이름'); }
@@ -169,7 +169,9 @@ function suRender() {
     let setting;
     if (r.want === 'student') {
       const cands = suMergeCands(r);
-      const best = cands.length && cands[0].sc >= 4 ? cands[0].s : null;   // 이름+관 또는 학생 번호가 같으면 기본으로 통합 선택
+      // 직접 가입했던 학생은 이름만 같으면 동명이인일 수 있어 학생 번호까지 같을 때만 미리 골라 둠
+      const top = cands.find((c) => c.sc >= 4 && (!c.s.selfSignup || c.why.includes('학생 번호')));
+      const best = top ? top.s : null;   // 이름+관 또는 학생 번호가 같으면 기본으로 통합 선택
       const bBranch = best ? (best.branch || r.branch) : r.branch, bGrade = best ? (best.grade || r.grade) : r.grade;
       const bT = best ? (best.teacherUid || '') : '', bC = best ? String(best.classGroup || '').trim() : '';
       const mergeHtml = cands.length ? `<div style="margin-bottom:5px;"><select id="su-m-${r.id}" style="${sel}min-width:260px;border-color:#D64545;" onchange="suMergePick('${r.id}')">${suMergeOptions(r, cands, best ? best.id : '')}</select>

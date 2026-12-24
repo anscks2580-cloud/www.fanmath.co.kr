@@ -189,15 +189,14 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
       <div class="error-msg" id="s-err"></div>
 
       <!-- 간편 로그인 · 회원가입 (새로 온 학생 · 학부모 본인 가입 → 관리자 승인) -->
-      <div class="sns-or" id="snsOr">간편 로그인</div>
+      <div class="sns-or" id="snsOr">카카오 · 네이버 · 구글로 로그인 · 회원가입</div>
       <div class="sns-row" id="snsRow">
         <a class="k" href="signup.html?sns=kakao">카카오</a>
         <a class="n" href="signup.html?sns=naver">네이버</a>
         <a class="g" href="#" onclick="loginGoogle();return false;">구글</a>
       </div>
-      <a class="btn-join" href="signup.html">회원가입</a>
-      <div class="join-hint" id="snsApp" style="display:none;margin-top:12px;"><a href="signup.html?appid=1" style="color:var(--purple, #5B3FA6);font-weight:700;">카카오 · 네이버 · 구글로 가입했었나요?</a></div>
-      <div class="join-hint">새로 등록한 학생 · 학부모님은 회원가입 후 학원 승인을 받아 주세요</div>
+      <a class="btn-join" href="signup.html">회원가입하기</a>
+      <div class="join-hint">원래 다니던 분도 회원가입하면 학원에서 기존 기록과 합쳐 드려요</div>
 
       <!-- 비밀번호 변경 폼 (로그인 버튼 아래 펼쳐짐) -->
       <div class="pw-change-wrap">
@@ -265,9 +264,8 @@ try {
 const IN_APP = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 
 
-// (2026.12.19) 정식 앱은 카카오 · 네이버 · 구글 화면을 열면 사파리(크롬)로 넘어가서 앱으로 못 돌아옴 → 앱에서는 아이디 로그인만 보이게
+// (2026.12.24) 정식 앱의 카카오 · 네이버 · 구글은 signup.html 이 인터넷 창을 열고 로그인을 앱으로 이어받음
 const NATIVE = /SongmathApp/.test(navigator.userAgent) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-if (NATIVE) { document.getElementById('snsOr').style.display = 'none'; document.getElementById('snsRow').style.display = 'none'; document.getElementById('snsApp').style.display = ''; }
 if (IN_APP) document.getElementById('goHome').style.display = 'none';
 
 // 앱(홈 화면 아이콘)으로 로그인하면 「앱 설치」로 기록 → 관리자 페이지 학생 출결 탭에서 설치 현황 확인
@@ -366,7 +364,11 @@ async function routeUserIn(user) {
 if (IN_APP) {
   const unsub = onAuthStateChanged(auth, async (user) => {
     unsub();
-    if (!user) return;
+    if (!user) {
+      // 인터넷 창에서 로그인하는 사이 앱이 꺼졌다 켜진 경우 → 이어받는 화면으로
+      try { const h = JSON.parse(localStorage.getItem('swcAppLogin') || 'null'); if (NATIVE && h && Date.now() - h.at < 10 * 60 * 1000 && !sessionStorage.getItem('swcAppLogin')) location.replace('signup.html'); } catch (e) {}
+      return;
+    }
     // (2026.12.19) 저장된 로그인으로 들어가는 동안 입력 칸 대신 「자동 로그인 중」을 보이고, 인터넷이 잠깐 안 되면 다시 시도
     const ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#F7F6FB;color:#1E1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:15px;font-weight:700;text-align:center;line-height:1.7;';
@@ -457,6 +459,7 @@ window.loginStudent = async function() {
 
 // 구글 간편 로그인 (팝업은 버튼을 누른 이 화면에서 바로 열어야 막히지 않음) → 계정 종류대로 이동, 처음이면 회원가입 화면
 window.loginGoogle = async function() {
+  if (NATIVE) { location.href = 'signup.html?sns=google'; return; }
   try {
     await setPersistence(auth, browserLocalPersistence);
     const cred = await signInWithPopup(auth, new GoogleAuthProvider());
