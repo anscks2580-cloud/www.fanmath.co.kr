@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════
    앱 개인정보 수집 · 이용 동의 (2026.12.25) — consent.js
    · 넣은 곳: app.html(학생) · parent.html(학부모) · sheet.html · report.html(알림을 눌러 바로 열리는 화면)
-   · 학생: 중3 이상만 본인이 동의. 초등 ~ 중2는 만 14세 미만일 수 있어 학부모 앱에서만 받음 (생년월일을 받지 않아 학년으로 나눔)
+   · 학생: 모든 학년이 본인 앱에서 동의. 초등 ~ 중2는 만 14세 미만일 수 있어 쉬운 문구로 보여 주고, 학부모 동의도 꼭 따로 있어야 함
+   · 선생님 · 조교 · 관리부 · 원장: 휴대폰 학원 앱 안에서만 물음 (teacher.html · ta.html · admin.html — 컴퓨터 화면은 묻지 않음)
    · 학부모: 형제 · 자매를 한 번에 보여 주고, 아이마다 기록을 따로 남김
    · (2026.12.25 원장 결정) 동의해야 앱을 쓸 수 있음. 「동의하지 않습니다」를 누르면 앱 화면을 막고, 다시 동의하면 바로 열림
    · 기록: privacyConsents (누를 때마다 새 기록이 쌓이고 고칠 수 없음 — 가장 마지막 기록이 현재 상태)
@@ -43,9 +44,23 @@ const TEXTS = {
       ['보유 기간', '재원 기간과 퇴원 후 1년 (법에서 따로 정한 기록은 그 기간)'],
       ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없고, 수업은 그대로 들을 수 있어요. 수업에 꼭 필요한 정보는 수강 계약에 따라 계속 처리해요.'],
     ],
+    // 초등 ~ 중2 — 본인도 누르고, 학부모 앱에서도 따로 받음 (만 14세 미만은 보호자 동의가 있어야 하므로)
+    junior: [
+      ['왜 필요한가요', '수업, 숙제, 출결을 챙기고 성적과 공부 기록을 알려 주려고 써요.'],
+      ['어떤 정보인가요', '이름, 학교, 학년, 휴대폰 번호, 로그인 계정, 출결, 숙제와 시험 점수, 강의 본 기록, 앱을 쓴 기록'],
+      ['보유 기간', '학원에 다니는 동안과 그만둔 뒤 1년 (법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 쓸 수 없고, 수업은 그대로 들을 수 있어요. 잘 모르겠으면 부모님과 함께 읽어 보세요. 부모님 동의도 따로 받아요.'],
+    ],
+    staff: [
+      ['이용 목적', '수업 · 업무 배정과 기록, 업무 연락과 앱 알림, 계정과 접근 권한 관리, 조교 근무 · 급여 정산'],
+      ['수집 항목', '이름, 소속 관, 담당 과목, 로그인 계정, 수업 · 숙제 · 보고서 · 업무일지 등 업무 기록, 메신저 내용, 앱 이용 정보, (조교) 근무 시간과 급여 정산 내역'],
+      ['보유 기간', '재직 기간과 퇴직 후 1년 (근로 · 급여처럼 법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없어요. 근무에 꼭 필요한 정보는 계약에 따라 계속 처리해요.'],
+    ],
   },
 };
-const SELF = ['중3', '고1', '고2', '고3', 'N수'];   // 본인이 동의할 수 있는 학년
+const ADULT = ['중3', '고1', '고2', '고3', 'N수'];   // 이 밖의 학년은 쉬운 문구(junior)
+const IS_NATIVE = /SongmathApp/.test(navigator.userAgent || '') || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const demo = () => { try { return localStorage.getItem('fmDemo') === '1'; } catch (e) { return false; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,8 +79,17 @@ async function load(user, app) {
     for (const id of ids) { const s = await getDoc(doc(db, 'students', id)).catch(() => null); if (s && s.exists() && s.data().status !== '퇴원') kids.push({ id, ...s.data() }); }
   } else {
     const s = await getDoc(doc(db, 'students', user.uid));
-    if (!s.exists() || s.data().status === '퇴원' || !SELF.includes(s.data().grade)) return null;
-    role = 'student'; kids = [{ id: user.uid, ...s.data() }];
+    if (s.exists()) {
+      if (s.data().status === '퇴원') return null;
+      role = 'student'; kids = [{ id: user.uid, ...s.data() }];
+    } else {
+      if (!IS_NATIVE) return null;   // 직원은 휴대폰 앱에서만
+      const t = await getDoc(doc(db, 'teachers', user.uid)), a = t.exists() ? null : await getDoc(doc(db, 'admins', user.uid));
+      if (!t.exists() && !a.exists()) return null;
+      const x = (t.exists() ? t : a).data();
+      role = !t.exists() ? 'office' : x.role === 'ta' ? 'ta' : 'teacher';
+      kids = [{ id: user.uid, name: x.name || '', branch: x.branch || '', grade: '' }];
+    }
   }
   if (!kids.length) return null;
   const last = {};
@@ -73,7 +97,8 @@ async function load(user, app) {
     const x = d.data(); if (x.version !== VER) return;
     if (!last[x.studentId] || ms(x.at) > ms(last[x.studentId].at)) last[x.studentId] = x;
   });
-  return { user, app, db, role, kids, last };
+  const text = role === 'parent' ? 'parent' : role !== 'student' ? 'staff' : ADULT.includes(kids[0].grade) ? 'student' : 'junior';
+  return { user, app, db, role, text, kids, last };
 }
 
 const CSS = `
@@ -104,7 +129,7 @@ function show(kids, manual) {
     <h3 id="swc-cs-t">개인정보 수집 · 이용 동의</h3>
     <p>${manual ? '지금 상태를 확인하고 바꿀 수 있어요.' : '학원 앱을 쓰려면 동의가 필요해요. 읽어 보시고 골라 주세요.'}</p>
     <div class="kd">${kids.map((k) => `<div><b>${esc(k.name)}</b> ${esc([k.branch, k.grade].filter(Boolean).join(' · '))}${manual ? ` — ${state(k)}` : ''}</div>`).join('')}${par ? `<div style="font-size:12.5px;color:#6B6580;margin-top:4px;">학부모님 본인과 자녀의 정보에 대한 동의예요. 만 14세 미만 자녀는 보호자로서 동의하시게 돼요.</div>` : ''}</div>
-    <dl>${TEXTS[VER][ST.role].map(([a, b]) => `<dt>${esc(a)}</dt><dd${a === '보유 기간' ? ' class="k"' : ''}>${esc(b)}</dd>`).join('')}</dl>
+    <dl>${TEXTS[VER][ST.text].map(([a, b]) => `<dt>${esc(a)}</dt><dd${a === '보유 기간' ? ' class="k"' : ''}>${esc(b)}</dd>`).join('')}</dl>
     <p style="margin-top:12px;"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침 전체 보기</a></p>
   </div><div class="ft"><div class="msg" role="alert"></div>
     <button type="button" class="yes">동의합니다</button><button type="button" class="no">동의하지 않습니다</button>${manual ? '<button type="button" class="later">닫기</button>' : ''}
@@ -140,8 +165,8 @@ function block() {
   const TEL = { 평촌관: '031-386-8899', 산본관: '031-346-8899' }, del = window.pAskDelete || window.askDelete;
   el.innerHTML = `<div class="bx" role="dialog" aria-modal="true" aria-labelledby="swc-cs-t"><div class="sc">
     <h3 id="swc-cs-t">학원 앱을 이용할 수 없어요</h3>
-    <p>개인정보 수집 · 이용에 동의하지 않아 앱 이용이 멈춰 있어요. 수업은 그대로 들을 수 있어요.</p>
-    <div class="kd">${br.map((b) => `<div>${b} <a href="tel:${TEL[b]}">${TEL[b]}</a></div>`).join('')}</div>
+    <p>개인정보 수집 · 이용에 동의하지 않아 앱 이용이 멈춰 있어요. ${ST.text === 'staff' ? '궁금한 점은 원장님께 문의해 주세요.' : '수업은 그대로 들을 수 있어요.'}</p>
+    ${ST.text === 'staff' ? '' : `<div class="kd">${br.map((b) => `<div>${b} <a href="tel:${TEL[b]}">${TEL[b]}</a></div>`).join('')}</div>`}
   </div><div class="ft"><button type="button" class="yes">동의서 다시 보기</button><button type="button" class="no">로그아웃</button>${del ? '<button type="button" class="later">계정 삭제 요청</button>' : ''}</div></div>`;
   document.body.appendChild(el);
   el.querySelector('.yes').onclick = () => { el.remove(); show(ST.kids, false); };
@@ -152,7 +177,7 @@ function block() {
 // 내 정보 화면에서 다시 보기 · 바꾸기
 window.swcConsentOpen = () => {
   if (ST) show(ST.kids, true);
-  else alert('초등학생부터 중2까지는 학부모님 앱에서 동의를 받고 있어요. 궁금한 점은 학원으로 문의해 주세요.');
+  else alert('아직 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
 };
 
 (async () => {
@@ -164,6 +189,10 @@ window.swcConsentOpen = () => {
     if (!user || user.isAnonymous || started) return; started = true;
     try {
       ST = await load(user, app); if (!ST) return;
+      if (ST.text === 'staff') {   // 직원 화면: 로그아웃 옆에 다시 보기 · 바꾸기 단추
+        const o = document.querySelector('[onclick="logoutTeacher()"],[onclick="doLogout()"]');
+        if (o) { const b = o.cloneNode(false); b.removeAttribute('id'); b.setAttribute('onclick', 'swcConsentOpen()'); b.textContent = '개인정보 동의'; o.before(b); }
+      }
       const need = ST.kids.filter((k) => !ST.last[k.id]), refused = ST.kids.some((k) => ST.last[k.id] && !ST.last[k.id].agreed);
       if (!need.length && !refused) return;
       await wait(300);
