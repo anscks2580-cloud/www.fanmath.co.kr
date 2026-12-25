@@ -290,7 +290,7 @@ class Doc{
 
   async addPages(pageEls,onPage){
     pageEls=[...pageEls]; if(!pageEls.length) return; await this.prepare(pageEls);
-    let k=0; for(const el of pageEls){ if(onPage){ onPage(++k,pageEls.length); if(k%4===1) await new Promise(r=>setTimeout(r,0)); } const pg=new PagePainter(this,el); pg.run(); this.pages.push(pg); this.stat.pages++; }
+    let k=0; for(const el of pageEls){ if(onPage){ const w=onPage(++k,pageEls.length); if(w&&w.then) await w; else if(k%4===1) await new Promise(r=>setTimeout(r,0)); } const pg=new PagePainter(this,el); pg.run(); this.pages.push(pg); this.stat.pages++; }
     if(this.host){ this.host.remove(); this.host=null; this.metrics.clear(); }
   }
   async finish(){

@@ -1811,7 +1811,7 @@ function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) r
     if(ia.v===2){ let ok=false; try{ window.IDX2=null; window.HIDE2=null; runJS(ia.t); if(window.IDX2&&Array.isArray(window.IDX2.rows)&&Array.isArray(window.UNITS_)){ window.IDX=idxUnpack(window.IDX2); window.HIDE_=window.HIDE2?idxUnpack(window.HIDE2):[]; ok=window.IDX.length>0; } }catch(e){ console.warn('줄인 색인을 읽지 못해 예전 색인으로 읽음',e); }
       window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await getTextM('색인.js')); } }
     else runJS(ia.t);
-    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); setTimeout(()=>{ if(dlVecOn()) loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); },5000);   /* PDF용 글꼴을 한가할 때 미리 읽어 둠 */ await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
@@ -2134,7 +2134,7 @@ function wsBarAct(a){ const ix=wsSelIdx(); if(!ix.length) return;
   else if(a==='merge') openMerge(ix);
   else if(a==='del') wsDelMany(ix); }
 function wsDownload(ix){ if(REMOTE&&!DB.length){ whenCore(()=>wsDownload(ix)); return; } const ws=ix.map(i=>WS[i]);
-  needProbs(ws.flatMap(w=>w.problemIds),async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(pvHTML).join(''));
+  needProbs(ws.flatMap(w=>w.problemIds),async()=>{ PVWS=ws.slice(); $('pv_title').textContent=ws.length===1?ws[0].title:`학습지 ${ws.length}개`; $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),ws.map(pvHTML).join('')); if(dlVecOn()) dlPreSoon(900);
     if(ws.length===1){ $('pv_assign').style.display=''; $('pv_assign').onclick=()=>openAssign(ix[0]); } else $('pv_assign').style.display='none';
     if(ok) setTimeout(()=>window.print(),300); }); }
 // ── 학습지 PDF 바로 다운로드 (인쇄 창 없이) — 문제지·빠른정답·정답해설·교사용을 골라 하나의 PDF 또는 따로 ──
@@ -2149,34 +2149,43 @@ function dlOpenModal(){
   const t=$('dl_tch'); t.classList.toggle('off',!hasT); t.title=hasT?'':'교사용을 만든 학습지가 아니에요 (구성 설정에서 「교사용 만들기」)';
   t.querySelector('input').checked=hasT;
   $('dl_msg').textContent=''; $('dl_go').disabled=false; $('m_down').classList.add('on');
-  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225a',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
+  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
   if(!dlOpenModal.bound){ dlOpenModal.bound=true; $('m_down').addEventListener('change',()=>dlPreSoon(400)); } }   // 받을 분류를 바꾸면 그 구성으로 다시 미리 만듦
 // ══ (2026.12.25 체감 속도) PDF 미리 만들어 두기 ══
 //   다운로드 창이 열리면 지금 체크된 구성(파일 하나로 받기)으로 PDF를 뒤에서 만들기 시작 → 「다운로드」를 누르는 순간에는 이미 다 됐거나 거의 다 된 상태
 //   #dlbody(쪽을 그리는 숨은 자리)는 하나뿐이라 만드는 일은 한 줄로 세움(DLQ). 구성을 바꾸면 그 구성으로 다시 만들고, 누른 구성과 미리 만든 구성이 다르면 그때 새로 만듦
 let DLPRE=null, DLQ=Promise.resolve(), DLPRE_T=0;
 const dlKey=(jobs,name)=>name+'|'+jobs.map(j=>[j.w.id||'',j.w.title||'',JSON.stringify(j.w.opts||{}),(j.w.problemIds||[]).join(','),j.kinds.join('')].join('~')).join('||');
-function dlPlan(){
-  const kinds=[...document.querySelectorAll('#dl_kinds input:checked')].map(x=>x.value).filter(v=>v!=='t'||!$('dl_tch').classList.contains('off'));
+const dlOpen=()=>$('m_down').classList.contains('on');
+const dlSrc=()=>dlOpen()?DLWS:($('printview').classList.contains('on')?PVWS:[]);   // 미리 만들 대상: 다운로드 창이 열려 있으면 그 학습지, 아니면 화면에 떠 있는 학습지
+// ws를 주면(창이 아직 안 열린 때) 창을 열었을 때 체크돼 있을 구성으로 — 교사용은 그 학습지가 교사용을 만든 것일 때만 체크됨
+function dlPlan(ws){
+  const W=ws||DLWS; let kinds=[...document.querySelectorAll('#dl_kinds input:checked')].map(x=>x.value);
+  if(ws&&!dlOpen()){ kinds=kinds.filter(v=>v!=='t'); if(W.some(w=>(w.opts||{}).teacher)) kinds.push('t'); } else kinds=kinds.filter(v=>v!=='t'||!$('dl_tch').classList.contains('off'));
   const one=document.querySelector('input[name="dl_one"]:checked').value==='1'; const order=['q','key','sol','t'].filter(x=>kinds.includes(x));
-  const nm=DLWS.length===1?`${dlSafe(DLWS[0].title)}_${order.map(x=>DLNAME[x]).join('+')}`:`학습지_${DLWS.length}개`;
-  return {kinds,one,order,nm,jobs:DLWS.map(w=>({w,kinds:order,label:`「${w.title}」 만드는 중…`}))}; }
+  const nm=W.length===1?`${dlSafe(W[0].title)}_${order.map(x=>DLNAME[x]).join('+')}`:`학습지_${W.length}개`;
+  return {kinds,one,order,nm,jobs:W.map(w=>({w,kinds:order,label:`「${w.title}」 만드는 중…`}))}; }
+// 뒤에서 만드는 동안 화면이 버벅이지 않게: 한 쪽 만들 때마다 쉬고, 스크롤·입력 중이면 멈췄다가 잠잠해지면 이어 감
+let DLACT=0;
+const dlCalm=()=>new Promise(res=>{ const tick=()=>{ const left=dlOpen()?0:DLACT+350-performance.now(); left>0?setTimeout(tick,left):setTimeout(res,0); }; tick(); });
+['scroll','wheel','touchmove','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,()=>{ DLACT=performance.now(); if(!dlOpen()&&PVWS.length&&$('printview').classList.contains('on')) dlPreSoon(1000); },{capture:true,passive:true}));
 // 글자 PDF 내용만 만듦(저장은 안 함). quiet: 뒤에서 몰래 만들 때 — 안내 글을 건드리지 않음
 function dlMake(jobs,name,quiet){
-  const run=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225a',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+  const run0=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
     const d=HCSPDF.create({title:name}); let any=false;
-    for(const j of jobs){ if(!quiet) msg.textContent=j.label; const pages=await dlPages(j.w,j.kinds); if(!pages.length) continue; any=true;
-      await d.addPages(pages,quiet?null:(k,n)=>{ msg.textContent=`${j.label} (${k}/${n}쪽)`; }); }
+    for(const j of jobs){ if(!quiet) msg.textContent=j.label; const pages=await dlPages(j.w,j.kinds,quiet); if(!pages.length) continue; any=true;
+      await d.addPages(pages,quiet?()=>dlCalm():(k,n)=>{ msg.textContent=`${j.label} (${k}/${n}쪽)`; }); }
     if(!any) return null; const bytes=await d.finish(); if(!bytes||bytes.length<200) throw new Error('빈 파일'); return {bytes,stat:d.stat}; };
+  const run=async()=>{ try{ if(quiet) await dlCalm(); return await run0(); } finally{ try{ $('dlbody').innerHTML=''; }catch(e){} } };
   const p=DLQ.then(run,run); DLQ=p.then(()=>{},()=>{}); return p; }
 function dlPreSoon(ms){ clearTimeout(DLPRE_T); DLPRE_T=setTimeout(dlPrebuild,ms); }
 function dlPrebuild(){
-  try{ if(!dlVecOn()||!$('m_down').classList.contains('on')||$('dl_go').disabled||!DLWS.length) return;
-    if(REMOTE&&!DB.length){ whenCore(()=>dlPreSoon(50)); return; }
-    const pl=dlPlan(); if(!pl.one||!pl.order.length) return; const n=DLWS.reduce((a,w)=>a+(w.problemIds||[]).length,0); if(n>400) return;   // 아주 큰 묶음은 누를 때 만듦
+  try{ const ws=dlSrc().slice(); if(!dlVecOn()||$('dl_go').disabled||!ws.length) return;
+    if(REMOTE&&!DB.length){ if(dlOpen()) whenCore(()=>dlPreSoon(50)); return; }
+    if(!dlOpen()&&performance.now()-DLACT<900){ dlPreSoon(500); return; }   // 화면을 만지는 중이면 잠잠해질 때까지 미룸
+    const pl=dlPlan(ws); if(!pl.one||!pl.order.length) return; const n=ws.reduce((a,w)=>a+(w.problemIds||[]).length,0); if(n>400) return;   // 아주 큰 묶음은 누를 때 만듦
     const key=dlKey(pl.jobs,pl.nm); if(DLPRE&&DLPRE.key===key) return;
-    const ws=DLWS.slice();
-    needProbs(ws.flatMap(w=>w.problemIds),()=>{ if(!$('m_down').classList.contains('on')||DLWS.length!==ws.length||DLWS.some((w,i)=>w!==ws[i])) return; const pl2=dlPlan(); const k2=dlKey(pl2.jobs,pl2.nm); if(!pl2.one||(DLPRE&&DLPRE.key===k2)) return;
+    needProbs(ws.flatMap(w=>w.problemIds),()=>{ const now=dlSrc(); if(now.length!==ws.length||now.some((w,i)=>w!==ws[i])) return; const pl2=dlPlan(ws); const k2=dlKey(pl2.jobs,pl2.nm); if(!pl2.one||(DLPRE&&DLPRE.key===k2)) return;
       const p=dlMake(pl2.jobs,pl2.nm,true); p.catch(()=>{}); DLPRE={key:k2,p}; });
   }catch(e){ console.warn('미리 만들기',e); } }
 const DLNAME={q:'문제지',key:'빠른정답',sol:'정답해설',t:'교사용'};
@@ -2185,10 +2194,10 @@ async function dlLibs(){
   await loadLib('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>window.html2canvas);
   await loadLib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); }
 // 학습지 하나 + 고른 분류 → 화면 밖에 그려서 그 분류의 쪽(.sheet)만 돌려줌
-async function dlPages(w,kinds){
+async function dlPages(w,kinds,quiet){
   const o=w.opts||{}; const k=new Set(kinds);
   const opts={...o, key:k.has('key'), sol:k.has('sol'), teacher:k.has('t')&&!!o.teacher, keysol:k.has('key')&&k.has('sol')};
-  const box=$('dlbody'); box.innerHTML='';
+  const box=$('dlbody'); box.innerHTML=''; box._calm=quiet?dlCalm:null;
   await renderSheets(box,sheetHTMLFrom({...w,opts}));
   return [...box.querySelectorAll('.sheet.pgd')].filter(pg=>{ const sec=pg.dataset.sec||'q'; return sec==='q'?k.has('q'):sec==='key'?(k.has('key')||k.has('sol')):sec==='sol'?k.has('sol'):sec==='t'?k.has('t'):true; });
 }
@@ -2296,7 +2305,7 @@ function editWS(i,copy){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(!
     $('f_type').checked=!!o.showType; $('f_space').checked=!!o.space; $('f_key').checked=o.key!==false; $('f_sol').checked=o.sol!==false; $('f_solq').checked=!!o.solq; $('f_pgno').checked=o.pgno!==false; $('f_solref').checked=o.solref!==false; $('f_teacher').checked=!!o.teacher; $('f_frame').value=o.frame==='weekly'?'weekly':'basic';
     $('wiz').classList.add('on'); renderLvlChips(); renderTree(); goStep(2); toast(copy?'복제한 학습지를 고쳐요 — 저장할 때 새 이름으로 저장돼요':'학습지를 고쳐요');
   }); }
-function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needProbs(ids,()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); renderSheets($('printbody'),pvHTML(w)); }); }
+function showPrint(i){ if(REMOTE&&!DB.length){ whenCore(()=>showPrint(i)); return; } const w=wsOf(i); const ids=w.problemIds; $('pv_assign').style.display=''; needProbs(ids,()=>{ PVWS=[w]; $('pv_title').textContent=w.title; $('pv_assign').onclick=()=>openAssign(i); $('printview').classList.add('on'); Promise.resolve(renderSheets($('printbody'),pvHTML(w))).then(()=>{ if(dlVecOn()) dlPreSoon(900); },()=>{}); }); }
 async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w&&!wsMine(w)){ toast('다른 선생님 학습지는 지울 수 없어요'); return; } if(!w||!confirm(`「${w.title}」 학습지를 삭제할까요?\n(서버에서도 지워지고 되돌릴 수 없어요)`)) return; if(w.id){ try{ await FB.deleteWorksheet(w.id); }catch(e){ toast('삭제 실패: '+e.message); return; } } WS.splice(i,1); renderWS(); wsCachePut(); toast('삭제했어요'); }
 
 // =================== 마법사 ===================
@@ -2889,7 +2898,8 @@ async function renderSheets(el,html){
   try{ await Promise.race([Promise.all([document.fonts?document.fonts.ready:0,...[...el.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{ i.onload=i.onerror=r; }))]),new Promise(r=>setTimeout(r,2500))]); }catch(e){}
   if(tok!==el._pgTok) return false;
   fitFigs(el); fitKey(el); fitMath(el);
-  el.querySelectorAll('.wsdoc').forEach(paginateDoc);
+  if(el._calm){ for(const d of el.querySelectorAll('.wsdoc')){ await el._calm(); if(tok!==el._pgTok) return false; paginateDoc(d); } }   // 뒤에서 몰래 그릴 때: 묶음 하나 나눌 때마다 쉼
+  else el.querySelectorAll('.wsdoc').forEach(paginateDoc);
   return true;
 }
 // 긴 수식·보기가 칸(단) 밖으로 나가지 않게: ① 보기는 3칸 → 2칸 → 1칸으로 ② 그래도 넓은 수식은 칸 너비에 맞게 글자를 줄임(최소 60%)
