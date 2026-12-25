@@ -25,6 +25,7 @@
     { id: 'student', label: '학생', icon: '', items: [
       { id: 'signups', label: '가입 승인',      desc: '홈페이지에서 직접 가입한 학생 · 학부모 승인 (평촌관 · 산본관)', keywords: ['가입', '회원가입', '가입승인', '승인', '신규', '신입생', '카카오', '네이버', '구글', '간편가입'] },
       { id: 'appstatus', label: '앱 설치 현황',   desc: '선생님 · 관리부 · 조교 · 학생 · 학부모 정식 앱 설치 · 알림 켜짐 확인 (평촌관 · 산본관)', keywords: ['앱', '앱설치', '앱 설치', '설치', '알림', '푸시', '알람', '앱스토어', '플레이스토어', '설치현황', '미설치'] },
+      { id: 'consentstatus', label: '개인정보 동의', desc: '학부모 · 학생이 앱에서 누른 개인정보 동의 현황 · 엑셀 받기 (평촌관 · 산본관)', keywords: ['개인정보', '동의', '동의서', '이용동의', '개인정보 동의', '14세'] },
     ] },
     { id: 'reports', label: '수업 보고', icon: '', items: [
       { id: 'weekly',     bundle: '보고서', tab: '주간성취도', label: '주간성취도', desc: '선생님이 제출한 중등부 주간성취도', keywords: ['성취도', '주간', '주간성취도', '테스트', '점수', '성적'] },
@@ -84,7 +85,7 @@
   // 첫 화면 메뉴판 묶음 (2026.12.22) — 보이는 자리만 정함. 볼 수 있는 권한은 위 ADMIN_GROUPS 의 묶음 · emails 를 그대로 따름
   const BOARD = [
     { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'calldesk', 'timetable', 'classes'] },
-    { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus'] },
+    { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus', 'consentstatus'] },
     { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'homeworklog', 'pushclose', 'parentnote', 'parentmsg', 'classsignup'] },
     { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck'] },
     { label: '수업 보고',   color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
