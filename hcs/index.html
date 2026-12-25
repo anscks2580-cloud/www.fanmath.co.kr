@@ -1790,8 +1790,16 @@ async function shellLoad(){ if(!REMOTE||DB.length||UNITS.length) return false;
     return true; }catch(e){ console.warn('틀 불러오기',e); return false; } }
 const idle=()=>new Promise(r=>(window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:300}):setTimeout(r,16)));
 let CORE=null;
+// (2026.12.25 속도) 줄인 색인: 올릴 때 색인.js(82MB)에서 되풀이되는 긴 글자(교재·유형 이름 등)를 번호로 바꾼 색인2.js(약 1/4 크기)를 같이 만듦(_작업/업로드_storage.js)
+//   색인2.js가 있으면 그것을 받아 원래 꼴로 되돌려 쓰고, 없거나 읽다가 문제가 생기면 예전 색인.js를 읽음 → 받는 양·푸는 시간·브라우저 저장 공간이 줄어듦
+const idxUnpack=o=>{ const K=o.keys, D=K.map(k=>(o.dict&&o.dict[k])||null); return o.rows.map(r=>{ const p={}; for(let i=0;i<r.length;i++){ const v=r[i]; if(v===null) continue; p[K[i]]=D[i]?D[i][v]:v; } return p; }); };
+async function loadIndexText(){ try{ const t=await FB.getText('색인2.js'); if(t&&t.indexOf('window.IDX2=')>=0) return {t,v:2}; }catch(e){} return {t:await FB.getText('색인.js'),v:1}; }
 function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) return CORE;
-  return CORE=(async()=>{ const [a,b]=await Promise.all([FB.getText('색인.js'),FB.getText('유형.js'),loadFixes()]); await idle(); runJS(a); await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+  return CORE=(async()=>{ const [ia,b]=await Promise.all([loadIndexText(),FB.getText('유형.js'),loadFixes()]); await idle();
+    if(ia.v===2){ let ok=false; try{ window.IDX2=null; window.HIDE2=null; runJS(ia.t); if(window.IDX2&&Array.isArray(window.IDX2.rows)&&Array.isArray(window.UNITS_)){ window.IDX=idxUnpack(window.IDX2); window.HIDE_=window.HIDE2?idxUnpack(window.HIDE2):[]; ok=window.IDX.length>0; } }catch(e){ console.warn('줄인 색인을 읽지 못해 예전 색인으로 읽음',e); }
+      window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await FB.getText('색인.js')); } }
+    else runJS(ia.t);
+    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
