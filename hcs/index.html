@@ -1618,9 +1618,12 @@ async function byOwner(me, coll, extra) {
 window.FB = {
   // 호스팅 모드: 문제 데이터는 Storage worksheetDB/ 에서 로그인한 선생님·관리자만 내려받음
   // 같은 파일(md5 동일)은 브라우저 IndexedDB 캐시에서 바로 꺼내고, gzip으로 올라온 파일은 풀어서 돌려줌
-  async getText(path) {
+  // (2026.12.25 속도) known: 목록.js에서 이미 아는 파일 지문(md5). 넘겨받으면 서버에 「바뀌었나」 묻는 왕복을 건너뜀
+  async getFresh(path) { let buf = new Uint8Array(await getBytes(ref(storage, 'worksheetDB/' + path))); if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) { buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } return new TextDecoder().decode(buf); },
+  async meta(path) { try { return (await getMetadata(ref(storage, 'worksheetDB/' + path))).md5Hash || ''; } catch (e) { return ''; } },
+  async getText(path, known) {
     const r = ref(storage, 'worksheetDB/' + path); const key = 'hcs:' + path;
-    let md5 = ''; try { md5 = (await getMetadata(r)).md5Hash || ''; } catch (e) {}
+    let md5 = (typeof known === 'string' && known) ? known : ''; if (!md5) { try { md5 = (await getMetadata(r)).md5Hash || ''; } catch (e) {} }
     if (md5) { try { const c = await idbGet(key); if (c && c.md5 === md5) return c.text; } catch (e) {} }
     let buf = new Uint8Array(await getBytes(r));
     if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) { buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
@@ -1792,12 +1795,21 @@ const idle=()=>new Promise(r=>(window.requestIdleCallback?requestIdleCallback(()
 let CORE=null;
 // (2026.12.25 속도) 줄인 색인: 올릴 때 색인.js(82MB)에서 되풀이되는 긴 글자(교재·유형 이름 등)를 번호로 바꾼 색인2.js(약 1/4 크기)를 같이 만듦(_작업/업로드_storage.js)
 //   색인2.js가 있으면 그것을 받아 원래 꼴로 되돌려 쓰고, 없거나 읽다가 문제가 생기면 예전 색인.js를 읽음 → 받는 양·푸는 시간·브라우저 저장 공간이 줄어듦
+// (2026.12.25 속도) 목록.js: 올릴 때 만든 「파일별 지문」 모음. 실제 사이트에서 재 보니 파일마다 서버에 바뀌었는지 묻는 왕복이 2~3초씩 걸렸음(이미 받아 둔 파일도 열 때마다)
+//   → 화면을 열 때 목록 하나만 받고, 그 뒤로는 받아 둔 파일을 서버에 묻지 않고 바로 씀. 목록이 없으면(아직 안 올림) 예전처럼 파일마다 물음
+let MAN, MANP=null;
+//   안전장치: 목록과 함께 색인.js의 실제 지문도 (동시에) 한 번 물어, 목록에 적힌 것과 다르면 목록을 믿지 않고 예전 방식으로 — 목록 없이 올린 경우·올리는 도중에도 옛 자료를 쓰지 않게
+function manifest(){ return MANP||(MANP=(async()=>{ try{ if(!FB.getFresh) return MAN=null; const real=FB.meta?FB.meta('색인.js'):Promise.resolve(''); real.catch&&real.catch(()=>{}); const t=await FB.getFresh('목록.js'); const m=/^\s*window\.MD5_=([\s\S]*?);?\s*$/.exec(t); const o=m?JSON.parse(m[1]):null; if(!o||typeof o!=='object') return MAN=null; const rm=await real; if(!rm||o['색인.js']!==rm) return MAN=null; return MAN=o; }catch(e){ return MAN=null; } })()); }
+async function getTextM(path){
+  if(MAN===undefined){ const mp=FB.meta?FB.meta(path):null; if(mp&&mp.catch) mp.catch(()=>{}); const man=await manifest(); if(man&&man[path]) return FB.getText(path,man[path]); const md5=mp?await mp:''; return FB.getText(path,md5||undefined); }
+  return (MAN&&MAN[path])?FB.getText(path,MAN[path]):FB.getText(path); }
 const idxUnpack=o=>{ const K=o.keys, D=K.map(k=>(o.dict&&o.dict[k])||null); return o.rows.map(r=>{ const p={}; for(let i=0;i<r.length;i++){ const v=r[i]; if(v===null) continue; p[K[i]]=D[i]?D[i][v]:v; } return p; }); };
-async function loadIndexText(){ try{ const t=await FB.getText('색인2.js'); if(t&&t.indexOf('window.IDX2=')>=0) return {t,v:2}; }catch(e){} return {t:await FB.getText('색인.js'),v:1}; }
+async function loadIndexText(){ const man=await manifest();   // 줄인 색인은 목록에 올라 있을 때만 받음(없는 파일을 찾느라 기다리지 않게)
+  if(man&&man['색인2.js']){ try{ const t=await getTextM('색인2.js'); if(t&&t.indexOf('window.IDX2=')>=0) return {t,v:2}; }catch(e){} } return {t:await getTextM('색인.js'),v:1}; }
 function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) return CORE;
-  return CORE=(async()=>{ const [ia,b]=await Promise.all([loadIndexText(),FB.getText('유형.js'),loadFixes()]); await idle();
+  return CORE=(async()=>{ const [ia,b]=await Promise.all([loadIndexText(),getTextM('유형.js'),loadFixes()]); await idle();
     if(ia.v===2){ let ok=false; try{ window.IDX2=null; window.HIDE2=null; runJS(ia.t); if(window.IDX2&&Array.isArray(window.IDX2.rows)&&Array.isArray(window.UNITS_)){ window.IDX=idxUnpack(window.IDX2); window.HIDE_=window.HIDE2?idxUnpack(window.HIDE2):[]; ok=window.IDX.length>0; } }catch(e){ console.warn('줄인 색인을 읽지 못해 예전 색인으로 읽음',e); }
-      window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await FB.getText('색인.js')); } }
+      window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await getTextM('색인.js')); } }
     else runJS(ia.t);
     await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
@@ -1806,7 +1818,7 @@ const LOADED = new Set(), LOADING = {};
 // (2026.12.12) 본문에 조립제법 표가 글로 들어 있는데 같은 조립제법이 그림으로도 붙어 있으면 두 번 나옴 → 그림은 빼고 글(조립제법 틀)만 보여 줌. 뺀 그림은 figSyn에 둠
 window.LOAD_UNIT = function(arr){ arr.forEach(q=>{ if(q.figure&&typeof q.figure==='string'&&bodyHasSyn(q.body)){ q.figSyn=q.figure; q.figure=''; } applyFix(q); const p=BYID.get(q.id); if(p) Object.assign(p,q,{_full:1}); else { const n=Object.assign(q,{_full:1}); DB.push(n); BYID.set(n.id,n); if(n.parent){ const a=KIDS.get(n.parent); a?a.push(n):KIDS.set(n.parent,[n]); } } }); };
 function loadFile(f){ if(LOADED.has(f)) return Promise.resolve(); if(LOADING[f]) return LOADING[f];
-  if(REMOTE) return LOADING[f]=(DB.length?Promise.resolve():loadCore()).then(()=>FB.getText(f)).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); delete LOADING[f]; toast('불러오기 실패: '+f); });
+  if(REMOTE) return LOADING[f]=(DB.length?Promise.resolve():loadCore()).then(()=>getTextM(f)).then(t=>{ runJS(t); LOADED.add(f); }).catch(e=>{ console.warn(e); delete LOADING[f]; toast('불러오기 실패: '+f); });
   return LOADING[f]=new Promise(res=>{ const sc=document.createElement('script'); sc.src='데이터/'+f; sc.onload=()=>{LOADED.add(f);res();}; sc.onerror=()=>{toast('불러오기 실패: '+f);res();}; document.head.appendChild(sc); }); }
 function needUnits(codes,cb,quiet){ const fs=[...new Set(codes.flatMap(c=>FILES[c]||[]))].filter(f=>!LOADED.has(f));
   if(!fs.length){ cb&&cb(); return; } if(!quiet) busy(true); Promise.all(fs.map(loadFile)).then(()=>{ if(!quiet) busy(false); cb&&cb(); }); }
