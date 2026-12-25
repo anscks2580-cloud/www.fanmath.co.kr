@@ -738,6 +738,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* 다운로드 창 */
 .dlrow{display:flex;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid var(--line)}
 .dlrow>b{width:72px;flex:none;font-size:14px}
+.dlrow input[type=radio]{width:18px;height:18px;padding:0;margin:0;flex:none;accent-color:var(--acc)}
 .dlchips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dlc{cursor:pointer}.dlc input{display:none}
 .dlc span{display:inline-block;padding:8px 18px;border:1px solid #cfd6e4;border-radius:999px;font-size:14px;color:#555;background:#fff}
@@ -1127,6 +1128,73 @@ table.asgt td.a4 .ib:hover{background:#f3f0fc;color:var(--acc)}
 table.asgt td.a4 .ib.del:hover{background:#fdeceb;color:var(--bad);border-color:#f3c2bd}
 table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 .mtag.bkh{background:#fdf0dc;color:#9a6b00}   /* (2026.12.17) .bk(교재 화면 틀)과 겹쳐 꼬리표가 화면 높이로 늘어나던 것 */
+/* ══ 휴대폰 비율 다듬기 (2026.12.25) — 목록 카드 · 만들기 1~3단계 · 미리보기 단추 줄 · 다운로드 창 ══ */
+@media screen and (max-width: 900px){
+  /* 목록: 한 학습지 = 왼쪽 체크 · 제목 · 아래 단추 한 줄 */
+  #v_ws .listhead{display:grid;grid-template-columns:auto 1fr 1fr 1fr 1fr;gap:8px;padding:16px;align-items:center}
+  #v_ws .listhead h2{margin:0 8px 0 0;font-size:18px;white-space:nowrap}
+  #v_ws .listhead .chip{justify-content:center;padding:0;height:40px;font-size:14.5px}
+  #v_ws .listhead input,#v_ws .listhead select,#v_ws .listhead button{grid-column:1/-1;width:100%!important;height:46px;margin:0}
+  #v_ws .listhead button.pri{order:-1;order:4}#v_ws .listhead select{order:5}#v_ws .listhead #wkBtn{order:6}
+  #v_ws table.ws tr{display:grid;grid-template-columns:30px auto auto 1fr 44px;grid-template-areas:"ck t t t mo" "ck g d a mo" "ck b b b b";column-gap:8px;row-gap:6px;padding:16px;align-items:center}
+  #v_ws table.ws td{width:auto;padding:0;margin:0!important;text-align:left!important;min-width:0}
+  #v_ws table.ws td:nth-child(1){grid-area:ck;align-self:start;padding-top:2px}
+  #v_ws table.ws td:nth-child(2){grid-area:g;white-space:nowrap}#v_ws table.ws td:nth-child(2) br{display:none}
+  #v_ws table.ws td:nth-child(3){grid-area:t}#v_ws table.ws td.t b{font-size:16px;font-weight:600;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}#v_ws table.ws td.t div{font-size:13px;margin-top:3px}
+  #v_ws table.ws td:nth-child(4){grid-area:d;white-space:nowrap}#v_ws table.ws td:nth-child(5){grid-area:a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #v_ws table.ws td.mini{font-size:13px;color:#777}
+  #v_ws table.ws td:nth-child(6){grid-area:b;width:48px}#v_ws table.ws td:nth-child(7){grid-area:b;margin-left:56px!important}
+  #v_ws table.ws td button{margin:0;height:44px}#v_ws table.ws td:nth-child(6) button{width:48px}
+  #v_ws table.ws td:nth-child(7) button.as{width:100%}#v_ws table.ws .asgd{display:flex;align-items:center;gap:8px;flex-direction:row}#v_ws table.ws .asgd .asgt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}#v_ws table.ws .asgd button{flex:none}
+  #v_ws table.ws td:nth-child(8){grid-area:mo;align-self:start}#v_ws table.ws td:nth-child(8) button{width:44px;margin-top:-10px}
+  /* 만들기 공통: 아래 단추 줄은 화면 바닥에 붙이고, 단추는 엄지로 누를 크기(44 이상) */
+  .wiz .top{padding:max(10px,env(safe-area-inset-top)) 16px 10px;flex-wrap:nowrap}.wiz .top h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.wiz .top .step{flex:none}.wiz .top>button{flex:none;height:44px;padding:0 14px}
+  .wiz .body{padding:0 12px}
+  .pane.on{padding-bottom:0}
+  .s1left{height:auto;min-height:220px;max-height:56vh;max-height:56dvh}.tree{min-height:150px}.empty-note{padding:40px 20px;word-break:keep-all}
+  .chips{padding:12px 16px;gap:8px}.chips .sep{margin:0 4px}.chips .sq{width:44px;height:44px}
+  .s1right,.s3right{overflow:visible}.s1right .opt{overflow:visible;padding:20px 16px}
+  .btnrow{margin-bottom:24px}.btnrow button{min-height:44px;padding:0}.btnrow .num input{min-height:44px;width:58px}
+  .chk{padding:9px 0;flex-wrap:wrap;row-gap:2px;word-break:keep-all}.chk .note{flex-basis:100%;padding-left:30px;font-size:12.5px;line-height:1.5}.chk .tag{white-space:normal}
+  .s1right .sum{padding:12px 16px;font-size:16px}
+  .s1right .act{z-index:3;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.s1right .act button{width:100%;height:50px}
+  /* 2단계: 요약은 내용 높이만큼, 막대 네 개가 다 보이게 */
+  .s2left{height:auto;max-height:60vh;max-height:60dvh}.s2body{padding:16px}
+  #s2tabs div{padding:14px 4px;font-size:14.5px}
+  .stat{gap:12px;padding:16px}.stat .n{min-width:0;flex:none;padding-right:12px;max-width:44%}.stat .n b{font-size:26px}
+  .bars{gap:4px;height:110px;padding:0;min-width:0}.bars div{font-size:12px;white-space:nowrap}.bars i{width:22px;margin:4px auto 6px}
+  .dark{height:auto;overflow:visible;border-radius:12px 12px 0 0}.dark .dh{padding:18px 16px 12px;font-size:16px;white-space:nowrap;flex-wrap:wrap;gap:4px 10px}.dark .dh small{margin-left:0;white-space:normal;word-break:keep-all}
+  .dark .qsort button{min-height:36px}.dark .dl{overflow:visible;padding:0 12px 16px}
+  .qcard .qh{padding:12px 14px;gap:8px 10px}.qcard .qh b{font-size:20px}
+  .qcard .meta{width:100%!important;justify-content:flex-start}.qcard .qtext{flex:1 1 100%}
+  .bk{flex-direction:column!important;height:auto!important}.bk>.card{width:100%!important;flex:none!important}.bkstu{max-height:44vh;max-height:44dvh}.bkmain{min-height:50vh}
+  .dlrow .chk{align-items:center;display:flex}
+  .dark .df{position:sticky;bottom:0;z-index:6;flex-wrap:nowrap;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);margin:0}
+  .dark .df button{height:46px;padding:0 12px;font-size:14.5px;white-space:nowrap;flex:none}.dark .df button.pri{flex:1;min-width:0}
+  .dark .df .cnt{width:auto;margin:0;font-size:0;flex:none;text-align:center}.dark .df .cnt strong{font-size:13px;margin:0;white-space:nowrap}.dark .df .cnt b{font-size:15px}
+  /* 3단계 */
+  .s3left{padding:20px 16px}.frow{gap:16px;margin-bottom:20px}.frow>div{max-width:none}.frow>div:empty{display:none}
+  .colors{gap:0;justify-content:space-between;max-width:360px}.colors i{flex:none;width:36px;height:36px}
+  .s3right{height:auto}.s3right .pv{max-height:62vh;max-height:62dvh}
+  .s3right .pf{position:sticky;bottom:0;z-index:3;background:#fff;display:flex;flex-wrap:nowrap;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);align-items:center}
+  .s3right .pf .cnt{display:none}.s3right .pf button{height:50px;flex:none;padding:0 20px}.s3right .pf button.pri{flex:1}
+  /* 미리보기: 단추를 두 줄로 — 첫 줄 뒤로·제목·신고, 둘째 줄 출제·받기·인쇄. 확대는 오른쪽 아래에 띄움 */
+  .printview .pt{display:flex;flex-wrap:wrap;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;align-items:center}
+  .printview .pt>*{margin:0!important;min-width:0}.printview .pt b{flex:1 1 150px;width:auto;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;order:1}
+  .printview .pt>button{height:44px;padding:0 4px;font-size:14px;white-space:nowrap;flex:1 1 29%;order:4}
+  .printview .pt>button:first-of-type{order:3;flex:none;padding:0 12px}.printview .pt>button[onclick*="eport"]{order:2;flex:none;padding:0 10px;font-size:13px}
+  .printview .pvzoom{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.18)}.printview .pvzoom button,.printview .pvzoom #pvzv{min-height:44px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center}
+  /* 수업 · 채점 */
+  table.asgt tr:has(>th){display:none}
+  .grade .body{align-items:stretch!important}.grade .body>div:first-child{width:100%;flex:none!important}
+  table.gv.one{width:100%}table.gv.one .qa{min-width:110px}table.gv.one th.stu{min-width:190px}
+  table.qt th:nth-child(4),table.qt td:nth-child(4){display:none}
+  /* 다운로드 창 */
+  .dlrow{flex-direction:column;align-items:stretch;gap:10px;padding:14px 0}.dlrow>b{width:auto}.dlrow .chk{flex-wrap:nowrap;margin:0!important;width:100%}
+  input[type=radio]{width:20px;height:20px;flex:none;padding:0;margin:0;accent-color:var(--acc)}
+  .modal .mf button{flex:1;height:48px}
+  .nav .user button,.nav .user .who{min-height:36px}
+}
 </style>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
@@ -2457,12 +2525,12 @@ const RATIO_DEFAULT=JSON.parse(JSON.stringify(RATIO));
 function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); moReset(); srcUI(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
 function closeWiz(force){ if(!force&&(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size))&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
 function backToStep1(){ if(!confirm('지금 구성된 시험지는 삭제됩니다. 범위 선택으로 돌아갈까요?')) return; SEL=[]; curQ=null; goStep(1); }
-function goStep(n){
+function goStep(n,again){   // again: 파일을 한 번 받아 본 뒤 — 못 받은 파일이 있어도 끝없이 다시 받지 않음 (2026.12.25)
   if(n>=2&&REMOTE&&!DB.length) return whenCore(()=>goStep(n));
   if(n>=2&&srcTab==='mock'){   // 모의고사는 그 문제가 든 파일만 받음(단원의 모든 교재를 받지 않음)
     if(!SEL.length) pickProblems(); if(!MO.tried&&SEL.some(id=>!(byId(id)||{})._full)){ MO.tried=true; return needProbs(SEL,()=>goStep(n)); } MO.tried=false; }
-  else if(n>=2){ const us=[...new Set([...checked].map(unitOfType))].concat(SEL.map(id=>(byId(id)||{}).unit).filter(Boolean)); if(us.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)))) return needUnits(us,()=>goStep(n)); }
-  step=n; [1,2,3].forEach(i=>{$('p'+i).classList.toggle('on',i===n);$('i'+i).classList.toggle('on',i===n);});
+  else if(n>=2){ const us=[...new Set([...checked].map(unitOfType))].concat(SEL.map(id=>(byId(id)||{}).unit).filter(Boolean)); if(!again&&us.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)))) return needUnits(us,()=>goStep(n,true)); }
+  step=n; const wb=document.querySelector('.wiz .body'); if(wb) wb.scrollTop=0; [1,2,3].forEach(i=>{$('p'+i).classList.toggle('on',i===n);$('i'+i).classList.toggle('on',i===n);});
   $('w_step').textContent='STEP '+n; $('w_title').textContent=['','학습지 종류 및 범위 선택','학습지 상세 편집','학습지 설정'][n];
   if(n===2){ if(!SEL.length) pickProblems(); renderStep2(); }
   if(n===3){ fillStep3Defaults(); renderPreview(); }
