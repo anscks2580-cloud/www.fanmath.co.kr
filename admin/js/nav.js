@@ -51,6 +51,7 @@
       { id: 'consult',     label: '상담 신청',     desc: '홈페이지 · QR 상담 접수와 기록', keywords: ['상담', '상담신청', '문의', '입학', '신규상담', '접수', '상담지', '태블릿', '방문상담', 'qr', 'QR', '큐알', '상담 기록', '설문', '학부모 설문', '학생 설문', '학습 성향', '라운지', '상담 링크'] },
       { id: 'seminar',     label: '설명회 신청',   desc: '설명회 일정 · 접수 켜기/끄기 · 신청자 인원 (평촌관 · 산본관)', keywords: ['설명회', '설명회 신청', '설명회 인원', '참석', '참석 신청', '신청자', '인원', 'seminar'] },
       { id: 'consultdeck', label: '상담자료 관리', desc: '학부모 상담 프레젠테이션(중등·고등) · 설명회 자료 · 학교별 분석자료', keywords: ['상담자료', '상담 자료', '프레젠테이션', '학부모 상담', '중등 상담', '고등 상담', '설명회', '설명회 자료', '학교별 분석', '학교 분석', '분석자료', '기타 상담자료'] },
+      { id: 'cleanup', label: '신청 정보 정리', emails: ['smc1823@nate.com', 'dncksfly@naver.com'], desc: '보관 기한이 지난 상담 · 수리논술 · 공개특강 · 설명회 신청 지우기 (평촌관 · 산본관 · 원장 계정만)', keywords: ['개인정보', '정리', '파기', '삭제', '보관 기간', '신청 정보'] },
     ] },
     { id: 'office', label: '관리부', icon: '', items: [
       { id: 'attendance',  label: '학생 출결',    desc: '미등원·지각 알림 · 출석 코드 · 출결 입력', keywords: ['미등원', '지각 알림', '미등원 알림', '출결', '출석', '결석', '지각', '조퇴', '출석부', '출석코드', '얼굴', '얼굴인식', '얼굴 등록', '키오스크', '아이패드', '입구'] },
@@ -87,7 +88,7 @@
     { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'calldesk', 'timetable', 'classes'] },
     { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus', 'consentstatus'] },
     { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'homeworklog', 'pushclose', 'parentnote', 'parentmsg', 'classsignup'] },
-    { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck'] },
+    { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck', 'cleanup'] },
     { label: '수업 보고',   color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
     { label: '업무일지',    color: '#C8352E', ids: ['dailyreport', 'weeklylog', 'records'] },
     { label: '영상',        color: '#8A3FB0', ids: ['videos', 'weeklyclear', 'apexvideo', 'exammaterials'] },
