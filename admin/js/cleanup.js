@@ -44,7 +44,7 @@
       fu.forEach((d) => { const x = d.data(); add('seminarFollowups', d.id, 'follow', x, x.studentName || x.parentName || '이름 없음', brOf(x.branch), [x.parentPhone]); });
       oa.forEach((d) => { const x = d.data(); if (!LABEL[x.kind]) return;
         const t = String(x.text || ''), b = x.kind === 'nonsul' ? '평촌관' : x.kind === 'openclass' ? '산본관' : brOf(t);
-        const m = /학생[^:\n]*:\s*([^\n/(]+)/.exec(t) || /이름[^:\n]*:\s*([^\n/(]+)/.exec(t);
+        const m = /이름\s*:\s*([^\n/(]+)/.exec(t) || /학생\s*:\s*([^\n/(]+)/.exec(t);
         add('officeAlerts', d.id, x.kind, x, m ? m[1].trim() : t.split('\n').filter(Boolean).slice(1, 2).join('').slice(0, 30) || '이름 없음', b, t.match(/01[0-9][-. ]?[0-9]{3,4}[-. ]?[0-9]{4}/g) || []); });
       rows.sort((a, b) => a.until - b.until); outs.sort((a, b) => a.at - b.at);
       draw();
