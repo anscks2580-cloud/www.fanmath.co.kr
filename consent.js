@@ -15,7 +15,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { getFirestore, doc, getDoc, getDocs, collection, query, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
-const VER = '2026-12-25b';
+const VER = '2026-12-25c';   // 퇴원 · 퇴직 뒤 보관 기간을 1년 → 5년으로 바꿔 다시 받음
 const TEXTS = {
   '2026-12-25': {
     student: [
@@ -58,6 +58,33 @@ const TEXTS = {
       ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없어요. 근무에 꼭 필요한 정보는 계약에 따라 계속 처리해요.'],
     ],
   },
+  '2026-12-25c': {
+    student: [
+      ['이용 목적', '수업 · 숙제 · 출결 관리, 성적과 학습 기록 안내, 앱 알림'],
+      ['수집 항목', '이름, 학교, 학년, 휴대폰 번호, 로그인 계정, 출결, 숙제와 시험 점수, 강의 시청 기록, 앱 이용 정보'],
+      ['보유 기간', '재원 기간과 퇴원 후 5년 (법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없고, 수업은 그대로 들을 수 있어요. 수업에 꼭 필요한 정보는 수강 계약에 따라 계속 처리해요.'],
+    ],
+    parent: [
+      ['이용 목적', '자녀의 수업 · 숙제 · 출결 관리, 성적과 학습 기록 안내, 상담, 앱 알림과 카카오톡 · 문자 안내, 교습비 청구와 결제'],
+      ['수집 항목', '자녀: 이름, 학교, 학년, 휴대폰 번호, 로그인 계정, 출결, 숙제와 시험 점수, 강의 시청 기록, 앱 이용 정보 / 학부모: 휴대폰 번호, 로그인 계정, 상담 내용, 결제 내역, 앱 이용 정보'],
+      ['보유 기간', '재원 기간과 퇴원 후 5년 (법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없고, 수업은 그대로 들을 수 있어요. 수업에 꼭 필요한 정보는 수강 계약에 따라 계속 처리해요.'],
+    ],
+    // 초등 ~ 중2 — 본인도 누르고, 학부모 앱에서도 따로 받음 (만 14세 미만은 보호자 동의가 있어야 하므로)
+    junior: [
+      ['왜 필요한가요', '수업, 숙제, 출결을 챙기고 성적과 공부 기록을 알려 주려고 써요.'],
+      ['어떤 정보인가요', '이름, 학교, 학년, 휴대폰 번호, 로그인 계정, 출결, 숙제와 시험 점수, 강의 본 기록, 앱을 쓴 기록'],
+      ['보유 기간', '학원에 다니는 동안과 그만둔 뒤 5년 (법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 쓸 수 없고, 수업은 그대로 들을 수 있어요. 잘 모르겠으면 부모님과 함께 읽어 보세요. 부모님 동의도 따로 받아요.'],
+    ],
+    staff: [
+      ['이용 목적', '수업 · 업무 배정과 기록, 업무 연락과 앱 알림, 계정과 접근 권한 관리, 조교 근무 · 급여 정산'],
+      ['수집 항목', '이름, 소속 관, 담당 과목, 로그인 계정, 수업 · 숙제 · 보고서 · 업무일지 등 업무 기록, 메신저 내용, 앱 이용 정보, (조교) 근무 시간과 급여 정산 내역'],
+      ['보유 기간', '재직 기간과 퇴직 후 5년 (근로 · 급여처럼 법에서 따로 정한 기록은 그 기간)'],
+      ['동의하지 않을 권리', '동의하지 않을 수 있어요. 동의하지 않으면 학원 앱은 이용할 수 없어요. 근무에 꼭 필요한 정보는 계약에 따라 계속 처리해요.'],
+    ],
+  },
 };
 const ADULT = ['중3', '고1', '고2', '고3', 'N수'];   // 이 밖의 학년은 쉬운 문구(junior)
 const IS_NATIVE = /SongmathApp/.test(navigator.userAgent || '') || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -92,13 +119,13 @@ async function load(user, app) {
     }
   }
   if (!kids.length) return null;
-  const last = {};
+  const last = {}; let prev = false;
   (await getDocs(query(collection(db, 'privacyConsents'), where('byUid', '==', user.uid)))).forEach((d) => {
-    const x = d.data(); if (x.version !== VER) return;
+    const x = d.data(); if (x.version !== VER) { if (x.agreed) prev = true; return; }
     if (!last[x.studentId] || ms(x.at) > ms(last[x.studentId].at)) last[x.studentId] = x;
   });
   const text = role === 'parent' ? 'parent' : role !== 'student' ? 'staff' : ADULT.includes(kids[0].grade) ? 'student' : 'junior';
-  return { user, app, db, role, text, kids, last };
+  return { user, app, db, role, text, kids, last, prev };
 }
 
 const CSS = `
@@ -127,7 +154,7 @@ function show(kids, manual) {
   const state = (k) => { const x = ST.last[k.id]; if (!x) return '아직 답하지 않음'; const d = new Date(ms(x.at) + 9 * 3600e3); return `${x.agreed ? '동의함' : '동의하지 않음'} (${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()})`; };
   el.innerHTML = `<div class="bx" role="dialog" aria-modal="true" aria-labelledby="swc-cs-t"><div class="sc">
     <h3 id="swc-cs-t">개인정보 수집 · 이용 동의</h3>
-    <p>${manual ? '지금 상태를 확인하고 바꿀 수 있어요.' : '학원 앱을 쓰려면 동의가 필요해요. 읽어 보시고 골라 주세요.'}</p>
+    <p>${manual ? '지금 상태를 확인하고 바꿀 수 있어요.' : ST.prev ? `<b>${ST.text === 'staff' ? '퇴직' : '퇴원'} 뒤 보관 기간이 1년에서 5년으로 바뀌어</b> 다시 여쭤봐요. 읽어 보시고 골라 주세요.` : '학원 앱을 쓰려면 동의가 필요해요. 읽어 보시고 골라 주세요.'}</p>
     <div class="kd">${kids.map((k) => `<div><b>${esc(k.name)}</b> ${esc([k.branch, k.grade].filter(Boolean).join(' · '))}${manual ? ` — ${state(k)}` : ''}</div>`).join('')}${par ? `<div style="font-size:12.5px;color:#6B6580;margin-top:4px;">학부모님 본인과 자녀의 정보에 대한 동의예요. 만 14세 미만 자녀는 보호자로서 동의하시게 돼요.</div>` : ''}</div>
     <dl>${TEXTS[VER][ST.text].map(([a, b]) => `<dt>${esc(a)}</dt><dd${a === '보유 기간' ? ' class="k"' : ''}>${esc(b)}</dd>`).join('')}</dl>
     <p style="margin-top:12px;"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침 전체 보기</a></p>
