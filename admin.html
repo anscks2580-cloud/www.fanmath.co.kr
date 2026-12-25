@@ -156,6 +156,7 @@
     <button class="admin-tab" onclick="switchTab('signups',this);initSignupsTab()">가입 승인</button>
     <button class="admin-tab" onclick="switchTab('appstatus',this);initAppStatusTab()">앱 설치 현황</button>
     <button class="admin-tab" onclick="switchTab('consentstatus',this);initConsentStatusTab()">개인정보 동의</button>
+    <button class="admin-tab" onclick="switchTab('cleanup',this);initCleanupTab()">신청 정보 정리</button>
     <button class="admin-tab" onclick="switchTab('phoneconsult',this);initPhoneConsultTab()">전화상담 요청</button>
     <button class="admin-tab" onclick="switchTab('classsignup',this);initClassSignupTab()">보충 · 클리닉 신청</button>
     <button class="admin-tab" onclick="switchTab('varreq',this);initVarReqTab()">변형문제 요청</button>
@@ -1184,6 +1185,15 @@
   </div>
 
   <!-- 상담 신청 관리 (상담 기록: 상담신청서 + 학부모·학생 학습 성향 설문 + 진행 상태) -->
+  <!-- ══ 기간 지난 신청 정보 정리 (2026.12.25 · admin/js/cleanup.js · 원장 계정만) ══ -->
+  <div class="tab-panel" id="tab-cleanup">
+    <div class="card">
+      <h3>신청 정보 정리 <span style="font-size:12px;color:var(--muted);font-weight:400;">보관 기한이 지난 신청 (평촌관 · 산본관)</span></h3>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:12px;">개인정보처리방침에 적은 기간이 지난 신청만 나옵니다. 상담 신청은 1년, 수리논술 · 공개특강 · 설명회는 2026년 12월 31일까지 받은 것은 3개월, 그 뒤는 1년입니다. 재원생의 신청은 빼고 보여 줍니다.</div>
+      <div id="cleanupBody"></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-consult">
     <div class="card">
       <h3>상담 신청 · 상담 기록</h3>
@@ -3362,7 +3372,7 @@ const start = async () => {
 };
 window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 </script>
-<script defer src="admin/js/nav.js?v=20261225s"></script>
+<script defer src="admin/js/nav.js?v=20261225t"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>
@@ -3374,6 +3384,7 @@ window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 <script defer>window.initAppStatusTab = function () { const box = document.getElementById('appStatusBoard'); if (box && window.SWCAppBoard) SWCAppBoard.mount(box, { db, collection, getDocs, doc, updateDoc }); };</script>
 <script defer src="admin/js/signups.js?v=20261224a"></script>
 <script defer src="admin/js/consentstatus.js?v=20261225c"></script>
+<script defer src="admin/js/cleanup.js?v=20261225"></script>
 <script defer src="admin/js/varreq.js?v=1796371200"></script>
 <script defer src="admin/js/tapay.js?v=20261212b"></script>
 
