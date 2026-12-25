@@ -592,7 +592,7 @@ class PagePainter{
       if(!fill&&!st) return;
       if(name==='path'){ const d=e.getAttribute('d'); if(!d) return;
         if(fill&&!st){ const f=this.doc.form(d); if(!f) return; this.xobjs.add(f); out.push(`q ${rgbOp(fill)} ${mat(PM)} cm /${f.name} Do Q`); any=true; return; }
-        let p; try{ p=pathOps(d); }catch(err){ return; } out.push(`q ${mat(PM)} cm ${fill?rgbOp(fill):''} ${st?rgbOp(stroke,true)+' '+f3(sw/(Math.sqrt(Math.abs(M[0]*M[3]))||1))+' w':''} ${p} ${fill&&st?'B':fill?'f':'S'} Q`); any=true; }
+        let p; try{ p=pathOps(d); }catch(err){ return; } out.push(`q ${mat(PM)} cm ${fill?rgbOp(fill):''} ${st?rgbOp(stroke,true)+' '+f3(sw)+' w':''} ${p} ${fill&&st?'B':fill?'f':'S'} Q`); any=true; }
       else if(name==='line'&&st){ const pv=(a,full)=>{ const v=e.getAttribute(a)||'0'; return v.trim().endsWith('%')?parseFloat(v)/100*full:parseFloat(v)||0; }; const W=vb?vb[2]:r.width, H=vb?vb[3]:r.height;
         const x1=pv('x1',W),y1=pv('y1',H),x2=pv('x2',W),y2=pv('y2',H); const pt=(x,y)=>f3(PM[0]*x+PM[2]*y+PM[4])+' '+f3(PM[1]*x+PM[3]*y+PM[5]); out.push(`q ${rgbOp(stroke,true)} ${f3(sw*k)} w ${pt(x1,y1)} m ${pt(x2,y2)} l S Q`); any=true; }
       else if(name==='rect'&&fill){ const A=n=>parseFloat(e.getAttribute(n))||0; out.push(`q ${rgbOp(fill)} ${mat(PM)} cm ${f2(A('x'))} ${f2(A('y'))} ${f2(A('width'))} ${f2(A('height'))} re f Q`); any=true; }

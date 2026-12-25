@@ -1048,9 +1048,28 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* ⑤ 지수·아래첨자 크기 0.7 → 0.63배 (분수 지수는 12/24에 맞춘 0.7배 그대로) */
 .sheet .katex .msupsub .sizing.reset-size6.size3{font-size:.63em}
 .sheet .katex .msupsub .sizing.reset-size6.size3:has(.mfrac){font-size:.7em}
-/* ⑥ 거듭제곱근의 지수: 조금 작게(0.5 → 0.46배) · 조금 내려 근호 꼬리 안쪽에 앉힘 */
-.sheet .katex .sqrt>.root{position:relative;top:.07em}
-.sheet .katex .sqrt>.root .sizing.reset-size6.size1{font-size:.46em}
+/* ⑥ 거듭제곱근의 지수 (2026.12.25 저녁 원장님 견본을 재서 다시 맞춤): 근호 왼쪽 꺾이는 꼬리 바로 위에 앉게 왼쪽·아래로 옮기고 크기는 본문의 0.53배
+   견본: 지수 왼쪽 끝이 근호 왼쪽 끝보다 0.04em 밖, 지수 아래끝이 근호 위끝에서 0.465em 아래 */
+.sheet .katex .sqrt>.root{position:relative;top:.035em;left:-.29em}
+.sheet .katex .sqrt>.root .sizing.reset-size6.size1{font-size:.53em}
+
+/* ═══ 2026.12.25 저녁 — 문제 표현 다듬기 (원장님 사진 9가지) ═══ */
+/* ① 「(단, …)」 조건: 문제 글이 끝난 다음 줄에 따로 한 줄. 시험지에서는 한 줄에 다 들어가면 줄을 나누지 않음(넘치면 fitMath가 .wrap을 붙여 넘김) */
+.dan{display:block}
+.sheet .dan{white-space:nowrap}.sheet .dan.wrap{white-space:normal}
+/* ② 동그라미 번호·한글 (①~⑳ ㉠~㉻ ❶~❿): 얇은 동그라미 선 + 안 글자. 크기는 옆 수식 숫자 키(본문 글자의 약 0.7배)를 기준으로 한 견본 비율 */
+.cc{position:relative;display:inline-block;width:.855em;height:.855em;vertical-align:-.065em;line-height:1;text-indent:0;font-style:normal;font-weight:400;letter-spacing:0;white-space:nowrap;flex:none}
+.cc>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.cc>i{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-style:normal;font-family:KaTeX_Main,"Times New Roman",serif;font-size:.815em;font-weight:400;line-height:1}
+.cc.n>i{padding-top:.05em}
+.cc.h>i{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:.82em;font-weight:500}
+.cc.h.s>i{font-size:.6em}
+.cc.w2>i{font-size:.6em;letter-spacing:-.06em}
+.cc.f>i{color:#fff}
+.katex .cc{width:.792em;height:.792em}
+.katex .cc>i{font-size:.755em}.katex .cc.h>i{font-size:.76em}.katex .cc.h.s>i{font-size:.556em}.katex .cc.w2>i{font-size:.556em}
+.choices .c{font-size:1em;margin-right:.36em;vertical-align:baseline}
+.sheet.m .choices:not(.cfg)>div{padding-left:1.215em;text-indent:-1.215em}
 
 
 .printview .pb.zoomed .sheet{zoom:var(--pvz)!important}
@@ -1811,7 +1830,7 @@ function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) r
     if(ia.v===2){ let ok=false; try{ window.IDX2=null; window.HIDE2=null; runJS(ia.t); if(window.IDX2&&Array.isArray(window.IDX2.rows)&&Array.isArray(window.UNITS_)){ window.IDX=idxUnpack(window.IDX2); window.HIDE_=window.HIDE2?idxUnpack(window.HIDE2):[]; ok=window.IDX.length>0; } }catch(e){ console.warn('줄인 색인을 읽지 못해 예전 색인으로 읽음',e); }
       window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await getTextM('색인.js')); } }
     else runJS(ia.t);
-    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); setTimeout(()=>{ if(dlVecOn()) loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); },5000);   /* PDF용 글꼴을 한가할 때 미리 읽어 둠 */ await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); setTimeout(()=>{ if(dlVecOn()) loadLib('pdf-vec.js?v=20261225d',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); },5000);   /* PDF용 글꼴을 한가할 때 미리 읽어 둠 */ await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
@@ -1841,10 +1860,10 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"
 const plain=s=>(s||'').replace(/\\mathrm\{([^}]*)\}/g,'$1').replace(/\\overline\{([^}]*)\}/g,'$1').replace(/\\,/g,'').replace(/\$/g,'');
 // KaTeX 결과를 문항별로 캐시해 두고 다시 그리지 않음(화면 전환이 끊기지 않게)
 const KC=new Map();
-function kHTML(key,html){ let v=KC.get(key); if(v!==undefined) return v; const d=document.createElement('div'); d.innerHTML=texFix(html); km(d); v=d.innerHTML; if(window.renderMathInElement) KC.set(key,v); return v; }
+function kHTML(key,html){ let v=KC.get(key); if(v!==undefined) return v; const d=document.createElement('div'); d.innerHTML=texFix(html); km(d); circFix(d); v=d.innerHTML; if(window.renderMathInElement) KC.set(key,v); return v; }
 const qK=p=>kHTML('q:'+p.id+':'+(p._full?1:0),qText(p));
 // (2026.12.15) 정답의 ①~⑤가 너무 작아 보여 크게 (채점표 · 빠른정답 · 정답 표시 모두)
-const aK=s=>kHTML('a:'+s,esc(s)).replace(/(^|>)([^<]*)/g,(m,a,t)=>a+t.replace(/[①-⑩]/g,'<span class="cn">$&</span>'));
+const aK=s=>kHTML('a2:'+s,esc(ansNum(s)));   // (2026.12.25) 동그라미 번호는 circFix가 그림 · 글로 적힌 숫자는 수식 숫자로
 // 주관식 답이 길면(문장·여러 소문항·긴 식) 정답 칸에는 「풀이 참조」, 실제 답은 해설 맨 끝에 「답」으로 붙임
 function longAns(a){ const t=String(a||'').trim(); if(!t||/^풀이\s*참조$/.test(t)) return false;
   if(/\n/.test(t)) return true;
@@ -1854,8 +1873,8 @@ function longAns(a){ const t=String(a||'').trim(); if(!t||/^풀이\s*참조$/.te
   if(/\(\s*2\s*\)|②.*③/.test(t)&&pl.length>12) return true;
   return pl.length>24; }
 const ansK=p=>longAns(p.answer)?'풀이 참조':aK(p.answer);
-const solSrc=p=>{ const sol=String(p.solution||''); if(!longAns(p.answer)) return sol; const a=String(p.answer); if(/^\s*\|/m.test(a)) return sol.replace(/\s+$/,'')+'\n**답**\n'+a.replace(/\n{2,}/g,'\n'); return sol.replace(/\s+$/,'')+'\n**답** '+a.replace(/\n+/g,' '); };
-const solK=p=>kHTML('s4:'+p.id,dispBreak(eqBreak(solHTML(esc(solSrc(p))),28,['+','-'])));
+const solSrc=p=>{ const sol=solClean(String(p.solution||''),p.body); if(!longAns(p.answer)) return sol; const a=String(p.answer); if(/^\s*\|/m.test(a)) return sol.replace(/\s+$/,'')+'\n**답**\n'+a.replace(/\n{2,}/g,'\n'); return sol.replace(/\s+$/,'')+'\n**답** '+a.replace(/\n+/g,' '); };
+const solK=p=>kHTML('s5:'+p.id,dispBreak(eqBreak(solHTML(esc(solSrc(p))),28,['+','-'])));
 // 해설의 긴 식: 「=」 바로 뒤에서만 줄을 바꿀 수 있게 식을 나눔 (+, − 같은 곳에서는 끊지 않음). 짧은 식은 그대로 한 덩어리
 // 긴 가운데 줄 수식($$…$$): 칸에 맞춰 글자를 아주 작게 줄이는 대신, 같은 크기로 + − = 자리에서 다음 줄로 넘김
 function dispBreak(h){ return h.replace(/\$\$([\s\S]+?)\$\$/g,(m,tex)=>{ if(tex.length<40||/\\begin|&amp;|\\\\/.test(tex)) return m;
@@ -1922,6 +1941,12 @@ function scriptFrac(m){ if(!/\\[dtc]?frac(?![a-zA-Z])/.test(m)||!/[\^_]/.test(m)
         if(w==='\\frac'||w==='\\tfrac'){ let k=i+w.length; const q=k; for(let n=0;n<2;n++){ while(/\s/.test(t[k]||'')) k++; if(t[k]==='{') k=end(t,k)+1; else if(t[k]==='\\'){ k++; while(/[a-zA-Z]/.test(t[k]||'')) k++; } else k++; }
           const a=walk(t.slice(q,k)); out+=(a.includes(SUPMARK)?'\\dfrac':w)+a; i=k; continue; }   // 작은 분수 안에 분수 지수가 있으면 본문 크기 분수로
         out+=w; i+=w.length; continue; }
+      // (2026.12.25) 그냥 괄호 ( … ) 안에 분수 지수가 있어 위로 높을 때: \left( \right) 와 똑같이 괄호를 키워 밑과 지수를 함께 감쌈 (예: (5^{\log_5 \frac12+\log_5 8})^2)
+      if(ch==='('){ let d=0,k=-1,b=0; for(let q=i;q<t.length;q++){ const c=t[q]; if(c==='\\'){ q++; continue; } if(c==='{') b++; else if(c==='}'){ if(--b<0) break; } else if(c==='('&&!b) d++; else if(c===')'&&!b&&!--d){ k=q; break; } }
+        if(k>i+1){ const inn=walk(t.slice(i+1,k)); const tall=inn.includes(SUPMARK)&&!/\\(?:[dtc]?frac|begin|sum|int|middle)(?![a-zA-Z])/.test(inn.replace(/\{\\scriptsize\\dfrac/g,'')), nest=/\\(?:left|mathinner|sqrt)(?![a-zA-Z])/.test(inn);
+          out+=!tall?'('+inn+')':nest?'\\mathinner{\\raisebox{0.4em}{$\\left( \\raisebox{-0.4em}{$'+inn+'$}\\right) $}}'
+            :'\\mathinner{\\raisebox{0.58em}{$\\mathopen{\\Bigl(}\\raisebox{-0.58em}{$'+inn+'$}\\mathclose{\\Bigr)}$}}';
+          i=k+1; continue; } }
       if(ch!=='^'&&ch!=='_'){ out+=ch; i++; continue; }
       let j=i+1; while(/\s/.test(t[j]||'')) j++;
       if(t[j]==='{'){ const k=end(t,j), x=t.slice(j+1,k); out+=ch+'{'+(ch==='^'?sup(x):small(x))+'}'; i=k+1; continue; }
@@ -1970,6 +1995,121 @@ function solHTML(s){
   h=h.replace(/\n*(\$\$[\s\S]+?\$\$)\n*/g,'<i class="zs"></i>$1<i class="zs"></i>').replace(/\n*(<table[^>]*>[\s\S]*?<\/table>)\n*/g,'$1');
   return h.replace(/\*\*(.+?)\*\*/g,'<b style="color:#9a6b00">$1</b>');
 }
+// ═══ 2026.12.25 저녁 — 문제 표현 다듬기 (원장님 사진 9가지) : 글 고치는 부분 ═══
+// ① 「(단, …)」 조건: 문장 끝·중간에 붙어 있어도 문제 글이 끝난 다음 줄에 따로 한 줄로. 표·상자·소문제·식만 있는 줄은 그 아래에 그대로.
+const DANM='\u2063';   // 조건 줄 표시(보이지 않는 글자) — bodyHTML이 이 줄을 <div class="dan">으로 그림
+function danFix(b){
+  b=String(b||''); if(b.indexOf('단')<0||!/단\s*[,，]/.test(b)) return b;
+  const L=b.split('\n');
+  const isBox=l=>/^\s*(>|\|)/.test(l), isSub=l=>/^\s*\(\d{1,2}\)/.test(l), isDisp=l=>/^\s*\$\$/.test(l);
+  const hangulOut=l=>/[가-힣]/.test(l.replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g,''));
+  // 줄에서 조건 덩어리 찾기: [시작, 끝(포함), 조건 글]
+  function find(l,from){
+    for(let k=from;k<l.length;k++){
+      if(l[k]==='$'){   // 수식으로 감싼 꼴:  $\left(\text{단, } a<\dfrac32\right)$ ,  $\left(\right.$단, $\left. … \right)$
+        const r=l.slice(k); let m=/^\$\s*\\left\(\s*\\text\s*\{\s*단\s*[,，][^$]*\\right\)\s*\$/.exec(r)||/^\$\s*\\left\(\s*\\right\.\s*\$\s*단\s*[,，][^$]*\$[^$]*\\right\)\s*\$/.exec(r);
+        if(m) return [k,k+m[0].length-1,m[0]];
+        const e=l.indexOf('$',k+1); if(e<0) return null; k=e; continue; }
+      if(l[k]==='('&&/^\(\s*단\s*[,，]/.test(l.slice(k))){
+        let d=0,inm=false,e=-1; for(let t=k;t<l.length;t++){ const c=l[t]; if(c==='$'){ inm=!inm; continue; } if(inm) continue; if(c==='(') d++; else if(c===')'&&!--d){ e=t; break; } }
+        if(e>=0) return [k,e,l.slice(k,e+1)];
+        const m=/^([\s\S]*)\)\s*\$\s*$/.exec(l.slice(k));   // 닫는 괄호가 수식 안에 든 꼴: (단, $x>0, y>0)$
+        if(m&&(m[1].split('$').length-1)%2===1) return [k,l.length-1,m[1]+'$)'];
+        return null; } }
+    return null; }
+  const out=[]; const pend=[];   // pend: [원래 줄 번호, 조건 글]
+  for(let i=0;i<L.length;i++){ let l=L[i];
+    if(isBox(l)||isDisp(l)||l.indexOf('단')<0){ out.push({i,l}); continue; }
+    let f, from=0, got=[];
+    while((f=find(l,from))){ const pre=l.slice(0,f[0]), post=l.slice(f[1]+1);
+      // 조사가 바로 붙는 꼴 「(단, …)인 수열」「(단, …)일 때」는 앞말에 붙이고, 아니면 한 칸 띄움
+      const glue=/^[가-힣]/.test(post)?'':(pre.trim()&&post.trim()?' ':'');
+      if(/단\s*[,，]\s*(?:\$[^$]*\$\s*)?등호|등호[는가]?[^)]*성립/.test(f[2])){ from=f[1]+1; continue; }
+      got.push(f[2].trim()); l=pre.replace(/\s+$/,'')+glue+post.replace(/^\s+/,''); from=pre.replace(/\s+$/,'').length+glue.length; }
+    if(!got.length){ out.push({i,l}); continue; }
+    if(l.trim()) out.push({i,l,sub:isSub(l)}); got.forEach(g=>pend.push({i,g,sub:isSub(L[i])}));
+  }
+  if(!pend.length) return b;
+  // 넣을 자리: 조건이 있던 줄 바로 다음. 다음 줄이 조사로 시작해 앞 문장을 잇는 줄(「가 성립한다. …」)이면 그 줄 다음.
+  const res=out.map(o=>({...o,after:[]})); const head=[];
+  const CONT=/^\s*(?:(?:가|이|을|를|은|는|와|과|의|에|에서|로|으로|라|이라|라고|이라고|일|인)\s|(?:이라|라)\s?하)/;
+  pend.forEach(p=>{ let at=-1, j0=-1;
+    for(let j=0;j<res.length;j++){ if(res[j].i===p.i){ at=j; j0=j; break; } if(res[j].i>p.i){ j0=j-1; break; } j0=j; }
+    if(at<0) at=j0;   // 조건만 있던 줄: 바로 윗줄 다음
+    if(!p.sub) for(let j=Math.max(at,j0)+1;j<res.length;j++){ const o=res[j]; if(!o.l.trim()) continue; if(isBox(o.l)||isSub(o.l)||isDisp(o.l)||!CONT.test(o.l)) break; at=j; }
+    if(at<0) head.push(p.g); else res[at].after.push(p.g); });
+  const lines=[]; head.forEach(g=>lines.push(DANM+g)); res.forEach(o=>{ lines.push(o.l); o.after.forEach(g=>lines.push(DANM+g)); });
+  return lines.join('\n');
+}
+// ② 해설에서 시중교재 해설지의 군더더기 걷어내기
+//   · 「전략」: 글자와 전략 설명까지 지움 / 「풀이」: 글자만 지움
+//   · 「… ❶ ❷ ❸」: 채점 단계만 나누는 표시는 지움. 뒤에서 그 번호를 다시 가리키면(❶에서, ❶과 ❷를 연립 …) 그 번호는 남김. ㉠㉡은 손대지 않음
+const BLK='❶-❿➊-➓';
+const RE_ST=new RegExp('^[ \\t]*(\\*\\*)?[\\[(〈<【]?\\s*(해결\\s?전략|전략)\\s*[\\])〉>】]?(\\*\\*)?\\s*[:：|｜]?[ \\t]*');
+const RE_SOL=/^[ \t]*(?:\*\*\s*[\[(〈<【]?\s*풀이\s*[\])〉>】]?\s*\*\*|[\[〈<【]\s*풀이\s*[\]〉>】])\s*[:：|｜]?[ \t]*/;
+const RE_SOLP=/^[ \t]*풀이\s*[:：|｜]?[ \t]+(?=\S)/;   // 굵은 표시 없이 「풀이 …」로 시작하는 줄(전략 바로 다음 · 해설 첫 줄일 때만)
+function solClean(s,body,info){
+  s=String(s||''); if(!s) return s;
+  let L=s.split('\n');
+  // ── 전략 · 풀이
+  if(/전략/.test(s)||/풀이/.test(s)){
+    const o=[]; let justSt=false, first=true;
+    for(let i=0;i<L.length;i++){ let l=L[i];
+      const m=RE_ST.exec(l);
+      if(m&&(m[1]||m[3]||/^[ \t]*[\[(〈<【]/.test(l)||/^[ \t]*(해결\s?전략|전략)\s*([:：|｜]|[ \t]+\S|$)/.test(l))){
+        const rest=l.slice(m[0].length).trim();
+        // 전략 설명이 어디까지인지: 같은 줄 + 화살표로 이어지는 줄. 글자만 있는 줄이면 빈 줄(또는 「풀이」) 앞까지
+        let j=i+1; const isSolLab=x=>RE_SOL.test(x)||RE_SOLP.test(x);
+        if(!rest){ while(j<L.length&&L[j].trim()&&!isSolLab(L[j])) j++; if(j>=L.length||(!isSolLab(L[j])&&j-i>4)){ if(info) info.amb='전략 설명 끝을 못 찾음'; o.push(l); first=false; continue; } }
+        else { while(j<L.length&&/^\s*(→|➡|⇨|⇒|➜)/.test(L[j])) j++;
+          for(let q=j;q<Math.min(L.length,i+5);q++) if(isSolLab(L[q])){ j=q; break; }   // 전략 설명이 두세 줄이고 바로 「풀이」가 오는 꼴
+          // 같은 줄에 전략 문장 뒤로 풀이가 이어 붙은 것으로 보이면(문장이 둘 이상이고 뒤에 「풀이」 표시가 없음) 지우지 않고 목록에만
+          const after=L.slice(j).find(x=>x.trim())||''; const sents=rest.replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g,'M').split(/(?<=[다요음함]\.)\s+(?=\S)/).filter(x=>x.trim());
+          if(sents.length>=2&&!isSolLab(after)){ if(info) info.amb='전략 줄에 문장이 둘 이상'; o.push(l); first=false; continue; } }
+        if(info) info.st=(info.st||0)+1;
+        i=j-1; justSt=true; continue; }
+      if(!l.trim()){ o.push(l); continue; }
+      if(RE_SOL.test(l)){ l=l.replace(RE_SOL,''); if(info) info.sol=(info.sol||0)+1; if(!l.trim()){ justSt=false; first=false; continue; } }
+      else if((justSt||first)&&RE_SOLP.test(l)&&!/^[ \t]*풀이(과정|방법|를|는|가|에|의|와)|^[ \t]*풀이\s+(과정|방법|단계)/.test(l)){ l=l.replace(RE_SOLP,''); if(info) info.sol=(info.sol||0)+1; }
+      justSt=false; first=false; o.push(l); }
+    L=o;
+  }
+  // ── ❶❷❸
+  const reB=new RegExp('['+BLK+']');
+  if(reB.test(L.join('\n'))&&!reB.test(String(body||''))){
+    const DOTS='(?:⋯|…|\\.{3,}|·{2,}|\\\\cdots|\\\\dots|\\\\ldots)', SP='(?:\\s|\\\\quad|\\\\qquad|\\\\,|\\\\;|\\\\:|\\\\ |~)';
+    const MK='(?:\\\\text\\s*\\{\\s*['+BLK+']\\s*\\}|['+BLK+'])', FILL='(?:'+SP+'|'+DOTS+'|\\$\\s*'+DOTS+'\\s*\\$)';
+    const reEnd=new RegExp('(?:'+FILL+'*'+MK+')+'+SP+'*(\\$\\$|\\$)?\\s*$');           // 줄 끝 (닫는 $ · $$ 는 남김)
+    const reMid=new RegExp('(?:'+SP+'|'+DOTS+')*'+MK+'(?='+SP+'*(?:\\\\\\\\|\\\\end\\b))','g');   // 여러 줄 식 안에서 줄바꿈(\\) · \end 앞
+    const reStart=new RegExp('^(\\s*)(?:\\*\\*)?\\s*['+BLK+'](?:\\*\\*)?[ \\t]*');
+    const strip=l=>{ let r=l.replace(reMid,''); r=r.replace(reEnd,(m,cl)=>cl||''); r=r.replace(reStart,'$1'); return r; };
+    const isT=l=>/^\s*\|/.test(l);
+    const used=new Set(); L.forEach(l=>{ if(isT(l)) return; const r=strip(l); (r.match(new RegExp('['+BLK+']','g'))||[]).forEach(c=>used.add(c)); });
+    const o=[]; let cut=0;
+    L.forEach(l=>{ if(isT(l)||!reB.test(l)){ o.push(l); return; }
+      if(!used.size){ const r=strip(l); if(r!==l) cut++; if(r.trim()&&!/^\s*\$\$\s*\$\$\s*$/.test(r)) o.push(r.replace(/[ \t]+$/,'')); return; }
+      // 일부 번호만 다시 가리키는 해설: 가리키는 번호가 든 줄은 그대로, 나머지 줄만 정리
+      if([...used].some(c=>l.includes(c))){ o.push(l); return; }
+      const r=strip(l); if(r!==l) cut++; if(r.trim()) o.push(r.replace(/[ \t]+$/,'')); });
+    if(info){ info.blk=cut; if(used.size) info.kept=[...used].join(''); }
+    L=o;
+  }
+  return L.join('\n');
+}
+// ③ 동그라미 번호·한글: ①②… ㉠㉡… 글자는 컴퓨터마다 모양·굵기가 달라, 얇은 동그라미(선 그림) 안에 수식 숫자 · 본문 한글을 넣어 직접 그림 (원장님 견본 비율)
+//   숫자: 동그라미 지름 = 옆 숫자 키의 1.14배, 안 숫자 키 0.72배, 선 굵기 0.05배 / 한글: 같은 동그라미, 안 글자는 굵은 고딕
+const CIRC_RE=/[①-⑳㉠-㉻❶-❿➊-➓]/, CIRC_SP=/([①-⑳㉠-㉻❶-❿➊-➓])/;
+const CIRC_RING='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2.5C76.23 2.5 97.5 23.77 97.5 50C97.5 76.23 76.23 97.5 50 97.5C23.77 97.5 2.5 76.23 2.5 50C2.5 23.77 23.77 2.5 50 2.5Z" style="fill:none;stroke:currentColor;stroke-width:5"/></svg>';
+const CIRC_DISK='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C77.61 0 100 22.39 100 50C100 77.61 77.61 100 50 100C22.39 100 0 77.61 0 50C0 22.39 22.39 0 50 0Z" style="fill:currentColor;stroke:none"/></svg>';
+function circHTML(ch){ const c=ch.codePointAt(0); let t,k;
+  if(c>=0x2460&&c<=0x2473){ t=String(c-0x245F); k='n'; } else if(c>=0x3260&&c<=0x326D){ t='ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'[c-0x3260]; k='h'; } else if(c>=0x326E&&c<=0x327B){ t='가나다라마바사아자차카타파하'[c-0x326E]; k='h s'; }
+  else if(c>=0x2776&&c<=0x277F){ t=String(c-0x2775); k='n f'; } else { t=String(c-0x2789); k='n f'; }
+  return `<span class="cc ${k}${t.length>1?' w2':''}" data-c="${ch}">${k.endsWith('f')?CIRC_DISK:CIRC_RING}<i>${t}</i></span>`; }
+function circFix(root){ if(!CIRC_RE.test(root.textContent)) return; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const ns=[]; let n;
+  while((n=w.nextNode())){ if(CIRC_RE.test(n.nodeValue)&&!(n.parentElement&&n.parentElement.closest('.katex-mathml,annotation,script,style,.cc'))) ns.push(n); }
+  ns.forEach(n=>{ const h=n.nodeValue.split(CIRC_SP).map(t=>!t?'':t.length===1&&CIRC_RE.test(t)?circHTML(t):esc(t)).join(''); const tp=document.createElement('template'); tp.innerHTML=h; n.parentNode.replaceChild(tp.content,n); }); }
+// ④ 빠른정답·정답 칸의 숫자: 수식으로 적힌 답($4$)과 글로 적힌 답(-20, 5.84)이 서로 다른 글씨로 나왔음 → 글로 적힌 숫자도 수식 숫자로
+function ansNum(s){ s=String(s??''); if(s.indexOf('$')>=0||!/\d/.test(s)) return s; return s.replace(/\(\d{1,2}\)|[-−]?\d+(?:[.,]\d+)*/g,m=>m[0]==='('?m:'$'+m.replace('−','-')+'$'); }
 function bodyHTML(b){
   const lines=esc(b).split('\n'); let out='',box=[],tbl=[];
   const flush=()=>{ if(box.length){
@@ -1992,6 +2132,7 @@ function bodyHTML(b){
   for(let i=0;i<lines.length-1;i++){ const t=lines[i].replace(/\*\*|<\/?b>/g,'').trim(); const tm=t.match(/^(?:&lt;|〈|\[|【)?\s*(증명|보기|풀이|조건|과정|자료|규칙)\s*(?:&gt;|〉|\]|】)?\s*:?$/); if(tm&&/^(&gt;|>)/.test(lines[i+1])) lines[i]='&gt; '+tm[1]; }
   for(const l of lines){ if(l.startsWith('&gt;')||l.startsWith('>')) box.push(l.replace(/^(&gt;|>)\s?/,'')); else if(l.trim().startsWith('|')) tbl.push(l); else {
       flush(); if(!l.trim()) continue;
+      if(l[0]===DANM){ out+='<div class="dan">'+dispBreak(eqBreak(l.slice(1),26,['+','-']))+'</div>'; prevBlock=true; continue; }   // 「(단, …)」 조건: 따로 한 줄
       if(out.endsWith('</div>')||out.endsWith('</table>')) prevBlock=true;
       const disp=/^\s*\$\$[\s\S]*\$\$\s*$/.test(l), sub=/^\s*\(\d{1,2}\)/.test(l);
       const piece=dispBreak(eqBreak(l,26,['+','-']));
@@ -2003,17 +2144,17 @@ function bodyHTML(b){
 const QEND=/(\?|시오\.|하여라\.|하라\.)\s*$/;
 function splitTail(b,hasFig){
   b=String(b||''); if(!hasFig) return [b,''];
-  let lines=b.split('\n');
+  let lines=b.split('\n'); const dans=lines.filter(l=>l[0]===DANM); if(dans.length) lines=lines.filter(l=>l[0]!==DANM);   // 「(단, …)」 줄은 작은 글씨 덧붙임으로 보내지 않음
   // 같은 줄에서 질문 뒤에 '(…' 로 이어지면 줄을 나눔
   lines=lines.flatMap(l=>{ const m=l.match(/^(.*?(?:\?|시오\.|하여라\.))\s+(\(.+)$/); return m&&!/^\s*(>|\|)/.test(l)?[m[1],m[2]]:[l]; });
   let k=-1; for(let i=0;i<lines.length;i++){ const l=lines[i]; if(/^\s*(>|\|)/.test(l)) continue; if(QEND.test(l)){ k=i; break; } }
   if(k<0||k>=lines.length-1) return [b,''];
   const tail=lines.slice(k+1).filter(l=>l.trim());
   if(!tail.length||tail.some(l=>/^\s*(>|\||\(\d+\)|\[\d+\])/.test(l))) return [b,''];
-  return [lines.slice(0,k+1).join('\n'),tail.join('\n')];
+  return [lines.slice(0,k+1).concat(dans).join('\n'),tail.join('\n')];
 }
 function qText(p){
-  const [main,tail]=splitTail(p.body,!!p.figure);
+  const [main,tail]=splitTail(danFix(p.body),!!p.figure);
   let h=`<div>${bodyHTML(main).replace(/&lt;(\/?)u>/g,'<$1u>')}`;
   if(tail){ const t=/^\(/.test(tail)&&/\)$/.test(tail)?tail.slice(1,-1):tail; h+=`<div class="qtail">${t.split('\n').map(l=>bodyHTML(l)).join('<span class="sep"> · </span>')}</div>`; }
   const cfA=Array.isArray(p.choicesFigure)?p.choicesFigure:null;   // 보기마다 그림이 따로 있는 문항(배열) — 보기 칸 안에 그림을 넣음
@@ -2149,7 +2290,7 @@ function dlOpenModal(){
   const t=$('dl_tch'); t.classList.toggle('off',!hasT); t.title=hasT?'':'교사용을 만든 학습지가 아니에요 (구성 설정에서 「교사용 만들기」)';
   t.querySelector('input').checked=hasT;
   $('dl_msg').textContent=''; $('dl_go').disabled=false; $('m_down').classList.add('on');
-  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
+  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225d',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
   if(!dlOpenModal.bound){ dlOpenModal.bound=true; $('m_down').addEventListener('change',()=>dlPreSoon(400)); } }   // 받을 분류를 바꾸면 그 구성으로 다시 미리 만듦
 // ══ (2026.12.25 체감 속도) PDF 미리 만들어 두기 ══
 //   다운로드 창이 열리면 지금 체크된 구성(파일 하나로 받기)으로 PDF를 뒤에서 만들기 시작 → 「다운로드」를 누르는 순간에는 이미 다 됐거나 거의 다 된 상태
@@ -2171,7 +2312,7 @@ const dlCalm=()=>new Promise(res=>{ const tick=()=>{ const left=dlOpen()?0:DLACT
 ['scroll','wheel','touchmove','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,()=>{ DLACT=performance.now(); if(!dlOpen()&&PVWS.length&&$('printview').classList.contains('on')) dlPreSoon(1000); },{capture:true,passive:true}));
 // 글자 PDF 내용만 만듦(저장은 안 함). quiet: 뒤에서 몰래 만들 때 — 안내 글을 건드리지 않음
 function dlMake(jobs,name,quiet){
-  const run0=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+  const run0=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225d',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
     const d=HCSPDF.create({title:name}); let any=false;
     for(const j of jobs){ if(!quiet) msg.textContent=j.label; const pages=await dlPages(j.w,j.kinds,quiet); if(!pages.length) continue; any=true;
       await d.addPages(pages,quiet?()=>dlCalm():(k,n)=>{ msg.textContent=`${j.label} (${k}/${n}쪽)`; }); }
@@ -2932,6 +3073,7 @@ function fitKey(root){
   });
 }
 function fitMath(root){
+  root.querySelectorAll('.sheet .dan').forEach(d=>{ d.classList.remove('wrap'); if(d.scrollWidth>d.clientWidth+1) d.classList.add('wrap'); });   // 「(단, …)」 조건: 한 줄에 안 들어갈 때만 줄을 넘김
   // 보기: 수식을 한 줄로 폈을 때 칸에 안 들어가면 칸 수를 줄임 (보기 안에서 수식이 여러 줄로 쪼개지지 않게)
   // (2026.12.12 속도) 재기와 고치기를 번갈아 하면 그때마다 시험지 전체 배치를 다시 계산함 → 한꺼번에 재고, 한꺼번에 고침 (결과는 같음)
   const cs=[...root.querySelectorAll('.sheet .choices')];
