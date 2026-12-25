@@ -6,7 +6,7 @@
    - 기록은 고칠 수 없고 가장 마지막에 누른 것이 현재 상태 · 엑셀로 내려받아 보관
    ═══════════════════════════════════════════════════════════ */
 (function () {
-  const VER = '2026-12-25', SELF = ['중3', '고1', '고2', '고3', 'N수'], BR = ['평촌관', '산본관'];
+  const VER = '2026-12-25b', SELF = ['중3', '고1', '고2', '고3', 'N수'], BR = ['평촌관', '산본관'];
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
   const day = (t) => { if (!ms(t)) return ''; const d = new Date(ms(t) + 9 * 3600e3), p = (n) => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
