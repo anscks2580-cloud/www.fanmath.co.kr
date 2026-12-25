@@ -155,6 +155,7 @@
     <button class="admin-tab" onclick="switchTab('pwissue',this);initPwIssueTab()">비밀번호 발급</button>
     <button class="admin-tab" onclick="switchTab('signups',this);initSignupsTab()">가입 승인</button>
     <button class="admin-tab" onclick="switchTab('appstatus',this);initAppStatusTab()">앱 설치 현황</button>
+    <button class="admin-tab" onclick="switchTab('consentstatus',this);initConsentStatusTab()">개인정보 동의</button>
     <button class="admin-tab" onclick="switchTab('phoneconsult',this);initPhoneConsultTab()">전화상담 요청</button>
     <button class="admin-tab" onclick="switchTab('classsignup',this);initClassSignupTab()">보충 · 클리닉 신청</button>
     <button class="admin-tab" onclick="switchTab('varreq',this);initVarReqTab()">변형문제 요청</button>
@@ -877,6 +878,15 @@
     <div class="card">
       <h3>앱 설치 · 알림 현황 <span style="font-size:12px;color:var(--muted);font-weight:400;">선생님 · 관리부 · 조교 · 학생 · 학부모 (평촌관 · 산본관)</span></h3>
       <div id="appStatusBoard"></div>
+    </div>
+  </div>
+
+  <!-- ══ 개인정보 동의 현황 (2026.12.25 · admin/js/consentstatus.js) ══ -->
+  <div class="tab-panel" id="tab-consentstatus">
+    <div class="card">
+      <h3>개인정보 동의 현황 <span style="font-size:12px;color:var(--muted);font-weight:400;">학부모 · 학생이 앱에서 누른 동의 (평촌관 · 산본관)</span></h3>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:12px;">학부모 동의는 모든 재원생에게, 학생 본인 동의는 중3 이상에게 받습니다. 초등 ~ 중2는 학부모 동의만 받습니다.</div>
+      <div id="consentStatusBody"></div>
     </div>
   </div>
 
@@ -3352,7 +3362,7 @@ const start = async () => {
 };
 window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 </script>
-<script defer src="admin/js/nav.js?v=20261224s"></script>
+<script defer src="admin/js/nav.js?v=20261225s"></script>
 <script defer src="admin/js/board.js?v=20261222a"></script>
 <script defer src="admin/js/officecal.js?v=1794620000"></script>
 <script defer src="admin/js/home.js?v=20261222b"></script>
@@ -3363,6 +3373,7 @@ window.addEventListener('admin:ready', start); if (window.__adminReady) start();
 <script defer src="app-status-board.js?v=1797020000"></script>
 <script defer>window.initAppStatusTab = function () { const box = document.getElementById('appStatusBoard'); if (box && window.SWCAppBoard) SWCAppBoard.mount(box, { db, collection, getDocs, doc, updateDoc }); };</script>
 <script defer src="admin/js/signups.js?v=20261224a"></script>
+<script defer src="admin/js/consentstatus.js?v=20261225"></script>
 <script defer src="admin/js/varreq.js?v=1796371200"></script>
 <script defer src="admin/js/tapay.js?v=20261212b"></script>
 
