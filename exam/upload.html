@@ -95,6 +95,7 @@
 </style>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="closed.js?v=20261225"></script>
 </head>
 <body>
 
@@ -267,6 +268,7 @@ let isHidden = false;   // 비공개면 자료실(materials.html)에 안 보임 
 
 // ── 입장 ──
 function enter(code) {
+  if (typeof EXAM_CLOSED !== 'undefined' && EXAM_CLOSED) return false;   // 시험 기간이 끝나 닫음 (closed.js)
   const name = UPLOAD_CODES[String(code || '').trim()];
   if (!name) return false;
   academy = name;
@@ -281,8 +283,8 @@ function enter(code) {
   showFolder();
   return true;
 }
-$('enterBtn').onclick = () => { if (!enter($('codeInput').value)) $('authError').textContent = '인증번호가 올바르지 않습니다.'; };
-$('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enterBtn').click(); });
+if ($('enterBtn')) $('enterBtn').onclick = () => { if (!enter($('codeInput').value)) $('authError').textContent = '인증번호가 올바르지 않습니다.'; };
+if ($('codeInput')) $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enterBtn').click(); });
 $('logoutBtn').onclick = () => { sessionStorage.removeItem('examUploadCode'); location.reload(); };
 { const saved = sessionStorage.getItem('examUploadCode'); if (saved) enter(saved); }
 
