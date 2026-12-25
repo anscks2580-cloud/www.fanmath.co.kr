@@ -357,9 +357,9 @@ const EMAILJS_SERVICE_ID = 'service_3t1xwfk';
 const EMAILJS_TEMPLATE_ID = 'template_dl76m0d';
 emailjs.init(EMAILJS_PUBLIC_KEY);
 
-// ── 텔레그램 알림 설정 ──
+// ── 관리부 앱 알림 ──
 
-function buildTelegramMessage(d) {
+function buildAlertText(d) {
   const join = (arr) => (arr && arr.length ? arr.join(', ') : '-');
   const v = (x) => (x ? x : '-');
   const lines = [
@@ -391,9 +391,9 @@ function buildTelegramMessage(d) {
   return lines.join('\n');
 }
 
-async function sendTelegram(d) {
-  const text = buildTelegramMessage(d);
-  // (2026.12.25) 신청 내용을 남기면 서버가 텔레그램 · 관리부 앱으로 보냄
+async function sendApplyAlert(d) {
+  const text = buildAlertText(d);
+  // (2026.12.25) 신청 내용을 남기면 서버가 관리부 앱으로 알림
   const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
   await sendOfficeAlert('consult', text);
 }
@@ -482,9 +482,9 @@ form.addEventListener('submit', async (e) => {
   try {
     await addDoc(collection(db, 'consultForms'), data);
 
-    // 알림 발송 (텔레그램 + 이메일, 실패해도 신청 자체는 정상 처리)
+    // 알림 발송 (앱 알림 + 이메일, 실패해도 신청 자체는 정상 처리)
     const results = await Promise.allSettled([
-      sendTelegram(data),
+      sendApplyAlert(data),
       Promise.resolve().then(() => emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
         level: data.level,
         branch: data.branch,
@@ -495,7 +495,7 @@ form.addEventListener('submit', async (e) => {
         submitted_at: new Date().toLocaleString('ko-KR')
       }))
     ]);
-    if (results[0].status === 'rejected') console.error('텔레그램 알림 발송 실패:', results[0].reason);
+    if (results[0].status === 'rejected') console.error('앱 알림 발송 실패:', results[0].reason);
     if (results[1].status === 'rejected') console.error('이메일 알림 발송 실패:', results[1].reason);
 
     form.classList.add('hidden');

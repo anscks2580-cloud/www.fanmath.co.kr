@@ -249,7 +249,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
-// ── 텔레그램 알림 (상담 신청과 같은 봇·채팅방) ──
+// ── 관리부 앱 알림 ──
 
 // ── 설명회 기본 정보 (관리자 페이지 '설명회 신청'에서 바꾸면 그 내용이 우선 적용됨) ──
 const DEFAULT_CONFIG = {
@@ -327,7 +327,7 @@ document.querySelectorAll('#gradeGroup input').forEach(el => {
   });
 });
 
-function buildTelegramMessage(d) {
+function buildAlertText(d) {
   const v = (x) => (x ? x : '-');
   return [
     '🎓 설명회 참석 신청 [' + v(d.branch) + ']',
@@ -339,9 +339,9 @@ function buildTelegramMessage(d) {
     '🕒 ' + new Date().toLocaleString('ko-KR'),
   ].join('\n');
 }
-async function sendTelegram(d) {
-  const text = buildTelegramMessage(d);
-  // (2026.12.25) 신청 내용을 남기면 서버가 텔레그램 · 관리부 앱으로 보냄
+async function sendApplyAlert(d) {
+  const text = buildAlertText(d);
+  // (2026.12.25) 신청 내용을 남기면 서버가 관리부 앱으로 알림
   const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
   await sendOfficeAlert('seminar', text);
 }
@@ -380,7 +380,7 @@ form.addEventListener('submit', async (e) => {
 
   try {
     await addDoc(collection(db, 'seminarRsvps'), data);
-    try { await sendTelegram(data); } catch (err) { console.error('텔레그램 알림 발송 실패:', err); }
+    try { await sendApplyAlert(data); } catch (err) { console.error('앱 알림 발송 실패:', err); }
 
     document.getElementById('rBranch').textContent = data.branch;
     document.getElementById('rWhen').textContent = data.sessionWhen || '';
