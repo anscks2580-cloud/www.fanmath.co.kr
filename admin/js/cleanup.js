@@ -6,7 +6,7 @@
        · 수리논술 상담 · 공개특강 · 설명회 · 설명회 뒤 상담: 2026.12.31까지 받은 것은 3개월, 2027.1.1부터는 1년
          (처음 안내는 「끝난 뒤 3개월 이내」 — 끝난 날이 기록에 없어 더 이른 신청일로 계산)
    - 재원생(학부모 · 학생 번호가 같은 경우)의 신청은 빼고 따로 건수만 보여 줌
-   - 퇴원 1년이 지난 학생은 목록만 보여 줌 (수강료 기록은 법에 따라 5년 보관이라 여기서 지우지 않음)
+   - 퇴원 5년이 지난 학생은 목록만 보여 줌 (2026.12.25 원장 결정: 퇴원생 · 퇴직자 정보는 5년 보관)
    ═══════════════════════════════════════════════════════════ */
 (function () {
   const CUT = Date.parse('2027-01-01T00:00:00+09:00'), BR = ['평촌관', '산본관'];
@@ -29,7 +29,7 @@
       const [st, cf, oa, rs, fu, lp] = await Promise.all(['students', 'consultForms', 'officeAlerts', 'seminarRsvps', 'seminarFollowups', 'learningProfiles'].map(get));
       const phones = new Set(); outs = []; const now = Date.now();
       st.forEach((d) => { const s = d.data();
-        if (s.status === '퇴원') { const l = Date.parse(String(s.leaveDate || '').slice(0, 10) + 'T00:00:00+09:00'); if (l && plus(l, 12) <= now) outs.push({ name: s.name || '', branch: brOf(s.branch), at: l }); return; }
+        if (s.status === '퇴원') { const l = Date.parse(String(s.leaveDate || '').slice(0, 10) + 'T00:00:00+09:00'); if (l && plus(l, 60) <= now) outs.push({ name: s.name || '', branch: brOf(s.branch), at: l }); return; }
         [s.phone, s.studentPhone, s.parentPhone, s.parentPhone2, s.payPhone].map(dg).forEach((p) => { if (p.length >= 9) phones.add(p); }); });
       profs = {}; lp.forEach((d) => { const c = d.data().consultId || String(d.id).replace(/_(parent|student)$/, ''); (profs[c] = profs[c] || []).push(d.id); });
       rows = []; kept = {}; noDate = 0;
@@ -67,8 +67,8 @@
         ${m.map((r) => `<tr><td style="${td}"><input type="checkbox" aria-label="${esc(r.name)} ${LABEL[r.kind]} 고르기" ${sel.has(r.key) ? 'checked' : ''} onchange="cluPick('${esc(r.key)}',this.checked)" style="width:18px;height:18px;"></td><td style="${td}font-weight:700;white-space:nowrap;">${esc(r.name)}</td><td style="${td}">${LABEL[r.kind]}</td><td style="${td}white-space:nowrap;">${day(r.at)}</td><td style="${td}white-space:nowrap;">${day(r.until)}</td></tr>`).join('')}</tbody></table></div>`
         : '<div style="font-size:13.5px;padding:10px 0;">보관 기한이 지난 신청이 없습니다.</div>'}
       <div style="font-size:12.5px;color:var(--muted);line-height:1.8;margin-top:12px;">${kept[br] ? `재원생과 번호가 같아 뺀 신청 ${kept[br]}건<br>` : ''}${noDate ? `신청일이 없어 계산하지 못한 기록 ${noDate}건 (평촌관 · 산본관 합계)` : ''}</div>
-      <details style="margin-top:14px;"><summary style="cursor:pointer;font-size:13.5px;font-weight:700;">퇴원한 지 1년이 지난 학생 ${o.length}명 (${br})</summary>
-        <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:8px 0;">확인용 목록입니다. 수강료 기록은 5년 보관해야 해서 여기서 지우지 않습니다.</div>
+      <details style="margin-top:14px;"><summary style="cursor:pointer;font-size:13.5px;font-weight:700;">퇴원한 지 5년이 지난 학생 ${o.length}명 (${br})</summary>
+        <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin:8px 0;">퇴원생 정보는 5년 동안 보관합니다. 확인용 목록이라 여기서 지우지는 않습니다.</div>
         ${o.map((x) => `<div style="font-size:13.5px;padding:5px 0;">${esc(x.name)} · 퇴원 ${day(x.at)}</div>`).join('')}</details>`;
   }
   window.cluDelete = async () => {
