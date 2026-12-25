@@ -145,12 +145,12 @@
         <div class="f-label">학생 정보</div>
         <div class="f-row">
           <div class="f-field">
-            <label>이름<span class="req">*</span></label>
-            <input type="text" name="studentName" required maxlength="40" placeholder="학생 이름" autocomplete="off">
+            <label for="fld-1">이름<span class="req">*</span></label>
+            <input id="fld-1" type="text" name="studentName" required maxlength="40" placeholder="학생 이름" autocomplete="off">
           </div>
           <div class="f-field">
-            <label>학교<span class="req">*</span></label>
-            <input type="text" name="school" required maxlength="40" placeholder="예: ○○중학교" autocomplete="off">
+            <label for="fld-2">학교<span class="req">*</span></label>
+            <input id="fld-2" type="text" name="school" required maxlength="40" placeholder="예: ○○중학교" autocomplete="off">
           </div>
         </div>
       </div>
@@ -160,12 +160,12 @@
         <div class="f-label">연락처</div>
         <div class="f-row">
           <div class="f-field">
-            <label>학부모 번호<span class="req">*</span></label>
-            <input type="tel" name="parentPhone" required maxlength="20" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off">
+            <label for="fld-3">학부모 번호<span class="req">*</span></label>
+            <input id="fld-3" type="tel" name="parentPhone" required maxlength="20" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off">
           </div>
           <div class="f-field">
-            <label>학생 번호<span class="f-sub">(선택)</span></label>
-            <input type="tel" name="studentPhone" maxlength="20" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off">
+            <label for="fld-4">학생 번호<span class="f-sub">(선택)</span></label>
+            <input id="fld-4" type="tel" name="studentPhone" maxlength="20" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off">
           </div>
         </div>
       </div>
@@ -175,8 +175,8 @@
         <div class="f-label">현재 진도</div>
         <div class="f-row">
           <div class="f-field">
-            <label>진도가 어디까지 나갔나요?<span class="req">*</span></label>
-            <input type="text" name="progress" required maxlength="200" placeholder="예: 공통수학1 다항식까지 / 중3-2 끝냄" autocomplete="off">
+            <label for="fld-5">진도가 어디까지 나갔나요?<span class="req">*</span></label>
+            <input id="fld-5" type="text" name="progress" required maxlength="200" placeholder="예: 공통수학1 다항식까지 / 중3-2 끝냄" autocomplete="off">
           </div>
         </div>
       </div>
@@ -210,9 +210,7 @@
 </div>
 
 <script>
-// ── 텔레그램 알림 (수리논술 상담 신청과 같은 컨설트봇·채팅방) — 신청 내용은 텔레그램으로만 전달 ──
-const TELEGRAM_BOT_TOKEN = '8802440196:AAHh9EWYtR7ITLkXYlbYe5N4xD_sQ2JSS78';
-const TELEGRAM_CHAT_ID = '8913371664';
+// ── 관리부 앱 알림 ──
 
 // ── 전화번호 자동 하이픈 ──
 function formatPhone(v) {
@@ -226,7 +224,7 @@ document.querySelectorAll('input[type=tel]').forEach((el) => {
   el.addEventListener('input', () => { el.value = formatPhone(el.value); });
 });
 
-function buildTelegramMessage(d) {
+function buildAlertText(d) {
   const v = (x) => (x ? x : '-');
   return [
     '📣 예비고1 공개특강 수강 신청 [산본관]',
@@ -240,19 +238,11 @@ function buildTelegramMessage(d) {
     '🕒 ' + new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
   ].join('\n');
 }
-async function sendTelegram(d) {
-  const text = buildTelegramMessage(d);
-  // (2026.12.12) 텔레그램과 함께 관리부 앱 알림 — 둘 중 하나만 가도 접수된 것으로 봄
-  const [tg, ap] = await Promise.allSettled([
-    fetch('https://api.telegram.org/bot' + TELEGRAM_BOT_TOKEN + '/sendMessage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text })
-    }).then((res) => { if (!res.ok) throw new Error('Telegram ' + res.status); }),
-    import('./office-alert.js?v=20261212').then((m) => m.sendOfficeAlert('openclass', text)),
-  ]);
-  if (ap.status === 'rejected') console.error('관리부 앱 알림 실패:', ap.reason);
-  if (tg.status === 'rejected' && ap.status === 'rejected') throw tg.reason;
+async function sendApplyAlert(d) {
+  const text = buildAlertText(d);
+  // (2026.12.25) 신청 내용을 남기면 서버가 관리부 앱으로 알림
+  const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
+  await sendOfficeAlert('openclass', text);
 }
 
 const form = document.getElementById('openClassForm');
@@ -276,7 +266,7 @@ form.addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = '신청 중...';
   try {
-    await sendTelegram(data);
+    await sendApplyAlert(data);
     form.classList.add('hidden');
     document.getElementById('contactLine').classList.add('hidden');
     document.getElementById('resultBox').classList.remove('hidden');

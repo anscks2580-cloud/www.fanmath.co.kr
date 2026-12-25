@@ -40,6 +40,7 @@ window.initConsultTab = async function() {
     el.innerHTML = `<div style="color:#D64545;font-size:13px;">오류: ${escapeConsultHtml(e.message)}</div>`;
     return;
   }
+  loadOfficeApplies();
   consultLegacyProfiles = {};
   try {
     const ps = await getDocs(collection(db, 'learningProfiles'));
@@ -57,6 +58,39 @@ window.initConsultTab = async function() {
   lgLoad();
 };
 
+// ── 수리논술 상담 · 공개특강 신청 내역 (2026.12.25) ──
+//   이 두 신청서는 내용이 officeAlerts 에만 남음 → 앱 알림(앞부분만 보임)을 누르면 여기서 전체를 봄
+//   수리논술 상담은 평촌관, 공개특강은 산본관 신청 — 위쪽 관 선택을 그대로 따름
+const OFFICE_APPLY = { nonsul: { label: '수리논술 상담', branch: '평촌관' }, openclass: { label: '공개특강', branch: '산본관' } };
+let officeApplyRows = null;
+window.loadOfficeApplies = async function() {
+  const el = document.getElementById('officeApplyList');
+  if (!el) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'officeAlerts'), orderBy('createdAt', 'desc')));
+    officeApplyRows = [];
+    snap.forEach((d) => { const v = d.data(); if (OFFICE_APPLY[v.kind]) officeApplyRows.push(v); });
+    renderOfficeApplies();
+  } catch (e) {
+    el.innerHTML = `<div style="color:#D64545;font-size:13px;">오류: ${escapeConsultHtml(e.message)}</div>`;
+  }
+};
+function renderOfficeApplies() {
+  const el = document.getElementById('officeApplyList');
+  if (!el || !officeApplyRows) return;
+  const rows = officeApplyRows.filter((v) => !consultBranch || OFFICE_APPLY[v.kind].branch === consultBranch);
+  const cnt = document.getElementById('officeApplyCount');
+  if (cnt) cnt.textContent = `${consultBranch || '전체'} ${rows.length}건`;
+  el.innerHTML = rows.length ? rows.map((v, i) => {
+    const k = OFFICE_APPLY[v.kind];
+    const at = v.createdAt?.toDate ? formatConsultDate(v.createdAt.toDate()) : '';
+    return `<details ${i === 0 ? 'open' : ''} style="border:1px solid rgba(30,24,56,0.1);border-radius:8px;padding:10px 13px;margin-bottom:8px;">
+      <summary style="cursor:pointer;font-size:13px;"><b>${k.branch}</b> · ${k.label} · ${escapeConsultHtml(at)}</summary>
+      <div style="white-space:pre-wrap;font-size:13px;line-height:1.7;margin-top:8px;">${escapeConsultHtml(v.text || '')}</div>
+    </details>`;
+  }).join('') : '<div style="color:var(--muted);font-size:13px;">신청 내역이 없습니다.</div>';
+}
+
 window.setConsultFilter = function() {
   consultFilter.q = document.getElementById('consultSearch').value;
   consultFilter.status = document.getElementById('consultStatusFilter').value;
@@ -68,6 +102,7 @@ window.setConsultBranch = function(b) {
   consultBranch = b;
   try { localStorage.setItem('swc_consult_branch', b); } catch (e) {}
   renderConsultList();
+  renderOfficeApplies();
 };
 
 // 목록에서 숨기기 / 다시 보이기 (삭제 아님 — hidden 표시만 바꿉니다)

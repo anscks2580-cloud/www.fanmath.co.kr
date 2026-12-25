@@ -993,7 +993,7 @@ function renderMaterials(){
           ? `<span style="font-size:0.66rem;font-weight:700;color:var(--gold);border:1px solid var(--gold);border-radius:20px;padding:1px 8px;margin-right:6px;vertical-align:1px;">PDF</span>`
           : '';
         const yearBadge = item['연도']
-          ? `<span style="font-size:0.66rem;font-weight:700;color:var(--ink-soft);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-right:6px;vertical-align:1px;">${item['연도']}년</span>`
+          ? `<span style="font-size:0.66rem;font-weight:700;color:var(--ink-soft);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-right:6px;vertical-align:1px;">${escX(item['연도'])}년</span>`
           : '';
 
         if(isPdf){
@@ -1006,13 +1006,13 @@ function renderMaterials(){
           if(item._attached){ row.style.marginLeft = '28px'; row.style.borderLeft = '2px solid var(--gold)'; }
           const canDl = item['다운로드허용'] || (item._teacherDl && window.__examRole === 'teacher');
           const actionsHtml = canDl
-            ? `<a class="material-action-btn" href="${item['링크']}" data-pdf-name="${String(item['자료명']||'자료').replace(/"/g,'&quot;')}" target="_blank" rel="noopener">다운로드</a>
-               <a class="material-action-btn" href="${item['링크']}" target="_blank" rel="noopener" style="margin-left:6px;">미리보기</a>`
+            ? `<a class="material-action-btn" href="${escX(safeLink(item['링크']))}" data-pdf-name="${escX(item['자료명']||'자료')}" target="_blank" rel="noopener">다운로드</a>
+               <a class="material-action-btn" href="${escX(safeLink(item['링크']))}" target="_blank" rel="noopener" style="margin-left:6px;">미리보기</a>`
             : `<span class="material-action-btn" style="cursor:default;opacity:0.85;">담당 선생님께 요청</span>`;
           row.innerHTML = `
-            <span class="grade-tag">${rowLogoHtml}${item['학원명']||''}</span>
-            ${formatBadge}${yearBadge}<span class="material-row-title">${item._attached ? '↳ 영상 자료 · ' : ''}${item['자료명']||'(제목 없음)'}</span>
-            <span class="meta">${item['업로드일']||''}</span>
+            <span class="grade-tag">${rowLogoHtml}${escX(item['학원명'])}</span>
+            ${formatBadge}${yearBadge}<span class="material-row-title">${item._attached ? '↳ 영상 자료 · ' : ''}${escX(item['자료명']||'(제목 없음)')}</span>
+            <span class="meta">${escX(item['업로드일'])}</span>
             <span class="material-row-actions">
               ${actionsHtml}
             </span>
@@ -1023,7 +1023,7 @@ function renderMaterials(){
 
         const a = document.createElement('a');
         a.className = 'material-row';
-        a.href = item['링크'] || '#';
+        a.href = safeLink(item['링크']);
         const youtubeId = extractYoutubeId(item['링크']);
         if(item._src === 'file'){
           // 선생님이 직접 올린 영상 파일은 팝업에서 바로 재생
@@ -1047,9 +1047,9 @@ function renderMaterials(){
           a.rel = 'noopener';
         }
         a.innerHTML = `
-          <span class="grade-tag">${rowLogoHtml}${item['학원명']||''}</span>
-          ${formatBadge}${yearBadge}<span class="material-row-title">${item['자료명']||'(제목 없음)'}</span>
-          <span class="meta">${item['업로드일']||''}</span>
+          <span class="grade-tag">${rowLogoHtml}${escX(item['학원명'])}</span>
+          ${formatBadge}${yearBadge}<span class="material-row-title">${escX(item['자료명']||'(제목 없음)')}</span>
+          <span class="meta">${escX(item['업로드일'])}</span>
         `;
         list.appendChild(a);
       });
@@ -1065,6 +1065,9 @@ function renderMaterials(){
   }
 }
 
+// 여러 학원이 올린 자료명 · 링크는 글자로만 표시 (2026.12.25)
+const escX = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeLink = (u) => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
 // 자료 링크에서 Vimeo 영상 ID를 추출합니다. (예: https://vimeo.com/123456789 → 123456789)
 function extractVimeoId(url){
   if(!url) return null;

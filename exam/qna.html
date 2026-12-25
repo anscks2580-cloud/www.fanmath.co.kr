@@ -948,7 +948,7 @@ window.loadBoard = async function(){
           <td class="col-date">${date}</td>
           <td class="col-academy">${escapeHtml(q.academy||'')}</td>
           <td class="col-subject">${escapeHtml(subject)}</td>
-          <td class="col-author">${maskName(q.name)}</td>
+          <td class="col-author">${escapeHtml(maskName(q.name))}</td>
         </tr>
         <tr class="board-detail-row" id="boardDetail-${idx}">
           <td colspan="5">
@@ -1059,7 +1059,7 @@ window.loadAllQuestions = async function(){
           <div class="qcard-content">${escapeHtml(q.content||'')}</div>
           <div class="qcard-answer">
             <div class="qcard-answer-label">답변 작성</div>
-            <textarea id="ans-${q.id}" class="qcard-answer-textarea" placeholder="답변을 입력해주세요.">${q.answer||''}</textarea>
+            <textarea id="ans-${q.id}" class="qcard-answer-textarea" placeholder="답변을 입력해주세요.">${safeAnswer}</textarea>
             <button class="hero-cta solid form-submit" onclick="saveAnswer('${q.id}')">답변 저장</button>
             <div class="form-msg" id="ansMsg-${q.id}"></div>
           </div>

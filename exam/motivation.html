@@ -512,6 +512,7 @@ async function loadMotivationVideos(){
   }
 }
 
+const escX = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function renderMotivationList(){
   const el = document.getElementById('motivationList');
   if(!el) return;
@@ -520,15 +521,15 @@ function renderMotivationList(){
     return;
   }
   el.innerHTML = motivationCache.map(v => `
-    <div class="motiv-card" onclick="openYoutubeModal('${v.youtubeId}', '${(v.title||'').replace(/'/g,"\\'")}')">
+    <div class="motiv-card" data-yt="${escX(v.youtubeId)}" data-title="${escX(v.title)}" onclick="openYoutubeModal(this.dataset.yt, this.dataset.title)">
       <div class="motiv-thumb">
-        <img src="https://img.youtube.com/vi/${v.youtubeId}/hqdefault.jpg" alt="${(v.title||'').replace(/"/g,'&quot;')}" loading="lazy">
+        <img src="https://img.youtube.com/vi/${encodeURIComponent(v.youtubeId||'')}/hqdefault.jpg" alt="${escX(v.title)}" loading="lazy">
         <div class="play-badge">▶</div>
       </div>
       <div class="motiv-body">
-        <div class="motiv-title">${v.title || '(제목 없음)'}</div>
+        <div class="motiv-title">${escX(v.title || '(제목 없음)')}</div>
         <div class="motiv-meta">
-          <span>${v.academy || ''}</span>
+          <span>${escX(v.academy)}</span>
           ${currentRole === 'teacher' ? `<button class="motiv-delete" onclick="event.stopPropagation();deleteMotivationVideo('${v.id}')">삭제</button>` : ''}
         </div>
       </div>
