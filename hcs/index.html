@@ -155,6 +155,13 @@ table.ws .mini{font-size:14.5px;color:#444}
 .mo .exr h5.sj{color:var(--acc);font-size:16px;border-top:1px solid var(--line2);padding-top:16px}.mo .exr h5.sj:first-child{border-top:0}
 .mo .wrap{display:flex;flex-wrap:wrap;gap:8px}
 .msrc{font-size:12.5px;color:#7b7f87;white-space:nowrap;margin-left:auto}
+.msrc small{color:#9a9ea6;font-size:11.5px}.qh>.msrc{margin-left:auto}
+.exf{padding:6px 18px 10px;border-bottom:1px solid #eee;margin-bottom:8px}
+.exf .r{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0}.exf .r>b{width:34px;flex:none;font-size:12.5px;color:#666}
+.exf .nc{display:inline-block;padding:3px 9px;border:1px solid #dcdce2;border-radius:14px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}.exf .nc.on{background:var(--acc,#5b3fd1);border-color:var(--acc,#5b3fd1);color:#fff}
+.exf .nc{white-space:nowrap;flex:none}
+@media(max-width:760px){.exf{padding:4px 12px 8px}.exf .r{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.exf .r::-webkit-scrollbar{display:none}}
+.exf .shs{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow:auto;padding:4px 0}
 .sheet .msrc{display:block;font-size:9.5px;line-height:1.3;color:#777;text-align:right;margin:0 0 2px}
 @media(max-width:900px){.mo .two{flex-direction:column;overflow:auto}.mo .exl{width:auto;border-right:0;border-bottom:1px solid var(--line);overflow:visible}.mo .exr{overflow:visible}}
 /* step2 */
@@ -1046,7 +1053,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet.m .choices:not(.cfg)>div{padding-left:calc(1.05em + 4px);text-indent:calc(-1.05em - 4px)}
 .sheet.m .choices>div>.c{text-indent:0}
 /* ④ 모의고사 출처 꼬리표는 문항 위 여백으로 올림 — 번호와 본문 첫 줄 높이가 맞게 */
-.sheet.m .q>.qc>.msrc{position:absolute;right:0;top:-15px;margin:0;color:#555}
+.sheet.m .q>.qc>.msrc{position:absolute;right:0;top:0;margin:0;color:#555}
+/*   (2026.12.25 밤) 예전엔 문항 밖 위 여백(top:-15px)에 띄워서, 단·쪽의 첫 문제면 표시만 앞 단 맨 아래로 떨어져 나갔음 → 문항 안에 표시 줄 자리를 두어 늘 그 문제에 붙음 */
+.sheet.m .q:has(>.qc>.msrc){padding-top:15px}
 /* ⑤ 지수·아래첨자 크기 0.7 → 0.63배 (분수 지수는 12/24에 맞춘 0.7배 그대로) */
 .sheet .katex .msupsub .sizing.reset-size6.size3{font-size:.63em}
 .sheet .katex .msupsub .sizing.reset-size6.size3:has(.mfrac){font-size:.7em}
@@ -1338,8 +1347,9 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
     <div class="pane on" id="p1">
       <div class="card s1left">
         <div class="tabs" id="srcTabs">
-          <div class="on" data-s="unit">단원·유형별</div><div data-s="book">시중교재</div><div data-s="mock">수능/모의고사</div>
+          <div class="on" data-s="unit">단원·유형별</div><div data-s="book">시중교재</div><div data-s="mock">수능/모의고사</div><div data-s="exam">내신기출</div>
         </div>
+        <div class="exf" id="examBar" style="display:none"></div>
         <div class="chips" id="lvlChips"></div>
         <div class="chips" id="bookChips" style="display:none"></div>
         <div class="tree" id="tree"></div>
@@ -1359,6 +1369,14 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
           <div class="note" style="margin-top:14px;line-height:1.7">고른 문제에서 조건에 안 맞는 번호는 줄이 그어지고 학습지에 안 들어가요.</div>
         </div>
         <div class="opt" id="optUnit">
+          <div id="optExam" style="display:none">
+            <h4>기출 · 변형 <small>변형은 학교 시험 문제를 바꿔 만든 것</small></h4>
+            <div class="btnrow" data-x="v"><button data-v="b">둘 다</button><button data-v="o">기출만</button><button data-v="v">변형만</button></div>
+            <h4>자료</h4>
+            <div class="btnrow" data-x="src"><button data-v="">전체</button><button data-v="s">학교 시험</button><button data-v="p">대비 자료 · 프린트</button></div>
+            <h4>모의고사 유사 <small>모의고사와 같거나 비슷한 문제</small></h4>
+            <div class="btnrow" data-x="mo"><button data-v="">전체</button><button data-v="1">유사한 것만</button><button data-v="0">빼기</button></div>
+          </div>
           <h4>문제 수 <small>최대 150문제</small></h4>
           <div class="btnrow" id="cntBtns"><button data-n="10">10</button><button data-n="20" class="on">20</button><button data-n="30">30</button><button data-n="50">50</button><span class="num"><input id="cnt" value="20"> 문제</span></div>
           <h4>난이도 <small>하나만 고르면 비율대로 섞여요</small><span class="cfg" onclick="openRatio()">난이도 설정</span></h4>
@@ -2524,13 +2542,14 @@ async function delWS(i){ $('wsmenu').classList.remove('on'); const w=WS[i]; if(w
 let step=1, checked=new Set(), SEL=[], curQ=null, color='#5b3fd1', curLvl='', curSubject='', curSubs=[], curBook='', srcTab='unit';
 let RATIO={ '하':[70,30,0,0], '중':[20,70,10,0], '상':[0,30,60,10], '최상':[0,10,50,40] };
 const RATIO_DEFAULT=JSON.parse(JSON.stringify(RATIO));
-function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); moReset(); srcUI(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
+function openWiz(){ if(REMOTE&&!DB.length){ if(needLogin()) return; loadCore().catch(e=>toast('문제 데이터를 못 받았어요: '+e.message)); } pendingContinue=false; EDIT=null; $('f_title').value=''; if(PREFS) applyPrefs(PREFS); $('wiz').classList.add('on'); curLvl=''; curSubject=''; curSubs=[]; curBook=''; open.clear(); checked.clear(); moReset(); EX=exNew(); EXC=null; srcUI(); SEL=[]; curQ=null; goStep(1); renderLvlChips(); renderTree(); updateSum(); if(ME) $('f_author').value=ME.name; }
 function closeWiz(force){ if(!force&&(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size))&&!confirm('편집한 내용이 사라집니다. 닫을까요?')) return; $('wiz').classList.remove('on'); if(!force) EDIT=null; }
 function backToStep1(){ if(!confirm('지금 구성된 시험지는 삭제됩니다. 범위 선택으로 돌아갈까요?')) return; SEL=[]; curQ=null; goStep(1); }
 function goStep(n,again){   // again: 파일을 한 번 받아 본 뒤 — 못 받은 파일이 있어도 끝없이 다시 받지 않음 (2026.12.25)
   if(n>=2&&REMOTE&&!DB.length) return whenCore(()=>goStep(n));
   if(n>=2&&srcTab==='mock'){   // 모의고사는 그 문제가 든 파일만 받음(단원의 모든 교재를 받지 않음)
     if(!SEL.length) pickProblems(); if(!MO.tried&&SEL.some(id=>!(byId(id)||{})._full)){ MO.tried=true; return needProbs(SEL,()=>goStep(n)); } MO.tried=false; }
+  else if(n>=2&&srcTab==='exam'&&EX.whole&&!checked.size){ if(!SEL.length) pickProblems(); if(!again&&SEL.some(id=>!(byId(id)||{})._full)) return needProbs(SEL,()=>goStep(n,true)); }   // 시험지 통째로: 그 문제가 든 파일만
   else if(n>=2){ const us=[...new Set([...checked].map(unitOfType))].concat(SEL.map(id=>(byId(id)||{}).unit).filter(Boolean)); if(!again&&us.some(u=>(FILES[u]||[]).some(f=>!LOADED.has(f)))) return needUnits(us,()=>goStep(n,true)); }
   step=n; const wb=document.querySelector('.wiz .body'); if(wb) wb.scrollTop=0; [1,2,3].forEach(i=>{$('p'+i).classList.toggle('on',i===n);$('i'+i).classList.toggle('on',i===n);});
   $('w_step').textContent='STEP '+n; $('w_title').textContent=['','학습지 종류 및 범위 선택','학습지 상세 편집','학습지 설정'][n];
@@ -2543,7 +2562,7 @@ const isMiddle=n=>/^중|^초/.test(n);
 const lvlOf=n=>/^초/.test(n)?'초':/^중/.test(n)?'중':'고';
 function renderLvlChips(){
   const subs=curLvl?subjects().filter(n=>lvlOf(n)===curLvl):[];
-  const has=n=>SUBJ_HAS?SUBJ_HAS.has(n):DB.some(p=>subjectOf(p.unit)===n);
+  const xs=srcTab==='exam'&&DB.length?exSubj():null, has=n=>xs?xs.has(n):SUBJ_HAS?SUBJ_HAS.has(n):DB.some(p=>subjectOf(p.unit)===n);
   $('lvlChips').innerHTML=`<span class="chip sq ${curLvl==='초'?'on':''}" onclick="setLvl('초')">초</span><span class="chip sq ${curLvl==='중'?'on':''}" onclick="setLvl('중')">중</span><span class="chip sq ${curLvl==='고'?'on':''}" onclick="setLvl('고')">고</span><span class="sep"></span>`+subs.map(n=>`<span class="chip ${curSubs.includes(n)?'on':''} ${has(n)?'':'dis'}" onclick="${has(n)?`setSubject('${n}')`:''}">${subjShort(n)}</span>`).join('');
   if(srcTab==='book') renderBookChips();
 }
@@ -2553,12 +2572,12 @@ function setSubject(n){   // 학기(과목) 칩은 눌러서 켜고 끔 — 여�
   else curSubs=[...curSubs,n].sort((a,b)=>subjects().indexOf(a)-subjects().indexOf(b));
   curSubject=curSubs[0]||''; SEL=[]; curBook=''; renderLvlChips(); renderTree(); updateSum(); }
 function renderBookChips(){
-  const books=[...new Set(DB.filter(p=>!p.parent&&!p.mock&&curSubs.includes(subjectOf(p.unit))).map(p=>p.book.split(' (')[0]))].sort();
+  const books=[...new Set(DB.filter(p=>!p.parent&&!p.mock&&!p.exam&&curSubs.includes(subjectOf(p.unit))).map(p=>p.book.split(' (')[0]))].sort();
   if(!books.includes(curBook)) curBook=books[0]||'';
   $('bookChips').innerHTML='<span class="note" style="margin-right:6px">교재</span>'+books.map(b=>`<span class="chip ${b===curBook?'on':''}" onclick="setBook('${esc(b)}')">${esc(b)}</span>`).join('');
 }
 function setBook(b){ curBook=b; open.clear(); checked.clear(); SEL=[]; renderBookChips(); renderTree(); updateSum(); }
-document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.remove('on'));t.classList.add('on');srcTab=t.dataset.s;srcUI();checked.clear();SEL=[];if(srcTab==='book')renderBookChips();renderTree();updateSum();});
+document.querySelectorAll('#srcTabs div').forEach(t=>t.onclick=()=>{document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.remove('on'));t.classList.add('on');srcTab=t.dataset.s;EXC=null;srcUI();checked.clear();SEL=[];renderLvlChips();renderTree();updateSum();});
 // =================== 수능/모의고사 탭 (2026.12.23) ===================
 //  문항의 mock 꼬리표: [{g:'고3',y:2026,m:11,t:'수능'|'모의평가'|'학력평가',s:'공통'|'확률과 통계'|'미적분'|'기하'|…,n:번호,pt:배점,out:1(22개정 밖)}]
 //  한 문항이 두 시험지에 실렸으면(가형 20번 = 나형 28번) 꼬리표를 여러 개 단다. 시험지를 더 올리면 학년·연도·월·과목이 저절로 늘어남.
@@ -2570,7 +2589,35 @@ const moExName=m=>m.t==='수능'?`${m.y}년 ${m.m}월 수능`:`${m.y}년 ${m.m}�
 const moSecN=s=>MOSH[s]||s||'수학';
 function mockSrc(p){ const b=p&&Array.isArray(p.mock)?p.mock:null; if(!b||!b.length) return null; return (srcTab==='mock'&&b.find(m=>MO.secs.has(moSk(m))))||b[0]; }
 function mockTag(p){ const m=mockSrc(p); return m?`[${moExName(m)}${m.s&&m.s!=='공통'?' '+moSecN(m.s):''} ${m.n}번${p.parent?' 변형':''}]`:''; }
-const mockHTML=p=>{ const t=mockTag(p); return t?`<span class="msrc">${esc(t)}</span>`:''; };
+const mockHTML=(p,card)=>{ const t=mockTag(p)||examTag(p); if(!t) return ''; const d=card&&!mockTag(p)?exDesc(p):''; return `<span class="msrc">${d?`<small>${esc(d)}</small> `:''}${esc(t)}</span>`; };   // card: 선생님이 보는 카드에는 학교·시험까지, 시험지에는 [내신기출]만
+// =================== 내신기출 탭 (2026.12.25) ===================
+//  문항의 exam 꼬리표: [{r:지역,sc:학교,g:'중3'|'고1',y:연도,sem:1|2,t:'중간'|'기말'|'대비',n:번호(101부터는 서술형),pt:배점,v:1(변형),mo:1(모의고사와 같거나 비슷)}]
+//  단원·유형 고르기, 난이도, 뽑기는 「단원·유형별」과 같은 방식을 그대로 쓰고, 여기 조건으로 문제만 거름. 학교·연도·시험은 자료를 올리면 저절로 늘어남.
+let EX=null; const exNew=()=>({r:new Set(),sc:new Set(),y:new Set(),e:new Set(),v:'b',src:'',mo:'',whole:'',list:false}); EX=exNew();
+const exT=x=>x.t==='대비'?'대비 자료':`${x.sem}학기 ${x.t}`, exKey=x=>[x.sc,x.y,x.sem,x.t,x.g].join('|'), exName=x=>`${x.sc} ${x.g} ${x.y}년 ${x.sem}학기 ${x.t==='대비'?'시험 대비 자료':x.t+'고사'}`, exNo=n=>n>100?`서술형 ${n-100}번`:`${n}번`;
+const examTag=p=>{ const x=p&&Array.isArray(p.exam)&&p.exam[0]; return x?(x.t==='대비'?'[내신대비]':x.v?'[내신기출 변형]':'[내신기출]'):''; };
+const exDesc=p=>{ const x=p.exam[0]; return `${x.sc} ${String(x.y).slice(2)}년 ${exT(x)}${x.n?' '+exNo(x.n):''}`; };
+let EXALL=null, EXALLn=-1; function exAll(){ if(!EXALL||EXALLn!==DB.length){ EXALL=DB.filter(p=>Array.isArray(p.exam)); EXALLn=DB.length; } return EXALL; }
+const exFit=(x,skip)=>(skip==='r'||!EX.r.size||EX.r.has(x.r))&&(skip==='sc'||!EX.sc.size||EX.sc.has(x.sc))&&(skip==='y'||!EX.y.size||EX.y.has(x.y))&&(skip==='e'||!EX.e.size||EX.e.has(exT(x)))&&(EX.v==='b'||(EX.v==='v')===!!x.v)&&(!EX.src||(EX.src==='p')===(x.t==='대비'))&&(EX.mo===''||(EX.mo==='1')===!!x.mo);
+const exOk=p=>Array.isArray(p.exam)&&p.exam.some(x=>exFit(x));
+let EXC=null; function exCnt(){ if(EXC) return EXC; EXC=new Map(); exAll().forEach(p=>{ if(exOk(p)){ const k=tidOf(p); EXC.set(k,(EXC.get(k)||0)+1); } }); return EXC; }
+const exTitle=()=>{ const a=exAll().flatMap(p=>p.exam).find(x=>exKey(x)===EX.whole); return a?exName(a):''; };
+const exSubj=()=>new Set(exAll().map(p=>subjectOf(p.unit)));
+function exSet(){ EXC=null; EX.whole=''; const c=exCnt(); [...checked].forEach(k=>{ if(!c.has(k)) checked.delete(k); }); SEL=[]; exRender(); renderLvlChips(); renderTree(); updateSum(); }
+function exTog(k,v){ const s=EX[k]; if(v==='') s.clear(); else s.has(v)?s.delete(v):s.add(v); if(k==='r'&&EX.r.size){ const ok=new Set(exAll().flatMap(p=>p.exam).filter(x=>EX.r.has(x.r)).map(x=>x.sc)); [...EX.sc].forEach(n=>{ if(!ok.has(n)) EX.sc.delete(n); }); } exSet(); }
+function exWhole(k){ const l=[]; exAll().forEach(p=>p.exam.forEach(x=>{ if(exKey(x)===k&&exFit(x)) l.push([x.v?1:0,x.n||0,p.id]); })); if(!l.length) return; l.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); checked.clear(); EX.whole=k; SEL=[...new Set(l.map(a=>a[2]))].slice(0,150); $('f_title').value=''; goStep(2); }
+const exN=(p,k)=>{ const x=p.exam.find(x=>exKey(x)===k)||{}; return (x.v?1000:0)+(x.n||0); };
+function exRender(){ const el=$('examBar'); if(!el) return; const on=srcTab==='exam'; el.style.display=on?'':'none'; $('optExam').style.display=on?'':'none'; if(!on) return;
+  document.querySelectorAll('#optExam [data-x]').forEach(b=>b.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===EX[b.dataset.x])));
+  if(!exAll().length){ el.innerHTML=`<div class="empty-note">${REMOTE&&!DB.length?'문제 데이터를 받는 중이에요…':'아직 올라온 내신기출이 없어요.'}</div>`; return; }
+  const all=exAll().flatMap(p=>p.exam), vals=(k,f)=>[...new Set(all.filter(x=>exFit(x,k)).map(f))];
+  const row=(k,t,l)=>`<div class="r"><b>${t}</b><span class="nc ${EX[k].size?'':'on'}" onclick="exTog('${k}','')">전체</span>${l.map(v=>`<span class="nc ${EX[k].has(v)?'on':''}" onclick="exTog('${k}',${typeof v==='number'?v:`'${esc(v)}'`})">${esc(k==='y'?v+'년':v)}</span>`).join('')}</div>`;
+  const sc=vals('sc',x=>x.sc).sort((a,b)=>(a==='다른 학교')-(b==='다른 학교')||(/고$/.test(a)-/고$/.test(b))||a.localeCompare(b,'ko'));
+  const sh=EX.list?[...new Map(all.filter(x=>exFit(x)).map(x=>[exKey(x),x])).entries()].sort((a,b)=>b[1].y-a[1].y||a[1].sc.localeCompare(b[1].sc,'ko')||String(a[1].g).localeCompare(b[1].g)||b[1].sem-a[1].sem):[];
+  el.innerHTML=row('r','지역',vals('r',x=>x.r).sort((a,b)=>(a==='기타')-(b==='기타')||a.localeCompare(b,'ko')))+row('sc','학교',sc)+row('y','연도',vals('y',x=>x.y).sort((a,b)=>b-a))+row('e','시험',vals('e',exT).sort((a,b)=>a.localeCompare(b,'ko')))
+    +`<div class="r"><button class="sm" onclick="EX.list=!EX.list;exRender()">시험지 통째로 고르기 ${EX.list?'▴':'▾'}</button><button class="sm" onclick="EX=exNew();exSet()">조건 초기화</button></div>`
+    +(EX.list?`<div class="shs">${sh.map(([k,x])=>`<span class="nc" onclick="exWhole('${esc(k)}')">${esc(exName(x))}</span>`).join('')||'<span class="note">조건에 맞는 시험지가 없어요</span>'}</div>`:''); }
+document.querySelectorAll('#optExam [data-x]').forEach(b=>b.querySelectorAll('button').forEach(x=>x.onclick=()=>{ EX[b.dataset.x]=x.dataset.v; exSet(); }));
 let MOALL=null, MOALLn=-1;
 function moAll(){ if(MOALL&&MOALLn===DB.length) return MOALL; MOALL=[]; DB.forEach(p=>{ if(Array.isArray(p.mock)) p.mock.forEach(m=>MOALL.push({p,m})); }); MOALLn=DB.length;
   const so=s=>{ const i=MOSEC.indexOf(s||''); return i<0?99:i; };
@@ -2585,7 +2632,7 @@ function moSum(){ const n=moPool().length; $('sumN').textContent=Math.min(n,150)
 function moTitle(sel){ const l=[]; sel.forEach(p=>{ const m=mockSrc(p); if(m) l.push(m); }); if(!l.length) return ''; const ex=[...new Map(l.map(m=>[moEx(m),m])).values()];
   const ss=[...new Set(l.map(m=>m.s||''))].filter(Boolean).sort((a,b)=>MOSEC.indexOf(a)-MOSEC.indexOf(b)).map(moSecN).join('·');
   const vt=sel.every(p=>p.parent)?' 변형':''; if(ex.length===1) return moExName(ex[0])+(ss?` (${ss})`:'')+vt; return `${moExName(ex[0])} 외 ${ex.length-1}회${ss?` (${ss})`:''}${vt}`; }
-function srcUI(){ const mk=srcTab==='mock'; $('lvlChips').style.display=mk?'none':''; $('tree').style.display=mk?'none':''; $('mockPane').style.display=mk?'flex':'none'; $('optMock').style.display=mk?'':'none'; $('optUnit').style.display=mk?'none':''; $('sumTw').style.display=mk?'none':''; $('b_repick').style.display=mk?'none':''; $('qsMock').style.display=mk?'':'none'; $('bookChips').style.display=srcTab==='book'?'flex':'none';
+function srcUI(){ const mk=srcTab==='mock'; $('lvlChips').style.display=mk?'none':''; $('tree').style.display=mk?'none':''; $('mockPane').style.display=mk?'flex':'none'; $('optMock').style.display=mk?'':'none'; $('optUnit').style.display=mk?'none':''; $('sumTw').style.display=mk?'none':''; $('b_repick').style.display=mk?'none':''; $('qsMock').style.display=mk?'':'none'; $('bookChips').style.display=srcTab==='book'?'flex':'none'; exRender();
   document.querySelectorAll('#srcTabs div').forEach(x=>x.classList.toggle('on',x.dataset.s===srcTab)); }
 function moTog(k,v){ const s=MO[k]; if(v===''){ const all=moVals(k); if(all.every(x=>s.has(x))) s.clear(); else all.forEach(x=>s.add(x)); } else s.has(v)?s.delete(v):s.add(v); MO.hide.clear(); moRender(); }
 const moVals=k=>[...new Set(moAll().map(e=>e.m[k]))];
@@ -2647,9 +2694,10 @@ function typeNodes(sj,pre){
   return out;
 }
 let TN=[]; // 현재 과목의 트리 노드
-function cntOf(tid){ const c=CNT[tid]||{o:0,v:0,books:{}}; if(srcTab==='book') return {o:c.books[curBook]||0,v:0}; return c; }
+function cntOf(tid){ const c=CNT[tid]||{o:0,v:0,books:{}}; if(srcTab==='book') return {o:c.books[curBook]||0,v:0}; if(srcTab==='exam') return {o:exCnt().get(tid)||0,v:0}; return c; }
 function renderTree(){
   if(srcTab==='mock'){ TN=[]; moRender(); return; }
+  if(srcTab==='exam'&&EXALLn!==DB.length){ EXC=null; exRender(); renderLvlChips(); }   // 문제 자료를 막 다 받았을 때
   if(!curSubs.length){ TN=[]; $('tree').innerHTML='<div class="empty-note">학년과 학기를 선택해주세요. (여러 학기를 함께 고를 수 있어요)</div>'; return; }
   const typeName=tid=>{ const b=tidBase(tid), s=SEC_BY_CODE[unitOfType(b)]; const ty=s&&s.types.find(x=>x.id===b); return ty?ty.name:b.slice(b.indexOf('/')+1); };
   let h=''; TN=[]; const multi=curSubs.length>1;
@@ -2699,7 +2747,7 @@ let USED=new Set(); // 내가 출제했던 문항 id(기존 출제 문제 제외
 const isSubQ=p=>/^\s*\(\$?\s*1\s*\$?\)[\s\S]*\(\$?\s*2\s*\$?\)/.test(String(p.answer||''));
 function pool(){
   const nosub=$('o_nosub').checked, k=kindSel(), m=mode(), vs=variants(), ex=$('o_exclude').checked;
-  return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='book'||(p.parent&&!p.mock)||p.book.split(' (')[0]===curBook)
+  return DB.filter(p=>checked.has(tidOf(p))&&(srcTab!=='exam'||exOk(p))&&(srcTab!=='book'||(p.parent&&!p.mock&&!p.exam)||p.book.split(' (')[0]===curBook)
     &&(!k||p.kind===k||(k==='주관식'&&p.kind==='서술형'))
     &&!(nosub&&isSubQ(p))
     &&(p.parent ? (m!=='orig'&&vs.includes(p.variant)) : (m!=='var')));
@@ -2736,6 +2784,7 @@ const sameDG=(a,b)=>!!(a.dg&&a.dg===(b.dg||b.id))||!!(b.dg&&b.dg===a.id); // 같
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pickProblems(force){
   if(srcTab==='mock'){ SEL=moPool().slice(0,150).map(p=>p.id); return; }
+  if(srcTab==='exam'&&EX.whole&&!checked.size){ const k=EX.whole; if(!SEL.length) SEL=exAll().filter(p=>p.exam.some(x=>exKey(x)===k&&exFit(x))).sort((a,b)=>exN(a,k)-exN(b,k)).slice(0,150).map(p=>p.id); return; }
   const all=pool(), n=Math.min(all.length,+$('cnt').value||0); if(!n){ SEL=[]; return; }
   if($('o_exclude').checked&&USED.size){ const fresh=all.filter(p=>!USED.has(p.id)), used=all.filter(p=>USED.has(p.id));
     const a=pickFrom(fresh,Math.min(n,fresh.length)); const b=a.length<n?pickFrom(used,n-a.length):[];
@@ -2767,7 +2816,7 @@ function pickFrom(po,n){ if(!n||!po.length) return [];
 // --- STEP 2
 function lvOfSel(p){ return p.parent?(p.variant==='1'?levelOf(p):({easy:'하',similar:'중',hard:'상'}[p.variant]||'중')):levelOf(p); }
 function cardHTML(p,i){ return `<div class="qcard ${curQ===p.id?'on':''}" data-id="${p.id}">
-    <div class="qh"><b class="qn">${i+1}</b><span class="ty">${esc(mfOf(p))}</span><span class="sub">${esc(p.type)}</span>${mockHTML(p)}<span class="mvb"><button data-a="up" title="위로">▲</button><button data-a="dn" title="아래로">▼</button></span></div>
+    <div class="qh"><b class="qn">${i+1}</b><span class="ty">${esc(mfOf(p))}</span><span class="sub">${esc(p.type)}</span>${mockHTML(p,1)}<span class="mvb"><button data-a="up" title="위로">▲</button><button data-a="dn" title="아래로">▼</button></span></div>
     <div class="qb"><div class="meta"><span class="badge-lv l${LV.indexOf(lvOfSel(p))}">${lvOfSel(p)}</span><span class="badge-lv">${p.kind}</span></div>
       <div class="qtext">${qK(p)}</div>${p.figure?`<img class="fig" src="${p.figure}">`:''}
       <div class="qa"><button class="del" data-a="rm" title="빼기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg></button><button class="tw" data-a="tw">변형 · 유사</button><button class="rp" data-a="rp" title="문제 · 해설 이상 신고">🚨 신고</button></div></div></div>`; }
@@ -2844,7 +2893,7 @@ function renderS2Left(){
     const p=byId(curQ);
     if(!p){ $('s2body').innerHTML='<div class="empty-note">오른쪽 문제 카드를 누르면<br>그 문제의 변형 문제와 유사 문제가 여기에 떠요.</div>'; return; }
     const base=p.parent?byId(p.parent):p;
-    if(srcTab==='mock'&&MO.tw!==p.unit&&(FILES[p.unit]||[]).some(f=>!LOADED.has(f))){ $('s2body').innerHTML='<div class="empty-note">같은 유형의 문제를 불러오는 중…</div>'; needUnits([p.unit],()=>{ MO.tw=p.unit; if(document.querySelector('#s2tabs div.on').dataset.t==='twin') renderS2Left(); },true); return; }
+    if((srcTab==='mock'||(srcTab==='exam'&&EX.whole))&&MO.tw!==p.unit&&(FILES[p.unit]||[]).some(f=>!LOADED.has(f))){ $('s2body').innerHTML='<div class="empty-note">같은 유형의 문제를 불러오는 중…</div>'; needUnits([p.unit],()=>{ MO.tw=p.unit; if(document.querySelector('#s2tabs div.on').dataset.t==='twin') renderS2Left(); },true); return; }
     // (2026.12.18) 이미 학습지에 들어간 문제는 왼쪽에 안 보여 줌
     const inS=new Set(SEL); const fam=kidsOf(base.id).filter(x=>!inS.has(x.id)); const simA=DB.filter(x=>x._full&&sameKind(x,base)&&!x.parent&&x.id!==base.id&&!sameDG(x,base)), sim=simA.filter(x=>!inS.has(x.id));
     const idx=SEL.indexOf(p.id)+1;
@@ -2913,7 +2962,7 @@ function chapText(sel){ const codes=[...new Set(sel.map(p=>p.unit))].sort(); con
 function fillStep3Defaults(){
   const sel=SEL.map(byId).filter(Boolean); if(!sel.length) return;
   const subj=subjShort(curSubject);
-  if(!$('f_title').value) $('f_title').value=(srcTab==='mock'&&moTitle(sel))||chapText(sel)||rangeText(sel);
+  if(!$('f_title').value) $('f_title').value=(srcTab==='mock'&&moTitle(sel))||(srcTab==='exam'&&EX.whole&&exTitle())||chapText(sel)||rangeText(sel);
   { const m0=srcTab==='mock'&&mockSrc(sel[0]); if(m0) $('f_grade').value=m0.g; }
   const gm=subj.match(/^(초|중)(\d)-\d/); const g=gm?gm[1]+gm[2]:({'공통수학1':'고1','공통수학2':'고1','대수':'고2','미적분Ⅰ':'고2','미적분1':'고2','확률과 통계':'고3','미적분Ⅱ':'고3','기하':'고3'}[subj]); if(g) $('f_grade').value=g;
   if(ME) $('f_author').value=ME.name;
