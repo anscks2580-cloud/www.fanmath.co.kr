@@ -1811,7 +1811,7 @@ function loadCore(){ if(!REMOTE||DB.length) return Promise.resolve(); if(CORE) r
     if(ia.v===2){ let ok=false; try{ window.IDX2=null; window.HIDE2=null; runJS(ia.t); if(window.IDX2&&Array.isArray(window.IDX2.rows)&&Array.isArray(window.UNITS_)){ window.IDX=idxUnpack(window.IDX2); window.HIDE_=window.HIDE2?idxUnpack(window.HIDE2):[]; ok=window.IDX.length>0; } }catch(e){ console.warn('줄인 색인을 읽지 못해 예전 색인으로 읽음',e); }
       window.IDX2=null; window.HIDE2=null; if(!ok){ window.IDX=undefined; runJS(await getTextM('색인.js')); } }
     else runJS(ia.t);
-    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); setTimeout(()=>{ if(dlVecOn()) loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); },5000);   /* PDF용 글꼴을 한가할 때 미리 읽어 둠 */ await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
+    await idle(); runJS(b); await idle(); applyData(); applyFixesAll(); SHELL_ON=false; setTimeout(shellPut,1500); setTimeout(()=>{ if(dlVecOn()) loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); },5000);   /* PDF용 글꼴을 한가할 때 미리 읽어 둠 */ await idle(); renderDB(); if($('wiz').classList.contains('on')&&step===1){ renderLvlChips(); renderTree(); updateSum(); } })().catch(e=>{ CORE=null; throw e; }); }
 // 문제 데이터가 필요한 동작(만들기·수정·미리보기)은 데이터가 올 때까지 잠깐 기다렸다가 실행
 function whenCore(cb){ if(!REMOTE||DB.length) return cb(); if(needLogin()) return; busy(true); loadCore().then(()=>{ busy(false); cb(); },e=>{ busy(false); toast('문제 데이터를 못 받았어요: '+e.message); }); }
 const LOADED = new Set(), LOADING = {};
@@ -2149,7 +2149,7 @@ function dlOpenModal(){
   const t=$('dl_tch'); t.classList.toggle('off',!hasT); t.title=hasT?'':'교사용을 만든 학습지가 아니에요 (구성 설정에서 「교사용 만들기」)';
   t.querySelector('input').checked=hasT;
   $('dl_msg').textContent=''; $('dl_go').disabled=false; $('m_down').classList.add('on');
-  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
+  if(dlVecOn()){ loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF).then(()=>HCSPDF.warm&&HCSPDF.warm()).catch(()=>{}); dlPreSoon(350); }   // 창이 열린 동안 글꼴을 미리 읽고, PDF도 뒤에서 미리 만들어 둠
   if(!dlOpenModal.bound){ dlOpenModal.bound=true; $('m_down').addEventListener('change',()=>dlPreSoon(400)); } }   // 받을 분류를 바꾸면 그 구성으로 다시 미리 만듦
 // ══ (2026.12.25 체감 속도) PDF 미리 만들어 두기 ══
 //   다운로드 창이 열리면 지금 체크된 구성(파일 하나로 받기)으로 PDF를 뒤에서 만들기 시작 → 「다운로드」를 누르는 순간에는 이미 다 됐거나 거의 다 된 상태
@@ -2171,7 +2171,7 @@ const dlCalm=()=>new Promise(res=>{ const tick=()=>{ const left=dlOpen()?0:DLACT
 ['scroll','wheel','touchmove','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,()=>{ DLACT=performance.now(); if(!dlOpen()&&PVWS.length&&$('printview').classList.contains('on')) dlPreSoon(1000); },{capture:true,passive:true}));
 // 글자 PDF 내용만 만듦(저장은 안 함). quiet: 뒤에서 몰래 만들 때 — 안내 글을 건드리지 않음
 function dlMake(jobs,name,quiet){
-  const run0=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225b',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+  const run0=async()=>{ const msg=$('dl_msg'); await loadLib('pdf-vec.js?v=20261225c',()=>window.HCSPDF); if(document.fonts&&document.fonts.ready) await document.fonts.ready;
     const d=HCSPDF.create({title:name}); let any=false;
     for(const j of jobs){ if(!quiet) msg.textContent=j.label; const pages=await dlPages(j.w,j.kinds,quiet); if(!pages.length) continue; any=true;
       await d.addPages(pages,quiet?()=>dlCalm():(k,n)=>{ msg.textContent=`${j.label} (${k}/${n}쪽)`; }); }

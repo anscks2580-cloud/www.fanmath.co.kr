@@ -142,7 +142,10 @@ function pickFace(family,weight,italic){
 }
 // 한 번 읽은 글꼴 파일은 화면을 닫을 때까지 기억해 둠 (두 번째 PDF부터는 바로)
 const FK_CACHE=new Map();
-function fontFile(url){ let p=FK_CACHE.get(url); if(!p){ p=(async()=>{ const r=await fetch(url,{cache:'force-cache'}); if(!r.ok) throw new Error('글꼴 파일을 받지 못했어요: '+url); return window.fontkit.create(new Uint8Array(await r.arrayBuffer())); })(); p.catch(()=>FK_CACHE.delete(url)); FK_CACHE.set(url,p); } return p; }
+// url은 주소 하나 또는 후보 여러 개(앞에서부터 되는 것을 씀)
+function fontFile(url){ const urls=Array.isArray(url)?url:[url], key=urls[0]; let p=FK_CACHE.get(key); if(!p){ p=(async()=>{ let last=null;
+    for(const u of urls){ try{ const r=await fetch(u,{cache:'force-cache'}); if(!r.ok) throw new Error('글꼴 파일을 받지 못했어요: '+u); return window.fontkit.create(new Uint8Array(await r.arrayBuffer())); }catch(e){ last=e; } }
+    throw last||new Error('글꼴 파일을 받지 못했어요'); })(); p.catch(()=>FK_CACHE.delete(key)); FK_CACHE.set(key,p); } return p; }
 const SKIP_CP=new Set([0x200B,0x200C,0x200D,0x2060,0xFEFF,0x00AD,0x0A,0x0D,0x09]);
 const famList=s=>String(s||'').split(',').map(x=>x.trim().replace(/^["']|["']$/g,'')).filter(Boolean);
 
@@ -222,7 +225,9 @@ class Doc{
   constructor(opt){ this.opt=opt||{}; this.pdf=new Pdf(); this.pages=[]; this.faces=new Map(); this.loading=new Map(); this.imgs=new Map(); this.forms=new Map(); this.gs=new Map(); this.jobs=[]; this.nres=0; this.bases=fontBases(); this.metrics=new Map(); this.host=null; this.stat={chars:0,raster:0,svg:0,svgRaster:0,img:0,pages:0,missing:{}}; this.range=document.createRange(); }
   // ── 글꼴 받기 ──
   async ensureFontkit(){ if(window.fontkit) return; await new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src=(this.opt.fontkitUrl||FONTKIT_URL); sc.onload=()=>res(); sc.onerror=()=>rej(new Error('글꼴 도구를 불러오지 못했어요')); document.head.appendChild(sc); }); if(!window.fontkit) throw new Error('글꼴 도구를 불러오지 못했어요'); }
-  faceUrl(pf){ return pf.family==='Pretendard'?`${this.bases.pr}woff2/Pretendard-${pf.file.slice(2)}.woff2`:`${this.bases.kx}fonts/${pf.family}-${pf.file}.woff2`; }
+  // (2026.12.25 고침) 프리텐다드 글꼴 파일의 진짜 자리는 CSS가 가리키는 ../../../packages/pretendard/dist/web/static/woff2/ — 예전 주소(…/dist/web/static/woff2/)는 없는 주소라
+  //   실제 사이트에서는 한글·숫자가 전부 그림으로 바뀌어 들어갔음(파일 3.5MB, 느림). 진짜 자리를 먼저 보고, 안 되면 예전 주소
+  faceUrl(pf){ if(pf.family!=='Pretendard') return `${this.bases.kx}fonts/${pf.family}-${pf.file}.woff2`; const f=`woff2/Pretendard-${pf.file.slice(2)}.woff2`; let real=''; try{ real=new URL('../../../packages/pretendard/dist/web/static/'+f,this.bases.pr).href; }catch(e){} return real?[real,this.bases.pr+f]:this.bases.pr+f; }
   loadFace(pf){ let p=this.loading.get(pf.id); if(p) return p;
     p=(async()=>{ const fk=await fontFile(this.faceUrl(pf)); const face={id:pf.id,fk,upm:fk.unitsPerEm,ascent:fk.ascent,descent:fk.descent,name:(fk.postscriptName||pf.id).replace(/[^A-Za-z0-9_-]/g,''),list:[null],map:new Map(),cps:new Map(),res:'F'+(++this.nres),obj:this.pdf.alloc()};
       this.faces.set(pf.id,face); return face; })().catch(e=>{ console.warn('[PDF 글꼴]',pf.id,e); this.faces.set(pf.id,null); return null; });
@@ -600,5 +605,5 @@ class PagePainter{
 // 미리 준비: PDF 받기 창이 열릴 때 글꼴 도구와 자주 쓰는 글꼴을 뒤에서 읽어 둠 → 「다운로드」를 누르면 바로 시작
 async function warm(){ try{ const d=new Doc({}); await d.ensureFontkit(); const want=[['Pretendard',400,0],['Pretendard',800,0],['Pretendard',600,0],['Pretendard',700,0],['Pretendard',500,0],['KaTeX_Main',400,0],['KaTeX_Math',400,1]];
     for(const [f,w,i] of want){ const pf=pickFace(f,w,!!i); const fk=await fontFile(d.faceUrl(pf)); try{ fk.glyphForCodePoint(0x41).path; }catch(e){} await new Promise(r=>setTimeout(r,0)); } }catch(e){} }
-window.HCSPDF={ create:opt=>new Doc(opt), warm, version:'2026.12.25' };
+window.HCSPDF={ create:opt=>new Doc(opt), warm, version:'2026.12.25c' };
 })();
