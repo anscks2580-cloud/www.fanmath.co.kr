@@ -403,7 +403,16 @@ export async function mountTimetable(el, opts = {}) {
   const weekDates = () => WEEK.map((d, i) => addDays(S.week, i));
 
   // ── 그 날 수업 기준 숙제 (바로 전 수업에 낸 숙제 + 그 날이 기한인 숙제) ──
-  const logsOfCls = (c) => S.logs.filter((l) => !l.absent && l.teacherUid === c.teacherUid && clsNorm(l.classGroup) === clsNorm(c.cls));
+  //   (2026.12.25) 관까지 구분 — 평촌관 고2 1-B와 산본관 고2 1-B는 다른 반. hw-due.js 의 logInClass 와 같은 규칙
+  function logInClass(l, c) {
+    if (!c.branch) return true;
+    const ids = l.studentIds || [];
+    if (ids.length && (c.students || []).some((s) => ids.includes(s.id))) return true;
+    if ((l.branch === '평촌관' || l.branch === '산본관') && l.branch !== c.branch) return false;
+    const known = S.students.filter((s) => s.branch && ids.includes(s.id));
+    return !(known.length && known.every((s) => s.branch !== c.branch));
+  }
+  const logsOfCls = (c) => S.logs.filter((l) => !l.absent && l.teacherUid === c.teacherUid && clsNorm(l.classGroup) === clsNorm(c.cls) && logInClass(l, c));
   //   (2026.12.23) 「바로 전 수업」은 반의 수업 요일 기준(공휴일 · 휴원일은 건너뜀). 전 수업에 숙제가 없으면 숙제 없음
   //   (예전엔 숙제가 기록된 마지막 날을 썼더니 전 수업에 숙제가 없으면 2주 전 숙제가 나왔음) — hw-due.js 와 같은 규칙
   function prevClass(c, date) {

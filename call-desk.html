@@ -179,7 +179,7 @@ onAuthStateChanged(auth, async (u) => {
   } catch (e) { $('gate').textContent = '불러오지 못했습니다: ' + e.message; return; }
   $('gate').hidden = true; $('app').hidden = false;
   bind(); render(); watch(); takeOpen(); guideInit();
-  try { const m = await import('/class-timetable.js?v=20261223b'); TT = await m.mountTimetable($('tt'), { view: 'info' }); syncTT(); if (dirty) paintRec(); else render(); paintGuide(); } catch (e) { $('tt').textContent = '시간표를 불러오지 못했습니다: ' + e.message; }
+  try { const m = await import('/class-timetable.js?v=20261225a'); TT = await m.mountTimetable($('tt'), { view: 'info' }); syncTT(); if (dirty) paintRec(); else render(); paintGuide(); } catch (e) { $('tt').textContent = '시간표를 불러오지 못했습니다: ' + e.message; }
 });
 addEventListener('swc-fresh', async () => { try { PEOPLE = await loadPeople(db); } catch (e) {} if (TT && !document.querySelector('#tt input:focus')) TT.reload().then(syncTT).catch(() => {}); });
 addEventListener('storage', (e) => { if (e.key === 'swc_call_open') takeOpen(); });

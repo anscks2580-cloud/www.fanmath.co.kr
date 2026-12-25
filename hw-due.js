@@ -60,7 +60,17 @@ export function prevClassDate(days, date, branch) {
   for (let i = 1; i <= 28; i++) { const d = addDays(date, -i); if (days.includes(dowOf(d)) && !(off && off.isOff(d, branch))) return d; }
   return '';
 }
-// 한 반(선생님 + 반 이름)의 그 날 확인할 숙제
+// (2026.12.25) 숙제 기록이 그 관의 그 반 것인지 — 평촌관 고2 1-B와 산본관 고2 1-B는 다른 반 (선생님 · 반 이름만으로는 섞임)
+//   c: { branch, students } · all: 학생 전체. 그 반 학생이 받은 숙제면 관이 잘못 적힌 기록이라도 맞음, 다른 관 이름이거나 받은 학생이 모두 다른 관이면 아님
+export function logInClass(l, c, all) {
+  if (!c || !c.branch) return true;
+  const ids = l.studentIds || [];
+  if (ids.length && (c.students || []).some((s) => ids.includes(s.id))) return true;
+  if ((l.branch === '평촌관' || l.branch === '산본관') && l.branch !== c.branch) return false;
+  const known = (all || []).filter((s) => s.branch && ids.includes(s.id));
+  return !(known.length && known.every((s) => s.branch !== c.branch));
+}
+// 한 반(관 + 선생님 + 반 이름)의 그 날 확인할 숙제 — logs 는 logInClass 로 그 관 것만 거른 것
 //   (2026.12.23) 바로 전 수업일(prev) 이후에 낸 숙제 + 그 날이 기한인 숙제. 전 수업에 숙제가 없으면 「숙제 없음」
 //   (예전엔 숙제가 기록된 마지막 날을 썼더니, 전 수업에 숙제가 없으면 2주 전 숙제가 떴음)
 export function dueLogsOf(logs, teacherUid, cls, date, prev) {
@@ -155,7 +165,7 @@ export function classesOfDay(D, date, branch) {
     c.end = c.segs.length ? toMin(c.segs[c.segs.length - 1].e) : null;
     const cdays = timed ? Object.keys(saved.times).filter((d) => normSeg(saved.times[d]).length) : [...new Set(c.students.flatMap(daysOf))];
     c.prev = prevClassDate(cdays, date, c.branch);
-    c.due = dueLogsOf(D.logs, c.teacherUid, c.cls, date, c.prev).concat(hcsDueOf(D, c, date)).sort((x, y) => x.date.localeCompare(y.date));
+    c.due = dueLogsOf(D.logs.filter((l) => logInClass(l, c, D.students)), c.teacherUid, c.cls, date, c.prev).concat(hcsDueOf(D, c, date)).sort((x, y) => x.date.localeCompare(y.date));
     out.push(c);
   });
   return out.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || a.branch.localeCompare(b.branch) || clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko'));
@@ -241,7 +251,7 @@ function fillSlot(slot, date) {
   const groups = new Map();
   studs.forEach((s) => {
     const cls = clsName(s.classGroup); if (!cls || /과외/.test(cls)) return;
-    const key = `${s.teacherUid || ''}__${clsNorm(cls)}`;
+    const key = `${s.branch || ''}__${s.teacherUid || ''}__${clsNorm(cls)}`;
     if (!groups.has(key)) groups.set(key, { teacherUid: s.teacherUid || '', cls, branch: s.branch || '', studs: [] });
     groups.get(key).studs.push(s);
   });
@@ -249,11 +259,12 @@ function fillSlot(slot, date) {
   groups.forEach((g) => {
     const tName = (tCache().find((t) => t.id === g.teacherUid) || {}).name || g.studs[0].teacherName || '';
     const here = new Set(g.studs.map((s) => s.id));
-    const all = cache().filter((s) => (s.teacherUid || '') === g.teacherUid && clsNorm(s.classGroup) === clsNorm(g.cls));
+    const all = cache().filter((s) => (s.teacherUid || '') === g.teacherUid && (s.branch || '') === g.branch && clsNorm(s.classGroup) === clsNorm(g.cls));
     const ct = D.times && D.times[ctId(g.branch, g.teacherUid, g.cls)];
     const cdays = ct && ct.times && Object.keys(ct.times).some((d) => normSeg(ct.times[d]).length) ? Object.keys(ct.times).filter((d) => normSeg(ct.times[d]).length) : [...new Set((all.length ? all : g.studs).flatMap(daysOf))];
-    const due = dueLogsOf(D.logs, g.teacherUid, g.cls, date, prevClassDate(cdays, date, g.branch)).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
-    const todays = todayLogsOf(D.logs, g.teacherUid, g.cls, date).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
+    const mine = D.logs.filter((l) => logInClass(l, { branch: g.branch, students: all.length ? all : g.studs }, cache()));
+    const due = dueLogsOf(mine, g.teacherUid, g.cls, date, prevClassDate(cdays, date, g.branch)).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
+    const todays = todayLogsOf(mine, g.teacherUid, g.cls, date).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
     if (!due.length && !todays.length) return;
     due.forEach((l) => {
       const items = itemsOf(l);
