@@ -374,9 +374,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
 
-// ── 텔레그램 알림 (상담 신청 · 설명회 신청과 같은 봇·채팅방) ──
-async function sendTelegram(text) {
-  // (2026.12.25) 신청 내용을 남기면 서버가 텔레그램 · 관리부 앱으로 보냄
+// ── 관리부 앱 알림 ──
+async function sendApplyAlert(text) {
+  // (2026.12.25) 신청 내용을 남기면 서버가 관리부 앱으로 알림
   const kind = /후기/.test(String(text).split('\n')[0]) ? 'seminarReview' : 'seminarFollowup';
   const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
   await sendOfficeAlert(kind, text);
@@ -483,7 +483,7 @@ consultForm.addEventListener('submit', async (e) => {
       '※ 일정 확인 후 학부모께 연락해 확정 필요',
       '🕒 ' + new Date().toLocaleString('ko-KR'),
     ].filter(l => l !== '').join('\n');
-    try { await sendTelegram(msg); } catch (err) { console.error('텔레그램 알림 발송 실패:', err); }
+    try { await sendApplyAlert(msg); } catch (err) { console.error('앱 알림 발송 실패:', err); }
 
     document.getElementById('rPhone').textContent = data.parentPhone;
     document.getElementById('rBranch').textContent = branch;
@@ -542,7 +542,7 @@ reviewForm.addEventListener('submit', async (e) => {
       '✍️ ' + (data.authorName || '익명') + (data.grade ? ' (' + data.grade + ')' : '') + (data.publicOk ? ' · 익명 소개 동의 ✓' : ' · 비공개'),
       '🕒 ' + new Date().toLocaleString('ko-KR'),
     ].join('\n');
-    try { await sendTelegram(msg); } catch (err) { console.error('텔레그램 알림 발송 실패:', err); }
+    try { await sendApplyAlert(msg); } catch (err) { console.error('앱 알림 발송 실패:', err); }
 
     reviewForm.classList.add('hidden');
     document.getElementById('reviewResult').classList.remove('hidden');

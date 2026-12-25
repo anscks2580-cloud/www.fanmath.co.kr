@@ -210,7 +210,7 @@
 </div>
 
 <script>
-// ── 텔레그램 알림 (수리논술 상담 신청과 같은 컨설트봇·채팅방) — 신청 내용은 텔레그램으로만 전달 ──
+// ── 관리부 앱 알림 ──
 
 // ── 전화번호 자동 하이픈 ──
 function formatPhone(v) {
@@ -224,7 +224,7 @@ document.querySelectorAll('input[type=tel]').forEach((el) => {
   el.addEventListener('input', () => { el.value = formatPhone(el.value); });
 });
 
-function buildTelegramMessage(d) {
+function buildAlertText(d) {
   const v = (x) => (x ? x : '-');
   return [
     '📣 예비고1 공개특강 수강 신청 [산본관]',
@@ -238,9 +238,9 @@ function buildTelegramMessage(d) {
     '🕒 ' + new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
   ].join('\n');
 }
-async function sendTelegram(d) {
-  const text = buildTelegramMessage(d);
-  // (2026.12.25) 신청 내용을 남기면 서버가 텔레그램 · 관리부 앱으로 보냄
+async function sendApplyAlert(d) {
+  const text = buildAlertText(d);
+  // (2026.12.25) 신청 내용을 남기면 서버가 관리부 앱으로 알림
   const { sendOfficeAlert } = await import('./office-alert.js?v=20261225');
   await sendOfficeAlert('openclass', text);
 }
@@ -266,7 +266,7 @@ form.addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = '신청 중...';
   try {
-    await sendTelegram(data);
+    await sendApplyAlert(data);
     form.classList.add('hidden');
     document.getElementById('contactLine').classList.add('hidden');
     document.getElementById('resultBox').classList.remove('hidden');
