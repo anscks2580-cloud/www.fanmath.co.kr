@@ -1,7 +1,7 @@
 /* HCS 새 디자인(고급) — 메뉴 그림 · 빠른 메뉴(선생님 포털 연결) · 최근 학습지. 모양은 skin.css (2026.12.25)
    되돌리려면 index.html의 <html class="sk lx"> 에서 두 이름을 지우면 예전 화면으로 돌아감 */
 (function(){
-  const P={ws:'<path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',lesson:'<circle cx="9" cy="8" r="3.5"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.800a3.500 3.500 0 010 6.400M18.500 14.800c1.800 1 2.700 2.800 3 5.200"/>',book:'<path d="M12 6c-2-1.500-4.500-2-8-2v14c3.500 0 6 .5 8 2 2-1.500 4.500-2 8-2V4c-3.500 0-6 .5-8 2zM12 6v14"/>',lib:'<path d="M3 7a2 2 0 012-2h4l2.500 2.500H19a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',var:'<path d="M4 8h12l-3.500-3.500M20 16H8l3.500 3.500"/>',db:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/>'};
+  const P={ns:'<path d="M9 4h6v3H9zM15 5h3a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h3M8.500 14l2.500 2.500 4.500-5"/>',ws:'<path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',lesson:'<circle cx="9" cy="8" r="3.5"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 4.800a3.500 3.500 0 010 6.400M18.500 14.800c1.800 1 2.700 2.800 3 5.200"/>',book:'<path d="M12 6c-2-1.500-4.500-2-8-2v14c3.500 0 6 .5 8 2 2-1.500 4.500-2 8-2V4c-3.500 0-6 .5-8 2zM12 6v14"/>',lib:'<path d="M3 7a2 2 0 012-2h4l2.500 2.500H19a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',var:'<path d="M4 8h12l-3.500-3.500M20 16H8l3.500 3.500"/>',db:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/>'};
   document.querySelectorAll('.nav .menu span').forEach(s=>{ if(P[s.dataset.v]) s.insertAdjacentHTML('afterbegin',`<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[s.dataset.v]}</svg>`); });
   const H=document.documentElement; if(!H.classList.contains('lx')) return;
   const nm=(b,t)=>{ if(b) b.textContent=t; }; nm(document.getElementById('fnRepBtn'),'기능 신고'); nm(document.getElementById('frListBtn'),'수정 보고서'); document.querySelectorAll('.printview .pt .rpbtn').forEach(b=>nm(b,'문제 신고'));
@@ -29,7 +29,7 @@
       ['영상 · 자료 · 일정',[['videos','강의 목록','play'],['weeklyclear','주간 클리어','play'],['meetingdocs','회의 자료','box'],['notice','공지사항','bell'],['schedule','학원 일정','cal']]]]},
     ta:{name:'조교 페이지',url:'../ta.html',pin:['clinicroom','timetable','homework','answerkeys','tasks'],groups:[['조교 업무',[['clinicroom','클리닉실','heart'],['timetable','숙제 체크','cal'],['homework','숙제 확인','pen'],['answerkeys','답지','doc'],['tasks','작업물','box']]]]}};
   const menuGo=v=>M.querySelector(`[data-v="${v}"]`).click();
-  const OWN=[['mk','학습지 만들기','plus',()=>openWiz()],['ls','채점 · 오답','ppl',()=>menuGo('lesson')],['bk','교재 숙제','bk',()=>menuGo('book')],['lb','기출 · 자료','box',()=>menuGo('lib')],['vr','변형문제','sw',()=>menuGo('var')]];
+  const OWN=[['mk','학습지 만들기','plus',()=>openWiz()],['ns','내신대비','flag',()=>menuGo('ns')],['ls','채점 · 오답','ppl',()=>menuGo('lesson')],['bk','교재 숙제','bk',()=>menuGo('book')],['lb','기출 · 자료','box',()=>menuGo('lib')],['vr','변형문제','sw',()=>menuGo('var')]];
   const role=()=>!ME?'teacher':ME.ta?'ta':ME.role==='admin'?'admin':'teacher';
   const allow=x=>!x[3]||x[3]!==MID||role()!=='teacher'||(STUDENTS||[]).some(s=>/^중/.test(s.grade||''));
   const items=()=>PORTAL[role()].groups.flatMap(x=>x[1]).filter(allow);
@@ -45,7 +45,7 @@
     mq.classList.remove('on'); if(d.own) OWN.find(x=>x[0]===d.own)[3](); else if(d.go) goPortal(d.go); };
   hb.innerHTML=`<section class="q"></section><img class="lg" src="logo-light.png" alt="송우찬수학학원"><section class="rc"></section>`; let hw=null;
   hb.onclick=e=>{ const b=e.target.closest('button,[data-h]'); if(!b) return; const d=b.dataset; if(d.q){ if(d.q==='all') return all(); qt=d.q; return quick(); } if(d.go){ const o=qt==='h'&&OWN.find(x=>x[0]===d.go); return o?o[3]():goPortal(d.go); } const i=WS.indexOf(hw); if(i<0) return; d.h==='as'?openAssign(i):showPrint(i); };
-  function hero(){ if(!H.classList.contains('lx')) return; quick(); const w=WS.find(x=>(x.problemIds||[]).length), rc=hb.querySelector('.rc'); hw=w||null; if(!w){ rc.innerHTML='<div></div><div><h3>아직 만든 학습지가 없어요</h3><p>만들면 여기에 바로 놓여요</p></div>'; hk=''; return; }
+  function hero(){ if(!H.classList.contains('lx')) return; quick(); const w=WS.find(x=>(x.problemIds||[]).length&&!isNs(x)), rc=hb.querySelector('.rc'); hw=w||null; if(!w){ rc.innerHTML='<div></div><div><h3>아직 만든 학습지가 없어요</h3><p>만들면 여기에 바로 놓여요</p></div>'; hk=''; return; }
     const k=(w.id||w.title)+w.count+JSON.stringify(w.opts||{}); if(k===hk){ paper(w,k); return; } hk=k; pk='';
     rc.innerHTML=`<div class="pp" data-h="pv" title="미리보기"><div><i></i><i></i><div class="pg0"></div></div></div><div><small>최근 학습지</small><h3>${esc(w.title)}</h3><p>${esc(w.grade||'')} ${esc(subjShort(w.subject||''))}, ${w.count}문제</p><div class="bt"><button class="m" data-h="as">출제하기</button><button data-h="pv">미리보기</button></div></div>`;
     paper(w,k); }
