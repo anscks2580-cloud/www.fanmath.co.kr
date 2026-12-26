@@ -3,6 +3,8 @@
    결석 사유서
    - 학부모가 학부모 앱(출결 탭)에서 제출 → absences 컬렉션
    - 전화로만 연락 온 경우 여기서 관리부가 직접 입력 (source: 'phone')
+   - (2026.12.26) 「학생 출결」 맨 아래에서 따로 메뉴로 뺌 (admin.html #tab-absences) — 확인 필요 → 오늘 → 예정 → 지난 순 한 목록
+     앱 알림을 누르면 admin.html?abs={사유서}#absences 로 들어와 그 사유서를 바로 보여 줌
    - 제출된 날짜는 출결 체크(attendance.js)에서 자동 결석, 등원·하원 표(checkinout.js)에 「결석」 표시
    - 관리자 홈 카드(home.js), 담당 선생님 「오늘 할 일」(teacher.html)에도 표시
    - 평촌관 · 산본관 구분
@@ -29,6 +31,7 @@ window.absLoad = async function (force) {
     const snap = await getDocs(query(collection(db, 'absences'), orderBy('createdAt', 'desc')));
     absAll = []; snap.forEach((d) => absAll.push({ id: d.id, ...d.data() }));
     absLoadedAt = Date.now();
+    absBadges();
   } catch (e) { console.warn('결석 사유서 불러오기 실패', e); }
   return absAll;
 };
@@ -39,31 +42,72 @@ window.absMapFor = function (dateStr) {
   return m;
 };
 
+// 확인을 기다리는 사유서 — 학부모가 앱으로 냈고 관리부가 아직 확인 안 한 것 (최근 2주 ~ 앞으로, 서버 할 일 알림 officeTodo 와 같은 기준)
+function absAgo(n) { const d = new Date(absToday() + 'T00:00:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+window.absIsPending = function (a) { const from = absAgo(14); return a.source !== 'phone' && !a.verified && (a.dates || []).some((d) => d >= from); };
+function absBadges() {
+  const n = absAll.filter(window.absIsPending).length;
+  ['absNewBadge', 'absNewCount'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = n ? `확인 필요 ${n}건` : ''; });
+  if (typeof window.adminSetBadge === 'function') window.adminSetBadge('absences', n);
+}
+
+// 알림을 눌러 들어온 사유서 (한 번만 씀)
+let absFocusId = new URLSearchParams(location.search).get('abs') || '';
+let absMarkId = '';
+const absTabOpen = () => !!document.getElementById('tab-absences')?.classList.contains('active');
+
 window.initAbsences = async function () {
   await absLoad(true);
+  if (absFocusId) {
+    absMarkId = absFocusId; absFocusId = '';
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+    const br = document.getElementById('absBranch'), di = document.getElementById('absDate');
+    if (br) br.value = ''; if (di) di.value = '';
+  } else absMarkId = '';
   renderAbsences();
+  if (!absMarkId) return;
+  const el = document.getElementById('abs-' + absMarkId);
+  if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 60);
+  else if (absLoadedAt && !absAll.some((a) => a.id === absMarkId) && typeof showToast === 'function') showToast('취소되었거나 삭제된 사유서입니다');
 };
+// 이 화면을 켜 둔 채 새 알림이 오거나 다른 창에서 돌아오면 새로 받음 (댓글 쓰는 중이면 그대로 둠)
+['swc-fresh', 'swc-push'].forEach((ev) => window.addEventListener(ev, async () => {
+  if (!absTabOpen() || absReplyOpenId) return;
+  await absLoad(true); if (!absReplyOpenId) renderAbsences();
+}));
 
 window.renderAbsences = function () {
+  absBadges();
   const el = document.getElementById('absList'); if (!el) return;
   const br = document.getElementById('absBranch')?.value || '';
-  const showPast = document.getElementById('absShowPast')?.checked;
+  const day = document.getElementById('absDate')?.value || '';
+  const showPast = !!document.getElementById('absShowPast')?.checked;
   const today = absToday();
-  // (2026.12.11) 기본은 고른 날짜(처음엔 오늘) 사유서만 — 「다른 날짜 전체 조회」를 켜면 예전처럼 앞으로 예정된 것 전부(+지난 것)
-  const di = document.getElementById('absDate'); if (di && !di.value) di.value = today;
-  const day = (di && di.value) || today;
-  const showAll = !!document.getElementById('absShowAll')?.checked;
-  const pw = document.getElementById('absShowPastWrap'); if (pw) pw.style.display = showAll ? 'flex' : 'none';
-  if (di) di.style.display = showAll ? 'none' : '';
-  const rows = absAll.filter((a) => (!br || a.branch === br) && (showAll ? (showPast || (a.dates || []).some((d) => d >= today)) : (a.dates || []).includes(day)));
-  const newCnt = absAll.filter((a) => !a.readByAdmin && (a.dates || []).some((d) => d >= today)).length;
-  const badge = document.getElementById('absNewBadge'); if (badge) badge.textContent = newCnt ? `새로 ${newCnt}건` : '';
-  if (!rows.length) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${!showAll ? `${absMD(day)}${day === today ? ' (오늘)' : ''} 결석 사유서가 없습니다.` : showPast ? '결석 사유서가 없습니다.' : '앞으로 예정된 결석이 없습니다.'}</div>`; return; }
+  // 한 사유서는 한 묶음에만: 확인 필요 → 오늘 → 예정 → 지난
+  const next = (a) => (a.dates || []).filter((d) => d >= today).sort()[0] || '';
+  const last = (a) => [...(a.dates || [])].sort().pop() || '';
+  const secs = [['확인 필요', []], ['오늘 결석', []], ['예정된 결석', []], ['지난 결석', []]];
+  absAll.forEach((a) => {
+    if (br && a.branch !== br) return;
+    if (day && !(a.dates || []).includes(day)) return;
+    const n = next(a), k = window.absIsPending(a) ? 0 : n === today ? 1 : n ? 2 : 3;
+    if (k === 3 && !showPast && !day && a.id !== absMarkId) return;
+    secs[k][1].push(a);
+  });
+  const isSb = (a) => (a.branch === '산본관' ? 1 : 0);
+  secs.forEach(([, list], k) => list.sort((x, y) => isSb(x) - isSb(y) || (k === 3 ? last(y).localeCompare(last(x)) : (next(x) || last(x)).localeCompare(next(y) || last(y)))));
+  if (!secs.some(([, l]) => l.length)) { el.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${day ? `${absMD(day)} 결석 사유서가 없습니다.` : showPast ? '결석 사유서가 없습니다.' : '확인할 사유서와 예정된 결석이 없습니다.'}</div>`; return; }
+  el.innerHTML = secs.filter(([, l]) => l.length).map(([name, l]) => {
+    const sb = l.filter(isSb).length;
+    return `<div style="display:flex;align-items:baseline;gap:8px;margin:16px 0 8px;"><b style="font-size:14px;color:${name === '확인 필요' ? '#C8541F' : '#1E1838'};">${name} ${l.length}건</b><span style="font-size:12px;font-weight:700;"><span style="color:#5B3FA6;">평촌관 ${l.length - sb}</span> · <span style="color:#C99A0A;">산본관 ${sb}</span></span></div>${absCards(l, today)}`;
+  }).join('');
+};
+function absCards(rows, today) {
   const bc = (b) => b === '산본관' ? '#C99A0A' : '#5B3FA6';
-  el.innerHTML = rows.map((a) => {
+  return rows.map((a) => {
     const ds = [...(a.dates || [])].sort();
     const dt = a.createdAt?.toDate ? a.createdAt.toDate() : null;
-    return `<div style="padding:12px 14px;border:1px solid ${a.readByAdmin ? 'rgba(30,24,56,0.1)' : 'rgba(200,84,31,0.45)'};background:${a.readByAdmin ? '#fff' : '#FFF7F2'};border-radius:12px;margin-bottom:8px;">
+    return `<div id="abs-${a.id}" style="${a.id === absMarkId ? 'outline:2.5px solid #5B3FA6;outline-offset:1px;' : ''}padding:12px 14px;border:1px solid ${a.readByAdmin ? 'rgba(30,24,56,0.1)' : 'rgba(200,84,31,0.45)'};background:${a.readByAdmin ? '#fff' : '#FFF7F2'};border-radius:12px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         ${a.readByAdmin ? '' : '<span style="background:#C8541F;color:#fff;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;">NEW</span>'}
         <b style="color:${bc(a.branch)};font-size:12px;">${absEsc(a.branch || '')}</b>
@@ -83,7 +127,7 @@ window.renderAbsences = function () {
       </div>
     </div>`;
   }).join('');
-};
+}
 
 window.absMarkRead = async function (id) {
   try { await updateDoc(doc(db, 'absences', id), { readByAdmin: true }); const a = absAll.find((x) => x.id === id); if (a) a.readByAdmin = true; renderAbsences(); if (typeof window.refreshHomeTab === 'function') window.refreshHomeTab(); }

@@ -55,6 +55,7 @@
     ] },
     { id: 'office', label: '관리부', icon: '', items: [
       { id: 'attendance',  label: '학생 출결',    desc: '미등원·지각 알림 · 출석 코드 · 출결 입력', keywords: ['미등원', '지각 알림', '미등원 알림', '출결', '출석', '결석', '지각', '조퇴', '출석부', '출석코드', '얼굴', '얼굴인식', '얼굴 등록', '키오스크', '아이패드', '입구'] },
+      { id: 'absences',    label: '결석 사유서',  desc: '학부모 앱 제출 · 전화 접수 결석 사유서 확인 · 댓글 (평촌관 · 산본관)', keywords: ['결석', '사유서', '결석사유서', '결석 사유서', '사유', '병결', '전화 접수', '확인 댓글'] },
       { id: 'homeworklog', bundle: '학부모 알림', tab: '숙제 입력', label: '숙제 입력',    desc: '날짜별 반 숙제 기록 → 학부모 페이지', keywords: ['숙제', '과제', '숙제입력', '숙제취합', '숙제조사', '과제조사', '학부모'] },
       { id: 'phoneconsult', label: '전화상담 요청', desc: '학부모가 담당 선생님께 보낸 전화상담 요청 · 답했는지 조회 (평촌관 · 산본관)', keywords: ['전화상담', '상담 요청', '전화', '학부모 상담', '답글'] },
       { id: 'classsignup', label: '보충 · 클리닉 신청', desc: '보충 · 추가 클리닉 시간과 정원을 정하면 학부모가 앱에서 신청 · 신청 현황 · 미신청 학부모 앱 알림 (평촌관 · 산본관)', keywords: ['보충', '통합보충', '보충 신청', '클리닉 신청', '추가 클리닉', '신청', '정원', '휴강', '보강'] },
@@ -87,7 +88,7 @@
   const BOARD = [
     { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'calldesk', 'timetable', 'classes'] },
     { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus', 'consentstatus'] },
-    { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'homeworklog', 'pushclose', 'parentnote', 'parentmsg', 'classsignup'] },
+    { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'absences', 'homeworklog', 'pushclose', 'parentnote', 'parentmsg', 'classsignup'] },
     { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck', 'cleanup'] },
     { label: '수업 보고',   color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
     { label: '업무일지',    color: '#C8352E', ids: ['dailyreport', 'weeklylog', 'records'] },

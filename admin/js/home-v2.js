@@ -113,7 +113,7 @@
         ${tile('', stuN, '재원생', split(stu), 'students')}
         ${tile('', cWeek, '최근 7일 상담 신청', split(cntBy(data.consults.filter((c) => c.at && c.at >= weekAgo))), 'consult')}
         ${tile('', cOpen, '상담 진행 전', split(cntBy(data.consults.filter((c) => !c.done && !c.hidden))), 'consult', cOpen > 0)}
-        ${tile('', absUp.length, '예정 결석 (사유서)', absNew ? `새로 ${absNew}건 확인 필요` : '모두 확인함', 'attendance', absNew > 0)}
+        ${tile('', absUp.length, '예정 결석 (사유서)', absNew ? `새로 ${absNew}건 확인 필요` : '모두 확인함', 'absences', absNew > 0)}
       </div>
       <div class="v2d-row">
         <div class="v2d-panel"><div class="hd">학년별 재원생</div>${bars(gradeRows, (r) => r.g, gMax)}</div>

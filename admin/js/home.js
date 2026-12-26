@@ -135,7 +135,7 @@
         const isToday = ds[0] === today;
         const when = isToday ? '오늘' + (ds.length > 1 ? ` 외 ${ds.length - 1}일` : '') : md2(ds[0]) + (ds.length > 1 ? ` 외 ${ds.length - 1}일` : '');
         return `<div class="hm-row${isToday ? ' today' : ''}"><span class="dot" style="background:${a.readByAdmin ? '#C9C4DA' : '#C8541F'}"></span><span class="t"><b>${esc(a.studentName || '')}${a.readByAdmin ? '' : ' <span style="color:#C8541F;font-size:11px;">NEW</span>'}</b><small>${esc(a.branch || '')} · ${esc(a.classGroup || '')} · ${esc(a.reason || '')}${a.source === 'phone' ? ' · 전화' : ''}</small></span><span class="r">${esc(when)}</span></div>`;
-      }).join('') + '</div>' + (rows.length > 8 ? `<div class="hm-foot">외 ${rows.length - 8}건 — 학생 출결에서 확인</div>` : '');
+      }).join('') + '</div>' + (rows.length > 8 ? `<div class="hm-foot">외 ${rows.length - 8}건 — 결석 사유서에서 확인</div>` : '');
     } catch (e) {
       el.innerHTML = `<div class="hm-empty">결석 사유서를 불러오지 못했습니다 (${esc(e.message)})</div>`;
     }

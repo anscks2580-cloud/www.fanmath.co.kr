@@ -29,10 +29,7 @@
       const from = new Date(); from.setDate(from.getDate() - 6); from.setHours(0, 0, 0, 0);
       return count((await rows(query(collection(db, 'consultForms'), where('createdAt', '>=', Timestamp.fromDate(from))))).filter((c) => c.hidden !== true && c.stage !== 'consultation_completed'));
     }],
-    ['attendance', '결석 사유서 확인', async () => {
-      const t = ymd(new Date());
-      return count((await window.absLoad()).filter((a) => !a.readByAdmin && (a.dates || []).some((d) => d >= t)));
-    }],
+    ['absences', '결석 사유서 확인', async () => count((await window.absLoad()).filter(window.absIsPending))],
     ['homeworklog', '오늘 숙제 미입력 반', async () => {
       const now = new Date(), t = ymd(now), dow = DOW[now.getDay()];
       const [ev, hw] = await Promise.all([rows(collection(db, 'scheduleEvents')), rows(query(collection(db, 'homeworkLogs'), where('date', '==', t)))]);

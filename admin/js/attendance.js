@@ -86,7 +86,7 @@ window.initAttendanceTab = function() {
   window.attTouched = new Set(); window.attAbsDate = '';
   renderAttendance();
   loadDailyCode();
-  if (typeof initAbsences === 'function') initAbsences();    // 결석 사유서 (absences.js)
+  if (typeof absLoad === 'function') absLoad(true);          // 결석 사유서 새로 받기 — 자동 결석 표시용 (목록은 「결석 사유서」 메뉴)
   if (typeof initCheckInOut === 'function') initCheckInOut(); // 등원·하원 · 앱 설치 현황 (checkinout.js)
 };
 

@@ -237,6 +237,7 @@ SWCMenu.on(P_HOME, () => cur, (t) => { if (viewer && child && ['homework', 'att'
 // 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
 const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
 const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
+const PUSH_ABS = new URLSearchParams(location.search).get('abs') || '';   // 결석 사유서 확인 · 답글 알림 → 출결 탭의 결석 사유서 자리로 바로 (2026.12.26)
 let pushFocusDone = false;
 const openReports = new Set();   // 펼쳐진 보고서 id (최신 달은 자동)
 const frameHeights = {};
@@ -496,7 +497,7 @@ function absListHtml() {
       ${canCancel ? `<div style="text-align:right;margin-top:6px;"><a href="#" onclick="pAbsCancel('${a.id}');return false;" style="font-size:12px;color:var(--muted);">제출 취소</a></div>` : ''}
     </div>`;
   }).join('');
-  return `<div class="card"><h2>결석 사유서</h2>
+  return `<div class="card" id="absCard" style="scroll-margin-top:70px;"><h2>결석 사유서</h2>
     ${canSubmit ? '<button class="ab-btn" onclick="pAbsOpen()">📝 결석 사유서 제출하기</button>' : ''}
     ${items || '<div class="empty" style="padding:14px 0;">제출한 결석 사유서가 없습니다.</div>'}
   </div>`;
@@ -717,6 +718,8 @@ function pFocusPushItem() {
         const list = PUSH_TAB === 'weekly' ? weekly : monthly;
         if (PUSH_TAB === 'monthly' && list[0] && typeof window.pOpenNewReport === 'function' && !isTeacherView()) { window.pOpenNewReport(list[0].id); return; }
         window.scrollTo({ top: 0 });
+      } else if (PUSH_TAB === 'att' && PUSH_ABS && document.getElementById('absCard')) {
+        document.getElementById('absCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
       } else window.scrollTo({ top: 0 });
     } catch (e) {}
   }, 250);

@@ -29,6 +29,7 @@ export const ADMIN_GROUPS = [
   ] },
   { id: 'office', label: '관리부', color: '#E0457B', items: [
     { id: 'attendance', label: '학생 출결', k: '출석 결석 지각 등원 하원' },
+    { id: 'absences', label: '결석 사유서', k: '결석 사유서 병결 전화 접수' },
     { id: 'homeworklog', label: '숙제 입력', k: '숙제 과제' },
     { id: 'parentnote', label: '학부모 개별 안내', k: '개별 안내 귀가 조퇴 컨디션 알림' },
     { id: 'parentmsg', label: '학부모 발송', k: '카톡 문자 알림 솔라피' },
