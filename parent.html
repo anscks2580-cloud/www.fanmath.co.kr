@@ -230,14 +230,15 @@ let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
     if (u.pathname.endsWith('/parent.html') && u.search && u.search !== location.search && !new URLSearchParams(location.search).get('tab')) location.replace('parent.html' + u.search + u.hash);
   }
 } catch (e) {} }
-{ const t = new URLSearchParams(location.search).get('tab'); if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice', 'signup'].includes(t)) cur = t; }
+const P_TABS = ['homework', 'att', 'absence', 'weekly', 'monthly', 'consult', 'notice', 'signup'];
+{ const q = new URLSearchParams(location.search), t = q.get('tab'); if (P_TABS.includes(t)) cur = t; if (t === 'att' && q.get('abs')) cur = 'absence'; }   // 결석 사유서 알림(tab=att&abs=1)은 결석 사유서 탭으로 (2026.12.26)
 const P_HOME = cur;   // 처음 열린 탭 — 뒤로 가기는 바로 전 탭으로 (menu-back.js)
-if (['homework', 'att', 'weekly', 'monthly', 'consult', 'notice', 'signup'].includes(SWCMenu.hash())) cur = SWCMenu.hash();   // 새로고침해도 보던 탭
-SWCMenu.on(P_HOME, () => cur, (t) => { if (viewer && child && ['homework', 'att', 'weekly', 'monthly', 'consult', 'notice', 'signup'].includes(t)) pTab(t); });
+if (P_TABS.includes(SWCMenu.hash())) cur = SWCMenu.hash();   // 새로고침해도 보던 탭
+SWCMenu.on(P_HOME, () => cur, (t) => { if (viewer && child && P_TABS.includes(t)) pTab(t); });
 // 알림으로 들어온 화면 (숙제 알림이 아니면 새 숙제 팝업을 띄우지 않고 그 화면을 바로 보여줌) · 공지 알림이면 그 공지 번호
 const PUSH_TAB = new URLSearchParams(location.search).get('tab') || '';
 const PUSH_NID = new URLSearchParams(location.search).get('nid') || '';
-const PUSH_ABS = new URLSearchParams(location.search).get('abs') || '';   // 결석 사유서 확인 · 답글 알림 → 출결 탭의 결석 사유서 자리로 바로 (2026.12.26)
+const PUSH_ABS = new URLSearchParams(location.search).get('abs') || '';   // 결석 사유서 확인 · 답글 알림 → 결석 사유서 탭으로 바로 (2026.12.26)
 let pushFocusDone = false;
 const openReports = new Set();   // 펼쳐진 보고서 id (최신 달은 자동)
 const frameHeights = {};
@@ -563,7 +564,7 @@ window.pAbsSubmit = async () => {
       source: 'parent', submittedBy: me.uid, readByAdmin: false, readByTeacher: false, createdAt: serverTimestamp(),
     });
     pAbsClose();
-    await loadAbsences(); cur = 'att'; render();
+    await loadAbsences(); cur = 'absence'; render();
     alert(`결석 사유서가 제출됐어요.\n${dates.map(fmtMD).join(', ')} 결석으로 처리됩니다.`);
   } catch (e) {
     alert('제출하지 못했어요. 잠시 후 다시 시도해 주세요.\n' + e.message);
@@ -587,7 +588,7 @@ function attTodayHtml() {
 function attTabHtml() {
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
   const rows = attDays.map((a) => { const d = new Date(a.date + 'T00:00:00'); return `<div class="att-row"><span class="d">${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})${a.date === kstDateStr(0) ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><span class="tt">등원 ${esc(a.time || '-')} · 하원 ${esc(a.outTime || '-')}${a.method === 'manual' || a.outMethod === 'manual' ? ' <small style="color:var(--muted);">(학원 확인)</small>' : ''}</span></div>`; }).join('');
-  return `<div class="card"><h2>출결 (최근 2주)</h2>${rows || `<div class="empty">최근 2주 등원 기록이 없습니다.${attErr ? '<br><small>' + esc(attErr) + '</small>' : ''}</div>`}</div>` + absListHtml();
+  return `<div class="card"><h2>출결 (최근 2주)</h2>${rows || `<div class="empty">최근 2주 등원 기록이 없습니다.${attErr ? '<br><small>' + esc(attErr) + '</small>' : ''}</div>`}</div>`;
 }
 // ══ 전화상담 요청 (2026.12.11) — 학부모가 평일 오후 3시 이후 원하는 날짜 · 시간을 골라 메시지와 함께 요청
 //   phoneConsults/{id} 에 저장 → 서버(staffNotify)가 담당 선생님 앱으로 알림 → 선생님이 답글(언제 연락드릴지) → 학부모 앱으로 알림
@@ -718,7 +719,7 @@ function pFocusPushItem() {
         const list = PUSH_TAB === 'weekly' ? weekly : monthly;
         if (PUSH_TAB === 'monthly' && list[0] && typeof window.pOpenNewReport === 'function' && !isTeacherView()) { window.pOpenNewReport(list[0].id); return; }
         window.scrollTo({ top: 0 });
-      } else if (PUSH_TAB === 'att' && PUSH_ABS && document.getElementById('absCard')) {
+      } else if ((PUSH_TAB === 'absence' || PUSH_ABS) && document.getElementById('absCard')) {
         document.getElementById('absCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
       } else window.scrollTo({ top: 0 });
     } catch (e) {}
@@ -1045,12 +1046,14 @@ function render() {
       ${signup.show(cur) ? `<button class="tab ${cur === 'signup' ? 'active' : ''}" onclick="pTab('signup')">${signup.label()}${signup.count() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
       <button class="tab ${cur === 'homework' ? 'active' : ''}" onclick="pTab('homework')">숙제</button>
       <button class="tab ${cur === 'att' ? 'active' : ''}" onclick="pTab('att')">출결</button>
+      <button class="tab ${cur === 'absence' ? 'active' : ''}" onclick="pTab('absence')">결석 사유서</button>
       <button class="tab ${cur === 'weekly' ? 'active' : ''}" onclick="pTab('weekly')">주간 성취도${tabDot('weekly')}</button>
       <button class="tab ${cur === 'monthly' ? 'active' : ''}" onclick="pTab('monthly')">월간 보고서${tabDot('monthly') || (newReports().length ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : '')}</button>
       ${viewer.role === 'parent' && !isTeacherView() ? `<button class="tab ${cur === 'consult' ? 'active' : ''}" onclick="pTab('consult')">전화상담${csNewCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>` : ''}
       <button class="tab ${cur === 'notice' ? 'active' : ''}" onclick="pTab('notice')">공지${newNoticeCount() || newNoteCount() ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#C8541F;vertical-align:middle;margin-left:2px;"></span>' : ''}</button>
     </div>
     ${cur === 'att' ? attTabHtml() : ''}
+    ${cur === 'absence' ? absListHtml() : ''}
     ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}
     ${cur === 'notice' ? noticeTabHtml() : ''}
     ${cur === 'signup' ? signup.html() : ''}
