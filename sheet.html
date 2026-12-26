@@ -74,6 +74,7 @@ header .meta { font-size:12px; color:var(--ink2); margin-top:6px; display:flex; 
 .mk .big { font-size:26px; line-height:1; }
 .mk .ok { border:0; background:var(--p); color:#fff; border-radius:10px; padding:10px 16px; font-weight:800; font-family:inherit; font-size:14px; }
 .mk .no { border:0; background:none; color:var(--ink2); font-family:inherit; font-size:13px; padding:10px 6px; }
+.q .mk .mkr { display:inline-flex; align-items:flex-start; } .q .mk .mkr input { width:36px !important; padding:4px 1px !important; font-size:14px; margin-right:-3px; }
 .mk .tip { font-size:11.5px; color:var(--ink2); margin-top:8px; line-height:1.5; }
 .ro { font-size:15px; padding:8px 0 2px; word-break:break-all; } .ro.empty { color:#B9B4C8; }
 footer { position:fixed; left:0; right:0; bottom:0; z-index:25; background:rgba(255,255,255,.97); border-top:1px solid var(--line); padding:10px 14px calc(10px + var(--safe-b)); }
@@ -100,7 +101,10 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 .tf .frac { display:inline-flex; flex-direction:column; align-items:center; gap:4px; vertical-align:middle; }
 .tf .frac > .bar { align-self:stretch; height:2px; background:var(--ink); border-radius:1px; }
 .tf .root { display:inline-flex; align-items:stretch; } .tf .root .rs { font-size:26px; line-height:1; align-self:center; margin-right:1px; color:var(--ink); }
-.tf .root > .tg { border-top:2px solid var(--ink); padding:5px 3px 0; }
+.tf .root > .ri { align-self:flex-start; margin-right:-5px; z-index:1; } .q .tf .ri input.tb { width:2.1em; font-size:13px; padding:4px 1px; }
+.q .tf input.tb.opt { width:2.5em; border-style:dashed; } .q .tf input.tb.opt::placeholder { font-size:11px; color:#B9B4C8; }
+.rt sup { font-size:.62em; margin-right:-1px; }
+.tf .root > .tg:not(.ri) { border-top:2px solid var(--ink); padding:5px 3px 0; }
 .tf .pw { display:inline-flex; align-items:flex-start; } .tf .pw > .ex { margin-left:2px; transform:translateY(-12px); }
 .tf .pw > .ex input.tb { width:2.4em; font-size:14px; padding:5px 2px; } .tf .pw > .ex input.tb.x { min-width:3.6em; width:3.6em; flex:none; }
 .tf .mat { display:inline-grid; gap:6px 8px; padding:4px 10px; border-left:2px solid var(--ink); border-right:2px solid var(--ink); border-radius:12px; }
@@ -117,7 +121,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 .dk { border:1.5px solid var(--line); background:#fff; color:var(--ink2); border-radius:99px; padding:6px 13px; font-size:12.5px; font-weight:700; font-family:inherit; }
 .dk.on { background:var(--ink); border-color:var(--ink); color:#fff; }
 .sq.dkon .pv, .sq.dkon .keys, .sq.dkon .mk { display:none !important; } .sq.dkon input:not(.fi):not(.tb) { opacity:.35; pointer-events:none; }
-.sq .more { border:0; background:none; color:var(--ink2); font-size:12px; padding:6px 0 0; font-family:inherit; text-decoration:underline; }
+.sq .more { border:1.5px solid var(--p); background:var(--p2); color:var(--p); font-size:13px; font-weight:800; padding:8px 13px; border-radius:10px; margin-top:8px; font-family:inherit; }
 .sq .keys.open { display:flex; }
 #toast { position:fixed; left:50%; bottom:calc(86px + var(--safe-b)); transform:translateX(-50%); background:rgba(26,18,48,.92); color:#fff; padding:10px 16px; border-radius:99px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:50; white-space:nowrap; } #toast.on { opacity:1; }
 </style>
@@ -140,7 +144,7 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, tFilled, sameAnswer, DONT_KNOW } from "./sheet-core.js?v=1798035000";
+import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, tFilled, sameAnswer, DONT_KNOW } from "./sheet-core.js?v=1798250000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -161,7 +165,8 @@ function buildSlots(saved) { SL = []; sv = []; mv = []; dk = [];
   ans.forEach((a, i) => { if (kindOf(i) === 'o') return; const k = subN(i); const parts = k > 1 ? (splitSubs(a) || [a]) : [a]; const fs = formsFor(i, k);
     for (let j = 0; j < k; j++) { const F = parseForm(fs[j]); const form = F ? fs[j] : ''; const v = String(parts[j] ?? ''); const s = SL.length;
       SL.push({ i, j, k, form, T: F && F.type === 'T' ? F.nodes : null, B: F && F.type === 'B' ? F.list : null });
-      const sm = saved && saved.mv && Array.isArray(saved.mv[s]) ? saved.mv[s] : null;
+      let sm = saved && saved.mv && Array.isArray(saved.mv[s]) ? saved.mv[s] : null;
+      if (sm && F && F.type === 'T' && sm.length !== F.n) { const sl = tSlots(F.nodes); if (sm.length === sl.filter((x) => !x.o).length) { const q = [...sm]; sm = sl.map((x) => (x.o ? '' : q.shift())); } }   // (2026.12.26) 앞 수 칸이 생기기 전에 적어 둔 답
       const kn = v.trim() === DONT_KNOW || !!(saved && saved.dk && saved.dk[s]);
       const B = SL[s].B; dk.push(kn); sv.push(kn ? DONT_KNOW : B ? (v.trim() && B.find((c) => c === v.trim() || sameAnswer(c, v))) || '' : v);
       mv.push(!form || B ? null : sm && sm.length === F.n ? sm.map((x) => String(x ?? '')) : F.type === 'T' ? Array(F.n).fill('') : splitForm(form, kn ? '' : v)); } }); }
@@ -177,9 +182,10 @@ const KEYS = [['−', '-'], ['π', 'π'], ['제곱 ^', '^'], ['( )', '()'], ['x=
 // 적은 답을 수학 모양으로 보여 줌: a/b → 세로 분수, √3 → 루트 줄, x^2 → 위첨자
 const TOK = '\\([^()]*\\)|[0-9a-zA-Zπθ∞°.√]+';
 const unpar = (s) => s.replace(/^\((.*)\)$/, '$1');
-const rootHtml = (s) => s.replace(/√\(([^()]*)\)|√([0-9a-zA-Zπθ∞°.]+)/g, (m, a, b) => `<span class="rt">√<u>${a ?? b}</u></span>`).replace(/\^\(([^()]*)\)|\^([0-9a-zA-Z]+)/g, (m, a, b) => `<sup>${a ?? b}</sup>`);
+const rootHtml = (s) => s.replace(/√\[([^\][]*)\](?:\(([^()]*)\)|([0-9a-zA-Zπθ]+))/g, (m, n, a, b) => `<span class="rt"><sup>${n}</sup>√<u>${a ?? b}</u></span>`).replace(/√\(([^()]*)\)|√([0-9a-zA-Zπθ∞°.]+)/g, (m, a, b) => `<span class="rt">√<u>${a ?? b}</u></span>`).replace(/\^\(([^()]*)\)|\^([0-9a-zA-Z]+)/g, (m, a, b) => `<sup>${a ?? b}</sup>`);
 function pretty(src) {
   let s = esc(String(src || '').trim()); if (!s) return '';
+  if (/√\[[^\][]*\]/.test(s)) return pm(String(src).trim());   // 거듭제곱근 √[3](2) (2026.12.26)
   for (let r = 0; r < 3; r++) s = s.replace(/\((-?[0-9a-zA-Zπ√.]+\/[0-9a-zA-Zπ√.]+)\)(?![0-9a-zA-Zπ(√^])/g, '$1').replace(/\(\(([^()]*)\)\/(\(?[^()]*\)?)\)(?![0-9a-zA-Zπ(√^])/g, '($1)/$2');   // 답안 틀이 감싼 괄호 (2/3) → 2/3
   return s.split(new RegExp(`((?:${TOK})\\/(?:${TOK}))`)).map((part, i) => {
     if (i % 2 === 0) return rootHtml(part);
@@ -193,7 +199,7 @@ function pm(src) { const s = String(src || ''); let i = 0;
   const grp = () => { let d = 0; const a = i; for (; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) { i++; break; } } return s.slice(a + 1, i - 1); };
   const atom = () => { while (s[i] === ' ') i++; const c = s[i];
     if (c === '(') { const g = grp(); return { p: 1, h: pm(g) }; }
-    if (c === '√') { i++; const a = atom(); return { h: `<span class="rt">√<u>${a.h}</u></span>` }; }
+    if (c === '√') { i++; const e = s[i] === '[' ? s.indexOf(']', i) : -1; let n = ''; if (e > 0) { n = `<sup>${pm(s.slice(i + 1, e))}</sup>`; i = e + 1; } const a = atom(); return { h: `<span class="rt">${n}√<u>${a.h}</u></span>` }; }
     const m = /^(\d+(?:\.\d+)?|sin|cos|tan|log|ln)/.exec(s.slice(i)); if (m) { i += m[0].length; return { h: m[0] }; }
     if (c === undefined) return { h: '' }; i++; return { h: c === '-' ? '−' : esc(c) }; };
   const full = (a) => (a.p ? `(${a.h})` : a.h); const out = [];
@@ -279,6 +285,7 @@ function tHtml(s) { const m = mv[s]; let k = 0;
       case 'l': return x.h ? '' : `<span class="tl ${x.s ? 'lab' : ''}">${litHtml(x.v)}</span>`;
       case 'br': return '<span class="tbr"></span>';
       case 'b': { const kk = k++; const n = x.w === 'n';
+        if (x.o) return `<input type="text" class="tb opt" id="in${s}_${kk}" data-s="${s}" data-k="${kk}" value="${esc(m[kk] || '')}" ${INP} inputmode="decimal" placeholder="앞 수" aria-label="루트 앞의 수(없으면 비워 두기)" onfocus="focusIn(this)" oninput="tIn(this)">`;
         return `<input type="text" class="tb ${n ? '' : 'x'}" id="in${s}_${kk}" data-s="${s}" data-k="${kk}" value="${esc(m[kk] || '')}" ${INP} ${n ? 'inputmode="decimal"' : ''} placeholder="${n ? '' : '식'}" onfocus="focusIn(this)" oninput="tIn(this)">`; }
       case 'sg': case 'op': { const kk = k++; const v = m[kk] || '';
         const show = x.t === 'op' ? (v === '-' ? '−' : v === '±' ? '±' : '+') : (v === '-' ? '−' : v === '±' ? '±' : '±');
@@ -288,14 +295,15 @@ function tHtml(s) { const m = mv[s]; let k = 0;
       case 'pk': { const kk = k++; const got = String(m[kk] || '').split(/\s*,\s*/).filter(Boolean);
         return `<span class="pk">${x.o.map((o) => `<button type="button" class="${got.includes(o) ? 'on' : ''}" onclick="tPk(${s},${kk},'${o}')">${o}</button>`).join('')}</span>`; }
       case 'f': return `<span class="frac"><span class="tg">${run(x.n)}</span><i class="bar"></i><span class="tg">${run(x.d)}</span></span>`;
-      case 'r': return `<span class="root"><span class="rs">√</span><span class="tg">${run(x.a)}</span></span>`;
+      case 'r': return `<span class="root">${x.i ? `<span class="tg ri">${run(x.i)}</span>` : ''}<span class="rs">√</span><span class="tg">${run(x.a)}</span></span>`;
       case 'p': return `<span class="pw"><span class="tg">${run(x.b)}</span><span class="tg ex">${run(x.e)}</span></span>`;
       case 'm': return `<span class="mat" style="grid-template-columns:repeat(${x.cells[0].length},auto)">${x.cells.map((r) => r.map((c) => `<span class="tg">${run(c)}</span>`).join('')).join('')}</span>`;
     } return ''; }).join('');
   const body = run(SL[s].T);
   const sl = tSlots(SL[s].T);
   const tips = [];
-  if (sl.some((x) => x.t === 'b' && x.w === 'x')) tips.push('「식」 칸: x²은 x2, √는 「루트」라고 적어요');
+  if (sl.some((x) => x.t === 'b' && x.w === 'x')) tips.push('「식」 칸: x²은 x2로 적고, √는 아래 「루트 넣기」를 눌러요');
+  if (sl.some((x) => x.o)) tips.push('루트 앞에 수가 없으면 점선 칸은 비워 두세요');
   if (sl.some((x) => x.t === 'pk')) tips.push('맞는 것을 모두 눌러요');
   return `<div class="tf ${dk[s] ? 'dis' : ''}" id="tf${s}">${body}</div>${tips.length ? `<div class="th">${tips.join(' · ')}</div>` : ''}`;
 }
@@ -307,13 +315,15 @@ function pickHtml(s, multi) { const L = SL[s].B, long = L.some((x) => x.length >
   return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''}" id="sq${s}">${multi ? `<span class="sl">(${SL[s].j + 1})</span>` : ''}
     <div class="pkc ${long ? 'long' : ''}">${L.map((x, n) => `<button type="button" class="${!dk[s] && sv[s] === x ? 'on' : ''}" onclick="pickB(${s},${n})">${matHtml(x)}</button>`).join('')}</div>
     <div class="dkrow"><button type="button" class="dk ${dk[s] ? 'on' : ''}" onclick="dkS(${s})">모르겠어요</button></div></div>`; }
+const toolBtns = (s) => `<button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'rt')">루트 넣기</button>`;
 function slotHtml(s, multi) { if (SL[s].B) return pickHtml(s, multi); const v = sv[s], j = SL[s].j, T = !!SL[s].T;
   const plain = !T && !mv[s];
   return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''} ${active === s ? 'on' : ''}" id="sq${s}">${multi ? `<span class="sl">(${j + 1})</span>` : ''}
     ${T ? tHtml(s) : mv[s] ? formHtml(s) : `<input type="text" id="in${s}" data-s="${s}" value="${esc(dk[s] ? '' : v)}" ${INP} placeholder="${multi ? `(${j + 1})의 답` : '답을 적으세요'}" onfocus="focusIn(this)" oninput="typeIn(this)">`}
     ${T && !hasX(s) ? '' : `<div class="pv" id="pv${s}"><small>이렇게 제출돼요</small><span>${dk[s] ? '' : pretty(v)}</span></div>`}
+    ${T && hasX(s) ? `<div class="keys open" id="keys${s}">${toolBtns(s)}</div><div class="mk" id="mk${s}"></div>` : ''}
     ${plain ? `<button type="button" class="more" onmousedown="event.preventDefault()" onclick="moreKeys(${s})">분수·루트·기호 넣기</button>
-    <div class="keys" id="keys${s}"><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'rt')">루트 넣기</button>${KEYS.map(([l, k]) => `<button type="button" onmousedown="event.preventDefault()" onclick="key(${s},'${k}')">${l}</button>`).join('')}
+    <div class="keys" id="keys${s}">${toolBtns(s)}${KEYS.map(([l, k]) => `<button type="button" onmousedown="event.preventDefault()" onclick="key(${s},'${k}')">${l}</button>`).join('')}
       <div class="hint">답이 여러 개면 쉼표로 나눠요 (예: 2, -5). x²은 x2, √는 「루트」라고 적어도 돼요</div></div>
     <div class="mk" id="mk${s}"></div>` : ''}
     <div class="dkrow"><button type="button" class="dk ${dk[s] ? 'on' : ''}" onclick="dkS(${s})">모르겠어요</button></div></div>`;
@@ -332,7 +342,7 @@ window.pick = (i, n) => {
 window.focusQ = (s) => { if (active === s) return; const prev = $('sq' + active); if (prev) prev.classList.remove('on'); active = s; $('sq' + s).classList.add('on'); };
 // 지금 입력 중인 칸 (분수·루트·기호 단추가 들어갈 곳)
 const lastIn = {};
-const inEl = (s) => $(lastIn[s] || (mv[s] ? `in${s}_0` : `in${s}`));
+const inEl = (s) => (SL[s].T ? ((e) => (e && e.classList.contains('x') ? e : $('tf' + s).querySelector('input.x')))($(lastIn[s])) : $(lastIn[s] || (mv[s] ? `in${s}_0` : `in${s}`)));
 window.focusIn = (el) => { const s = +el.dataset.s; lastIn[s] = el.id; focusQ(s); };
 window.typeIn = (el) => { const s = +el.dataset.s;
   if (mv[s]) { mv[s][+el.dataset.k] = el.value; sv[s] = joinForm(SL[s].form, mv[s]); } else sv[s] = el.value;
@@ -353,7 +363,7 @@ window.dkS = (s) => { dk[s] = !dk[s]; if (SL[s].B) { sv[s] = ''; $('sq' + s).que
   const q = $('sq' + s); q.classList.toggle('dkon', dk[s]); q.querySelector('.dk').classList.toggle('on', dk[s]);
   const tf = $('tf' + s); if (tf) tf.classList.toggle('dis', dk[s]); q.querySelectorAll('.frm input').forEach((x) => { x.disabled = dk[s]; });
   const pin = $('in' + s); if (pin) pin.disabled = dk[s];
-  if (dk[s]) { closeMk(s); const kk = $('keys' + s); if (kk) kk.classList.remove('open'); }
+  if (dk[s]) { closeMk(s); const kk = $('keys' + s); if (kk && !SL[s].T) kk.classList.remove('open'); }
   focusQ(s); refresh(s); };
 window.dkO = (i) => { const on = ans[i] !== DONT_KNOW; ans[i] = on ? DONT_KNOW : '';
   const el = $('q' + i); el.classList.toggle('filled', on); el.querySelectorAll('.ch button').forEach((b) => b.classList.remove('on')); $('dko' + i).classList.toggle('on', on); save(); };
@@ -371,22 +381,23 @@ window.openMk = (i, kind) => {
         <button type="button" class="ok" onclick="mkPut(${i},'fr')">넣기</button><button type="button" class="no" onclick="closeMk(${i})">취소</button></div>
         <div class="tip">음수 분수는 왼쪽 「−」를 누르세요. 분자·분모에 루트가 있으면 <button type="button" class="no" style="padding:0;color:var(--p);font-weight:800;" onmousedown="event.preventDefault()" onclick="mkRoot()">√ 넣기</button>를 누른 뒤 수를 적어요 (예: √3).</div>`
     : `<div class="ttl">루트 넣기</div><div class="row"><button type="button" class="sg" id="mkSg" onclick="mkSign()">−</button>
-        ${inp('mkA', '앞의 수')}<span class="big">√</span>${inp('mkB', '루트 안')}
+        ${inp('mkA', '앞의 수')}<span class="mkr">${inp('mkN', 'n')}<span class="big">√</span>${inp('mkB', '루트 안').replace('id=', 'style="width:74px !important;font-size:16px;padding:9px 4px !important;margin:0 0 0 3px;" id=')}</span>
         <button type="button" class="ok" onclick="mkPut(${i},'rt')">넣기</button><button type="button" class="no" onclick="closeMk(${i})">취소</button></div>
-        <div class="tip">2√3이면 앞의 수에 2, 루트 안에 3. 앞의 수가 없으면(√5) 비워 두세요.</div>`;
+        <div class="tip">2√3이면 앞의 수에 2, 루트 안에 3. 앞의 수가 없으면(√5) 비워 두세요.<br>세제곱근 · 네제곱근이면 √ 왼쪽 위 작은 칸에 3, 4를 적고, 보통 루트면 비워 두세요.</div>`;
   box.classList.add('on'); setTimeout(() => { const f = $(kind === 'rt' ? 'mkB' : 'mkA'); if (f) f.focus(); }, 30);
 };
 window.mkSign = () => { mkNeg = !mkNeg; $('mkSg').classList.toggle('on', mkNeg); };
-window.mkRoot = () => { const f = document.activeElement && /^mk[AB]$/.test(document.activeElement.id) ? document.activeElement : $('mkA'); f.value += '√'; f.focus(); };
+window.mkRoot = () => { const f = document.activeElement && /^mk[ABN]$/.test(document.activeElement.id) ? document.activeElement : $('mkA'); f.value += '√'; f.focus(); };
 window.closeMk = (i) => { const b = $('mk' + i); if (!b) return; b.classList.remove('on'); b.innerHTML = ''; };
 window.mkPut = (i, kind) => {
   const a = $('mkA').value.replace(/\s+/g, ''), b = $('mkB').value.replace(/\s+/g, '');
   if (kind === 'fr' && (!a || !b)) { toast('분자와 분모를 모두 적어 주세요'); return; }
   if (kind === 'rt' && !b) { toast('루트 안의 수를 적어 주세요'); return; }
-  const txt = (mkNeg ? '-' : '') + (kind === 'fr' ? `${wrap(a)}/${wrap(b)}` : `${a}√${/^[0-9a-zA-Zπθ∞°.]+$/.test(b) ? b : `(${b})`}`);
+  const nn = $('mkN') ? $('mkN').value.replace(/\s+/g, '') : '', nr = nn && nn !== '2' ? nn : '';
+  const txt = (mkNeg ? '-' : '') + (kind === 'fr' ? `${wrap(a)}/${wrap(b)}` : nr ? `${a}√[${nr}](${b})` : `${a}√${/^[0-9a-zA-Zπθ∞°.]+$/.test(b) ? b : `(${b})`}`);
   const el = inEl(i); const [s, e] = mkPos || [el.value.length, el.value.length];
   el.value = el.value.slice(0, s) + txt + el.value.slice(e);
-  closeMk(i); typeIn(el);
+  closeMk(i); (SL[i].T ? tIn : typeIn)(el);
   el.focus(); try { el.setSelectionRange(s + txt.length, s + txt.length); } catch (err) {}
 };
 window.key = (i, v) => {

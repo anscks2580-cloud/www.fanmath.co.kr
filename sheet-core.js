@@ -55,11 +55,13 @@ export function kindsOf(test) {
 function texToPlain(s) {
   s = String(s ?? '').replace(/\$\s+\/\s+\$/g, '$ ／ $').replace(/\$/g, '');   // (2026.12.17) 「$답1$ / $답2$」의 / 는 나눗셈이 아님
   s = s.replace(/\\left|\\right|\\displaystyle|\\,|\\;|\\!|\\quad|\\qquad/g, '').replace(/\\ /g, ' ').replace(/\\([{}|])/g, '$1');
+  // (2026.12.26) 거듭제곱근 ⁿ√ → √[n](안). 예전에는 [3]2 로 남아 ∛2 를 3×2 로 계산했음. \sqrt5 처럼 중괄호 없이 쓴 것도 √ 로
+  s = s.replace(/\\sqrt\s*\[\s*([^\][]*?)\s*\]\s*/g, '\\sqrt[$1]').replace(/\\sqrt(\[[^\][]*\])?\s*([0-9a-zA-Z])/g, '\\sqrt$1{$2}').replace(/\\sqrt\s+\{/g, '\\sqrt{');
   s = s.replace(/(^|[^0-9a-zA-Z.^_{])(\d+)\s*\\[dt]?frac\{(\d+)\}\{(\d+)\}/g, '$1($2+($3)/($4))');   // 대분수 1⅒ (2026.12.17)
   s = s.replace(/\\[dt]?frac\s*(\d)\s*(\d)/g, '($1)/($2)');   // \dfrac38 처럼 중괄호 없이 쓴 분수
   s = s.replace(/\\(text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, '$2');
   for (let i = 0; i < 6; i++) {
-    s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+    s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\sqrt(\[[^\][]*\])?\{([^{}]*)\}/g, (m, n, a) => `√${n && !/^\[2?\]$/.test(n) ? n : ''}(${a})`)
       .replace(/\^\{([^{}]*)\}/g, '^($1)').replace(/_\{([^{}]*)\}/g, '_($1)');
   }
   const map = { times: '×', div: '÷', pm: '±', mp: '∓', pi: 'π', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', cdot: '×', circ: '°', square: '□', triangle: '△', angle: '∠', therefore: '', '%': '%',
@@ -71,35 +73,41 @@ function texToPlain(s) {
 // (2026.12.17) 학생이 말로 쓴 수식: x제곱 → x^2, 세제곱 → ^3, 2분에 9 · 2분의 9 → (9)/(2), 루트 → √, 파이 → π (제곱근은 그대로)
 const KG = '(\\d+(?:\\.\\d+)?|[a-zA-Z]|√\\(?[0-9a-zA-Z]+\\)?|\\([^()]*\\))';
 function korMath(s) {
+  s = s.replace(/∛/g, '√[3]').replace(/∜/g, '√[4]');
   if (!/제곱|분[에의]|루트|파이/.test(s)) return s;
+  s = s.replace(/(세|네|다섯|여섯|\d+)\s*제곱근\s*(?=[0-9a-zA-Z(√])/g, (m, n) => `√[${{ 세: 3, 네: 4, 다섯: 5, 여섯: 6 }[n] || n}]`);   // 세제곱근 2 → √[3]2 (2026.12.26)
   return s.replace(/루트/g, '√').replace(/파이/g, 'π')
     .replace(new RegExp(KG + '\\s*분\\s*[에의]\\s*' + KG, 'g'), '($2)/($1)')
     .replace(/\s*네\s*제곱(?!근)/g, '^4').replace(/\s*세\s*제곱(?!근)/g, '^3').replace(/\s*제곱(?!근)/g, '^2');
 }
 export function canon(s) {
-  return texToPlain(s).replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
+  return texToPlain(s).replace(/√\[([^\][]*)\]/g, 'ⁿ$1√').replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
     .replace(/<=|≦/g, '≤').replace(/>=|≧/g, '≥').replace(/!=/g, '≠').replace(/루트/g, '√').replace(/파이/g, 'π')
     .replace(/(^|[,=])\+/g, '$1').replace(/[.。]$/, '');
 }
 const parts = (c) => c.split(',').filter(Boolean).sort().join(',');
 // ── 수로 계산해서 비교 (분수·루트·π·거듭제곱) — 표기가 달라도 값이 같으면 정답: 1/2 = 0.5, √12 = 2√3, (√3)/2 = √3/2
+// 거듭제곱근 √[n](a) 는 계산할 때만 ʳ(n)(a) 로 바꿈 (대괄호가 보통 괄호로 바뀌기 전에)
+const rootMark = (s) => s.replace(/√\[([^\][]*)\]/g, 'ʳ($1)');
+const nthRoot = (a, n) => (a < 0 && Number.isInteger(n) && Math.abs(n % 2) === 1 ? -Math.pow(-a, 1 / n) : Math.pow(a, 1 / n));
 // 숫자와 + - × ÷ / ^ √ π 괄호로만 된 식일 때만 값을 돌려주고, 문자·한글이 섞이면 NaN
 export function numVal(src) {
-  let s = texToPlain(src).replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/×|\*/g, '*').replace(/÷/g, '/').replace(/[[{]/g, '(').replace(/[\]}]/g, ')').replace(/루트/g, '√').replace(/파이/g, 'π');
-  if (!s || !/^[0-9.+\-*/()^√π]+$/.test(s) || !/[0-9π]/.test(s)) return NaN;
+  let s = rootMark(texToPlain(src)).replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/×|\*/g, '*').replace(/÷/g, '/').replace(/[[{]/g, '(').replace(/[\]}]/g, ')').replace(/루트/g, '√').replace(/파이/g, 'π');
+  if (!s || !/^[0-9.+\-*/()^√ʳπ]+$/.test(s) || !/[0-9π]/.test(s)) return NaN;
   let i = 0;
   const peek = () => s[i];
   const expr = () => { let v = term(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; } return v; };
   const term = () => { let v = unary();
     for (;;) { const c = peek();
       if (c === '*') { i++; v *= unary(); } else if (c === '/') { i++; v /= unary(); }
-      else if (c === '√' || c === 'π' || c === '(' || (c >= '0' && c <= '9')) v *= power();   // 2√3, 2π, 3(…) 처럼 곱셈 기호를 생략한 꼴
+      else if (c === '√' || c === 'ʳ' || c === 'π' || c === '(' || (c >= '0' && c <= '9')) v *= power();   // 2√3, 2π, 3(…) 처럼 곱셈 기호를 생략한 꼴
       else return v; } };
   const unary = () => { if (peek() === '-') { i++; return -unary(); } if (peek() === '+') { i++; return unary(); } return power(); };
   const power = () => { const b = atom(); if (peek() === '^') { i++; return Math.pow(b, unary()); } return b; };
   const atom = () => { const c = peek();
     if (c === '(') { i++; const v = expr(); if (peek() !== ')') throw new Error('paren'); i++; return v; }
     if (c === '√') { i++; return Math.sqrt(atom()); }
+    if (c === 'ʳ') { i++; const n = atom(); return nthRoot(atom(), n); }
     if (c === 'π') { i++; return Math.PI; }
     const m = /^\d+(\.\d+)?|^\.\d+/.exec(s.slice(i)); if (!m) throw new Error('num'); i += m[0].length; return parseFloat(m[0]); };
   try { const v = expr(); return i === s.length && isFinite(v) ? v : NaN; } catch (e) { return NaN; }
@@ -158,15 +166,15 @@ export const sameAnswer = (correct, given) => judgeAnswer(correct, given) === tr
 const FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, log: Math.log10, ln: Math.log };
 // 식 → 계산용 글자열. 닫는 괄호가 빠졌으면 채움, 괄호 짝이 틀리면 ''
 function prepExpr(src) {
-  const s = texToPlain(src).replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[×*·∙]/g, '*').replace(/÷/g, '/').replace(/[[{]/g, '(').replace(/[\]}]/g, ')').replace(/루트/g, '√').replace(/파이/g, 'π');
+  const s = rootMark(texToPlain(src)).replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[×*·∙]/g, '*').replace(/÷/g, '/').replace(/[[{]/g, '(').replace(/[\]}]/g, ')').replace(/루트/g, '√').replace(/파이/g, 'π');
   let d = 0; for (const c of s) { if (c === '(') d++; else if (c === ')') { d--; if (d < 0) return ''; } }
   return s + ')'.repeat(d);
 }
-const isMathy = (s) => !!s && /^[0-9.+\-*/()^√πa-zA-Zθ]+$/.test(s) && /[0-9πa-zA-Zθ]/.test(s);
+const isMathy = (s) => !!s && /^[0-9.+\-*/()^√ʳπa-zA-Zθ]+$/.test(s) && /[0-9πa-zA-Zθ]/.test(s);
 const varsOf = (s) => [...new Set(s.replace(/sin|cos|tan|log|ln/g, '').match(/[a-zA-Zθ]/g) || [])];
 function evalWith(s, env) {
   let i = 0; const peek = () => s[i];
-  const startsAtom = (c) => !!c && (c === '(' || c === '√' || c === 'π' || /[0-9.a-zA-Zθ]/.test(c));
+  const startsAtom = (c) => !!c && (c === '(' || c === '√' || c === 'ʳ' || c === 'π' || /[0-9.a-zA-Zθ]/.test(c));
   const expr = () => { let v = term(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = term(); v = op === '+' ? v + r : v - r; } return v; };
   const term = () => { let v = unary(); for (;;) { const c = peek();
     if (c === '*') { i++; v *= unary(); } else if (c === '/') { i++; v /= unary(); } else if (startsAtom(c)) v *= power(); else return v; } };
@@ -175,6 +183,7 @@ function evalWith(s, env) {
   const atom = () => { const c = peek();
     if (c === '(') { i++; const v = expr(); if (peek() !== ')') throw 0; i++; return v; }
     if (c === '√') { i++; return Math.sqrt(atom()); }
+    if (c === 'ʳ') { i++; const n = atom(); return nthRoot(atom(), n); }
     if (c === 'π') { i++; return Math.PI; }
     const f = /^(sin|cos|tan|log|ln)/.exec(s.slice(i)); if (f) { i += f[1].length; return FN[f[1]](power()); }
     if (c && /[a-zA-Zθ]/.test(c)) { i++; if (!(c in env)) throw 0; return env[c]; }
@@ -346,7 +355,7 @@ export function formOf(answer) {
   const lp = labelParts(a);
   if (lp) return [lp.type, ...lp.labels].join('|');
   const p = texToPlain(a); if (/또는|,|=|<|>|≤|≥|[가-힣]/.test(p)) return '';
-  if (/√|sin|cos|tan|log|ln|!/.test(prepExpr(a))) return '';
+  if (/√|ʳ|sin|cos|tan|log|ln|!/.test(prepExpr(a))) return '';
   const sh = shapeOf(a); if (!sh || sh.sum || sh.frac || !sh.paren) return '';
   const hasBare = sh.toks.some((t) => t.blank), hasExp = sh.toks.some((t) => t.paren && t.exp);
   if (sh.paren < 2 && !hasBare && !hasExp) return '';
@@ -360,7 +369,7 @@ export function formsOf(answer) {
   return f.some(Boolean) ? f.join('‖') : '';
 }
 // 출제할 때 sheetTasks 에 넣는 소문제 수·입력 틀 (HCS·선생님 페이지 공용) — fv: 틀 만든 판
-export const FORM_VER = 4;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18) / 4: ○× · 부등호 · 도형 이름 같은 글 답도 누르기 (2026.12.23)
+export const FORM_VER = 5;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18) / 4: ○× · 부등호 · 도형 이름 같은 글 답도 누르기 (2026.12.23) / 5: 거듭제곱근 (2026.12.26)
 export function subsFormsOf(answers) {
   const a = (answers || []).map((x) => subCount(x)), fm = (answers || []).map((x) => formsOf(x));
   return { ...(a.some((x) => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: FORM_VER };
@@ -374,7 +383,7 @@ export function parseForm(form) {
     while ((m = re.exec(rest.join('|')))) toks.push(m[0] === '-' ? { lit: '-' } : m[0] === '#' ? { blank: true, paren: false } : { blank: true, paren: true, exp: m[1] || '' });
     return { type, toks, n: toks.filter((t) => t.blank).length }; }
   if (['E', 'C', 'M'].includes(type)) return { type, labels: rest, n: rest.length };
-  if (f[0] === 'T') { const nodes = parseT_(f); return nodes ? { type: 'T', nodes, n: tSlots(nodes).length } : null; }
+  if (f[0] === 'T') { const nodes = parseT_(f); if (nodes) addCoef(nodes); return nodes ? { type: 'T', nodes, n: tSlots(nodes).length } : null; }
   return null;
 }
 // 칸 값들 → 제출 글자열
@@ -461,7 +470,7 @@ export function gradeAnswers(test, given) {
 // ── 제출된 답안 자동 채점 ──
 // who: { teacherUid } 선생님(본인 출제분) / { admin:true } 관리자·원장(전체)
 // 돌려주는 값: 이번에 새로 채점한 건수
-export const GRADE_VER = 4;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬 / 4: x제곱·2분에 9 같은 말 수식
+export const GRADE_VER = 5;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬 / 4: x제곱·2분에 9 같은 말 수식 / 5: 거듭제곱근
 export async function syncSubmitted(db, who) {
   let snap;
   try {
@@ -549,7 +558,7 @@ export function inSubmitPopupClass(stu) {
 //   틀 글자열: 'T' + JSON 노드 배열. 노드
 //     {t:'b', w:'n'|'x'} 빈칸(n 수 / x 식)  {t:'l', v} 미리 적힌 글자(h:1 → 화면엔 안 보이고 제출 글자에만)
 //     {t:'sg'} 앞 부호(없음/−)  {t:'op'} 항 사이(+/−)  {t:'rel'} 부등호(< ≤ > ≥)  {t:'pk', o:[…]} 보기 고르기
-//     {t:'f', n:[], d:[]} 분수  {t:'r', a:[]} 루트  {t:'p', b:[], e:[]} 거듭제곱
+//     {t:'f', n:[], d:[]} 분수  {t:'r', a:[]} 루트(i:[] 가 있으면 거듭제곱근의 지수)  {t:'b', o:1} 안 채워도 되는 칸(√ 앞의 수)  {t:'p', b:[], e:[]} 거듭제곱
 //   값(학생이 넣은 것)은 빈칸·단추 순서(앞에서부터 깊이 우선)대로 배열 — joinT(노드, 값들) → 채점에 쓰는 보통 글자열
 // ═══════════════════════════════════════════════════════════
 const UNIT_RE = /^(.*?[0-9πθ)ie])\s*((?:\(?(?:cm|mm|km|m|kg|g|L|mL|cm\^?\(?[23]\)?|m\^?\(?[23]\)?)\)?)|[가-힣]{1,4}(?:\s*[가-힣]{1,3})?|°|%)$/;
@@ -568,7 +577,7 @@ function parseT(src) {
     for (;;) { const c = peek();
       if (c === '*') { i++; f.push(factor()); }
       else if (c === '/') { i++; const d = factor(); const n = f.length === 1 ? f[0] : { k: 'mul', f }; f = [{ k: 'div', n, d }]; }
-      else if (c && (c === '(' || c === '√' || /[0-9.a-zA-Zπθ]/.test(c))) f.push(factor());
+      else if (c && (c === '(' || c === '√' || c === 'ʳ' || /[0-9.a-zA-Zπθ]/.test(c))) f.push(factor());
       else break; }
     return f.length === 1 ? f[0] : { k: 'mul', f }; };
   const factor = () => { let b = atom();
@@ -577,6 +586,7 @@ function parseT(src) {
   const atom = () => { const c = peek();
     if (c === '(') { i++; const a = expr(); if (peek() !== ')') throw 0; i++; return { k: 'paren', a }; }
     if (c === '√') { i++; return { k: 'sqrt', a: atom() }; }
+    if (c === 'ʳ') { i++; const n = atom(); return { k: 'nrt', n, a: atom() }; }
     if (c === 'π' || c === 'θ') { i++; return { k: c === 'π' ? 'const' : 'var', v: c }; }
     if (FUN.test(s.slice(i))) throw 0;
     if (c && /[a-zA-Z]/.test(c)) { i++; let v = c; if (peek() === "'") { v += "'"; i++; } if (peek() === '_') { i++; const m = /^(\([^()]*\)|[0-9a-zA-Z])/.exec(s.slice(i)); if (!m) throw 0; v += '_' + m[1]; i += m[1].length; } return { k: 'var', v }; }
@@ -584,13 +594,14 @@ function parseT(src) {
   try { const t = expr(); return i === s.length ? t : null; } catch (e) { return null; }
 }
 const unparen = (n) => (n && n.k === 'paren' ? n.a : n);
-const hasVar = (n) => !!n && (n.k === 'var' ? n.v !== 'i' : n.k === 'add' ? n.terms.some((t) => hasVar(t.node)) : n.k === 'mul' ? n.f.some(hasVar) : n.k === 'div' ? hasVar(n.n) || hasVar(n.d) : n.k === 'pow' ? hasVar(n.b) || hasVar(n.e) : ['paren', 'sqrt', 'neg'].includes(n.k) ? hasVar(n.a) : false);
+const hasVar = (n) => !!n && (n.k === 'var' ? n.v !== 'i' : n.k === 'add' ? n.terms.some((t) => hasVar(t.node)) : n.k === 'mul' ? n.f.some(hasVar) : n.k === 'div' ? hasVar(n.n) || hasVar(n.d) : n.k === 'pow' ? hasVar(n.b) || hasVar(n.e) : n.k === 'nrt' ? hasVar(n.n) || hasVar(n.a) : ['paren', 'sqrt', 'neg'].includes(n.k) ? hasVar(n.a) : false);
 // 나무 → 보통 글자 (빈칸 x 의 정답 값으로 씀)
 function plainOf(n) {
   switch (n.k) {
     case 'num': case 'var': case 'const': return n.v;
     case 'paren': return `(${plainOf(n.a)})`;
     case 'sqrt': return `√${grp(n.a)}`;
+    case 'nrt': return `√[${plainOf(unparen(n.n))}](${plainOf(unparen(n.a))})`;
     case 'neg': return `-${plainOf(n.a)}`;
     case 'pow': return `${grp(n.b)}^${grp(n.e)}`;
     case 'div': return `${grp(n.n)}/${grp(n.d)}`;
@@ -611,6 +622,7 @@ function numT(n) {
     case 'paren': return [L('('), ...numT(n.a), L(')')];
     case 'neg': return [{ t: 'sg', v: '-' }, ...numT(n.a)];
     case 'sqrt': return [{ t: 'r', a: numT(unparen(n.a)) }];
+    case 'nrt': return [{ t: 'r', i: numT(unparen(n.n)), a: numT(unparen(n.a)) }];
     case 'pow': return [{ t: 'p', b: numT(n.b), e: n.e.k === 'neg' ? [{ t: 'sg', v: '-' }, ...numT(unparen(n.e.a))] : numT(unparen(n.e)) }];
     case 'div': return [{ t: 'f', n: numT(unparen(n.n)), d: numT(unparen(n.d)) }];
     case 'mul': { const out = []; n.f.forEach((x, k) => { if (k && leadNum(x)) out.push(L('×')); if (x.k === 'add') out.push(L('('), ...numT(x), L(')')); else out.push(...numT(x)); }); return out; }
@@ -686,7 +698,7 @@ export function templateOf(answer) {
   if (/±|\\pm/.test(String(answer))) markPm(t);   // 정답에 ± 가 있으면 부호 단추에 ± 도 넣음
   return t;
 }
-function markPm(ns) { ns.forEach((x) => { if (x.t === 'sg' || x.t === 'op') x.pm = 1; if (x.t === 'f') { markPm(x.n); markPm(x.d); } if (x.t === 'r') markPm(x.a); if (x.t === 'p') { markPm(x.b); markPm(x.e); } if (x.t === 'm') x.cells.forEach((r) => r.forEach(markPm)); }); }
+function markPm(ns) { ns.forEach((x) => { if (x.t === 'sg' || x.t === 'op') x.pm = 1; if (x.t === 'f') { markPm(x.n); markPm(x.d); } if (x.t === 'r') { if (x.i) markPm(x.i); markPm(x.a); } if (x.t === 'p') { markPm(x.b); markPm(x.e); } if (x.t === 'm') x.cells.forEach((r) => r.forEach(markPm)); }); }
 // 행렬 정답 → 칸 글자 [[…]]
 export function matrixCells(tex) {
   const m = /^\$?\s*\\begin\{[pb]matrix\}([\s\S]*?)\\end\{[pb]matrix\}\s*\$?$/.exec(String(tex ?? '').trim()); if (!m) return null;
@@ -700,7 +712,7 @@ function templateOf0(answer) {
   const st = /^\$?\s*\\\{([^{}|]*)\\\}\s*\$?$/.exec(raw);
   if (st) { const el = texToPlain(st[1]).split(',').map((x) => x.trim()).filter(Boolean); if (!el.length || el.length > 12) return null; const out = [L('{')];
     for (let k = 0; k < el.length; k++) { const v = valueT(el[k]); if (!v) return null; if (k) out.push(L(', ')); out.push(...v); } out.push(L('}')); return out; }
-  if (/풀이|참조|그림|그래프|begin|cases|\\sqrt\[|\\\{|\\bigcirc|\\circ\s*표/.test(raw)) return null;
+  if (/풀이|참조|그림|그래프|begin|cases|\\\{|\\bigcirc|\\circ\s*표/.test(raw)) return null;
   const p = texToPlain(raw).replace(/\s+/g, ' ').replace(/·/g, '×').replace(/[.。]$/, '').trim();
   if (/^[ㄱ-ㅎ](\s*,\s*[ㄱ-ㅎ])*$/.test(p)) { const got = p.split(/\s*,\s*/); const last = Math.max(3, ...got.map((g) => JAMO.indexOf(g))); return [{ t: 'pk', o: JAMO.slice(0, last + 1).split(''), v: got.join(', ') }]; }
   const lp = labelParts(raw);
@@ -718,12 +730,12 @@ function templateOf0(answer) {
   return pieceT(p);
 }
 // 노드에서 정답 값 v 를 빼고 저장용 글자열로
-const stripV = (ns) => ns.map((x) => { const y = { ...x }; delete y.v; if (x.t === 'f') { y.n = stripV(x.n); y.d = stripV(x.d); } if (x.t === 'r') y.a = stripV(x.a); if (x.t === 'p') { y.b = stripV(x.b); y.e = stripV(x.e); } if (x.t === 'm') y.cells = x.cells.map((r) => r.map(stripV)); if (x.t === 'l') { if (x.v) y.v = x.v; } return y; });
+const stripV = (ns) => ns.map((x) => { const y = { ...x }; delete y.v; if (x.t === 'f') { y.n = stripV(x.n); y.d = stripV(x.d); } if (x.t === 'r') { if (x.i) y.i = stripV(x.i); y.a = stripV(x.a); } if (x.t === 'p') { y.b = stripV(x.b); y.e = stripV(x.e); } if (x.t === 'm') y.cells = x.cells.map((r) => r.map(stripV)); if (x.t === 'l') { if (x.v) y.v = x.v; } return y; });
 export function tFormOf(answer) { const t = templateOf(answer); return t ? 'T' + JSON.stringify(stripV(t)) : ''; }
 // 값을 받는 자리(빈칸·단추) 차례대로
 export function tSlots(nodes, out = []) {
   for (const x of nodes) { if (['b', 'sg', 'op', 'rel', 'pk'].includes(x.t)) out.push(x);
-    else if (x.t === 'f') { tSlots(x.n, out); tSlots(x.d, out); } else if (x.t === 'r') tSlots(x.a, out); else if (x.t === 'p') { tSlots(x.b, out); tSlots(x.e, out); } else if (x.t === 'm') x.cells.forEach((r) => r.forEach((c) => tSlots(c, out))); }
+    else if (x.t === 'f') { tSlots(x.n, out); tSlots(x.d, out); } else if (x.t === 'r') { if (x.i) tSlots(x.i, out); tSlots(x.a, out); } else if (x.t === 'p') { tSlots(x.b, out); tSlots(x.e, out); } else if (x.t === 'm') x.cells.forEach((r) => r.forEach((c) => tSlots(c, out))); }
   return out;
 }
 // 식 칸: 문자 뒤에 바로 붙인 수는 지수 (x2 → x^2, (x+1)2 → (x+1)^2). sin·log 같은 함수 뒤는 그대로
@@ -743,14 +755,21 @@ export function joinT(nodes, vals) {
       case 'rel': return vals[k++] || '?';
       case 'pk': return String(vals[k++] || '');
       case 'f': { const n = run(x.n), d = run(x.d); return `(${g(n)}/${g(d)})`; }
-      case 'r': { const a = run(x.a); return `√${/^[0-9a-zA-Zπ.]+$/.test(a) ? a : `(${a})`}`; }
+      case 'r': { const n = x.i ? run(x.i) : '', a = run(x.a); if (n) return `√[${n}](${a})`; return `√${/^[0-9a-zA-Zπ.]+$/.test(a) ? a : `(${a})`}`; }
       case 'm': return `[${x.cells.map((r) => r.map((c) => run(c)).join(', ')).join('; ')}]`;
       case 'p': { const b = run(x.b), e = run(x.e); return `${/^\(.*\)$/.test(b) || /^[0-9a-zA-Z]$/.test(b) ? b : `(${b})`}^${/^[0-9a-zA-Z]+$/.test(e) ? e : `(${e})`}`; }
     } return ''; }).join('');
   return run(nodes);
 }
+// (2026.12.26) √ 앞에 수 칸이 없는 틀에는 「안 채워도 되는 수 칸」을 붙임 — 2√3 처럼 앞에 수가 있는 답도 적을 수 있게
+//   저장된 틀은 그대로 두고 읽을 때 붙이므로 이미 낸 숙제에도 바로 적용됨
+function addCoef(ns) {
+  for (let k = 0; k < ns.length; k++) { const x = ns[k], p = ns[k - 1];
+    if (x.t === 'f') { addCoef(x.n); addCoef(x.d); } else if (x.t === 'p') { addCoef(x.b); addCoef(x.e); } else if (x.t === 'm') x.cells.forEach((r) => r.forEach(addCoef));
+    else if (x.t === 'r') { addCoef(x.a); if (!p || ['sg', 'op', 'rel', 'br'].includes(p.t) || p.t === 'l' && (p.s || /[=,({:]\s*$/.test(p.v || ''))) { ns.splice(k, 0, { t: 'b', w: 'n', o: 1 }); k++; } } }
+}
 // 틀이 다 채워졌는가 (부호 단추는 안 눌러도 됨)
-export function tFilled(nodes, vals) { return tSlots(nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || String(vals[k] ?? '').trim()); }
+export function tFilled(nodes, vals) { return tSlots(nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || x.o || String(vals[k] ?? '').trim()); }
 export function parseT_(form) { try { return String(form || '').startsWith('T') ? JSON.parse(String(form).slice(1)) : null; } catch (e) { return null; } }
 
 // ═══════════════════════════════════════════════════════════
@@ -765,7 +784,7 @@ function plainOfAnswer(a) {
   raw = raw.replace(/\\([dt]?frac)\s*(\d|\\pi)(?=\s*[\d{])/g, '\\$1{$2}').replace(/\\([dt]?frac)(\{[^{}]*\})\s*(\d)/g, '\\$1$2{$3}').replace(/\^\s*\{?\s*\\prime\s*\}?/g, "'").replace(/\\sqrt\s*(\d)/g, '\\sqrt{$1}').replace(/\^\s*\{?\s*\\circ\s*\}?/g, '°').replace(/\\middle\s*/g, '').replace(/\\(lvert|vert|mid)(?![a-zA-Z])/g, '|').replace(/\\(left|right)\s*(\.)/g, '').replace(/\\(left|right)(?![a-zA-Z])\s*/g, '');
   const mc = matrixCells(raw);
   if (mc) return mc.some((r) => r.length !== mc[0].length) ? '' : `[${mc.map((r) => r.map((c) => texToPlain(c).trim()).join(', ')).join('; ')}]`;
-  if (/풀이|참조|그림|그래프|증명|begin|cases|\\sqrt\s*\[|\\bigcirc|[①-⑮]|[ㄱ-ㅎ]/.test(raw)) return '';
+  if (/풀이|참조|그림|그래프|증명|begin|cases|\\bigcirc|[①-⑮]|[ㄱ-ㅎ]/.test(raw)) return '';
   const st = /^\$?\s*\\\{((?:(?!\\[{}])[\s\S])*)\\\}\s*\$?$/.exec(raw);
   if (!st) { if (/\|/.test(raw) || /\\\{[^}]*[|,]/.test(raw)) return ''; raw = raw.replace(/\\\{/g, '(').replace(/\\\}/g, ')'); }
   if ((raw.match(/\\([a-zA-Z]+)/g) || []).some((x) => !OK_TEX.test(x.slice(1)))) return '';
@@ -782,6 +801,7 @@ function oddForms(s) { let n = 0;
   if (/\(([^()]+)\)\/\(\1\)/.test(s)) n++;
   for (const m of lbAll(s, /\(?(\d+)\)?\/\(?(\d+)\)?(?![\d.])/g, /[\d.]/)) if (+m[2] < 2 || +m[1] === 0 || gcd(+m[1], +m[2]) > 1) n++;
   for (const m of lbAll(s, /\(?(\d+)[√π][^/()]*(?:\([^()]*\))?\)?\/\(?(\d+)\)?(?![\d.])/g, /[\d.√)]/)) if (gcd(+m[1], +m[2]) > 1) n++;
+  for (const m of s.matchAll(/√\[(\d+)\](?:\((\d+)\))?/g)) { const k = +m[1], v = m[2] === undefined ? 2 : +m[2]; let bad = k < 3 || v < 2; for (let b = 2; k > 0 && Math.pow(b, k) <= v; b++) if (v % Math.pow(b, k) === 0) bad = true; if (bad) n++; }   // 거듭제곱근 (2026.12.26)
   for (const m of s.matchAll(/√\(?(\d+)/g)) { const v = +m[1]; let bad = v < 2; for (let k = 2; k * k <= v; k++) if (v % (k * k) === 0) bad = true; if (bad) n++; }
   for (const m of lbAll(s, /[01](?=\s*[a-zA-Zπ√(])/g, /[\d.^_]/)) n++;
   if (/(?:[5-9]|\d\d)\s*사분면/.test(s)) n++;
