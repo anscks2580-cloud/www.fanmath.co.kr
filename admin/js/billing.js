@@ -206,9 +206,9 @@
     const limit = Number(t.slice(8, 10)) >= gd ? dueOf(addMonths(ymOf(t), 1), 31) : dueOf(ymOf(t), 31);
     const lower = [S.settings.autoStartMonth || ymOf(t), addMonths(ymOf(t), -2)].sort().pop();
     const out = [];
-    // 아카 등에서 이미 들어온 같은 반·같은 달 수강료가 있으면 자동으로 또 만들지 않음 (중복 방지)
+    // 아카 등에서 이미 들어온 같은 반·같은 달 수강료가 있으면 자동으로 또 만들지 않음 (중복 방지 · 복귀로 되살린 자동 청구도 포함)
     const have = new Set();
-    S.charges.forEach((c) => { if (!c.auto && c.item === '수강료' && c.status !== '취소') have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
+    S.charges.forEach((c) => { if (c.item === '수강료' && c.status !== '취소') have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
     S.students.forEach((s) => {
       if (s.status !== '재원') return;
       if (!s.payDay && !(s.enrollments || []).some((e) => e.payDay || BLC.modeOf(e, classById(e.classId)) === 'session')) return;
@@ -842,7 +842,7 @@
   //    (연결된 학생은 수납 화면에서 이 칸들을 고칠 수 없게 잠금 — 한 곳에서만 고치면 됨)
   //  · 홈페이지에 새로 등록된 학생 → 수납 학생으로 자동 추가 (아카에서 가져온 같은 이름 학생이 있으면 그 학생에 연결)
   //  · 홈페이지에서 퇴원 → 수납도 퇴원 / 수납에서 퇴원 → 홈페이지도 퇴원 (기록 보존, 로그인만 막힘)
-  //  · 이미 발생한 청구·미납은 퇴원해도 그대로 남음
+  //  · 퇴원하면 퇴원일 뒤가 기한인 미납 수강료는 취소 · 퇴원일까지의 미납과 교재비는 그대로 남음 (billing-leave.js)
   //  · 테스트 모드(test_)에서는 홈페이지 쪽은 바꾸지 않음 (홈페이지 → 수납 방향만 반영)
   const HP_FIELDS = ['name', 'branch', 'grade', 'school', 'phone', 'parentPhone'];
   function hpAll() { try { return (typeof studentsCache !== 'undefined' ? studentsCache : []) || []; } catch (e) { return []; } }
@@ -853,10 +853,14 @@
   async function applyLeave(s, date, extra) {
     if (!window.billLeave) throw new Error('퇴원 처리 코드를 불러오지 못했어요. 새로고침해 주세요');
     Object.assign(s, await window.billLeave.leaveBillStudent(P, s, date, extra));
+    const r = window.billLeave.last; window.billLeave.last = null;
+    if (r) r.ids.forEach((id) => { const c = S.charges.get(id); if (c) S.charges.set(id, { ...c, status: '취소', cancelReason: '퇴원으로 취소' }); });
+    return r;
   }
   async function applyRestore(s) {
     if (!window.billLeave) throw new Error('퇴원 처리 코드를 불러오지 못했어요. 새로고침해 주세요');
     Object.assign(s, await window.billLeave.restoreBillStudent(P, s));
+    (await getDocs(query(collection(db, C.charges), where('bsId', '==', s.id)))).forEach((d) => S.charges.set(d.id, { id: d.id, ...d.data() }));
   }
   // 수납에서 퇴원/복귀 → 홈페이지 학생도 같이 (실제 운영일 때만)
   async function pushHomepageStatus(s, leave, date) {
@@ -969,13 +973,13 @@
     const becomingBack = s.status === '퇴원' && p.status === '재원';
     if (becomingLeft && !confirm(s.name + ' 학생을 ' + p.leaveDate + '에 퇴원 처리할까요?\n\n' +
       '· 수강 중인 반이 모두 종료돼 다음 달부터 수강료가 생기지 않아요\n' +
-      '· 이미 발생한 청구·미납 금액은 그대로 남아요\n' +
+      '· 퇴원일 뒤가 납입 기한인 미납 수강료는 취소돼요\n· 퇴원일까지의 미납과 교재비는 그대로 남아요\n' +
       (linkedHp ? (P ? '· (테스트 모드라 홈페이지 계정은 그대로예요)' : '· 홈페이지에서도 퇴원 처리돼요 (로그인만 막히고 기록은 모두 보존)') : '· 홈페이지와 연결되지 않은 학생이에요'))) return;
     if (becomingBack && !confirm(s.name + ' 학생을 다시 재원으로 되돌릴까요?\n\n· 퇴원 때 종료된 반을 오늘부터 다시 수강해요\n' +
       (linkedHp ? (P ? '· (테스트 모드라 홈페이지 계정은 그대로예요)' : '· 홈페이지 계정도 다시 열려요') : ''))) return;
     try {
       let extra = '';
-      if (becomingLeft) { delete p.status; await saveStudent(s, p); await applyLeave(s, p.leaveDate); extra = await pushHomepageStatus(s, true, p.leaveDate); }
+      if (becomingLeft) { delete p.status; await saveStudent(s, p); const lr = await applyLeave(s, p.leaveDate); const lt = window.billLeave.leaveText(lr); if (lt) alert(s.name + lt); extra = await pushHomepageStatus(s, true, p.leaveDate); }
       else if (becomingBack) { delete p.status; delete p.leaveDate; await saveStudent(s, p); await applyRestore(s); extra = await pushHomepageStatus(s, false); }
       else await saveStudent(s, p);
       toast('저장했어요' + extra);
@@ -1506,15 +1510,18 @@
     const from = classById(S.ui.classes.moveCls), d = val(document, '#blMd') || today();
     const list = moveTargets();
     if (!list.length) { alert('학생을 체크해 주세요'); return; }
-    if (!confirm(list.length + '명을 ' + d + '에 ' + (leave ? '퇴원 처리할까요?\n모든 수강반이 종료되고 상태가 "퇴원"으로 바뀌어요.' : from.name + ' 수강 종료할까요?'))) return;
+    if (!confirm(list.length + '명을 ' + d + '에 ' + (leave ? '퇴원 처리할까요?\n모든 수강반이 종료되고 상태가 "퇴원"으로 바뀌어요.\n퇴원일 뒤가 납입 기한인 미납 수강료는 취소돼요.' : from.name + ' 수강 종료할까요?'))) return;
     try {
       const F = await fsx(); const batch = F.writeBatch(db);
       list.forEach((s) => {
-        const enr = (s.enrollments || []).map((e) => (!e.end && (leave || e.classId === from.id)) ? { ...e, end: d } : e);
-        const patch = { enrollments: enr }; if (leave) { patch.status = '퇴원'; patch.leaveDate = d; }
+        if (leave) return;   // 퇴원은 아래에서 한 명씩 (퇴원일 뒤 미납 수강료 취소까지 같은 규칙으로)
+        const enr = (s.enrollments || []).map((e) => (!e.end && e.classId === from.id) ? { ...e, end: d } : e);
+        const patch = { enrollments: enr };
         batch.update(doc(db, C.students, s.id), patch); Object.assign(s, patch);
       });
       await batch.commit();
+      if (leave) { let n = 0; const ask = []; for (const st of list) { const r = await applyLeave(st, d); n += r ? r.canceled : 0; if (r && r.paidN) ask.push(st.name + ' ' + won(r.paidAmount) + '원'); }
+        if (n || ask.length) alert('퇴원일 뒤 미납 수강료 ' + n + '건을 취소했어요.' + (ask.length ? '\n\n퇴원일 뒤 수강료를 이미 낸 학생 — 환불할지 확인해 주세요\n' + ask.join('\n') : '')); }
       // 종료일 뒤 미납 청구 안내
       const after = [...S.charges.values()].filter((c) => list.some((s) => s.id === c.bsId) && c.status !== '취소' && (c.paid || 0) === 0 && c.dueDate > d && (leave || c.classId === from.id));
       let hpMsg = '';

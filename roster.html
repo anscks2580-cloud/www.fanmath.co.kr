@@ -1309,13 +1309,13 @@ async function transfer() {
 async function withdraw() {
   const p = cur(); if (!p || p.kind !== 'in') return;
   const date = $('asDate').value || today();
-  if (!confirm(`${p.name} 학생을 ${date}에 퇴원 처리할까요?\n\n· 학생 · 학부모 로그인이 막히고 재원생 명단에서 빠집니다\n· 주간성취도 · 보고서 · 시청기록 · 숙제 · 출결 등 이전 기록은 모두 남습니다 (퇴원생에서 「복귀」 가능)${billTxt('\n· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n· 이미 발생한 수강료 · 미납 금액은 그대로 남습니다')}`)) return;
+  if (!confirm(`${p.name} 학생을 ${date}에 퇴원 처리할까요?\n\n· 학생 · 학부모 로그인이 막히고 재원생 명단에서 빠집니다\n· 주간성취도 · 보고서 · 시청기록 · 숙제 · 출결 등 이전 기록은 모두 남습니다 (퇴원생에서 「복귀」 가능)${billTxt('\n· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n· 퇴원일 뒤가 납입 기한인 미납 수강료는 취소되고, 퇴원일까지의 미납과 교재비는 그대로 남습니다')}`)) return;
   $('bOut').disabled = true;
   try { await httpsCallable(fns, 'withdrawStudent')({ uid: p.id, leaveDate: date }); }
   catch (e) { alert('퇴원 처리 실패: ' + e.message); $('bOut').disabled = false; return; }
   let bill = '';
   try {
-    if (await loadBillLeave()) { const b = await window.billLeave.leaveByHomepageStudent(p.id, date); bill = (b.real.students || b.test.students) ? '\n수납: 퇴원으로 변경' : '\n수납: 연결된 수납 학생이 없습니다'; }
+    if (await loadBillLeave()) { const b = await window.billLeave.leaveByHomepageStudent(p.id, date); bill = (b.real.students || b.test.students) ? '\n수납: 퇴원으로 변경' + (b.note || '') : '\n수납: 연결된 수납 학생이 없습니다'; }
     else bill = '\n※ 수납 연동 파일을 불러오지 못했습니다. 수납 페이지에서 직접 퇴원으로 바꿔 주세요.';
   } catch (e) { bill = '\n※ 수납 연동 실패: ' + e.message; }
   try { await addMove(p, p.noteFrom || p.noteId, { type: '퇴원', date, from: p.classGroup, to: '' }); } catch (e) {}
@@ -1349,7 +1349,7 @@ async function initBill() {
     if (!(await addScript('/bill-mode.js?v=' + Date.now()))) throw new Error('bill-mode.js');
     if (!(await loadBillLeave())) throw new Error('billing-leave.js');
     if (!(await addScript('/admin/js/bill-calc.js?v=20261214b'))) throw new Error('bill-calc.js');
-    if (!(await addScript('/admin/js/billing.js?v=20261227b'))) throw new Error('billing.js');
+    if (!(await addScript('/admin/js/billing.js?v=20261227c'))) throw new Error('billing.js');
     await window.BL.api.load();
     BILL = window.BL.api;
     if (sel.person) renderBill();
@@ -1429,7 +1429,7 @@ async function renderBill() {
       <div class="bpBtn"><button class="btn" data-b="paysel">선택처리</button><button class="btn" data-b="paypart">차액미수</button><button class="btn p" data-b="payall">모두처리</button></div>
     </div>
     <div class="bpR">
-      <div class="bpHd">수강반 ${mode}</div>
+      <div class="bpHd">수강반 ${mode}${s.status === '퇴원' && Number(s.leavePaidAfter) > 0 ? ' <span style="color:#D64545">퇴원일 뒤 낸 수강료 ' + W(s.leavePaidAfter) + '원 · 환불 확인</span>' : ''}</div>
       <div class="bpCls">${act.map((e) => `<div data-e="${esc(e.id)}" class="${e.id === billEnr ? 'on' : ''}"><span>${esc(e.className)}${enrSes(e) ? ' <small class="sub">횟수제</small>' : ''}</span><b>${W(enrNet(e))}</b></div>`).join('') || none('수강 중인 반이 없습니다.')}</div>
       <div class="bpSum"><span>수강료 합계</span><b>${W(monthly)}</b></div>
       <div class="bpKv"><i>납입일</i><span id="beDay"></span><i>수강료</i><span id="beFee"></span><i>할인</i><span id="beDis"></span><i>매달 청구</i><span id="beNet"></span></div>

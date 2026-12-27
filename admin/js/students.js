@@ -529,7 +529,7 @@ window.withdrawStudent = async (uid, name, opt) => {
     `· 학생·학부모 로그인이 막히고 홈페이지 명단에서 사라집니다\n` +
     `· 주간성취도·보고서·시청기록·숙제·출결 등 이전 기록은 모두 남습니다 (퇴원생 보기에서 복귀 가능)\n` +
     `· 수납 프로그램에서도 「퇴원」으로 바뀌어 다음 달부터 수강료가 생기지 않습니다\n` +
-    `· 이미 발생한 수강료·미납 금액은 그대로 남습니다`)) return false;
+    `· 퇴원일 뒤가 납입 기한인 미납 수강료는 취소되고, 퇴원일까지의 미납과 교재비는 그대로 남습니다`)) return false;
   try {
     await httpsCallable(functionsInstance, 'withdrawStudent')({ uid, leaveDate });
   } catch (e) { alert('퇴원 처리 실패: ' + e.message); return false; }
@@ -537,7 +537,7 @@ window.withdrawStudent = async (uid, name, opt) => {
   if (!o.skipBilling && window.billLeave) {
     try {
       const b = await window.billLeave.leaveByHomepageStudent(uid, leaveDate);
-      billMsg = (b.real.students || b.test.students) ? `\n수납: 퇴원으로 변경${b.real.students ? '' : ' (테스트 수납 기록)'}` : '\n수납: 연결된 수납 학생이 없어요';
+      billMsg = (b.real.students || b.test.students) ? `\n수납: 퇴원으로 변경${b.real.students ? '' : ' (테스트 수납 기록)'}${b.note || ''}` : '\n수납: 연결된 수납 학생이 없어요';
     } catch (e) { billMsg = '\n※ 수납 연동 실패: ' + e.message; }
   }
   if (!o.silent) alert(`${name} 학생 퇴원 처리 완료 (기록 보존)${billMsg}`);
