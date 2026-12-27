@@ -1899,7 +1899,10 @@
       const t = today();
       const plan = [...studs.values()].map((s) => {
         const all = [...(s.classes || []), ...(s.allClasses || []), ...s.rows.map((L) => L.cls)].filter(Boolean);
-        const branch = all.length ? (all.some((c) => clsBranch(c) === '산본관') ? '산본관' : '평촌관') : '';
+        // 관: 지금 수강반 기준 → 없으면(퇴원생) 가장 최근 수강료의 반 → 그것도 없으면 예전 반 (예전에 다른 관 기록이 있어도 지금 관으로)
+        const curCls = (s.classes || []).filter((c) => !isBookCls(c)), lastTu = s.rows.filter((L) => L.item === '수강료' && L.cls && L.due).sort((a, b) => sortKo(b.due, a.due))[0];
+        const bs0 = curCls.length ? curCls : (lastTu ? [lastTu.cls] : all);
+        const branch = bs0.length ? (bs0.some((c) => clsBranch(c) === '산본관') ? '산본관' : '평촌관') : '';
         const status = s.status || '퇴원';
         // 재원생: 수강 중인 반별 마지막 수강료 · 납입일
         const enr = [];
