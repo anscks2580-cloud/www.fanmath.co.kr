@@ -1950,7 +1950,7 @@
         }
         const open = s.rows.reduce((a, L) => a + (L.claim - L.paid > 0 && L.kind === 'unpaid' ? L.claim : 0), 0);
         const paidSum = s.rows.reduce((a, L) => a + L.paid - L.refund, 0);
-        const m = matchStudent({ name: s.name, branch });
+        const m = matchStudent({ name: s.name, branch, status });
         return { key: normName(s.name), name: s.name, branch, status, joinDate: s.joinDate || '', leaveDate: s.leaveDate || '', parentPhone: s.parentPhone || '', phone: s.phone || '', school: s.school || '', grade: s.grade || '',
           enr, payDay, autoFrom, rows: s.rows, open, paid: paidSum, openN: s.rows.filter((L) => L.kind === 'unpaid').length, paidN: s.rows.filter((L) => L.kind === 'paid').length,
           match: m ? m.id : '', action: m ? 'link' : 'new' };
@@ -1995,6 +1995,8 @@
     const same = (s) => !row.branch || !s.branch || s.branch === row.branch;
     let c = S.students.filter((s) => normName(s.name) === n && same(s));
     if (c.length === 1) return c[0];
+    // 같은 이름이 둘 이상(재입학 등)이면 아카와 재원 · 퇴원 상태가 같은 쪽
+    if (c.length > 1 && row.status) { const x = c.filter((s) => s.status === row.status); if (x.length === 1) return x[0]; }
     c = S.students.filter((s) => normName(s.name) === n);
     if (c.length === 1) return c[0];
     if (f !== n) { c = S.students.filter((s) => flatName(s.name) === f && same(s)); if (c.length === 1) return c[0]; }
@@ -2156,6 +2158,23 @@
         }
         await flush();
       }
+      // 옛 아카 납입 정리: 예전에 가져온 납입인데 새 납입 엑셀(같은 기간 · 같은 관)에 없음 = 아카에서 반 · 교재 이름이나 금액이 바뀐 줄 → 새 줄이 이미 들어왔으니 옛 줄은 취소
+      //   (JOIN 에서 직접 받은 납입은 건드리지 않음. 바뀐 줄이 전체의 5%를 넘으면 엑셀이 덜 받아진 것일 수 있어 정리하지 않고 알림만)
+      let nOldPay = 0, oldPayAmt = 0, payHold = 0;
+      const pl = todo.flatMap((p) => p.rows.filter((L) => L.kind === 'paid').map((L) => ({ key: 'aca_' + L.key, d: L.paidDate || L.due, b: p.branch }))).filter((x) => x.d);
+      if (pl.length) {
+        const pd = pl.map((x) => x.d).sort(), from = pd[0], to = pd[pd.length - 1], bs = new Set(pl.map((x) => x.b)), now = new Set(pl.map((x) => x.key));
+        const skipIds = new Set(plan.filter((p) => p.action === 'skip').map((p) => p.match).filter(Boolean));
+        const inR = (await getDocs(query(collection(db, C.payments), where('source', '==', 'aca')))).docs.filter((d) => { const p = d.data(); return !p.canceled && p.date >= from && p.date <= to && bs.has(p.branch) && !skipIds.has(p.bsId); });
+        const stale = inR.filter((d) => !now.has(d.id));
+        if (stale.length > Math.max(5, inR.length * 0.05)) payHold = stale.length;
+        else for (const d of stale) {
+          const p = d.data(), c = S.charges.get(d.id);
+          await add((b) => b.update(d.ref, { canceled: true, canceledAt: today(), canceledBy: '아카 다시 가져오기 (아카에서 바뀐 줄)' })); nOldPay++; oldPayAmt += Number(p.amount) || 0;
+          if (c && c.source === 'aca' && (Number(c.paid) || 0) <= (Number(p.amount) || 0)) await add((b) => b.update(doc(db, C.charges, d.id), { paid: 0, status: '취소', cancelReason: '아카에서 바뀐 줄', history: (c.history || []).concat([{ at: today(), by: who(), text: '아카 다시 가져오기: 아카에서 이름이나 금액이 바뀌어 새 줄로 바꿈' }]) }));
+        }
+        await flush();
+      }
       // 대조: 엑셀과 저장된 기록의 건수 · 금액이 같은지
       msg('엑셀과 맞춰 보는 중...');
       const want = { pn: 0, pa: 0, un: 0, ua: 0 }, got = { pn: 0, pa: 0, un: 0, ua: 0 }, keys = new Set();
@@ -2166,7 +2185,7 @@
       const check = line('납입', want.pn, want.pa, got.pn, got.pa) + '\n' + line('미납', want.un, want.ua, got.un, got.ua);
       S.lastImport = { want, got, nNew, nUpd, nC, nP, nSkip, nOld, nDup };
       msg('');
-      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
+      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n· 아카에서 바뀐 옛 납입 정리 ' + nOldPay + '건 ' + won(oldPayAmt) + '원' + (payHold ? '\n※ 새 납입 엑셀에 없는 옛 납입이 ' + payHold + '건이라 정리하지 않았어요. 납입 엑셀 기간을 확인해 주세요.' : '') + '\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
       S.imp = null; await loadAll(true); renderImport();
     } catch (e) { fail(e); btn.disabled = false; }
   }
