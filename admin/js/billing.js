@@ -1868,6 +1868,13 @@
               const ck = String(r[2] || '').trim(); if (ck) { const tn = String(r[3] || '').trim(); if (tn) acaTeacher.set(ck, tn); acaStart.set(key + '|' + ck, xlDate(r[4])); } });
             body = [...m.values()].map((x) => [x[0], x[1], x[2], x[3].filter(Boolean).join(', '), x[4], x[5], x[6]]);
           }
+          // 납입 엑셀은 두 가지 양식이 있음: 11칸(예정 금액 · 납입 금액 · 입금 형태 있음)만 받음
+          //   7칸 양식은 납입 금액 칸이 없어 낸 돈이 전부 미납으로 들어가므로 여기서 멈춤 (2026.12.27)
+          if (k === 'paid' && !body.some((r) => isNum(r[7]))) {
+            $('blImOut').innerHTML = '';
+            alert('「' + f.name + '」은 가져올 수 없는 양식이에요.\n\n예정 금액 · 납입 금액 · 입금 형태가 따로 없어서, 넣으면 낸 돈이 모두 미납으로 잡혀요.\n아카에서 납입 내역을 「기간 누계」 양식(11칸)으로 다시 받아 주세요.');
+            return;
+          }
           found.push({ name: f.name + (sheets.length > 1 ? ' › ' + sh.sheet : ''), kind: k, n: body.length });
           if (got[k]) got[k].push(...body);
         }
@@ -1976,6 +1983,9 @@
   function drawPlan() {
     const st = S.imp, plan = st.plan;
     const cur = plan.filter((p) => p.status === '재원');
+    // 매월 발생일(기본 20일)이 지났는데 미납 엑셀에 다음 달 기한이 없으면 알림 — 다음 달 금액이 학생별 매달 청구액의 기준이 됨
+    const nextM = addMonths(ymOf(today()), 1);
+    const noNext = Number(today().slice(8, 10)) >= (Number(S.settings.genDay) || 20) && st.counts.unpaid > 0 && !(st.span && ymOf(st.span.to) >= nextM);
     const un = cur.filter((p) => !p.match).length;
     const tot = plan.reduce((a, p) => { a.o += p.open; a.p += p.paid; return a; }, { o: 0, p: 0 });
     const stOpts = (p) => '<select class="bl-in" data-imp="' + esc(p.key) + '" style="min-width:150px;max-width:190px;">' +
@@ -1992,6 +2002,7 @@
       '<div class="card"><h3>읽은 엑셀</h3><div class="bl-chips">' + st.found.map((f) => '<span class="bl-tag' + (f.kind && f.kind !== 'consult' ? '' : ' gray') + '">' + esc(f.name) + ' → ' + (KIND_LABEL[f.kind] || '알 수 없음') + ' ' + f.n + '줄</span>').join('') + '</div></div>' +
       '<div class="card"><div class="bl-head"><h3>재원생 ' + cur.length + '명 <small style="font-size:12px;color:var(--muted);font-weight:500;">· 아카 자료 기준일 ' + esc(st.cutoff) + ' (이 날 뒤 납입기한부터 자동 발생)</small></h3><div class="sum"><span>미납 <b style="color:var(--bl-red)">' + won(tot.o) + '원</b></span><span>1월~ 납입 <b>' + won(tot.p) + '원</b></span></div></div>' +
       (un ? '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">홈페이지 학생과 이름이 안 맞는 재원생이 <b>' + un + '명</b> 있어요 (노란 줄). 연결할 학생을 고르거나 새로 만들기로 두세요.</div>' : '') +
+      (noNext ? '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;"><b>미납 엑셀에 ' + esc(nextM) + ' 기한이 없어요.</b> 아카 미납을 다음 달 말일 기한까지 다시 받아서 넣어 주세요. 지금 넣으면 이번 달 차액이 섞인 금액이 매달 청구액이 될 수 있어요.</div>' : '') +
       (() => { const w = cur.filter((p) => p.enr.some((e) => e.warn)); return w.length ? '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">매달 청구액을 확인할 학생 <b>' + w.length + '명</b>: ' + ['평촌관', '산본관'].map((b) => { const x = w.filter((p) => p.branch === b); return x.length ? branchShort(b) + ' ' + x.map((p) => esc(p.name)).join(', ') : ''; }).filter(Boolean).join(' / ') + '<br>아카 전체처리의 수강료 합계와 비교하고, 다르면 가져온 뒤 학생 수납에서 고쳐 주세요.</div>' : ''; })() +
       '<div class="bl-tw tall"><table class="bl-t">' + head + '<tbody>' + cur.map(row).join('') + '</tbody></table></div></div>' +
       (st.notInAca.length ? '<div class="card"><div class="bl-head"><h3>아카 재원생 명단에 없는 수납 학생 ' + st.notInAca.length + '명</h3><span class="bl-note">홈페이지에서 불러왔지만 아카에는 재원생이 아니에요. 가져온 뒤 학생 수납에서 퇴원 처리하거나 그대로 두세요.</span></div><div class="bl-chips">' +
