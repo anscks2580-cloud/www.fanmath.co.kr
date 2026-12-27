@@ -2071,13 +2071,14 @@ const SUPLOW='\\rule[-0.8em]{0pt}{0.8em}', SUPMARK='\\rule[-0.8em]';   // 보이
 function scriptFrac(m){ if(!/\\[dtc]?frac(?![a-zA-Z])/.test(m)||!/[\^_]/.test(m)) return m;
   const small=x=>x.replace(/\\[dtc]frac(?![a-zA-Z])/g,'\\frac').replace(/\\(?:displaystyle|textstyle)(?![a-zA-Z])\s*/g,'');
   const end=(t,j)=>{ let d=0,k=j; for(;k<t.length;k++){ if(t[k]==='\\'){ k++; continue; } if(t[k]==='{') d++; else if(t[k]==='}'&&!--d) break; } return k; };   // 여는 { 의 짝
-  // 지수 안 맨 바깥 분수만 0.7배 크기(\scriptsize)의 본문 모양 분수로
+  // 지수 안 맨 바깥 분수만 0.6배 크기(\sixptsize)의 본문 모양 분수로
+  // (2026.12.27 신고 5p1R4Chw) 0.7배(\scriptsize)는 「5의 1/4 제곱에서 1/4이 너무 크다」는 신고가 있어 0.6배로 줄임
   const sup=x=>{ x=small(x); if(!/\\frac(?![a-zA-Z])/.test(x)) return x;
     // 매쓰플랫 화면에서 잰 비율: 숫자와 분수선 사이를 좁히고(분자 -0.1em, 분모 +0.07em), 분수선은 숫자보다 양옆으로 0.1em쯤 길게
     let o='',i=0,hit=false; while(i<x.length){ const f=/^\\frac(?![a-zA-Z])\s*/.exec(x.slice(i));
       if(f){ let k=i+f[0].length; const a=[]; for(let n=0;n<2;n++){ while(/\s/.test(x[k]||'')) k++; const q=k; if(x[k]==='{'){ k=end(x,k)+1; a.push(x.slice(q+1,k-1)); } else { if(x[k]==='\\'){ k++; while(/[a-zA-Z]/.test(x[k]||'')) k++; } else k++; a.push(x.slice(q,k)); } }
         const pad=(t,up)=>'{\\mkern2.5mu\\raisebox{'+up+'em}{$'+t+'$}\\mkern2.5mu}';
-        o+=(o.trim()?'\\mkern1mu ':'\\mkern-2.5mu ')+'{\\scriptsize\\dfrac'+pad(a[0],-0.1)+pad(a[1],0.07)+'}\\mkern-2mu ';
+        o+=(o.trim()?'\\mkern1mu ':'\\mkern-2.5mu ')+'{\\sixptsize\\dfrac'+pad(a[0],-0.1)+pad(a[1],0.07)+'}\\mkern-2mu ';
         i=k; hit=true; continue; }
       if(x[i]==='\\'){ const c=/^\\([a-zA-Z]+|.)/.exec(x.slice(i)); const w=c?c[0]:x[i]; o+=w; i+=w.length; continue; }
       if(x[i]==='{'){ const k=end(x,i); o+=x.slice(i,k+1); i=k+1; continue; }
@@ -2090,7 +2091,7 @@ function scriptFrac(m){ if(!/\\[dtc]?frac(?![a-zA-Z])/.test(m)||!/[\^_]/.test(m)
         if(lf){ let d=1,k=i+lf[0].length,rt=null; for(;k<t.length;k++){ if(t[k]!=='\\') continue; const w=/^\\(?:left|right)(?![a-zA-Z])/.exec(t.slice(k)); if(!w){ k++; continue; } if(w[0]==='\\left') d++; else if(!--d){ rt=/^\\right\s*(\\[a-zA-Z]+|\\.|[^\\\s])/.exec(t.slice(k)); break; } }
           if(rt){ const inn=walk(t.slice(i+lf[0].length,k)); const L='\\left'+lf[1]+' ', R='\\right'+rt[1]+' ';
             // 괄호 안이 분수 지수 때문에 위로만 높을 때: 괄호를 위로 옮겨 아래로 길게 처지지 않게 (안에 보통 분수·행렬이 있으면 그대로)
-            const tall=inn.includes(SUPMARK)&&!/\\(?:[dtc]?frac|begin|sum|int|middle)(?![a-zA-Z])/.test(inn.replace(/\{\\scriptsize\\dfrac/g,'')), nest=/\\(?:left|mathinner|sqrt)(?![a-zA-Z])/.test(inn);
+            const tall=inn.includes(SUPMARK)&&!/\\(?:[dtc]?frac|begin|sum|int|middle)(?![a-zA-Z])/.test(inn.replace(/\{\\sixptsize\\dfrac/g,'')), nest=/\\(?:left|mathinner|sqrt)(?![a-zA-Z])/.test(inn);
             out+=!tall?L+inn+R:nest?'\\mathinner{\\raisebox{0.4em}{$'+L+'\\raisebox{-0.4em}{$'+inn+'$}'+R+'$}}'
               :'\\mathinner{\\raisebox{0.58em}{$\\mathopen{\\Bigl'+lf[1]+'}\\raisebox{-0.58em}{$'+inn+'$}\\mathclose{\\Bigr'+rt[1]+'}$}}';
             if(tall&&/^\s*\\left(?![a-zA-Z])/.test(t.slice(k+rt[0].length))) out+='\\mkern-3mu ';   // )( 는 붙여서
@@ -2101,7 +2102,7 @@ function scriptFrac(m){ if(!/\\[dtc]?frac(?![a-zA-Z])/.test(m)||!/[\^_]/.test(m)
         out+=w; i+=w.length; continue; }
       // (2026.12.25) 그냥 괄호 ( … ) 안에 분수 지수가 있어 위로 높을 때: \left( \right) 와 똑같이 괄호를 키워 밑과 지수를 함께 감쌈 (예: (5^{\log_5 \frac12+\log_5 8})^2)
       if(ch==='('){ let d=0,k=-1,b=0; for(let q=i;q<t.length;q++){ const c=t[q]; if(c==='\\'){ q++; continue; } if(c==='{') b++; else if(c==='}'){ if(--b<0) break; } else if(c==='('&&!b) d++; else if(c===')'&&!b&&!--d){ k=q; break; } }
-        if(k>i+1){ const inn=walk(t.slice(i+1,k)); const tall=inn.includes(SUPMARK)&&!/\\(?:[dtc]?frac|begin|sum|int|middle)(?![a-zA-Z])/.test(inn.replace(/\{\\scriptsize\\dfrac/g,'')), nest=/\\(?:left|mathinner|sqrt)(?![a-zA-Z])/.test(inn);
+        if(k>i+1){ const inn=walk(t.slice(i+1,k)); const tall=inn.includes(SUPMARK)&&!/\\(?:[dtc]?frac|begin|sum|int|middle)(?![a-zA-Z])/.test(inn.replace(/\{\\sixptsize\\dfrac/g,'')), nest=/\\(?:left|mathinner|sqrt)(?![a-zA-Z])/.test(inn);
           out+=!tall?'('+inn+')':nest?'\\mathinner{\\raisebox{0.4em}{$\\left( \\raisebox{-0.4em}{$'+inn+'$}\\right) $}}'
             :'\\mathinner{\\raisebox{0.58em}{$\\mathopen{\\Bigl(}\\raisebox{-0.58em}{$'+inn+'$}\\mathclose{\\Bigr)}$}}';
           i=k+1; continue; } }
