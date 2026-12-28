@@ -608,6 +608,8 @@ onAuthStateChanged(auth, async (u) => {
   // 상담 전화 화면에서 「학생 관리에서 열기」 (2026.12.22)
   const openAsked = async () => { let k = ''; try { k = sessionStorage.getItem('swc_roster_open') || ''; sessionStorage.removeItem('swc_roster_open'); } catch (e) {} if (!k) return; if (!PEOPLE.some((p) => p.key === k)) { await load(); renderAll(); } showPerson(k); };
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'swc-roster-open') openAsked(); });
+  // 「반 · 수강료 설정」에서 반을 만들거나 고치면 열려 있던 이 화면의 반목록도 바로 바뀜 (입력 중이던 내용은 그대로)
+  try { new BroadcastChannel('swc_classes').onmessage = async () => { await loadDefs(); renderAll(); }; } catch (e) {}
   openAsked();
   initBill();
 });
@@ -615,6 +617,32 @@ onAuthStateChanged(auth, async (u) => {
 /* ── 데이터 불러오기 ──
    재원·퇴원생: students / 상담생: 홈페이지 상담 신청서(consultForms) + 여기서 직접 입력한 학생(rosterNotes m_)
    메모·입학자료·추가 정보(성별·생년월일·보호자·동기·주소·희망학교): rosterNotes */
+/* 「반 · 수강료 설정」에서 만든 반 (2026.12.28) — 아직 학생이 없는 새 반도 반목록에 0명으로 보이고 바로 입학 · 전반할 수 있게.
+   담임은 이름으로 적혀 있어 선생님 계정과 이름으로 맞춤 · 학년은 반 이름(없으면 반형태)에서 */
+let DEFS = [];
+const tKey = (v) => String(v || '').replace(/\s/g, '').replace(/(원장|부원장|선생님|쌤|T)+$/i, '');
+async function loadDefs() {
+  try {
+    if (window.BL_PREFIX === undefined) await addScript('/bill-mode.js?v=' + Date.now());
+    const sn = await getDocs(collection(db, (window.BL_PREFIX || '') + 'billingClasses'));
+    DEFS = sn.docs.map((d) => d.data()).filter((d) => d.active !== false && String(d.name || '').trim()).map((d) => {
+      const name = swcClassName(d.name), k = tKey(d.teacherName), t = k ? TEACHERS.find((x) => tKey(x.name) === k) : null;
+      const g = name.match(/(초|중|고)\s*([1-6])/) || String(d.category || '').match(/(초|중|고)등?\s*([1-6])/);
+      return { name, branch: brOf(d.branch), teacherUid: t ? t.id : '', teacherName: t ? t.name : '', noTeacher: !k, days: Array.isArray(d.days) ? d.days : [], grade: g ? g[1] + g[2] : '' };
+    });
+  } catch (e) { console.warn('[반 설정 불러오기]', e); }
+}
+const defFind = (br, cg, tUid) => DEFS.find((d) => d.name === cg && d.branch === br && (tUid === undefined || !d.teacherUid || d.teacherUid === tUid));
+// 재원생이 한 명도 없는 반만 (학생이 있는 반은 지금처럼 학생 기준)
+function emptyDefs() {
+  const used = new Set(PEOPLE.filter((p) => p.kind === 'in').map((p) => p.branch + '|' + swcClassName(p.classGroup)));
+  return DEFS.filter((d) => inBranch(d) && !used.has(d.branch + '|' + d.name));
+}
+function scopeDefs() {
+  if (sel.teacher) return emptyDefs().filter((d) => (d.teacherName || '담당 미배정') === sel.teacher);
+  if (sel.group) return emptyDefs().filter((d) => d.grade && groupKey(d) === sel.group);
+  return [];
+}
 async function load() {
   const [st, cs, nt, cf, tc, rv] = await Promise.all([
     getDocs(collection(db, 'students')), getDocs(collection(db, 'consultForms')),
@@ -626,6 +654,7 @@ async function load() {
   REVIEW = (rv && rv.exists() && Array.isArray(rv.data().review)) ? rv.data().review : [];
   NOTES = {}; nt.forEach((d) => { NOTES[d.id] = d.data(); });
   if (cf && cf.exists()) { const c = cf.data(); ['types', 'subjects', 'items'].forEach((k) => { if (Array.isArray(c[k]) && c[k].length) CFG[k] = c[k]; }); }
+  await loadDefs();
   const students = [];
   window.studentsCache = st.docs.map((d) => ({ id: d.id, ...d.data() }));   // 수납 프로그램(billing.js)이 쓰는 홈페이지 학생 명단
   st.forEach((d) => {
@@ -766,6 +795,7 @@ function groupsOf() {
     const lv = levelOf(p.grade);
     if (!m.has(groupKey(p))) m.set(groupKey(p), `0${p.branch === '산본관' ? 1 : 0}${({ 초등: 0, 중등: 1, 고등: 2 })[lv] ?? 3}${gradeNo(p.grade)}`);
   });
+  emptyDefs().forEach((d) => { if (d.grade && !m.has(groupKey(d))) m.set(groupKey(d), `0${d.branch === '산본관' ? 1 : 0}${({ 초등: 0, 중등: 1, 고등: 2 })[levelOf(d.grade)] ?? 3}${gradeNo(d.grade)}`); });
   ['평촌관', '산본관'].forEach((b, i) => { if (!branch || branch === b) m.set(`${brShort(b)} 상담생`, `1${i}`); });
   m.set('퇴원생', '2'); m.set('블랙', '3');
   return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map((x) => x[0]);
@@ -773,6 +803,7 @@ function groupsOf() {
 function teachersOf() {
   const s = new Set();
   PEOPLE.filter(inBranch).forEach((p) => { if (p.kind === 'in') s.add(p.teacherName || '담당 미배정'); });
+  emptyDefs().forEach((d) => s.add(d.teacherName || '담당 미배정'));
   return [...s].sort((a, b) => (a === '담당 미배정') - (b === '담당 미배정') || a.localeCompare(b, 'ko'));
 }
 function renderGroups() {
@@ -799,6 +830,7 @@ function classKeyOf(p) {
 function classes() {
   const m = new Map();
   scopePeople().forEach((p) => { const k = classKeyOf(p); m.set(k, (m.get(k) || 0) + 1); });
+  scopeDefs().forEach((d) => { if (!m.has(d.name)) m.set(d.name, 0); });
   const rev = sel.group && (sel.group.endsWith('상담생') || sel.group === '퇴원생' || sel.group === '블랙');
   return [...m.entries()].sort((a, b) => rev ? b[0].localeCompare(a[0]) : (a[0] === '반 미배정') - (b[0] === '반 미배정') || a[0].localeCompare(b[0], 'ko', { numeric: true }));
 }
@@ -843,13 +875,18 @@ function classInfo() {
     const peers = PEOPLE.filter((p) => p.kind === 'in' && p.branch === br && p.classGroup === cg && (!t || p.teacherUid === t.id));
     if (peers.length) return infoFromPeers(peers, cg);
     const p = cur();
+    const df = defFind(br, cg, t ? t.id : undefined);
     const grade = (cg.match(/^(초|중|고)[1-6]/) || [''])[0] || (p ? p.grade : '');
     const tags = [...(REC_BY_GRADE[grade] || [])]; const tt = teacherTag(br, t ? t.name : ''); if (tt) tags.push(tt);
-    return { classGroup: cg, branch: br, teacherUid: t ? t.id : '', teacherName: t ? t.name : '', days: p && p.kind === 'in' ? p.days : [], grade, tags, count: 0, fresh: true };
+    return { classGroup: cg, branch: br, teacherUid: t ? t.id : '', teacherName: t ? t.name : '', days: df && df.days.length ? df.days : (p && p.kind === 'in' ? p.days : []), grade, tags, count: 0, fresh: true };
   }
   if (!isRealClassScope()) return null;
   const peers = scopePeople().filter((p) => p.kind === 'in' && p.classGroup === sel.cls);
-  if (!peers.length) return null;
+  if (!peers.length) {   // 반 설정에서 만든, 아직 학생이 없는 새 반
+    const d = scopeDefs().find((x) => x.name === sel.cls); if (!d) return null;
+    const tags = [...(REC_BY_GRADE[d.grade] || [])]; const tt = teacherTag(d.branch, d.teacherName); if (tt) tags.push(tt);
+    return { classGroup: d.name, branch: d.branch, teacherUid: d.teacherUid, teacherName: d.teacherName, days: d.days, grade: d.grade, tags, count: 0, fresh: true };
+  }
   return infoFromPeers(peers, sel.cls);
 }
 function renderAssign() {
@@ -1258,7 +1295,7 @@ async function admit() {
   const same = sameNames(o.name, p.key).filter((x) => x.kind !== 'cs');
   if (same.length && !confirm(`같은 이름의 학생이 이미 있습니다.\n\n${same.map(whoLine).join('\n')}\n\n· 위 학생과 다른 학생(동명이인)이면 [확인] → 새 학생으로 입학 처리합니다\n  (로그인 아이디는 똑같이 이름, 비밀번호로 구분됩니다)\n· 같은 학생이면 [취소] → 퇴원생은 그 학생을 골라 「복귀」, 재원생은 「전반」을 쓰세요`)) return;
   const date = $('asDate').value || today();
-  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: ${c.fresh ? '학년 · 담당 기준 강의' : '같은 반 학생들이 듣는 강의'} ${c.tags.length}개 자동 수강${c.fresh ? '\n· 새 반이라 등원 요일은 입학 후 체크해서 「수정」해 주세요' : ''}\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone || '1111 (휴대폰이 없어 초기 비밀번호)'}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
+  if (!confirm(`${o.name} 학생을 입학 처리할까요?\n\n· 반: ${c.branch} ${c.classGroup} (${c.teacherName ? c.teacherName + 'T' : '담당 없음'})\n· 학년: ${grade}${c.days.length ? '\n· 등원 요일: ' + c.days.join('') : ''}\n· 강의: ${c.fresh ? '학년 · 담당 기준 강의' : '같은 반 학생들이 듣는 강의'} ${c.tags.length}개 자동 수강${c.fresh && !c.days.length ? '\n· 새 반이라 등원 요일은 입학 후 체크해서 「수정」해 주세요' : ''}\n· 입학일: ${date}\n\n학생 로그인 — 아이디 ${o.name} · 비밀번호 ${o.phone || '1111 (휴대폰이 없어 초기 비밀번호)'}${o.parentPhone ? `\n학부모 로그인 — 아이디 ${o.name} · 비밀번호 ${o.parentPhone}` : '\n(학부모 번호가 없어 학부모 계정은 만들지 않습니다)'}`)) return;
   $('bAdmit').disabled = true;
   let acc;
   try { acc = await makeStudentLogin(o.name, o.phone); }
@@ -1701,7 +1738,7 @@ function renderClsView() {
   $('clsQ').oninput = () => { clsQ = $('clsQ').value; const pos = $('clsQ').selectionStart; renderClsView(); $('clsQ').focus(); $('clsQ').setSelectionRange(pos, pos); };
   $('clsOff').onchange = () => { clsOff = $('clsOff').checked; renderClsView(); };
   v.onclick = (ev) => { const x = ev.target.closest('[data-x]'); if (x) { if (x.dataset.x === 'hol') BILL.holidays(() => renderClsView()); else BILL.settle(); return; }
-    const b = ev.target.closest('[data-c]'); if (!b || ev.target.closest('input')) return; window.BL.editClass(b.dataset.c || null, () => renderClsView()); };
+    const b = ev.target.closest('[data-c]'); if (!b || ev.target.closest('input')) return; window.BL.editClass(b.dataset.c || null, () => { renderClsView(); try { new BroadcastChannel('swc_classes').postMessage('changed'); } catch (e) {} }); };
 }
 // 입학 처리 뒤: 수납 학생 연결 + 그 반 수강료로 첫 수강료 발생 + 입학일의 날짜를 매월 납입일로
 async function billAfterAdmit(hpId, c, date) {
