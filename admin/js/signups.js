@@ -21,6 +21,16 @@ const suVia = { kakao: '카카오', naver: '네이버', google: '구글', id: '�
 const SU_GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
 const SU_BRANCHES = ['평촌관', '산본관'];
 let suRows = [], suStudents = [], suTeachers = [];
+let suDefs = [];   // 「반 · 수강료 설정」에서 만든 반 (2026.12.28) — 아직 학생이 없는 새 반도 고를 수 있게
+const suTKey = (v) => String(v || '').replace(/\s/g, '').replace(/(원장|부원장|선생님|쌤|T)+$/i, '');
+const suCName = (v) => (window.swcClassName || ((x) => x))(String(v || '').trim());
+async function suLoadDefs() {
+  try {
+    if (window.BL_PREFIX === undefined) await new Promise((res) => { const s = document.createElement('script'); s.src = '/bill-mode.js?v=' + Date.now(); s.onload = s.onerror = res; document.head.appendChild(s); });
+    const sn = await getDocs(collection(db, (window.BL_PREFIX || '') + 'billingClasses'));
+    suDefs = []; sn.forEach((d) => { const c = d.data(); if (c.active !== false && String(c.name || '').trim()) suDefs.push({ name: suCName(c.name), branch: c.branch || '', tKey: suTKey(c.teacherName), days: Array.isArray(c.days) ? c.days : [] }); });
+  } catch (e) { console.warn('[반 설정 불러오기]', e); }
+}
 let suBranch = 'all', suWant = 'all';
 
 const suTime = (t) => {
@@ -47,6 +57,7 @@ async function suLoad() {
     if (box) box.innerHTML = `<div style="color:#D64545;font-size:13px;padding:10px;">불러오기 오류: ${suEsc(e.message)}</div>`;
     return;
   }
+  await suLoadDefs();
   suRender(); suBadge();
 }
 
@@ -74,9 +85,15 @@ function suClassOptions(teacherUid, branch, sel) {
     const c = String(s.classGroup || '').trim(); if (!c) return;
     m.set(c, (m.get(c) || 0) + 1);
   });
+  const tk = suTKey((suTeachers.find((t) => t.id === teacherUid) || {}).name);
+  suDefs.forEach((d) => {
+    if ((branch && d.branch !== branch) || (d.tKey && d.tKey !== tk) || m.has(d.name)) return;
+    if (suStudents.some((s) => s.branch === d.branch && suCName(s.classGroup) === d.name)) return;   // 학생이 있는 반은 학생 기준 그대로
+    m.set(d.name, 0);
+  });
   const list = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko', { numeric: true }));
   return `<option value="">${list.length ? '반 선택 (나중에 지정)' : '이 선생님 ' + suEsc(branch) + ' 개설 반 없음'}</option>`
-    + list.map(([c, n]) => `<option value="${suEsc(c)}" ${sel && sel === c ? 'selected' : ''}>${suEsc(c)} (${n}명)</option>`).join('')
+    + list.map(([c, n]) => `<option value="${suEsc(c)}" ${sel && sel === c ? 'selected' : ''}>${suEsc(c)} (${n ? n + '명' : '새 반'})</option>`).join('')
     + '<option value="__custom">직접 입력…</option>';
 }
 
@@ -96,6 +113,7 @@ function suAutoEnroll(branch, grade, teacherUid, teacherName, classGroup, skipId
     const best = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
     if (best) days = best[0].split(',');
   }
+  if (!days.length && classGroup) { const d = suDefs.find((x) => x.branch === branch && x.name === classGroup); if (d) days = d.days.slice(); }   // 새 반: 반 설정의 수업 요일
   return { tags: [...tags], days, peers: peers.length };
 }
 
