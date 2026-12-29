@@ -52,6 +52,7 @@ window.onSchedTypeChange = function () {
   const delay = document.getElementById('sc-type').value === window.swcOff.DELAY_TYPE;
   document.getElementById('sc-start-label').textContent = delay ? '새 작성 마감일' : '날짜 (시작)';
   document.getElementById('sc-end-wrap').style.display = delay ? 'none' : '';
+  document.getElementById('sc-time-label').textContent = delay ? '마감일 재촉 알림 시각 (선택)' : '시간 (선택)';
 };
 
 window.onSchedTargetChange = function () {

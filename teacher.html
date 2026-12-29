@@ -4867,8 +4867,30 @@ window.refreshTeacherCalendar = async function (withPopup = false) {
     let hidden = '';
     try { hidden = localStorage.getItem(key) || ''; } catch (e) {}
     if (hidden !== calTodayStr()) openTodayPopup(false);
+    weeklyDelayPopup();
   }
 };
+// (2026.12.30) 주간성취도 연기 마지막 날 팝업 — 「학원 일정」의 「주간성취도 연기」에 시간이 적혀 있고 아직 다 안 썼으면
+//   로그인할 때마다 맨 위에 뜸 (「오늘 하루 보지 않기」와 상관없음, 다 쓰면 안 뜸). 앱 알림은 서버 officeTodo.js 가 그 시각에 보냄
+function weeklyDelayPopup() {
+  document.getElementById('weeklyDelayPop')?.remove();
+  if (!calEvents.some(e => e.type === window.swcOff.DELAY_TYPE && e.start === calTodayStr() && e.time)) return;
+  if (!weeklyRule().canWrite) return;
+  const t = calAutoTodos.find(x => x.tab === 'weekly');
+  if (!t || t.sysDone) return;
+  const div = document.createElement('div');
+  div.id = 'weeklyDelayPop';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;';
+  div.innerHTML = `<div style="width:100%;max-width:440px;background:var(--bg-card);border:1px solid rgba(91,63,166,0.4);border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(30,24,56,0.15);">
+      <div style="font-size:18px;font-weight:800;color:var(--off-white);margin-bottom:8px;">주간성취도를 입력해 주세요</div>
+      <div style="font-size:14px;line-height:1.6;color:var(--off-white);">${calEsc(getWeekLabel(new Date(), 1).replace(/^\d+년\s/, ''))} 주간성취도입니다. <b>오늘까지만</b> 작성할 수 있습니다.</div>
+      <div style="font-size:13px;line-height:1.6;color:var(--muted);margin-top:6px;">${calEsc(t.title)}<br>${calEsc(t.detail)}</div>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="document.getElementById('weeklyDelayPop').remove()">나중에</button>
+        <button class="btn btn-gold btn-sm" style="flex:1;" onclick="document.getElementById('weeklyDelayPop').remove();closeTodayPopup();teacherOpenMenu('weekly')">지금 입력하기</button>
+      </div></div>`;
+  document.body.appendChild(div);
+}
 
 function calRenderAll() {
   calRenderToday();
