@@ -188,7 +188,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
-import { dueInfo, mdw as shMdw } from "./sheet-core.js?v=1798250000";   // HCS 시험지 연동(기한·제출 여부)
+import { dueInfo, mdw as shMdw, canSubmitSheets } from "./sheet-core.js?v=1798250000";   // HCS 시험지 연동(기한·제출 여부)
 import { makeSignup } from "./class-signup.js?v=20261229b";   // 보충 · 추가 클리닉 시간 신청
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
@@ -1057,7 +1057,7 @@ function render() {
     ${cur === 'consult' && viewer.role === 'parent' && !isTeacherView() ? consultTabHtml() : ''}
     ${cur === 'notice' ? noticeTabHtml() : ''}
     ${cur === 'signup' ? signup.html() : ''}
-    ${cur === 'homework' && pSheets.length ? `<div class="card"><h2>출제된 시험지</h2><div style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px;">선생님이 내 준 프린트 시험지입니다. 학생이 학원 앱에서 답안을 제출했는지 볼 수 있어요.</div>${pSheets.slice(0, 30).map((s) => { const di = dueInfo(s.dueDate, s.submitted); const t = s.submittedAt?.toDate ? s.submittedAt.toDate() : null; return `
+    ${cur === 'homework' && canSubmitSheets(child) && pSheets.length ? `<div class="card"><h2>출제된 시험지</h2><div style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px;">선생님이 내 준 프린트 시험지입니다. 학생이 학원 앱에서 답안을 제출했는지 볼 수 있어요.</div>${pSheets.slice(0, 30).map((s) => { const di = dueInfo(s.dueDate, s.submitted); const t = s.submittedAt?.toDate ? s.submittedAt.toDate() : null; return `
         <div class="wk">
           <div class="t"><span>📄 ${esc(s.title || '시험지')}</span><small>${esc(s.teacherName || '')} 선생님 · ${shMdw(s.date)} 출제</small></div>
           <div style="font-size:13px;color:var(--muted);margin-top:5px;">${s.count || 0}문제${s.range ? ' · ' + esc(s.range) : ''}${di ? ` · 기한 <b style="color:${di.late ? '#D64545' : 'var(--ink)'};">${di.text}</b>` : ''}</div>
