@@ -294,6 +294,7 @@ button { font-family:inherit; cursor:pointer; }
       <div class="r"><button class="icon-btn" onclick="go('hw')" aria-label="숙제">📝<span class="dot" id="hwDot" style="display:none"></span></button></div>
     </div>
     <div class="wrap">
+      <div id="hSignup"></div>
       <div class="hero">
         <div class="hi" id="hHi">안녕하세요</div>
         <div class="nm" id="hName"></div>
@@ -330,6 +331,12 @@ button { font-family:inherit; cursor:pointer; }
   <section class="page" id="pg-hw">
     <div class="top"><h1>숙제</h1></div>
     <div class="wrap" id="hwBody"></div>
+  </section>
+
+  <!-- ══ 신청 (보충 · 방학특강) ══ -->
+  <section class="page" id="pg-signup">
+    <div class="top"><button class="icon-btn" onclick="go('home')" aria-label="홈으로">‹</button><h1>신청</h1></div>
+    <div class="wrap" id="suBody"></div>
   </section>
 
   <!-- ══ 내 정보 ══ -->
@@ -424,6 +431,8 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, quer
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1798250000";   // HCS 시험지 연동(기한 표시)
 
+import { makeSignup } from "./class-signup.js?v=20261229a";   // 보충 · 방학특강 신청 (2026.12.29 · 학부모 앱과 같은 파일)
+
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app);
 const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -444,6 +453,18 @@ function fmtTime(t) { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(
 
 // ── 상태 ──
 let me = null, stu = null;
+// (2026.12.29) 보충 · 방학특강 신청 — 관리부가 연 것이 있을 때만 홈에 안내가 보임. 학생 · 학부모 가운데 한쪽만 신청하면 됨
+let suFn = null;
+const signup = makeSignup({
+  me: 'student',
+  call: async (d) => {
+    if (!suFn) { const m = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js'); suFn = m.httpsCallable(m.getFunctions(app, 'asia-northeast3'), 'classSignup'); }
+    return (await suFn(d)).data;
+  },
+  child: () => stu, can: () => !!stu, tab: () => cur, go: () => go('signup'),
+  redraw: () => { if (cur === 'signup' && document.activeElement && document.activeElement.tagName === 'TEXTAREA') return; renderSignup(); },
+});
+function renderSignup() { $('hSignup').innerHTML = signup.banner(cur); if (cur === 'signup') $('suBody').innerHTML = signup.html(); }
 let myVideos = [];           // 볼 수 있는 강의
 let courses = [];            // [{ tag, label, subject, kind, videos[] }]
 let groupNames = {};
@@ -476,10 +497,11 @@ onAuthStateChanged(auth, async (user) => {
     $('tabbar').style.display = '';
     const want = SWCMenu.hash();
     if (want.startsWith('class/')) { classView.course = want.slice(6); go('class', true); }
-    else go(['home', 'class', 'hw', 'my'].includes(want) ? want : 'home', true);
+    else go(['home', 'class', 'hw', 'my', 'signup'].includes(want) ? want : 'home', true);
     if (want === 'notice' && notices.length) { noticeOpen = notices[0].id; renderNotices(); setTimeout(() => { try { $('hNoticeSec').scrollIntoView({ block: 'start' }); } catch (e) {} }, 200); }   // 공지 알림을 누르고 들어온 경우
+    signup.load();
     pushInit();
-    setTimeout(newHwPopup, 400);
+    if (cur !== 'signup') setTimeout(newHwPopup, 400);
   } catch (e) {
     $('boot').innerHTML = `불러오지 못했습니다.<br><small>${esc(e.message)}</small><br><br><button onclick="location.reload()" style="border:0;background:var(--p);color:#fff;border-radius:10px;padding:10px 16px;font-weight:800;">다시 시도</button>`;
   }
@@ -641,6 +663,7 @@ function render() {
   if (cur === 'class') renderClass();
   if (cur === 'hw') renderHw();
   if (cur === 'my') renderMy();
+  renderSignup();
 }
 
 // ── 숙제 계산 ──
@@ -1218,11 +1241,14 @@ let lastLoad = Date.now();
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !me || cp || Date.now() - lastLoad < 60000) return;
   lastLoad = Date.now();
-  try { await loadAll(); render(); newHwPopup(); } catch (e) {}
+  try { await loadAll(); render(); if (cur !== 'signup') newHwPopup(); } catch (e) {}
 });
+// 신청 · 확정 알림을 눌렀는데 이미 이 화면이 열려 있던 경우
+window.addEventListener('hashchange', () => { if (stu && location.hash === '#signup') { if (cur !== 'signup') go('signup'); signup.load(true); } });
 // 정식 앱: 보는 중에 알림이 오면(native-app.js 신호) 똑같이 처리
 window.addEventListener('swc-push', async (e) => {
   if (!me) return; const d = e.detail || {};
+  if (/signup/.test(d.link || '')) return;   // 신청 · 확정 알림은 class-signup.js 가 보여 줌
   toast((d.title || '알림') + (d.body ? ' · ' + d.body : ''));
   if (cp) return; lastLoad = Date.now();
   try { await loadAll(); render(); newHwPopup(); } catch (err) {}
@@ -1230,6 +1256,7 @@ window.addEventListener('swc-push', async (e) => {
 // 알림이 도착하면(sw.js 신호) 바로 새로 불러와서 새 숙제 팝업을 띄움
 try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', async (e) => {
   if (!e.data || e.data.type !== 'swc-push' || !me) return;
+  if (/signup/.test(e.data.link || '')) return;
   toast((e.data.title || '알림') + (e.data.body ? ' · ' + e.data.body : ''));
   if (cp) return;
   lastLoad = Date.now();
