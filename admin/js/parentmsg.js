@@ -87,8 +87,9 @@ const pmIsMaster = () => (window.currentAdmin && window.currentAdmin.role) !== '
 // 주차 (선생님 페이지와 같은 계산)
 function pmMonday(off) { const d = new Date(); const day = d.getDay(); const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(d.getDate() - (day === 0 ? 6 : day - 1) - 7 * off); return m; }
 function pmWeekKey(off) { const m = pmMonday(off); const y = m.getFullYear(); const st = new Date(y, 0, 1); return `${y}-W${String(Math.ceil(((m - st) / 86400000 + st.getDay() + 1) / 7)).padStart(2, '0')}`; }
-// (Dec 11 2026) 주차 이름: 그 주 목요일이 속한 달 기준 — 11/30(월)~12/6(일) 주는 목요일이 12/3 이라 「12월 1주차」
-function pmWeekName(off) { const m = pmMonday(off); const th = new Date(m); th.setDate(m.getDate() + 3); return `${th.getMonth() + 1}월 ${Math.ceil(th.getDate() / 7)}주차`; }
+// (2026.12.30) 카톡 문구에 「12월 3주차」 대신 날짜를 씀 — 「12월 21~27일 주간」, 달이 바뀌는 주는 「12월 28일~1월 3일 주간」
+//   카카오에 등록된 틀(#{주차} 성취도 안내드립니다)은 그대로라 다시 심사받지 않아도 됨. 틀의 칸 이름 「주차」는 바꾸면 안 됨
+function pmWeekName(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); const a = `${m.getMonth() + 1}월 ${m.getDate()}`; return m.getMonth() === s.getMonth() ? `${a}~${s.getDate()}일 주간` : `${a}일~${s.getMonth() + 1}월 ${s.getDate()}일 주간`; }
 const pmMdShort = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
 function pmWeekRange(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); return `${pmMdShort(m)}~${pmMdShort(s)}`; }
 function pmWeekLabel(off) { const m = pmMonday(off); const s = new Date(m); s.setDate(m.getDate() + 6); const f = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; return `${f(m)}~${f(s)}`; }
@@ -142,7 +143,7 @@ window.initParentMsgTab = async function () {
     pmInited = true;
     document.getElementById('pmDate').value = pmToday();
     const wk = document.getElementById('pmWeek');
-    wk.innerHTML = Array.from({ length: 8 }, (_, i) => `<option value="${pmWeekKey(i)}">${pmWeekName(i)} (${pmWeekRange(i)}${i === 0 ? ' · 이번 주' : i === 1 ? ' · 저번 주' : ''})</option>`).join('');
+    wk.innerHTML = Array.from({ length: 8 }, (_, i) => `<option value="${pmWeekKey(i)}">${pmWeekName(i)}${i === 0 ? ' (이번 주)' : i === 1 ? ' (지난주)' : ''}</option>`).join('');
     wk.value = pmWeekKey(1);
     const t = pmToday(); const d = new Date(t.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1);
     document.getElementById('pmMonth').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -242,7 +243,7 @@ const PM_TPL_ORDER = ['hw', 'att', 'weekly', 'monthly', 'clinic', 'in', 'out', '
 const PM_TPL_SHORT = { hw: '숙제', att: '출결', weekly: '주간성취도', monthly: '월말보고서', clinic: '토요클리닉', in: '등원', out: '하원', notice: '학원 안내', change: '일정 변경', makeup: '보강', consult: '상담 일정', confirm: '확인 요청' };
 const PM_FIXED = ['학생', '관', '연락처'];             // 학생마다 자동으로 들어가는 칸
 const PM_AUTOABLE = { hw: 1, att: 1, weekly: 1, monthly: 1, clinic: 1 };   // 「학생별 내용 자동 채우기」가 되는 종류
-const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 2주차', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용', 변경전: '예: 12월 15일(월) 18:00', 변경후: '예: 12월 16일(화) 18:00', 사유: '변경 사유', 일시: '예: 12월 20일(토) 14:00', 방법: '예: 학원 방문 · 전화', 기한: '예: 12월 18일(목)까지' };
+const PM_PH = { 숙제: '숙제 내용', 출결: '예: 등원 17:58 · 하원 21:05', 날짜: '날짜', 주차: '예: 12월 21~27일 주간', 과제: '상 · 중 · 하', 태도: '상 · 중 · 하', 클리닉: '상 · 중 · 하', 코멘트: '선생님 말씀', 시간: '예: 17:58', 교재: '지참 교재', 내용: '클리닉 내용', 변경전: '예: 12월 15일(월) 18:00', 변경후: '예: 12월 16일(화) 18:00', 사유: '변경 사유', 일시: '예: 12월 20일(토) 14:00', 방법: '예: 학원 방문 · 전화', 기한: '예: 12월 18일(목)까지' };
 const PM_PH_BY = { notice: { 내용: '안내할 내용' }, makeup: { 내용: '보강 내용' }, confirm: { 내용: '확인할 내용' } };
 const pmVarsOf = (t) => [...new Set((PM_TPL[t].match(/#\{([^}]+)\}/g) || []).map((x) => x.slice(2, -1)))];
 // (2026.12.11) 주간성취도 · 월말보고서는 초 · 중등만 — 고등부 · N수 · 과외반은 받는 사람 목록 · 검색 · 반별 · 선생님별에서 아예 안 보임

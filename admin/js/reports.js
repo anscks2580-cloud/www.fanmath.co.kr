@@ -325,7 +325,7 @@ window.loadWeeklyPreview = async () => {
     const docs = await fetchWeeklyDocs(weekKey, teacherUid);
     if (document.getElementById('excelWeek').value !== weekKey || document.getElementById('excelTeacher').value !== teacherUid) return;   // 그사이 다른 주차를 고름
     if (!docs.length) {
-      el.innerHTML = `<div style="color:var(--muted);font-size:13px;">${fromVal} ~ ${toVal} 주차에 작성된 성취도가 없습니다.</div>`;
+      el.innerHTML = `<div style="color:var(--muted);font-size:13px;">${fromVal} ~ ${toVal} 기간에 작성된 성취도가 없습니다.</div>`;
       return;
     }
 
