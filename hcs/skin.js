@@ -26,7 +26,7 @@
       ['학생',[['roster','학생 관리','ppl'],['timetable','시간표','cal'],['calldesk','상담 전화','tel'],['attendance','학생 출결','flag']]],
       ['수업 보고',[['weekly','주간성취도','bar'],['monthly','월말보고서','doc'],['progress','반별진도','flag'],['satclinic','토요클리닉','heart'],['examscore','시험 점수','bar']]],
       ['알림 · 상담',[['homeworklog','숙제 입력','pen'],['parentnote','학부모 안내','bell'],['phoneconsult','전화상담','tel'],['consult','상담 신청','chat'],['classsignup','보충 신청','cal']]],
-      ['영상 · 자료 · 일정',[['videos','강의 목록','play'],['weeklyclear','주간 클리어','play'],['meetingdocs','회의 자료','box'],['notice','공지사항','bell'],['schedule','학원 일정','cal']]]]},
+      ['영상 · 자료 · 일정',[['videoenroll','영상 수강신청','play'],['videos','강의 목록','play'],['weeklyclear','주간 클리어','play'],['meetingdocs','회의 자료','box'],['notice','공지사항','bell'],['schedule','학원 일정','cal']]]]},
     ta:{name:'조교 페이지',url:'../ta.html',pin:['clinicroom','timetable','homework','answerkeys','tasks'],groups:[['조교 업무',[['clinicroom','클리닉실','heart'],['timetable','숙제 체크','cal'],['homework','숙제 확인','pen'],['answerkeys','답지','doc'],['tasks','작업물','box']]]]}};
   const menuGo=v=>M.querySelector(`[data-v="${v}"]`).click();
   const OWN=[['mk','학습지 만들기','plus',()=>openWiz()],['ns','내신대비','flag',()=>menuGo('ns')],['ls','채점 · 오답','ppl',()=>menuGo('lesson')],['bk','교재 숙제','bk',()=>menuGo('book')],['lb','기출 · 자료','box',()=>menuGo('lib')],['vr','변형문제','sw',()=>menuGo('var')]];

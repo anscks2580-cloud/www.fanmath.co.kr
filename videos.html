@@ -309,6 +309,16 @@
 .nav-links a.active::after {
   transform: scaleX(1);
 }
+
+/* 영상강의 수강신청 (2026.12.30) */
+#veBar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:#2A1E55; color:#fff; border-radius:12px; padding:14px 18px; margin-bottom:20px; }
+#veBar div { flex:1 1 240px; } #veBar b { display:block; font-size:16px; color:#F5C518; } #veBar span { font-size:13.5px; }
+#veBar button { min-height:42px; border:0; border-radius:10px; background:#F5C518; color:#2A1E55; font:inherit; font-size:14px; font-weight:800; padding:0 16px; cursor:pointer; }
+.ve-mk { display:inline-block; font-family:inherit; font-size:12.5px; font-weight:800; line-height:1.3; border:0; border-radius:8px; padding:7px 12px; background:#5B3FA6; color:#fff; }
+button.ve-mk { cursor:pointer; min-height:34px; } button.ve-mk:hover { background:#4A3190; }
+.ve-mk.ok { background:#E3F3EA; color:#23784A; padding:4px 9px; }
+.video-card.ve-off { background:#F1EEF6; } .video-card.ve-off .video-title { color:#6A6480; }
+.ve-need { flex-shrink:0; font-size:12.5px; font-weight:800; color:#5B3FA6; white-space:nowrap; }
 </style>
 <!-- 앱 설치(PWA) -->
 <link rel="manifest" href="/manifest.webmanifest">
@@ -393,8 +403,8 @@
         <div style="background:var(--bg-card);border:1px solid var(--border-soft);border-radius:10px;padding:14px 16px;display:flex;gap:10px;align-items:flex-start;">
           <span style="font-size:15px;font-weight:700;color:var(--purple, #5B3FA6);flex-shrink:0;">3</span>
           <div>
-            <div style="font-size:12px;font-weight:600;margin-bottom:3px;">강의 카드 클릭</div>
-            <div style="font-size:11px;color:var(--muted);line-height:1.5;">썸네일 클릭 → 팝업 플레이어 바로 재생</div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:3px;">수강신청 후 보기</div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.5;">「신청 필요」 강의를 눌러 신청하면 바로 열립니다. 보충강의는 신청 없이 볼 수 있습니다.</div>
           </div>
         </div>
         <div style="background:var(--bg-card);border:1px solid var(--border-soft);border-radius:10px;padding:14px 16px;display:flex;gap:10px;align-items:flex-start;">
@@ -406,6 +416,9 @@
         </div>
       </div>
     </div>
+
+    <!-- 수강신청 안내 (학생으로 로그인했을 때만 보임 · video-enroll.js) -->
+    <div id="veBar" style="display:none;"></div>
 
     <!-- 검색 -->
     <div style="margin-bottom:16px;display:flex;justify-content:flex-start;">
@@ -787,6 +800,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { makeEnroll, courseKey, isFree, LOCK } from "./video-enroll.js?v=20261230a";   // 영상강의 수강신청 (2026.12.30 · 학생 앱과 같은 파일)
 import { getFirestore, doc, getDoc, getDocs, collection, setDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 
@@ -807,6 +821,8 @@ let allVideos = [];
 let myVideos = [];
 let currentTag = 'all';
 let isLoggedIn = false;
+let enroll = null;   // 학생일 때만 — 보충강의를 뺀 강의는 수강신청을 해야 열림
+const veLocked = (tag) => !!enroll && !enroll.can(tag);
 
 // ── 주간 클리어 (Weekly Clear) ──
 // 주소가 videos.html?cat=weekly 이면 주간 클리어 화면. 영상 태그: 주간클리어_중1 / 중2 / 중3 / 고1 / 고2
@@ -1066,7 +1082,8 @@ onAuthStateChanged(auth, async (user) => {
       // 시청 진행률 기록용 학생 프로필
       // wcGrade: 주간 클리어를 볼 학년 (JOIN 학년 그대로, 대상 학년이 아니면 빈칸)
       myProfile = { uid: user.uid, name: sd.name || '', branch, grade, teacherName, wcGrade: wcGradeOf(sd) };
-      await loadMyProgress();
+      enroll = makeEnroll(db, user.uid);
+      await Promise.all([loadMyProgress(), enroll.load()]);
 
       if (Array.isArray(sd.assignedTags)) {
         // ✅ 신규 시스템: 관리자가 직접 체크한 태그를 그대로 사용
@@ -1147,6 +1164,7 @@ onAuthStateChanged(auth, async (user) => {
       const wcMine = wcIsStaff ? wcAll : wcAll.filter(v => (myWcGrade && v.tag === WC_PREFIX + myWcGrade) || myVideos.includes(v));
       myVideos = IS_WC ? wcMine : myVideos.filter(v => !isWcTag(v.tag));
       renderVideos();
+      if (enroll && myVideos.length) enroll.intro();
     });
     // 학생이면 필터 바 접근 가능 카테고리만 표시
     if (!isAdmin && !isTeacher && (assignedTags || allowedTags)) {
@@ -1475,7 +1493,44 @@ window.selectDetail = function(detailKey, btn, subKey) {
 
 window.filterVideos = function() {}; // legacy 호환
 
+// ── 수강신청 안내 줄 · 신청 (2026.12.30) ──
+function veLabel(key) {
+  if (videoGroupNames[key]) return videoGroupNames[key];
+  if (isWcTag(key)) return `주간 클리어 ${key.slice(WC_PREFIX.length)}`;
+  if (key.startsWith('기출_')) return key.replace(/^기출_/, '').replace(/_/g, ' ') + ' 기출해설';
+  const BOOK = { '세쌍둥이개념': '세쌍둥이 개념편', '세쌍둥이심화': '세쌍둥이 심화편', '세쌍둥이라이트': '세쌍둥이 라이트', '세쌍둥이파이널': '세쌍둥이 파이널' };
+  const [sub, book, ...t] = key.split('_');
+  return book ? `${sub} ${BOOK[book] || book}${t.length ? ' - ' + t.join('_') : ''}` : key;
+}
+function renderVeBar() {
+  const el = document.getElementById('veBar'); if (!el) return;
+  el.style.display = enroll ? 'flex' : 'none'; if (!enroll) return;
+  el.innerHTML = enroll.failed
+    ? '<div><b>신청한 강의를 불러오지 못했습니다</b><span>인터넷 연결을 확인한 뒤 다시 불러와 주세요.</span></div><button type="button" onclick="veReload(this)">다시 불러오기</button>'
+    : `<div><b>강의는 수강신청을 해야 볼 수 있습니다</b><span>보충강의는 신청 없이 바로 볼 수 있습니다.</span></div><button type="button" onclick="veManage()">신청한 강의 ${enroll.list().length}개</button>`;
+}
+window.veReload = async (b) => { b.disabled = true; await enroll.load(); renderVideos(); };
+window.veManage = () => enroll.manage(veLabel, renderVideos);
+let veOpened = '';   // 방금 신청한 강좌
+window.veApply = async function (key, then) {
+  const total = myVideos.filter((v) => courseKey(v.tag) === key).length;
+  if (!enroll || enroll.has(key) || !await enroll.ask(key, veLabel(key), total)) return;
+  const open = [...document.querySelectorAll('#videoGrid [id^="outer"]')].filter((x) => x.style.display !== 'none').map((x) => x.id);   // 펼쳐 둔 묶음은 그대로
+  veOpened = key; renderVideos();
+  open.forEach((id) => { const x = document.getElementById(id); if (x && x.style.display === 'none') toggleGroup(id); });
+  if (then) { const v = myVideos.find((x) => x.id === then); if (v) openModal(v.vimeoId, v.title || '', v.id, v.tag || ''); }
+};
+// 묶음 제목 옆 표시 — 신청 버튼 / 신청 완료 / 바로 보기
+function veMark(tag) {
+  if (!enroll) return '';
+  if (isFree(tag)) return '<span class="ve-mk ok">신청 없이 바로</span>';
+  const key = courseKey(tag);
+  return enroll.has(key) ? `<span class="ve-mk ok">${veOpened === key ? '수강신청 완료' : '신청함'}</span>`
+    : `<button type="button" class="ve-mk" data-k="${key.replace(/"/g, '&quot;')}" onclick="event.stopPropagation();veApply(this.dataset.k)">수강신청</button>`;
+}
+
 function renderVideos() {
+  renderVeBar();
   const grid   = document.getElementById('videoGrid');
   const infoEl = document.getElementById('searchResultInfo');
   let list;
@@ -1626,6 +1681,7 @@ function renderVideos() {
                 <div style="width:8px;height:8px;background:var(--gold);border-radius:50%;flex-shrink:0;"></div>
                 <span style="font-size:14px;font-weight:600;">${label}</span>
                 <span style="font-size:11px;color:var(--muted);">${items.length}강</span>
+                ${veMark(items[0].tag)}
               </div>
               <span id="arrow-${outerId}" style="color:var(--purple, #5B3FA6);font-size:12px;transition:transform 0.2s;">▼</span>
             </div>
@@ -1662,6 +1718,7 @@ function renderVideos() {
                     <div style="width:6px;height:6px;background:rgba(245,197,24,0.5);border-radius:50%;flex-shrink:0;"></div>
                     <span style="font-size:13px;font-weight:600;">${groupLabel}</span>
                     <span style="font-size:11px;color:var(--muted);">${items.length}강</span>
+                    ${veMark(tag)}
                   </div>
                   <span id="arrow-${innerId}" style="color:var(--purple, #5B3FA6);font-size:11px;transition:transform 0.2s;">▼</span>
                 </div>
@@ -1697,7 +1754,7 @@ function renderVideos() {
     });
     let html = '';
     groups.forEach((items, tag) => {
-      html += `<div class="video-group-header">${isWcTag(tag) ? '주간 클리어 · ' + tag.slice(WC_PREFIX.length) : tag} <span style="font-weight:400;color:var(--muted);font-size:10px;">${items.length}개</span></div>`;
+      html += `<div class="video-group-header">${isWcTag(tag) ? '주간 클리어 · ' + tag.slice(WC_PREFIX.length) : tag} <span style="font-weight:400;color:var(--muted);font-size:10px;">${items.length}개</span> ${veMark(tag)}</div>`;
       html += items.map((v,i) => renderRow(v, i+1, highlight)).join('');
     });
     grid.innerHTML = html;
@@ -1718,6 +1775,14 @@ window.toggleGroup = function(id) {
 };
 
 function renderRow(v, idx, highlight) {
+  // 아직 신청하지 않은 강의 — 누르면 수강신청 창
+  if (veLocked(v.tag)) return `
+    <div class="video-card ve-off" role="button" tabindex="0" data-k="${courseKey(v.tag).replace(/"/g, '&quot;')}" onclick="veApply(this.dataset.k,'${v.id}')" onkeydown="if(event.key==='Enter')this.click()">
+      <span class="video-order">${v.order != null ? v.order : idx}</span>
+      <div class="video-info"><div class="video-title">${highlight(v.title || '')}</div></div>
+      <span class="ve-need">${LOCK}신청 필요</span>
+      <span class="video-tag" style="margin-bottom:0;flex-shrink:0;">${v.tag || ''}</span>
+    </div>`;
   const prog = myProfile ? myProgressMap.get(v.id) : null;
   const percent = prog ? prog.percent : 0;
   const progressHtml = myProfile ? `
@@ -1790,6 +1855,8 @@ window.chooseResume = function(resume) {
 };
 
 window.openModal = function(id, title, videoDocId, tag) {
+  if (veLocked(tag)) { veApply(courseKey(tag), videoDocId); return; }
+  if (enroll) enroll.end();
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('resumePrompt').classList.remove('open');
 
@@ -1844,6 +1911,7 @@ window.openModal = function(id, title, videoDocId, tag) {
       resumeApplied: !askResume,
       seekGuardBusy: false,
     };
+    if (enroll) enroll.begin({ id: videoDocId, title, tag }, veLabel(courseKey(tag)), isFullyWatched(prev.maxWatchedSeconds || 0, prev.duration || 0));
     updateModalProgressNote();
 
     vimeoPlayer.getDuration().then(d => {
@@ -1893,7 +1961,7 @@ window.openModal = function(id, title, videoDocId, tag) {
       if (!currentProgress.resumeApplied) { studyTick = null; return; }
       // 화면을 벗어난 상태(최소화·탭 전환)에서는 시청으로 인정하지 않음
       if (document.hidden) { studyTick = null; return; }
-      if (studyTick != null && sec > studyTick && sec - studyTick <= 1.5) pendingStudy += sec - studyTick;
+      if (studyTick != null && sec > studyTick && sec - studyTick <= 1.5) { pendingStudy += sec - studyTick; if (enroll) enroll.tick(sec - studyTick); }
       studyTick = sec;
       currentProgress.lastSeconds = sec;
       if (currentProgress.freeSeek) {
@@ -1955,6 +2023,7 @@ window.openModal = function(id, title, videoDocId, tag) {
 
 window.closeModal = function() {
   flushProgress();
+  if (enroll) enroll.end();
   if (progressSaveTimer) { clearInterval(progressSaveTimer); progressSaveTimer = null; }
   if (vimeoPlayer) { try { vimeoPlayer.unload(); } catch(e){} vimeoPlayer = null; }
   currentProgress = null;
@@ -1997,7 +2066,7 @@ window.closeOnBg = function(e) {
   if (e.target === document.getElementById('modal')) window.closeModal();
 };
 
-document.addEventListener('keydown', e => { if(e.key==='Escape') window.closeModal(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && document.getElementById('modal').classList.contains('open')) window.closeModal(); });
 </script>
 
 <script>

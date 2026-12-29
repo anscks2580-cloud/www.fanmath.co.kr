@@ -24,6 +24,7 @@
      - students/{uid}            기본정보 + 목표 대학(goalUniv·goalDept·goalMsg, 학생이 직접 입력)
      - videos · videoGroups      배정된 강의(assignedTags 기준 — videos.html과 같은 규칙)
      - videoProgress             강의별 시청률·이어보기 (videos.html과 같은 기록 공유)
+     - videoEnrolls · videoEnrollLogs  영상강의 수강신청 · 신청/시청 기록 (video-enroll.js)
      - studyLogs/{uid}_{날짜}     하루 강의 들은 시간(초) — 실제로 재생된 시간만 누적
      - homeworkLogs              선생님·관리부가 등록한 숙제 (dueDate: 선생님이 정한 기한)
      - sheetTasks/{시험id}_{uid}  HCS에서 출제된 시험지 → sheet.html에서 답안 제출(맞고 틀림은 안 보임)
@@ -161,6 +162,31 @@ button { font-family:inherit; cursor:pointer; }
 .course .s { font-size:12px; color:var(--mute); margin-top:2px; }
 .course .pbar { margin-top:8px; }
 .course .pct { font-size:13px; font-weight:800; color:var(--p); flex-shrink:0; min-width:40px; text-align:right; }
+
+/* 영상강의 수강신청 (2026.12.30 · video-enroll.js) */
+.ve-rule { background:var(--p-dd); color:#fff; border-radius:16px; padding:14px 16px; margin-bottom:12px; font-size:14px; }
+.ve-rule b { display:block; font-size:16px; color:var(--g); }
+.ve-rule button { margin-top:8px; border:0; border-radius:10px; background:var(--g); color:var(--p-dd); font-weight:800; font-size:13.5px; padding:9px 14px; }
+.ve-h { display:flex; align-items:center; gap:8px; margin:18px 4px 8px; font-size:16px; font-weight:800; }
+.ve-h em { font-style:normal; font-size:12.5px; border-radius:7px; padding:3px 8px; background:var(--p-soft); color:var(--p); }
+.ve-h em.ok { background:var(--ok-soft); color:#23784A; }
+.course.lk .cv { background:#D9D4E6; color:#5D5775; }
+.course .ap { flex-shrink:0; background:var(--p); color:#fff; font-size:13px; font-weight:800; border-radius:10px; padding:9px 11px; }
+.ve-go { width:100%; min-height:52px; border:0; border-radius:13px; background:var(--p); color:#fff; font-size:16px; font-weight:800; }
+.ve-go.s { background:var(--p-soft); color:var(--p); margin-top:4px; }
+.ve-fix { position:sticky; bottom:calc(70px + var(--safe-b)); z-index:10; margin:14px -16px 0; padding:12px 16px 14px; background:rgba(244,242,249,.96); }
+.ve-fix.ok { background:var(--g); color:var(--p-dd); font-size:14px; }
+.ve-fix.ok b { display:block; font-size:19px; } .ve-fix.ok span { display:block; margin-bottom:10px; }
+.lec.lk { background:#EDEAF3; } .lec.lk .t, .lec.lk .m { color:#6A6480; }
+.lec.lk .pl { width:auto; padding:0 12px; background:none; color:#6A6480; font-size:12.5px; font-weight:800; }
+.lec.un .pl { position:relative; animation:veLit .5s var(--d) both; }
+.lec.un .pl .ve-lock { position:absolute; left:18px; top:calc(50% - 8px); animation:veOut .6s calc(var(--d) + .3s) both; }
+.lec.un .pl u { text-decoration:none; animation:veIn .3s calc(var(--d) + .7s) both; }
+.lec.un .ve-sh { transform-box:fill-box; transform-origin:100% 100%; animation:veOpen .3s calc(var(--d) + .15s) both; }
+@keyframes veOpen { to { transform:rotate(32deg) translateY(-2px); } } @keyframes veOut { to { opacity:0; transform:translateY(-10px); } } @keyframes veLit { from { opacity:.45; } } @keyframes veIn { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .lec.un .pl .ve-lock { display:none; } .lec.un .pl u { animation:none; } }
+.ve-term { font-size:13.5px; font-weight:800; color:var(--ink2); margin:16px 4px 0; }
+.ve-off { display:block; margin:14px auto 0; border:0; background:none; color:var(--mute); font-size:13.5px; text-decoration:underline; min-height:44px; padding:0 14px; }
 
 /* 강좌 상세 */
 .cd-head { background:#fff; border-radius:18px; padding:16px; box-shadow:0 1px 3px rgba(30,24,56,.05); }
@@ -431,6 +457,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, quer
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1798250000";   // HCS 시험지 연동(기한 표시)
 
+import { makeEnroll, courseKey, isFree, LOCK } from "./video-enroll.js?v=20261230a";   // 영상강의 수강신청 (2026.12.30 · 홈페이지 동영상강의와 같은 파일)
 import { makeSignup } from "./class-signup.js?v=20261229b";   // 보충 · 방학특강 신청 (2026.12.29 · 학부모 앱과 같은 파일)
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
@@ -476,7 +503,8 @@ let study = {};              // 'YYYY-MM-DD' -> 초
 let cur = 'home';
 let examProg = [];          // 예전 기말고사 자료실(2026.12.25 없앰)에서 본 영상 기록 — 수강 강의와 섞이지 않게 따로 둠. videoProgress 중 videoId가 exam_ 로 시작하는 것
 
-let classView = { course: null, filter: '전체' };
+let classView = { course: null, filter: '전체', tab: 'my', just: '' };   // tab: my 내 강의 · ap 수강신청, just: 방금 신청한 강좌(자물쇠 풀리는 모양)
+let enroll = null;          // 영상강의 수강신청 (video-enroll.js)
 let hwView = 'todo';
 let notices = [];           // (2026.12.22) 학원 공지 — 받는 사람에 「학생」이 들어간 공지 가운데 나에게 해당하는 것
 let noticeAll = false, noticeOpen = '';
@@ -509,6 +537,8 @@ onAuthStateChanged(auth, async (user) => {
 
 async function loadAll() {
   const uid = me.uid;
+  if (!enroll) enroll = makeEnroll(db, uid);
+  const enrollLoaded = enroll.load();
   const [vs, gs, ps, hs, cs, ss, sh] = await Promise.all([
     getDocs(collection(db, 'videos')),
     getDocs(collection(db, 'videoGroups')).catch(() => null),
@@ -518,6 +548,7 @@ async function loadAll() {
     getDocs(query(collection(db, 'studyLogs'), where('studentUid', '==', uid))).catch(() => null),
     getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', uid))).catch(() => null),
   ]);
+  await enrollLoaded;
   sheets = []; if (sh) sh.forEach((d) => sheets.push({ id: d.id, ...d.data() }));
   // (2026.12.22) 학원 공지 — 관리자가 받는 사람을 「학생」까지 고른 공지만. 대상: 전체 / 우리 관 / 우리 반 / 나
   notices = [];
@@ -617,12 +648,18 @@ function courseSubject(tag) {
   if (tag.startsWith('보충_')) return '보충';
   const i = tag.indexOf('_'); return i < 0 ? tag : tag.slice(0, i);
 }
+// 기출해설은 연도 하나를 한 강좌로 묶고(2026.12.30) 그 안에서 시험별로 나눠 보여 줌
+const TERMS = ['1중간', '1기말', '2중간', '2기말'];
+const termOf = (tag) => (/^기출_/.test(tag || '') ? String(tag).split('_').slice(3).join(' ') : '');
+const termNo = (tag) => { const t = termOf(tag), i = TERMS.indexOf(t); return !t ? 0 : i < 0 ? 9 : i + 1; };
+const termLabel = (tag) => { const t = termOf(tag); return TERMS.includes(t) ? `${t[0]}학기 ${t.slice(1)}` : t; };
+const isOpen = (c) => isFree(c.tag) || enroll.has(c.tag);   // 바로 볼 수 있는 강좌 (보충강의 또는 신청함)
 function buildCourses() {
   const m = new Map();
-  myVideos.forEach((v) => { const tag = String(v.tag || '미분류').trim(); if (!m.has(tag)) m.set(tag, []); m.get(tag).push(v); });
+  myVideos.forEach((v) => { const tag = courseKey(v.tag); if (!m.has(tag)) m.set(tag, []); m.get(tag).push(v); });
   courses = [...m.entries()].map(([tag, vids]) => ({
     tag, label: courseLabel(tag), subject: courseSubject(tag), kind: courseKind(tag),
-    videos: vids.slice().sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999) || ko(a.date, b.date) || ko(a.title, b.title)),
+    videos: vids.slice().sort((a, b) => termNo(a.tag) - termNo(b.tag) || (a.order ?? 9999) - (b.order ?? 9999) || ko(a.date, b.date) || ko(a.title, b.title)),
   }));
   const KORD = { '정규 강의': 0, '주간 클리어': 1, '보충강의실': 2, '기출해설': 3, '수리논술': 4 };
   courses.sort((a, b) => (KORD[a.kind] ?? 9) - (KORD[b.kind] ?? 9) || ko(a.label, b.label));
@@ -660,7 +697,7 @@ document.querySelector('.tabbar button[data-p="class"]').addEventListener('click
 function render() {
   renderBadges();
   if (cur === 'home') renderHome();
-  if (cur === 'class') renderClass();
+  if (cur === 'class') { renderClass(); if (courses.length && !$('player').classList.contains('on')) enroll.intro(); }
   if (cur === 'hw') renderHw();
   if (cur === 'my') renderMy();
   renderSignup();
@@ -728,7 +765,7 @@ function renderHome() {
     const p = prog.get(v.id), c = courseOfVideo(v.id);
     const d = p.updatedAt ? new Date(p.updatedAt) : null;
     return `<button class="rc" onclick="openPlayer('${esc(v.id)}')">
-      <div class="bar">${d ? `최종 학습일 ${ymd(d)}` : '이어 보기'}<span class="pl">▶</span></div>
+      <div class="bar">${!enroll.can(v.tag) ? '수강신청 필요' : d ? `최종 학습일 ${ymd(d)}` : '이어 보기'}<span class="pl">▶</span></div>
       <div class="bd"><div class="tt">${esc(v.title || '')}</div><div class="cs">${esc(c ? c.label : v.tag || '')}</div>
       <div class="pbar ${p.completed ? 'done' : ''}"><i style="width:${p.completed ? 100 : p.percent}%"></i></div></div></button>`;
   }).join('')}</div>`
@@ -831,8 +868,8 @@ function renderHw() {
 // 강의실
 // ══════════════════════════════════════
 window.setClassFilter = (f) => { classView.filter = f; renderClass(); };
-window.openCourse = (tag) => { classView.course = tag; renderClass(); SWCMenu.go(hashOf(), 'home'); window.scrollTo({ top: 0 }); };
-window.closeCourse = () => { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); window.scrollTo({ top: 0 }); };
+window.openCourse = (tag) => { classView.just = ''; classView.course = tag; renderClass(); SWCMenu.go(hashOf(), 'home'); window.scrollTo({ top: 0 }); };
+window.closeCourse = () => { classView.just = ''; classView.course = null; renderClass(); SWCMenu.go('class', 'home'); window.scrollTo({ top: 0 }); };
 function lecBadge(p) {
   if (!p) return '<span class="badge no">미수강</span>';
   if (p.completed) return '<span class="badge done">완강 100%</span>';
@@ -848,31 +885,67 @@ function lecRow(v, i, nowId) {
       <div class="m">${dur ? `<span>${fmtTime(dur)}</span><span>|</span>` : ''}${Array.isArray(v.chapters) && v.chapters.length ? `<span>🔖 ${v.chapters.length}구간</span><span>|</span>` : ''}${last ? `<span>최종 학습일 <span class="lw">${last}</span></span>` : ''}${lecBadge(p)}</div></div>
     <div class="pl">▶</div></button>`;
 }
+function lockRow(v, i) {
+  return `<button class="lec lk" onclick="applyCourse()"><div class="no"><span>${i + 1}</span></div><div class="bd"><div class="t">${esc(v.title || '')}</div></div><div class="pl">${LOCK}신청 필요</div></button>`;
+}
+function courseCard(c) {
+  const st = courseStat(c), open = isOpen(c); const cls = c.kind === '주간 클리어' ? 'wc' : c.kind === '기출해설' ? 'ex' : c.kind === '보충강의실' ? 'bo' : '';
+  return `<button class="course ${open ? '' : 'lk'}" data-tag="${esc(c.tag)}" onclick="openCourse(this.dataset.tag)"><div class="cv ${cls}" style="${c.subject.length > 4 ? 'font-size:10.5px;' : ''}">${esc(c.subject.slice(0, 6))}</div>
+    <div class="bd"><div class="t">${esc(c.label)}</div>${open ? `<div class="s">총 ${st.total}강, ${st.done}강 완강${st.last ? ` (최종 ${ymd(new Date(st.last))})` : ''}</div><div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div>` : `<div class="s">총 ${st.total}강${st.started ? `, 듣던 기록 ${st.started}강` : ''}</div>`}</div>
+    ${open ? `<div class="pct">${st.pct}%</div>` : '<div class="ap">수강신청</div>'}</button>`;
+}
 function renderClass() {
   const box = $('classBody');
   if (!courses.length) { box.innerHTML = '<div class="card"><div class="empty">아직 배정된 강의가 없어요.<br>학원에 문의해 주세요.</div></div>'; return; }
   if (classView.course) {
     const c = courses.find((x) => x.tag === classView.course);
     if (!c) { classView.course = null; return renderClass(); }
-    const st = courseStat(c);
+    const st = courseStat(c), open = isOpen(c), just = open && classView.just === c.tag, at = enroll.at(c.tag);
+    let term = '';
+    const rows = c.videos.map((v, i) => {
+      const t = termLabel(v.tag), head = t && t !== term ? `<div class="ve-term">${esc(t)}</div>` : ''; term = t;
+      if (!open) return head + lockRow(v, i);
+      return head + (just ? lecRow(v, i).replace('class="lec ', `style="--d:${Math.min(i, 8) * 110}ms" class="lec un `).replace('<div class="pl">▶</div>', `<div class="pl">${LOCK}<u>▶</u></div>`) : lecRow(v, i));
+    }).join('');
     box.innerHTML = `<button class="back" onclick="closeCourse()">‹ 강의실</button>
       <div class="cd-head"><div class="sub">${esc(c.kind)} · ${esc(c.subject)}</div><div class="t">${esc(c.label)}</div>
-        <div class="cd-stats"><div><div class="k">총 ${st.total}강</div><div class="v">${st.started}강 수강</div></div><div class="sep"></div><div><div class="k">완강</div><div class="v">${st.done}강</div></div><div class="sep"></div><div><div class="k">강좌 진도율</div><div class="v">${st.pct}%</div></div></div>
-        <div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div></div>
-      ${c.videos.map((v, i) => lecRow(v, i)).join('')}`;
+        ${open ? `<div class="cd-stats"><div><div class="k">총 ${st.total}강</div><div class="v">${st.started}강 수강</div></div><div class="sep"></div><div><div class="k">완강</div><div class="v">${st.done}강</div></div><div class="sep"></div><div><div class="k">강좌 진도율</div><div class="v">${st.pct}%</div></div></div>
+        <div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div>${isFree(c.tag) ? '<div style="font-size:13px;color:var(--mute);margin-top:10px;">신청 없이 바로 볼 수 있는 보충강의예요.</div>' : at ? `<div style="font-size:13px;color:var(--mute);margin-top:10px;">${ymd(at)}에 수강신청한 강의예요.</div>` : ''}`
+        : `<div style="font-size:14px;color:var(--ink2);margin-top:8px;">아직 신청하지 않은 강좌예요. 「수강신청」을 눌러야 강의가 열려요.${st.started ? ` 전에 들은 ${st.started}강의 기록은 그대로 남아 있어요.` : ''}</div>`}</div>
+      ${rows}
+      ${open && !isFree(c.tag) ? '<button class="ve-off" onclick="cancelCourse()">수강 취소</button>' : ''}
+      ${!open ? '<div class="ve-fix"><button class="ve-go" onclick="applyCourse()">수강신청</button></div>' : just ? `<div class="ve-fix ok" role="status"><b>수강신청 완료</b><span>${st.total}강이 모두 열렸어요. 「내 강의」에서 언제든 볼 수 있어요.</span><button class="ve-go" onclick="openPlayer('${esc((c.videos.find((v) => !prog.get(v.id)?.completed) || c.videos[0]).id)}')">${st.started ? '이어서 듣기' : '1강 듣기'}</button></div>` : ''}`;
     return;
   }
-  const kinds = ['전체', ...new Set(courses.map((c) => c.kind))];
-  const list = courses.filter((c) => classView.filter === '전체' || c.kind === classView.filter);
-  const totDone = myVideos.filter((v) => prog.get(v.id)?.completed).length;
-  box.innerHTML = `
-    <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:14px;">${ringSvg(totDone, myVideos.length)}<div><div style="font-size:16px;font-weight:800;">수강 강좌 ${courses.length}개</div><div style="font-size:12.5px;color:var(--mute);margin-top:2px;">전체 ${myVideos.length}강 중 ${totDone}강 완강</div></div></div>
-    ${kinds.length > 2 ? `<div class="chips">${kinds.map((k) => `<button class="chip ${classView.filter === k ? 'on' : ''}" onclick="setClassFilter('${esc(k)}')">${esc(k)}</button>`).join('')}</div>` : ''}
-    ${list.map((c) => { const st = courseStat(c); const cls = c.kind === '주간 클리어' ? 'wc' : c.kind === '기출해설' ? 'ex' : c.kind === '보충강의실' ? 'bo' : '';
-      return `<button class="course" data-tag="${esc(c.tag)}" onclick="openCourse(this.dataset.tag)"><div class="cv ${cls}" style="${c.subject.length > 4 ? 'font-size:10.5px;' : ''}">${esc(c.subject.slice(0, 6))}</div>
-        <div class="bd"><div class="t">${esc(c.label)}</div><div class="s">총 ${st.total}강 · ${st.done}강 완강${st.last ? ` · 최종 ${ymd(new Date(st.last))}` : ''}</div><div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div></div>
-        <div class="pct">${st.pct}%</div></button>`; }).join('')}`;
+  const opened = courses.filter(isOpen), locked = courses.filter((c) => !isOpen(c)), isAp = classView.tab === 'ap';
+  const rule = `<div class="ve-rule"><b>강의는 수강신청을 해야 볼 수 있어요</b>${enroll.failed ? '신청한 강의를 불러오지 못했어요.<br><button onclick="reloadEnroll(this)">다시 불러오기</button>' : '보충강의는 신청 없이 바로 볼 수 있어요.'}</div>
+    <div class="seg"><button class="${isAp ? '' : 'on'}" onclick="setClassTab('my')">내 강의 ${opened.length}</button><button class="${isAp ? 'on' : ''}" onclick="setClassTab('ap')">수강신청 ${locked.length}</button></div>`;
+  if (isAp) {
+    const kinds = ['전체', ...new Set(locked.map((c) => c.kind))]; if (!kinds.includes(classView.filter)) classView.filter = '전체';
+    box.innerHTML = rule + (kinds.length > 2 ? `<div class="chips">${kinds.map((k) => `<button class="chip ${classView.filter === k ? 'on' : ''}" onclick="setClassFilter('${esc(k)}')">${esc(k)}</button>`).join('')}</div>` : '')
+      + (locked.filter((c) => classView.filter === '전체' || c.kind === classView.filter).map(courseCard).join('') || '<div class="card"><div class="empty">신청할 수 있는 강의를 모두 신청했어요.</div></div>');
+    return;
+  }
+  const free = opened.filter((c) => isFree(c.tag)), mine = opened.filter((c) => !isFree(c.tag));
+  const vids = opened.flatMap((c) => c.videos), totDone = vids.filter((v) => prog.get(v.id)?.completed).length;
+  box.innerHTML = rule
+    + (vids.length ? `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:14px;">${ringSvg(totDone, vids.length)}<div><div style="font-size:16px;font-weight:800;">수강 강좌 ${opened.length}개</div><div style="font-size:12.5px;color:var(--mute);margin-top:2px;">전체 ${vids.length}강 중 ${totDone}강 완강</div></div></div>` : '')
+    + (free.length ? `<div class="ve-h">보충강의 <em class="ok">신청 없이 바로</em></div>${free.map(courseCard).join('')}` : '')
+    + `<div class="ve-h">수강 중인 강의 <em>신청 완료</em></div>${mine.map(courseCard).join('') || '<div class="card" style="margin-bottom:10px;"><div class="empty">아직 신청한 강의가 없어요.<br>들을 강의를 골라 먼저 신청해 주세요.</div></div>'}`
+    + (locked.length ? '<button class="ve-go s" onclick="setClassTab(\'ap\')">강의 수강신청하러 가기</button>' : '');
 }
+window.setClassTab = (t) => { classView.tab = t; classView.filter = '전체'; renderClass(); window.scrollTo({ top: 0 }); };
+window.reloadEnroll = async (b) => { b.disabled = true; await enroll.load(); render(); };
+// 수강신청 · 취소 — 지금 열려 있는 강좌
+window.applyCourse = async function () {
+  const c = courses.find((x) => x.tag === classView.course); if (!c || isOpen(c)) return;
+  if (await enroll.ask(c.tag, c.label, c.videos.length)) { classView.just = c.tag; classView.tab = 'my'; if (cur === 'class') { renderClass(); window.scrollTo({ top: 0 }); } }
+};
+window.cancelCourse = async function () {
+  const c = courses.find((x) => x.tag === classView.course); if (!c) return;
+  if (await enroll.askCancel(c.tag, c.label)) { classView.just = ''; toast('수강을 취소했어요'); renderClass(); }
+};
+
 
 // ══════════════════════════════════════
 // 내 정보
@@ -1012,6 +1085,9 @@ function updateNote() {
 
 window.openPlayer = function (vid) {
   const v = myVideos.find((x) => x.id === vid); if (!v) return;
+  // (2026.12.30) 신청하지 않은 강좌면 재생하지 않고 그 강좌 화면에서 수강신청부터
+  if (!enroll.can(v.tag)) { if ($('player').classList.contains('on')) closePlayer(); classView.course = courseKey(v.tag); go('class'); applyCourse(); return; }
+  classView.just = '';
   stopPlayer();
   plCourse = courseOfVideo(vid);
   $('player').classList.add('on');
@@ -1045,6 +1121,7 @@ window.openPlayer = function (vid) {
   cp = { videoDocId: vid, vimeoId: v.vimeoId, title: v.title || '', tag: v.tag || '', duration: prev.duration || 0, maxSeconds: prev.maxWatchedSeconds || 0, lastSeconds: prev.lastPositionSeconds || 0,
     isFirstSave: !prog.has(vid), freeSeek, locked: !freeSeek && !isFullyWatched(prev.maxWatchedSeconds || 0, prev.duration || 0), resumeAt, resumeApplied: !ask, busy: false };
   lastTick = null;
+  enroll.begin(v, plCourse ? plCourse.label : v.tag, prev.completed);
   updateNote();
   const pl = player, me2 = cp;
   pl.getDuration().then((d) => { if (cp !== me2) return; cp.duration = d || 0; if (isFullyWatched(cp.maxSeconds, cp.duration)) cp.locked = false; }).catch(() => {});
@@ -1067,7 +1144,7 @@ window.openPlayer = function (vid) {
     }
     if (!cp.resumeApplied || document.hidden) { lastTick = null; return; }
     // 실제로 재생된 시간만 학습 시간으로 (넘기기·되감기는 제외)
-    if (lastTick != null && sec > lastTick && sec - lastTick <= 1.5) pendingStudy += sec - lastTick;
+    if (lastTick != null && sec > lastTick && sec - lastTick <= 1.5) { pendingStudy += sec - lastTick; enroll.tick(sec - lastTick); }
     lastTick = sec;
     cp.lastSeconds = sec;
     if (cp.freeSeek) { if (sec > cp.maxSeconds && sec <= cp.maxSeconds + SEEK_BUFFER_SEC) cp.maxSeconds = sec; }
@@ -1102,6 +1179,7 @@ window.playStep = function (n) {
 };
 function stopPlayer() {
   flushProgress();
+  if (enroll) enroll.end();
   if (saveTimer) { clearInterval(saveTimer); saveTimer = null; }
   if (player) { try { player.unload(); } catch (e) {} player = null; }
   cp = null; lastTick = null;

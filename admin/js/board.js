@@ -30,6 +30,7 @@
       return count((await rows(query(collection(db, 'consultForms'), where('createdAt', '>=', Timestamp.fromDate(from))))).filter((c) => c.hidden !== true && c.stage !== 'consultation_completed'));
     }],
     ['absences', '결석 사유서 확인', async () => count((await window.absLoad()).filter(window.absIsPending))],
+    ['videoenroll', '영상강의 이상 알림', async () => count(await rows(query(collection(db, 'videoAlerts'), where('status', '==', 'new'))))],
     ['homeworklog', '오늘 숙제 미입력 반', async () => {
       const now = new Date(), t = ymd(now), dow = DOW[now.getDay()];
       const [ev, hw] = await Promise.all([rows(collection(db, 'scheduleEvents')), rows(query(collection(db, 'homeworkLogs'), where('date', '==', t)))]);
