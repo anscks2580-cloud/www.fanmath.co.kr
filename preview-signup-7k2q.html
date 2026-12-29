@@ -75,14 +75,14 @@ let s=seed();
 const me=()=>S.find(x=>x.id===s.id),subs=x=>(SP[x.b]||{})[x.g]||[];
 const line=(k,v,x)=>{const t=(subs(x).find(a=>a[0]===k)||[])[1];return t?'매주 '+t:v.days.join('·')+' / '+v.bands.join('·')};
 const TT={mk:'통합보충',sp:'고등부 특강'},other=v=>v==='stu'?'par':'stu';
-const byT=b=>b===s.v?(b==='stu'?'내가 신청했어요':'학부모님이 직접 신청하셨습니다'):b==='par'?'학부모님이 신청하셨어요':'자녀가 신청했습니다';
+const byT=b=>b===s.v?(b==='stu'?'':'학부모님이 직접 신청하셨습니다'):b==='par'?'학부모님이 신청하셨어요':'자녀가 신청했습니다';
 const push=(to,k,a)=>{s.nt=s.nt.filter(n=>!(n.id===s.id&&n.to===to&&n.k===k));s.nt.push({id:s.id,to,k,a})};
 const ntT=n=>{const w=n.to==='stu'?'학부모님이':'자녀가';return n.a==='ok'?['보충 신청이 확정되었습니다','해당 시간에 학원으로 등원 부탁드립니다.']:n.a==='del'?[`${TT[n.k]} 신청이 취소되었습니다`,`${w} 신청을 취소했습니다.`]:[`${TT[n.k]} 신청 완료`,`${w} ${n.a==='new'?'신청했습니다. 따로 신청하지 않으셔도 됩니다.':'신청 내용을 바꿨습니다.'}`]};
 const good=(v,t)=>t||v.days.length&&v.bands.length;
 function home(x){const h=subs(x).length,sp=s.sp[x.id],mk=s.mk[x.id];
  const ban=(p,t,d,st)=>`<button class="ban ${st?'done':''} ${st==='확정'?'okd':''}" data-a="pg" data-v="${p}"><span style="opacity:1"><b>${t}</b><span>${d}</span></span><em>${st||'신청'}</em></button>`;
- return (x.f?ban('mk','1월 2일(토) 통합보충',mk?MK[x.b][mk.t]+(mk.ok?' 등원':' · '+byT(mk.by)):'12월 31일(목) 밤 9시까지 신청',mk?(mk.ok?'확정':'신청 완료'):''):'')
- +(h?ban('sp','고등부 겨울방학 특강',sp?byT(sp.by):x.b==='평촌관'?'들을 과목을 골라 주세요':'과목과 가능한 요일을 골라 주세요',sp?'신청 완료':''):'')
+ return (x.f?ban('mk','1월 2일(토) 통합보충',mk?MK[x.b][mk.t]+(mk.ok?' 등원':(byT(mk.by)?' · '+byT(mk.by):'')):'12월 31일(목) 밤 9시까지 신청',mk?(mk.ok?'확정':'신청 완료'):''):'')
+ +(h?ban('sp','고등부 겨울방학 특강',sp?byT(sp.by)||Object.keys(sp.subj).join(' · '):x.b==='평촌관'?'들을 과목을 골라 주세요':'과목과 가능한 요일을 골라 주세요',sp?'신청 완료':''):'')
  +(!h&&!x.f?'<div class="card">지금 신청할 것이 없습니다.</div>':'')}
 function spec(x){const cur=s.sp[x.id],pc=x.b==='평촌관';
  if(cur&&!s.ed)return `<div class="card"><h2>고등부 겨울방학 특강</h2><div class="meta">${x.b} · ${x.g} · 주 1회 4시간, 7주</div>${done(Object.entries(cur.subj).map(([k,v])=>`<div><b>${k}</b><span>${line(k,v,x)}</span></div>`).join('')+(cur.memo?`<div><span>남길 말: ${esc(cur.memo)}</span></div>`:''),cur.by,'일정이 확정되면 앱 알림으로 알려드립니다.')}</div>${foot('sp','신청 바꾸기')}`;
@@ -91,7 +91,7 @@ function spec(x){const cur=s.sp[x.id],pc=x.b==='평촌관';
  ${subs(x).map(([k,t])=>{const v=d.subj[k];return `<div class="sj ${v?'on':''}"><button data-a="sj" data-v="${k}" aria-pressed="${!!v}"><span class="ck">✓</span><span><b>${k}</b><span>${t?'매주 '+t:'요일 미정'}</span></span></button>${v&&!t?`<div class="sb"><div class="lb">가능한 요일 (여러 개)</div><div class="dy">${D.map(q=>`<button class="c ${v.days.includes(q)?'on':''}" aria-pressed="${v.days.includes(q)}" data-a="days" data-k="${k}" data-v="${q}">${q}</button>`).join('')}</div><div class="lb">가능한 시간대 (여러 개)</div><div class="bd">${B.map(q=>`<button class="c ${v.bands.includes(q)?'on':''}" aria-pressed="${v.bands.includes(q)}" data-a="bands" data-k="${k}" data-v="${q}">${q}</button>`).join('')}</div></div>`:''}</div>`}).join('')}
  <label class="lb" for="memo">남길 말 (선택)</label><textarea id="memo" rows="2" maxlength="300">${esc(d.memo)}</textarea>
  <button class="go" data-a="sps" ${ok?'':'disabled'}>${ok?(cur?'바꾼 내용으로 신청하기':'신청하기'):ks.length?'가능한 시간을 골라 주세요':'과목을 골라 주세요'}</button>${cur?'<button class="x" data-a="keep">그대로 두기</button>':''}</div>`}
-const done=(h,by,sub)=>`<div class="fin ${s.fx?'fx':''}" role="status"><div class="ring">${s.fx?Array.from({length:14},(_,i)=>`<u style="--a:${i*25.7}deg;--c:${['#F5C518','#5B3FA6','#2E9E5B'][i%3]};--d:${58+i%3*14}px"></u>`).join(''):''}<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div><strong>신청 완료!</strong><p>${byT(by)}</p><div class="sum">${h}</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></svg><span>${sub}</span></div></div>`;
+const done=(h,by,sub)=>`<div class="fin ${s.fx?'fx':''}" role="status"><div class="ring">${s.fx?Array.from({length:14},(_,i)=>`<u style="--a:${i*25.7}deg;--c:${['#F5C518','#5B3FA6','#2E9E5B'][i%3]};--d:${58+i%3*14}px"></u>`).join(''):''}<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div><strong>신청 완료!</strong>${byT(by)?`<p>${byT(by)}</p>`:''}<div class="sum">${h}</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></svg><span>${sub}</span></div></div>`;
 const foot=(k,t)=>`<div class="ft">${s.cx?`신청을 취소할까요? <button data-a="cxy" data-v="${k}"><b>취소하기</b></button><button data-a="cxn">아니요</button>`:`<button data-a="edit">${t}</button><button data-a="cx">신청 취소</button>`}</div>`;
 function make(x){const m=s.mk[x.id],l=MK[x.b],cur=m?m.t:null;
  if(m&&m.ok)m.see=1;if(m&&m.ok)return `<div class="cf ${s.fx?'fx':''}" role="status"><div class="stamp">보충 확정</div><div class="dt">1월 2일<small>토요일</small></div><div class="tm">${l[cur].split(' ~ ').join('<i>부터</i><br>')}<i>까지</i></div><div class="wh"><b>${x.b}</b><span>${x.n} · ${x.c}</span></div><p>보충 신청이 확정되었습니다.<br>해당 시간에 학원으로 등원 부탁드립니다.</p></div><div class="ft" style="text-align:center">시간을 바꾸시려면 ${x.b==='평촌관'?'031-386-8899':'031-346-8899'}로 연락해 주세요.</div>`;

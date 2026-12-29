@@ -50,7 +50,7 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
   go = go || (() => window.pTab('signup'));
   const reset = () => { pick = {}; draft = {}; editing = {}; err = {}; asking = ''; };
   const open = () => events.filter((e) => !e.over && !e.mine);
-  const byText = (b) => (b === 'admin' ? '학원에서 신청을 넣었습니다' : b === me ? (me === 'student' ? '내가 신청했어요' : '학부모님이 신청하셨습니다') : b === 'parent' ? '학부모님이 신청하셨어요' : '자녀가 신청했습니다');
+  const byText = (b) => (b === 'admin' ? '학원에서 신청을 넣었습니다' : b === me ? (me === 'student' ? '' : '학부모님이 신청하셨습니다') : b === 'parent' ? '학부모님이 신청하셨어요' : '자녀가 신청했습니다');
   const seenKey = (e) => `suok-${e.id}-${forId}`;
   const seen = (e) => { try { return localStorage.getItem(seenKey(e)) === e.rev; } catch (x) { return false; } };
   async function load(quiet) {
@@ -91,7 +91,7 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
   function finish(e, inner) {
     const on = fx === e.id && Date.now() - fxAt < 2500;
     return `<div class="su-fin ${on ? 'su-fx' : ''}" role="status"><div class="su-ring">${on ? Array.from({ length: 14 }, (_, i) => `<u style="--a:${i * 25.7}deg;--c:${['#F5C518', '#5B3FA6', '#2E9E5B'][i % 3]};--d:${58 + i % 3 * 14}px"></u>`).join('') : ''}<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div>
-      <strong>신청 완료!</strong><p>${byText(e.by)}</p><div class="su-sum">${inner}</div>
+      <strong>신청 완료!</strong>${byText(e.by) ? `<p>${byText(e.by)}</p>` : ''}<div class="su-sum">${inner}</div>
       <div class="su-bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></svg><span>일정이 확정되면 앱 알림으로 알려드립니다.</span></div></div>`;
   }
   const foot = (e) => (e.over ? `<div class="su-ft">바꾸거나 취소하시려면 ${TEL[e.branch] || '학원'}로 연락해 주세요.</div>`
@@ -165,7 +165,7 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
     count: () => open().length,
     // 첫 화면 안내: 신청할 것 · 신청 완료 · 확정
     banner: (cur) => { if (cur === 'signup') return ''; only = ''; return !can() ? '' : events.map((e) => { const s = e.mine && !isSp(e) ? e.slots.find((x) => x.id === e.mine) : null, ok = e.mine && e.confirmed;
-      return `<button type="button" class="su-ban ${e.mine ? 'done' : ''} ${ok ? 'okd' : ''}" onclick="suOpen('${esc(e.id)}')"><span><b>${isSp(e) ? '' : csuDay(e.date) + ' '}${esc(e.title)}</b><small>${ok ? (s ? range(s) + ' 등원' : '확정된 시간 보기') : e.mine ? (s ? range(s) + ' · ' : '') + byText(e.by) : until(e.closeAt) + '까지 신청'}</small></span><em>${ok ? '확정' : e.mine ? '신청 완료' : '신청'}</em></button>`; }).join(''); },
+      return `<button type="button" class="su-ban ${e.mine ? 'done' : ''} ${ok ? 'okd' : ''}" onclick="suOpen('${esc(e.id)}')"><span><b>${isSp(e) ? '' : csuDay(e.date) + ' '}${esc(e.title)}</b><small>${ok ? (s ? range(s) + ' 등원' : '확정된 시간 보기') : e.mine ? [s ? range(s) : '', byText(e.by) || (isSp(e) ? Object.keys(e.mine.subj).map(esc).join(' · ') : '')].filter(Boolean).join(' · ') : until(e.closeAt) + '까지 신청'}</small></span><em>${ok ? '확정' : e.mine ? '신청 완료' : '신청'}</em></button>`; }).join(''); },
     html: () => {
       const box = (t) => `<div class="su"><div class="su-card" style="text-align:center;">${t}</div></div>`;
       if (state === 'loading' || state === 'idle') return box('불러오는 중...');
