@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특강 · 통합보충 앱 신청 예시</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--p:#5B3FA6;--pd:#2A1E55;--ps:#EEE9F8;--g:#F5C518;--ink:#1A1230;--ink2:#4A4160;--mute:#6F6987;--line:#E3DEEF;--ok:#23784A;--oks:#E3F3EA;--bad:#B8461A;--bads:#FCEFE8}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{color-scheme:light;background:#DDD5F0;color:var(--ink);font:15px/1.5 Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--pd);color:#fff;padding:18px 16px 20px}header>div{max-width:1040px;margin:auto}h1{font-size:23px;line-height:1.2}header p{font-size:14px;opacity:.8;margin:4px 0 14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px}.seg{display:flex;background:#ffffff1f;border-radius:12px;padding:4px}.seg button{border:0;background:none;color:#fff;border-radius:9px;min-height:44px;padding:0 16px;font-weight:700}.seg button[aria-pressed=true]{background:var(--g);color:var(--pd)}
+.ctl select,.ctl .rs{min-height:52px;border-radius:12px;border:1px solid #ffffff55;background:#fff;color:var(--ink);padding:0 14px;font:600 16px Pretendard,sans-serif;max-width:100%}.ctl .rs{background:none;color:#fff}
+main{max-width:1040px;margin:auto;padding:22px 12px 50px}
+</style>
+<header><div><h1>특강 · 통합보충 앱 신청 예시</h1><p>예시 학생으로 눌러 보는 화면입니다. 실제 앱이나 학부모에게는 가지 않습니다.<br>신청해 본 뒤 위의 「학부모 앱」, 「관리자」로 바꿔 확정까지 눌러 보세요.</p>
+<div class="ctl"><div class="seg" id="seg"></div><select id="who" aria-label="예시 학생"></select><button class="rs" id="rs">처음부터 다시</button></div></div></header>
+<style>
+.phone{max-width:400px;margin:auto;background:#F4F2F9;border:9px solid #1A1230;border-radius:40px;height:760px;overflow:auto;padding:16px 14px 26px;scrollbar-width:none}
+.top{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;margin:2px 4px 12px}.top i{width:26px;height:26px;border-radius:50%;background:var(--p);color:var(--g);font:800 9px/26px Pretendard;text-align:center}
+.hero{background:var(--p);color:#fff;border-radius:18px;padding:17px 18px;margin-bottom:12px}.hero b{display:block;font-size:21px}.hero span{font-size:13.5px;opacity:.85}
+.ban{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:16px;background:var(--pd);color:#fff;padding:14px 15px;margin-bottom:10px}.ban b{display:block;font-size:15.5px}.ban span{font-size:13px;opacity:.88}.ban em{margin-left:auto;flex:none;font-style:normal;background:var(--g);color:var(--pd);border-radius:10px;padding:8px 13px;font-weight:800;font-size:14px}.ban.done{background:#fff;color:var(--ink);border:1px solid var(--line)}.ban.done em{background:var(--oks);color:var(--ok)}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px 16px;margin-bottom:12px}.card h2{font-size:18px}.meta{font-size:13.5px;color:var(--mute);margin:2px 0 12px}.meta b{color:var(--bad)}
+.note{background:#F4F2F9;border-radius:12px;padding:11px 13px;font-size:14px;color:var(--ink2);margin-bottom:12px}
+.back{border:0;background:none;font-weight:700;color:var(--p);min-height:44px;padding:0 4px}
+.slot{display:flex;align-items:center;width:100%;min-height:56px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 14px;margin-bottom:8px;text-align:left;font-weight:800}.slot em{margin-left:auto;font:700 13px Pretendard;color:var(--ok)}.slot.on{border-color:var(--p);background:var(--ps)}
+.go{width:100%;min-height:52px;border:0;border-radius:13px;background:var(--p);color:#fff;font-weight:800;font-size:16px;margin-top:6px}.go:disabled{background:#CFCADB;color:#57516B;cursor:default}.go.sub{background:var(--ps);color:var(--p)}
+.x{display:block;margin:6px auto 0;border:0;background:none;color:var(--mute);text-decoration:underline;min-height:44px;font-weight:600}
+.mine{background:var(--oks);border-radius:14px;padding:13px 15px;margin-bottom:10px}.mine small{display:block;font-size:13px;font-weight:700;color:var(--ok)}.mine b{font-size:16.5px}.mine div+div{margin-top:5px}
+.sj{border:1.5px solid var(--line);border-radius:14px;margin-bottom:9px;overflow:hidden}.sj.on{border-color:var(--p)}.sj>button{display:flex;align-items:center;width:100%;min-height:58px;border:0;background:#fff;text-align:left;padding:10px 14px;gap:11px}.sj.on>button{background:var(--ps)}.sj>button b{display:block;font-size:16px}.sj>button span span{font-size:13.5px;color:var(--ink2)}
+.ck{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid #A79FC2;font:800 15px/20px Pretendard;text-align:center;color:transparent}.on .ck{background:var(--p);border-color:var(--p);color:#fff}
+.sb{padding:12px 14px 14px;border-top:1px solid var(--line)}.lb{font-size:13.5px;font-weight:700;color:var(--ink2);margin-bottom:7px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}.dy{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.bd{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.c{min-height:44px;border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:4px;font-weight:700;font-size:14px}.c.on{background:var(--p);border-color:var(--p);color:#fff}.sb .lb:not(:first-child){margin-top:13px}
+textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font:16px/1.5 Pretendard,sans-serif;margin:4px 0 6px;resize:vertical}
+.adm{background:#fff;border-radius:20px;padding:20px 18px;margin-bottom:16px}.adm h2{font-size:20px;margin-bottom:12px}.adm h3{font-size:15.5px;margin:20px 0 6px}.brs{display:flex;gap:8px;margin-bottom:16px}.brs .c{padding:0 20px;background:#fff}.brs .c.on{background:var(--p)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}th:first-child,td:first-child{text-align:left;font-weight:700}td.top1{background:#FDF0BD;font-weight:800}
+.st{display:flex;flex-wrap:wrap;gap:3px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.st span{color:var(--ink2)}.no{color:var(--bad);font-weight:700}
+/* 신청 완료 */
+.fin{text-align:center;padding:14px 0 4px}.ring{position:relative;width:104px;height:104px;margin:0 auto 12px}.ring svg{position:relative;width:104px;height:104px;fill:none;stroke-linecap:round;stroke-linejoin:round}.ring circle{fill:#2E9E5B}.ring path{stroke:#fff;stroke-width:7;stroke-dasharray:50}
+.fin strong{display:block;font-size:26px;line-height:1.2}.fin p{color:var(--ink2);margin-top:3px}.sum{background:var(--oks);border-radius:14px;padding:13px 15px;margin-top:16px;text-align:left}.sum div+div{margin-top:8px}.sum b,.sum span{display:block}.sum b{font-size:16.5px}
+.ring u{position:absolute;left:48px;top:48px;width:8px;height:8px;border-radius:2px;background:var(--c);opacity:0}
+.fx svg{animation:pop .55s cubic-bezier(.2,1.6,.4,1) both}.fx path{animation:chk .35s .4s ease-out both}.fx u{animation:fly .9s .45s ease-out}.fx strong{animation:up .4s .55s both}.fx p{animation:up .4s .68s both}.fx .sum{animation:up .45s .85s both}
+@keyframes pop{from{transform:scale(0)}}@keyframes chk{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}@keyframes up{from{opacity:0;transform:translateY(14px)}}@keyframes fly{0%{opacity:1;transform:rotate(var(--a)) translateY(-30px)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1*var(--d) - 24px)) rotate(200deg)}}
+.ft{display:flex;justify-content:center;align-items:center;gap:4px;font-size:13px;color:var(--mute);margin-top:4px}.ft button{border:0;background:none;min-height:44px;padding:0 12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}.ft button b{color:var(--bad)}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}main button:not(:disabled):active{transform:scale(.97)}main button{transition:transform .12s ease-out}
+.pw{position:relative;max-width:400px;margin:auto}
+.nt{position:absolute;z-index:5;left:17px;right:17px;top:18px;display:flex;background:#fff;border-radius:20px;box-shadow:0 10px 34px #1a123059;animation:drop .45s .25s cubic-bezier(.2,.9,.3,1) both}@keyframes drop{from{opacity:0;transform:translateY(-90px)}}
+.nt>button:first-child{flex:1;display:flex;gap:11px;align-items:flex-start;border:0;background:none;text-align:left;padding:13px 0 13px 14px}.nt i{flex:none;width:38px;height:38px;border-radius:10px;background:var(--p);color:var(--g);font:800 12px/38px Pretendard;text-align:center}.nt small{display:block;font-size:13px;color:var(--mute)}.nt b{display:block;font-size:15.5px}.nt span span{font-size:14px;color:var(--ink2)}.nx{flex:none;width:44px;border:0;background:none;font-size:22px;color:var(--mute)}
+.pp{position:absolute;inset:9px;z-index:4;border-radius:31px;background:#1a12309e;display:flex;align-items:center;padding:14px;animation:fd .2s both}@keyframes fd{from{opacity:0}}.pp>div{background:#fff;border-radius:26px;width:100%;padding:24px 18px 8px;text-align:center;animation:pop2 .35s cubic-bezier(.2,.9,.3,1) both}.pp h2{font-size:24px;line-height:1.3}.pp p{color:var(--ink2);margin:4px 0 16px}.pi{display:block;width:100%;border:0;border-radius:18px;background:var(--p);color:#fff;padding:17px 15px 15px;margin-bottom:10px}.pi b{display:block;font-size:19px}.pi small{display:block;font-size:14px;opacity:.9}.pi em{display:block;font-style:normal;background:var(--g);color:var(--pd);border-radius:12px;padding:11px;font-size:17px;font-weight:800;margin-top:12px}
+.bell{display:flex;align-items:center;justify-content:center;gap:9px;background:#FDF0BD;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;font-size:14.5px}.bell svg{flex:none;width:21px;fill:none;stroke:var(--pd);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.fx .bell{animation:up .4s 1.05s both}.fx .bell svg{transform-origin:50% 10%;animation:rg .7s 1.5s}@keyframes rg{20%,60%{transform:rotate(16deg)}40%,80%{transform:rotate(-16deg)}}
+.ban.okd{background:var(--p);color:#fff;border-color:var(--p)}.ban.okd em{background:var(--g);color:var(--pd)}
+.cf{background:var(--p);color:#fff;border-radius:24px;padding:26px 16px 24px;text-align:center}.stamp{display:inline-block;background:var(--g);color:var(--pd);font-weight:800;font-size:24px;padding:7px 24px;border-radius:14px}
+.dt{font-size:54px;font-weight:800;line-height:1.05;margin-top:24px;letter-spacing:-1.5px}.dt small{display:block;font-size:21px;letter-spacing:0;margin-top:7px}.tm{background:#fff;color:var(--pd);border-radius:18px;margin:20px 0 16px;padding:17px 8px;font-size:27px;font-weight:800;line-height:1.35}.tm i{font:600 16px Pretendard;color:var(--ink2);margin:0 8px 0 4px}.wh b{display:block;font-size:22px}.wh span{opacity:.88}.cf p{margin-top:17px;font-size:16px;font-weight:600}
+.cf.fx{animation:pop2 .5s cubic-bezier(.2,.9,.3,1) both}.cf.fx .stamp{animation:stp .42s .3s cubic-bezier(.2,1.4,.4,1) both}.cf.fx .dt{animation:up .45s .45s both}.cf.fx .tm{animation:up .45s .55s both}.cf.fx .wh,.cf.fx p{animation:up .4s .68s both}@keyframes pop2{from{opacity:0;transform:scale(.94)}}@keyframes stp{from{opacity:0;transform:scale(2) rotate(-9deg)}}
+.rw{align-items:center}.rw .c{padding:0 16px;margin-left:auto}.okt{margin-left:auto;font-style:normal;font-weight:800;color:var(--ok)}.okt+.c{margin-left:0;padding:0 9px;font-size:13px}.rw>span{flex:1 1 90px}.msg{background:var(--oks);border-radius:14px;padding:13px;margin-bottom:10px}
+</style>
+<main id="m"></main>
+<script>
+{
+const S=[
+ {id:'a',n:'예시 가온',b:'평촌관',g:'고1',c:'고1 3-A',f:1},{id:'b',n:'예시 나래',b:'평촌관',g:'고2',c:'고2 3-A',f:1},{id:'c',n:'예시 다온',b:'평촌관',g:'고3',c:'고3 3-B',f:0},{id:'d',n:'예시 라온',b:'평촌관',g:'중2',c:'중2 2-A',f:1},
+ {id:'e',n:'예시 마루',b:'산본관',g:'고1',c:'고1 1-A',f:1},{id:'f',n:'예시 바다',b:'산본관',g:'고2',c:'고2 1-B',f:1},{id:'g',n:'예시 사랑',b:'산본관',g:'고2',c:'고2 1-A',f:0}];
+// 평촌관은 정해진 시간, 산본관은 가능한 요일을 물음
+const SP={'평촌관':{'고1':[['공통수학2','일 2시 ~ 6시'],['대수','일 12시 ~ 4시']],'고2':[['미적분','일 2시 ~ 6시'],['확률과 통계','일 4시 ~ 8시'],['기하','일 6시 ~ 10시']],'고3':[['고3 특강','수 2시 ~ 6시']]},
+ '산본관':{'고1':[['공통수학2'],['대수']],'고2':[['미적분'],['기하']]}};
+const MK={'평촌관':['오전 11시 ~ 오후 1시','낮 12시 ~ 오후 2시','오후 1시 ~ 3시','오후 2시 ~ 4시'],'산본관':['오후 1시 ~ 3시','오후 2시 ~ 4시']};
+const D=[...'월화수목금토일'],B=['오전','오후','저녁'];
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),$=i=>document.getElementById(i);
+const seed=()=>({v:'stu',id:'a',pg:'',br:'평촌관',sp:{b:{by:'stu',subj:{'미적분':{days:[],bands:[]},'기하':{days:[],bands:[]}},memo:''},f:{by:'par',subj:{'미적분':{days:['토','일'],bands:['오후','저녁']}},memo:'토요일은 2시 이후가 좋아요'}},mk:{d:{t:1,by:'par',ok:0},f:{t:0,by:'stu',ok:0}},nt:[],msg:'',ver:4,pop:1,dr:null,pk:null,ed:0,cx:0,fx:0});
+let s=seed();
+const me=()=>S.find(x=>x.id===s.id),subs=x=>(SP[x.b]||{})[x.g]||[];
+const line=(k,v,x)=>{const t=(subs(x).find(a=>a[0]===k)||[])[1];return t?'매주 '+t:v.days.join('·')+' / '+v.bands.join('·')};
+const TT={mk:'통합보충',sp:'고등부 특강'},other=v=>v==='stu'?'par':'stu';
+const byT=b=>b===s.v?(b==='stu'?'내가 신청했어요':'학부모님이 직접 신청하셨습니다'):b==='par'?'학부모님이 신청하셨어요':'자녀가 신청했습니다';
+const push=(to,k,a)=>{s.nt=s.nt.filter(n=>!(n.id===s.id&&n.to===to&&n.k===k));s.nt.push({id:s.id,to,k,a})};
+const ntT=n=>{const w=n.to==='stu'?'학부모님이':'자녀가';return n.a==='ok'?['보충 신청이 확정되었습니다','해당 시간에 학원으로 등원 부탁드립니다.']:n.a==='del'?[`${TT[n.k]} 신청이 취소되었습니다`,`${w} 신청을 취소했습니다.`]:[`${TT[n.k]} 신청 완료`,`${w} ${n.a==='new'?'신청했습니다. 따로 신청하지 않으셔도 됩니다.':'신청 내용을 바꿨습니다.'}`]};
+const good=(v,t)=>t||v.days.length&&v.bands.length;
+function home(x){const h=subs(x).length,sp=s.sp[x.id],mk=s.mk[x.id];
+ const ban=(p,t,d,st)=>`<button class="ban ${st?'done':''} ${st==='확정'?'okd':''}" data-a="pg" data-v="${p}"><span style="opacity:1"><b>${t}</b><span>${d}</span></span><em>${st||'신청'}</em></button>`;
+ return (x.f?ban('mk','1월 2일(토) 통합보충',mk?MK[x.b][mk.t]+(mk.ok?' 등원':' · '+byT(mk.by)):'12월 31일(목) 밤 9시까지 신청',mk?(mk.ok?'확정':'신청 완료'):''):'')
+ +(h?ban('sp','고등부 겨울방학 특강',sp?byT(sp.by):x.b==='평촌관'?'들을 과목을 골라 주세요':'과목과 가능한 요일을 골라 주세요',sp?'신청 완료':''):'')
+ +(!h&&!x.f?'<div class="card">지금 신청할 것이 없습니다.</div>':'')}
+function spec(x){const cur=s.sp[x.id],pc=x.b==='평촌관';
+ if(cur&&!s.ed)return `<div class="card"><h2>고등부 겨울방학 특강</h2><div class="meta">${x.b} · ${x.g} · 주 1회 4시간, 7주</div>${done(Object.entries(cur.subj).map(([k,v])=>`<div><b>${k}</b><span>${line(k,v,x)}</span></div>`).join('')+(cur.memo?`<div><span>남길 말: ${esc(cur.memo)}</span></div>`:''),cur.by,'일정이 확정되면 앱 알림으로 알려드립니다.')}</div>${foot('sp','신청 바꾸기')}`;
+ const d=s.dr=s.dr||(cur?structuredClone(cur):{subj:{},memo:''}),ks=Object.keys(d.subj),ok=ks.length&&subs(x).every(([k,t])=>!d.subj[k]||good(d.subj[k],t));
+ return `<div class="card"><h2>고등부 겨울방학 특강</h2><div class="meta">${x.b} · ${x.g} · 주 1회 4시간, 7주</div><div class="note">${pc?'들을 과목을 모두 골라 주세요.':'듣고 싶은 과목마다 가능한 요일과 시간대를 모두 골라 주세요. 요일은 조사 결과를 보고 정합니다.'}</div>
+ ${subs(x).map(([k,t])=>{const v=d.subj[k];return `<div class="sj ${v?'on':''}"><button data-a="sj" data-v="${k}" aria-pressed="${!!v}"><span class="ck">✓</span><span><b>${k}</b><span>${t?'매주 '+t:'요일 미정'}</span></span></button>${v&&!t?`<div class="sb"><div class="lb">가능한 요일 (여러 개)</div><div class="dy">${D.map(q=>`<button class="c ${v.days.includes(q)?'on':''}" aria-pressed="${v.days.includes(q)}" data-a="days" data-k="${k}" data-v="${q}">${q}</button>`).join('')}</div><div class="lb">가능한 시간대 (여러 개)</div><div class="bd">${B.map(q=>`<button class="c ${v.bands.includes(q)?'on':''}" aria-pressed="${v.bands.includes(q)}" data-a="bands" data-k="${k}" data-v="${q}">${q}</button>`).join('')}</div></div>`:''}</div>`}).join('')}
+ <label class="lb" for="memo">남길 말 (선택)</label><textarea id="memo" rows="2" maxlength="300">${esc(d.memo)}</textarea>
+ <button class="go" data-a="sps" ${ok?'':'disabled'}>${ok?(cur?'바꾼 내용으로 신청하기':'신청하기'):ks.length?'가능한 시간을 골라 주세요':'과목을 골라 주세요'}</button>${cur?'<button class="x" data-a="keep">그대로 두기</button>':''}</div>`}
+const done=(h,by,sub)=>`<div class="fin ${s.fx?'fx':''}" role="status"><div class="ring">${s.fx?Array.from({length:14},(_,i)=>`<u style="--a:${i*25.7}deg;--c:${['#F5C518','#5B3FA6','#2E9E5B'][i%3]};--d:${58+i%3*14}px"></u>`).join(''):''}<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div><strong>신청 완료!</strong><p>${byT(by)}</p><div class="sum">${h}</div><div class="bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></svg><span>${sub}</span></div></div>`;
+const foot=(k,t)=>`<div class="ft">${s.cx?`신청을 취소할까요? <button data-a="cxy" data-v="${k}"><b>취소하기</b></button><button data-a="cxn">아니요</button>`:`<button data-a="edit">${t}</button><button data-a="cx">신청 취소</button>`}</div>`;
+function make(x){const m=s.mk[x.id],l=MK[x.b],cur=m?m.t:null;
+ if(m&&m.ok)m.see=1;if(m&&m.ok)return `<div class="cf ${s.fx?'fx':''}" role="status"><div class="stamp">보충 확정</div><div class="dt">1월 2일<small>토요일</small></div><div class="tm">${l[cur].split(' ~ ').join('<i>부터</i><br>')}<i>까지</i></div><div class="wh"><b>${x.b}</b><span>${x.n} · ${x.c}</span></div><p>보충 신청이 확정되었습니다.<br>해당 시간에 학원으로 등원 부탁드립니다.</p></div><div class="ft" style="text-align:center">시간을 바꾸시려면 ${x.b==='평촌관'?'031-386-8899':'031-346-8899'}로 연락해 주세요.</div>`;
+ if(m&&!s.ed)return `<div class="card"><h2>통합보충</h2><div class="meta">${x.b} · 12월 31일(목) 밤 9시까지 바꿀 수 있어요</div>${done(`<div><b>1월 2일(토)</b><span>${l[cur]}</span></div>`,m.by,'일정이 확정되면 앱 알림으로 알려드립니다.')}</div>${foot('mk','시간 바꾸기')}`;
+ return `<div class="card"><h2>통합보충</h2><div class="meta">1월 2일(토) · <b>12월 31일(목) 밤 9시까지 신청</b></div><div class="note">12월 25일(금)과 1월 1일(금) 휴강분 보충입니다. 가능한 시간 하나를 골라 주세요.</div>
+ ${l.map((t,i)=>`<button class="slot ${s.pk===i?'on':''}" aria-pressed="${s.pk===i}" data-a="pk" data-v="${i}">${t}<em>${cur===i?'지금 신청한 시간':'신청 가능'}</em></button>`).join('')+`<button class="go" data-a="mks" ${s.pk==null||s.pk===cur?'disabled':''}>${s.pk==null||s.pk===cur?'시간을 골라 주세요':cur!=null?'이 시간으로 바꾸기':'이 시간으로 신청하기'}</button>${cur!=null?'<button class="x" data-a="keep">그대로 두기</button>':''}`}</div>`}
+function phone(){const x=me();return `<div class="pw">${(n=>n?`<div class="nt"><button data-a="nt"><i>SWC</i><span><small>송우찬수학학원 · 지금</small><b>${ntT(n)[0]}</b><span>${ntT(n)[1]}</span></span></button><button class="nx" data-a="nx" aria-label="알림 닫기">×</button></div>`:"")(cn())}<div class="phone" id="ph"><div class="top"><i>SWC</i>송우찬수학학원</div>${s.pg?`<button class="back" data-a="pg" data-v="">‹ 처음 화면</button>${s.pg==='sp'?spec(x):make(x)}`:`<div class="hero"><b>${x.n}</b><span>${s.v==='par'?'학부모 앱':'학생 앱'} · ${x.b} ${x.c}</span></div>${home(x)}`}</div>${popH()}</div>`}
+// 앱을 열면 크게 뜨는 안내
+const popH=()=>{const x=me();if(s.v==='adm'||s.pg||!s.pop||cn())return '';const l=[x.f&&(!s.mk[x.id]||(s.mk[x.id].ok&&!s.mk[x.id].see))?['mk','1월 2일(토) 통합보충',!!s.mk[x.id]]:0,subs(x).length&&!s.sp[x.id]?['sp','고등부 겨울방학 특강',false]:0].filter(Boolean);if(!l.length)return '';const ok=l.every(q=>q[2]);
+ return `<div class="pp" role="dialog" aria-label="신청 안내"><div><h2>${ok?'일정이 확정되었습니다':x.n+' 학생'+(s.v==='stu'?',':'')+'<br>신청할 것이 있어요'}</h2><p>${ok?'눌러서 시간을 확인해 주세요.':'학생 · 학부모님 중 한 분만 신청하세요.'}</p>${l.map(q=>`<button class="pi" data-a="pg" data-v="${q[0]}"><b>${q[1]}</b><small>${q[2]?'보충 확정':'12월 31일(목) 밤 9시까지'}</small><em>${q[2]?'확정된 시간 보기':'신청하기'}</em></button>`).join('')}<button class="x" data-a="later">나중에</button></div></div>`};
+const cn=()=>s.nt.filter(n=>n.id===s.id&&n.to===s.v).pop();
+function admin(){const l=S.filter(x=>x.b===s.br),hs=l.filter(x=>subs(x).length),fr=l.filter(x=>x.f),pc=s.br==='평촌관';
+ const un=(a,o)=>{const r=a.filter(x=>o[x.id]==null);return `<div class="st"><span class="no">미신청 ${r.length}명</span><span>${r.map(x=>x.n+' ('+x.c+')').join(', ')}</span></div>`};
+ const ap=fr.filter(x=>s.mk[x.id]&&!s.mk[x.id].ok);
+ const mkS=`<section class="adm"><h2>1월 2일 통합보충 · ${s.br}</h2>${s.msg?`<div class="msg"><b>${s.msg}</b><div class="two" style="margin-top:9px"><button class="c" data-a="see" data-v="stu">학생 앱에서 보기</button><button class="c" data-a="see" data-v="par">학부모 앱에서 보기</button></div></div>`:''}
+ <button class="go" data-a="all" ${ap.length?'':'disabled'}>${ap.length?`신청한 ${ap.length}명 모두 확정하고 알림 보내기`:'확정할 신청이 없습니다'}</button>
+ ${MK[s.br].map((t,i)=>{const r=fr.filter(x=>s.mk[x.id]?.t===i);return `<h3>${t} · ${r.length}명</h3>${r.map(x=>{const m=s.mk[x.id];return `<div class="st rw"><b>${x.n}</b><span>${x.c} · ${m.by==='stu'?'학생':'학부모'} 신청</span>${m.ok?`<em class="okt">확정</em><button class="c" data-a="unok" data-v="${x.id}">확정 풀기</button>`:`<button class="c on" data-a="okk" data-v="${x.id}">확정</button>`}</div>`}).join('')}`}).join('')}${un(fr,s.mk)}</section>`;
+ return `<div class="brs">${['평촌관','산본관'].map(b=>`<button class="c ${b===s.br?'on':''}" data-a="br" data-v="${b}">${b}</button>`).join('')}</div>${mkS}
+ <section class="adm"><h2>고등부 특강 신청 · ${s.br}</h2>${['고1','고2','고3'].filter(g=>SP[s.br][g]).map(g=>`<h3>${g}</h3><div class="scroll"><table><tr><th>과목</th><th>신청</th>${pc?'<th>시간</th>':D.map(d=>`<th>${d}</th>`).join('')}</tr>${SP[s.br][g].map(([k,t])=>{const w=hs.filter(x=>x.g===g&&s.sp[x.id]?.subj[k]).map(x=>s.sp[x.id].subj[k]),n=D.map(d=>w.filter(v=>v.days.includes(d)).length),mx=Math.max(...n);return `<tr><td>${k}</td><td>${w.length}명</td>${pc?`<td>매주 ${t}</td>`:n.map(c=>`<td class="${c&&c===mx?'top1':''}">${c||'-'}</td>`).join('')}</tr>`}).join('')}</table></div>`).join('')}
+ <h3>학생별</h3>${hs.filter(x=>s.sp[x.id]).map(x=>`<div class="st"><b>${x.n}</b><span>${x.c}</span>${Object.entries(s.sp[x.id].subj).map(([k,v])=>`<div>${k}: ${line(k,v,x)}</div>`).join('')}${s.sp[x.id].memo?`<span style="flex-basis:100%">${esc(s.sp[x.id].memo)}</span>`:''}</div>`).join('')}${un(hs,s.sp)}</section>
+`}
+function draw(top){const y=$('ph')?.scrollTop||0;
+ $('seg').innerHTML=[['stu','학생 앱'],['par','학부모 앱'],['adm','관리자']].map(([k,t])=>`<button data-a="v" data-v="${k}" aria-pressed="${s.v===k}">${t}</button>`).join('');
+ $('who').hidden=s.v==='adm';$('who').innerHTML=S.map(x=>`<option value="${x.id}" ${x.id===s.id?'selected':''}>${x.b} ${x.c} · ${x.n}${x.f?' (금요일 등원)':''}</option>`).join('');
+ $('m').innerHTML=s.v==='adm'?admin():phone();if($('ph')&&!top)$('ph').scrollTop=y;s.fx=0}
+const clr=()=>{s.dr=null;s.pk=null;s.ed=0;s.cx=0};
+const A={later:()=>{s.pop=0},v:v=>{s.v=v;s.msg='';s.pop=1;s.pg='';clr();if(v==='adm')s.br=me().b;return 1},pg:v=>{s.pg=v;clr();return 1},br:v=>{s.br=v;s.msg=''},
+ sj:v=>{const d=s.dr.subj;if(d[v])delete d[v];else d[v]={days:[],bands:[]}},
+ days:(v,k)=>tg(k,'days',v,D),bands:(v,k)=>tg(k,'bands',v,B),sps:()=>{push(other(s.v),'sp',s.sp[s.id]?'chg':'new');s.sp[s.id]={...s.dr,by:s.v};clr();s.fx=1;return 1},edit:()=>{clr();s.ed=1;return 1},keep:()=>{clr();return 1},
+ pk:v=>{s.pk=+v},mks:()=>{push(other(s.v),'mk',s.mk[s.id]?'chg':'new');s.mk[s.id]={t:s.pk,by:s.v,ok:0};clr();s.fx=1;return 1},cx:()=>{s.cx=1},cxn:()=>{s.cx=0},cxy:v=>{push(other(s.v),v,'del');delete s[v][s.id];clr();return 1},
+ nt:()=>{const n=cn();s.nt=s.nt.filter(q=>q!==n);clr();s.pg=n.k;s.fx=n.a==='ok';return 1},nx:()=>{const n=cn();s.nt=s.nt.filter(q=>q!==n)},
+ okk:v=>{conf([v])},all:()=>conf(S.filter(x=>x.b===s.br&&s.mk[x.id]&&!s.mk[x.id].ok).map(x=>x.id)),
+ unok:v=>{s.mk[v].ok=0;s.nt=s.nt.filter(n=>!(n.id===v&&n.a==='ok'));s.msg=''},see:v=>{s.pop=1;s.v=v;s.pg='';s.msg='';clr();return 1}};
+const conf=l=>{const was=s.id;for(const i of l){s.id=i;s.mk[i].ok=1;push('stu','mk','ok');push('par','mk','ok')}if(l.includes(was))s.id=was;s.msg=`${l.map(i=>S.find(x=>x.id===i).n).join(', ')} 확정 · 학생과 학부모 앱에 알림을 보냈습니다.`;return 1};
+const tg=(k,f,v,o)=>{const a=s.dr.subj[k][f],i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);a.sort((p,q)=>o.indexOf(p)-o.indexOf(q))};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)draw(A[b.dataset.a](b.dataset.v,b.dataset.k))});
+document.addEventListener('input',e=>{if(e.target.id==='memo'&&s.dr)s.dr.memo=e.target.value});
+$('who').addEventListener('change',e=>{s.pop=1;s.id=e.target.value;s.pg='';clr();draw(1)});$('rs').addEventListener('click',()=>{s=seed();draw(1)});
+const h=window.claude?.hot;h?.snapshot?.(()=>s);const start=d=>{if(d&&d.ver===4)s=d;draw(1)};h?.ready?h.ready(start):start(h?.data);
+}
+</script></body></html>
