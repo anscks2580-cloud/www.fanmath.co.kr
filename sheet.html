@@ -123,22 +123,53 @@ footer .cnt { font-size:13px; color:var(--ink2); flex:1; } footer .cnt b { color
 .sq.dkon .pv, .sq.dkon .keys, .sq.dkon .mk { display:none !important; } .sq.dkon input:not(.fi):not(.tb) { opacity:.35; pointer-events:none; }
 .sq .more { border:1.5px solid var(--p); background:var(--p2); color:var(--p); font-size:13px; font-weight:800; padding:8px 13px; border-radius:10px; margin-top:8px; font-family:inherit; }
 .sq .keys.open { display:flex; }
+/* 시험지에 쓰기 (2026.12.26): 화면은 시험지가 차지하고, 맨 아래에 답 칸 한 줄 + 이전 · 다음 · 제출 한 줄만 */
+.vsw { display:flex; gap:6px; margin:12px 0; padding:4px; background:#E9E4F5; border-radius:12px; } .vsw button { flex:1; min-height:42px; border:0; border-radius:9px; background:none; color:var(--ink2); font:700 14px inherit; font-family:inherit; } .vsw button[aria-pressed=true] { background:#fff; color:var(--p); box-shadow:0 1px 3px rgba(30,24,56,.14); }
+.dock, .stp, #dkT, #zm { display:none; }
+.pm .dock.on { display:block; position:fixed; left:0; right:0; bottom:calc(61px + var(--safe-b)); z-index:24; max-height:36vh; overflow:auto; overscroll-behavior:contain; background:#fff; border-top:1px solid var(--line); box-shadow:0 -8px 20px -14px rgba(26,18,48,.4); }
+.dock .q { max-width:760px; margin:0 auto; border:0; border-radius:0; padding:8px 12px 2px; } .dock .q .no, .dock .q .kd { display:none; }
+.dock .q.oq .bd, .dock .sq.pkq { display:flex; align-items:center; gap:8px; } .dock .ch, .dock .pkc { flex:1; min-width:0; gap:5px; } .dock .ch { flex-wrap:nowrap; justify-content:space-between; } .dock .ch button { width:46px; height:46px; font-size:28px; flex:0 1 46px; }
+.dock .pkc button { min-width:44px; min-height:46px; padding:5px 8px; font-size:17px; } .dock .pkc.long button { min-height:44px; } .dock .q.oq .dkrow, .dock .sq.pkq .dkrow { margin:0; flex:none; } .dock .dk { min-height:44px; padding:6px 11px; border-radius:12px; }
+.pm footer { background:#fff; padding:7px 12px calc(7px + var(--safe-b)); } .pm footer .in { max-width:760px; gap:6px; } .pm footer .btn { padding:0 16px; min-height:46px; }
+.pm .stp { display:block; width:44px; height:46px; flex:none; border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-size:20px; font-family:inherit; } .stp:disabled { opacity:.3; } .pm #dkT { display:block; min-width:42px; text-align:center; font-size:16px; white-space:nowrap; } .pm #dkT.lb { font-size:12.5px; line-height:1.25; white-space:normal; max-width:72px; } .pm footer .cnt { min-width:0; padding:6px 8px; text-align:center; white-space:nowrap; margin-left:2px; }
+.pm .wrap { max-width:900px; padding-bottom:calc(170px + var(--safe-b)); } .pm.dn .wrap { padding-bottom:calc(40px + var(--safe-b)); } .pm.dn .done-card { padding:14px; } .pm.dn .done-card .em { display:none; }
+.pm header { padding:8px 14px 7px; margin:0 -14px; } .pm header .meta { display:none; } .pm header h1 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pm .prog { margin-top:7px; } .mt2 { font-size:12.5px; color:var(--ink2); display:flex; gap:4px 10px; flex-wrap:wrap; align-items:center; margin:10px 2px 0; }
+.pm #zm.on { display:block; min-height:38px; padding:0 13px; border:1.5px solid var(--p); border-radius:10px; background:#fff; color:var(--p); font:700 13px inherit; font-family:inherit; } .pm .vsw { margin:9px 0; } .pm .vsw button { min-height:38px; } .tip1 { font-size:12.5px; color:var(--ink2); line-height:1.55; margin:0 2px 9px; }
+.pm #toast { bottom:calc(134px + var(--safe-b)); } @media (min-width:641px) { .dock .ch { justify-content:flex-start; gap:12px; } } @media (max-width:640px) { .pm #pw { margin:0 -14px; } }
+.pm.kb footer { display:none !important; } .vsw button:focus-visible, .stp:focus-visible, #zm:focus-visible { outline:3px solid rgba(91,63,166,.45); outline-offset:2px; }
+/* 번호판 (2026.12.26): 전 문항을 한눈에 · 눌러서 바로 가기 · 제출 전 확인 */
+footer .cnt { border:1.5px solid var(--line); background:#fff; border-radius:12px; padding:9px 12px; text-align:left; font-family:inherit; min-height:46px; } footer .cnt.left { border-color:#E0A526; }
+.nmw { position:fixed; inset:0; z-index:40; background:rgba(26,18,48,.45); display:none; align-items:flex-end; } .nmw.on { display:flex; }
+.nmb { width:100%; max-width:620px; max-height:82vh; margin:0 auto; background:#fff; border-radius:18px 18px 0 0; padding:18px 16px calc(16px + var(--safe-b)); display:flex; flex-direction:column; }
+.nmb h2 { font-size:17px; margin:0 0 4px; } .nmb p { font-size:13.5px; color:var(--ink2); margin:0 0 12px; line-height:1.6; }
+.nmg { overflow:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; padding:2px; }
+.nmg h3 { grid-column:1/-1; font-size:13px; margin:6px 0 0; color:var(--ink2); }
+.nmg button { min-height:52px; padding:4px 2px; border:1.5px solid var(--line); border-radius:10px; background:var(--p2); color:var(--ink); font-family:inherit; font-size:12px; line-height:1.3; overflow:hidden; touch-action:manipulation; } .nmg button b { display:block; font-size:14px; } .nmg button span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nmg button.no { background:#fff; border:2px dashed #E0A526; color:#94620A; } .nmg button.dn { background:#fff; color:var(--ink2); }
+.nmf { display:flex; gap:8px; margin-top:14px; } .nmf .btn { flex:1; } .nmf .btn.w { background:#fff; color:var(--ink); border:1.5px solid var(--line); }
+.nmb button:focus-visible, footer button:focus-visible { outline:3px solid rgba(91,63,166,.45); outline-offset:2px; }
+.q { scroll-margin-top:110px; }
 #toast { position:fixed; left:50%; bottom:calc(86px + var(--safe-b)); transform:translateX(-50%); background:rgba(26,18,48,.92); color:#fff; padding:10px 16px; border-radius:99px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:50; white-space:nowrap; } #toast.on { opacity:1; }
 </style>
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
+<script src="hcs/paper.js?v=20261230p"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="row"><button class="back" onclick="goBack()" aria-label="뒤로">‹</button><h1 id="title">답안 제출</h1></div>
+    <div class="row"><button class="back" onclick="goBack()" aria-label="뒤로">‹</button><h1 id="title">답안 제출</h1><button type="button" id="zm" onclick="zoomP()"></button></div>
     <div class="meta" id="meta"></div>
     <div class="prog" id="progBar"><i></i></div>
   </header>
   <div id="body"><div class="center"><div class="em">📄</div>불러오는 중…</div></div>
 </div>
-<footer id="foot" style="display:none"><div class="in"><div class="cnt" id="cnt"></div><button class="btn" id="submitBtn" onclick="submitSheet()">제출하기</button></div></footer>
-<div id="toast"></div>
+<footer id="foot" style="display:none"><div class="in"><button type="button" class="stp" id="dkP" onclick="stepQ(-1)" aria-label="이전 문제">‹</button><b id="dkT" aria-live="polite"></b><button type="button" class="stp" id="dkN" onclick="stepQ(1)" aria-label="다음 문제">›</button><button type="button" class="cnt" id="cnt" onclick="openMap()" aria-label="번호판 열기"></button><button class="btn" id="submitBtn" onclick="submitSheet()">제출하기</button></div></footer>
+<section class="dock" id="dock" aria-label="지금 문제 답 칸"><div id="dkA"></div></section>
+<div class="nmw" id="nmw" onclick="if(event.target===this)closeMap()"><div class="nmb" role="dialog" aria-modal="true" aria-labelledby="nmt"><h2 id="nmt"></h2><p id="nmp"></p><div class="nmg" id="nmg"></div><div class="nmf" id="nmf"></div></div></div>
+<div id="toast" aria-live="polite"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -230,9 +261,38 @@ onAuthStateChanged(auth, async (user) => {
     if (!task.submitted) { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (d && Array.isArray(d.ans) && d.ans.length === n) { ans = d.ans.map((x) => String(x ?? '')); saved = d; }
       else if (Array.isArray(d) && d.length === n) ans = d.map((x) => String(x ?? '')); } catch (e) {} }
-    buildSlots(saved); render();
+    buildSlots(saved); PAPER = await loadPaper(); render();
   } catch (e) { fail('불러오지 못했어요.<br><small>' + esc(e.code || e.message) + '</small>'); }
 });
+
+// ── 시험지에 쓰기 (2026.12.26) — HCS가 저장해 둔 종이(hcs/paper.js)가 있으면 그 위에서 답을 적음. 없으면 예전처럼 목록
+let PAPER = null, PV = null, curQ = -1, adv = 0;
+let mode = (() => { try { return localStorage.getItem('swc_sheet_mode') || 'paper'; } catch (e) { return 'paper'; } })();
+async function loadPaper() {
+  if (task.kind === 'past' || !window.HwPaper || !window.DecompressionStream) return null;
+  try { const S = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js');
+    return await Promise.race([S.getBytes(S.ref(S.getStorage(app), 'sheetPapers/' + task.testId)).then((b) => HwPaper.ungz(b)), new Promise((r) => setTimeout(() => r(null), 6000))]); } catch (e) { return null; } }
+const picksOf = (i) => (kindOf(i) === 'o' && ans[i] !== DONT_KNOW ? String(ans[i]).split('').filter((c) => /[1-5]/.test(c)).map(Number) : []);
+function inkOf(i) { const a = String(ans[i] || '').trim(); if (!a) return ''; if (a === DONT_KNOW) return '모름'; if (kindOf(i) === 'o') return '';
+  const sp = splitSubs(a), fb = formsFor(i, subN(i)), one = (x, j) => (x === DONT_KNOW ? '모름' : String(fb[j] || '')[0] === 'B' ? matHtml(x) : pretty(x)); return sp ? sp.map((x, j) => (x ? `(${j + 1}) ${one(x, j)}` : '')).filter(Boolean).join(' &nbsp;') : one(a, 0); }
+const ink = (i) => { if (!PV) return; const h = inkOf(i), p = picksOf(i); PV.mark(i + 1, p, h, p.length ? p.map((k) => CIRC[k - 1]).join(' ') : h ? '답 적음' : ''); };
+const usePaper = () => !!PAPER && mode === 'paper';
+window.setMode = (m) => { mode = m; try { localStorage.setItem('swc_sheet_mode', m); } catch (e) {} ans.forEach((a, i) => { if (kindOf(i) === 's' && !task.submitted) joinQ(i); }); render(); };
+const swHtml = () => (PAPER ? `<div class="vsw" role="group" aria-label="보는 방법"><button type="button" aria-pressed="${mode === 'paper'}" onclick="setMode('paper')">시험지에 쓰기</button><button type="button" aria-pressed="${mode !== 'paper'}" onclick="setMode('list')">번호 목록으로 쓰기</button></div>` : '');
+function drawPaper(el, ro) { PV = HwPaper.view(el, PAPER, { onPick: (n, k) => { if (ro) return; const i = n - 1; if (PV.isWhole()) { PV.setWhole(false); openQ(i); return; } if (curQ !== i) openQ(i); if (k && kindOf(i) === 'o') pick(i, k); }, onFit: (can, whole) => { const z = $('zm'); z.classList.toggle('on', can); z.textContent = whole ? '크게 보기' : '한 쪽 전체'; } }); ans.forEach((a, i) => ink(i)); }
+window.zoomP = () => { if (!PV) return; PV.setWhole(!PV.isWhole()); if (curQ >= 0) seeQ(curQ, false); else $('pw').scrollIntoView(); };
+// 그 문제가 머리줄과 답 칸 사이에 보이게 (옆 단이면 옆으로도)
+function seeQ(i, soft) { const q = PV && PV.Q.get(i + 1); if (!q) return; soft = soft && !matchMedia('(prefers-reduced-motion:reduce)').matches; PV.side(i + 1, soft);
+  const r = q.getBoundingClientRect(), top = document.querySelector('header').getBoundingClientRect().bottom + 14, bot = $('dock').getBoundingClientRect().top - 14; if (r.top < top || r.bottom > bot) window.scrollBy({ top: r.top - top - Math.max(0, Math.min(60, (bot - top - r.height) / 2)), behavior: soft ? 'smooth' : 'auto' }); }
+// 문제 열기: 종이에서 그 문제를 가리키고, 맨 아래 한 줄에 답 칸
+window.openQ = (i, quiet) => { clearTimeout(adv); if (curQ >= 0 && kindOf(curQ) === 's') { joinQ(curQ); ink(curQ); } curQ = i; active = -1; const q = PV.current(i + 1);
+  const l = (task.labels || [])[i]; $('dkT').textContent = l || `${i + 1}번`; $('dkT').classList.toggle('lb', String(l || '').length > 4); $('dkP').disabled = i <= 0; $('dkN').disabled = i >= ans.length - 1; $('dock').classList.add('on');
+  $('dkA').innerHTML = qHtml(i); $('dock').scrollTop = 0; if (q && !quiet) seeQ(i, true); };
+window.stepQ = (d) => { const j = curQ + d; if (j >= 0 && j < ans.length) openQ(j); };
+// 답을 새로 고르면 다음 빈 문제로 저절로 넘어감 (답이 여러 개일 수 있는 문제는 넘어가지 않음)
+function afterPick(i, was) { clearTimeout(adv); if (!usePaper() || was || !qFilled(i) || slotsOf(i).length > 1) return; const pq = PV && PV.Q.get(i + 1); if (pq && /모두|있는\s*대로|정답\s*\d\s*개|\d\s*개\s*를?\s*고르/.test(pq.textContent)) return;
+  let j = i + 1; while (j < ans.length && qFilled(j)) j++; if (j >= ans.length) { j = ans.findIndex((x, k) => !qFilled(k)); if (j < 0) j = ans.length; } if (j < ans.length) adv = setTimeout(() => { if (curQ === i) openQ(j); }, 550); }
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { const k = innerHeight - visualViewport.height; document.body.classList.toggle('kb', k > 140); const d = $('dock'); d.style.bottom = k > 140 ? k + 'px' : ''; });
 
 const kindOf = (i) => ((task.kinds || [])[i] === 'o' ? 'o' : 's');
 // 교재 숙제(HCS 「교재」에서 낸 것)는 문항마다 「9쪽 예제 01」 같은 이름표가 있음
@@ -245,27 +305,30 @@ function head() {
     (di ? `<span class="tag ${di.late ? 'late' : ''}">${di.text}${task.submitted ? '' : ' · ' + di.dday}</span>` : '') + (task.submitted ? '<span class="tag ok">제출 완료</span>' : '');
 }
 function render() {
-  head();
+  head(); PV = null; curQ = -1; $('dock').classList.remove('on'); document.body.classList.toggle('pm', usePaper()); document.body.classList.toggle('dn', !!task.submitted); $('zm').classList.remove('on');
   if (task.submitted) {
     let when = ''; const t = task.submittedAt; const d = t && t.toDate ? t.toDate() : (t ? new Date(t) : null);
     if (d && !isNaN(d)) when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     $('progBar').style.display = 'none'; $('foot').style.display = 'none';
     // (2026.12.18) 선생님이 직접 채점해 「제출 완료」가 된 것 — 앱으로 적은 답이 없으므로 답 목록은 안 보여 줌
     if (task.byTeacher && !ans.some((a) => String(a || '').trim())) { $('body').innerHTML = '<div class="done-card"><div class="em">✅</div><b>제출 완료</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">선생님이 직접 확인했어요.<br>앱에서 답을 따로 적지 않아도 돼요.</div></div>'; return; }
-    $('body').innerHTML = `<div class="done-card"><div class="em">✅</div><b>답안을 제출했어요</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">${when ? when + ' 제출 · ' : ''}선생님이 확인하고 수업 시간에 알려 주세요.<br>제출한 답은 고칠 수 없어요.</div></div>` +
-      ans.map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null; const fb = formsFor(i, subN(i)); const pretty1 = (x, j) => (String(fb[j] || '')[0] === 'B' ? matHtml(x) : pretty(x));
+    $('body').innerHTML = `<div class="done-card"><div class="em">✅</div><b>답안을 제출했어요</b><div style="font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.7;">${when ? when + ' 제출 · ' : ''}선생님이 확인하고 수업 시간에 알려 주세요.<br>제출한 답은 고칠 수 없어요.</div></div>` + swHtml().replace('시험지에 쓰기', '시험지로 보기').replace('번호 목록으로 쓰기', '번호 목록으로 보기') + (usePaper() ? '<div id="pw"></div>' : '') +
+      (usePaper() ? [] : ans).map((a, i) => { const sp = kindOf(i) === 's' ? splitSubs(a) : null; const fb = formsFor(i, subN(i)); const pretty1 = (x, j) => (String(fb[j] || '')[0] === 'B' ? matHtml(x) : pretty(x));
         const body = !a ? '답 없음' : kindOf(i) === 'o' ? `<span style="font-size:28px;line-height:1.2;letter-spacing:4px">${esc(a.split('').map((c) => CIRC[+c - 1] || c).join(' '))}</span>` : sp ? sp.map((x, j) => `<span class="sr"><b>(${j + 1})</b>${x ? pretty1(x, j) : '<span style="color:#B9B4C8">답 없음</span>'}</span>`).join('') : pretty1(a, 0);
         return `<div class="q filled"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ro ${a ? '' : 'empty'}">${body}</div></div></div>`; }).join('');
+    if (usePaper()) drawPaper($('pw'), true);
     return;
   }
   $('foot').style.display = '';
-  $('body').innerHTML = `<div class="note">${task.kind === 'book' ? '교재에서 아래 <b>쪽 · 번호</b>의 문제를 푼 다음' : '프린트(시험지)를 푼 다음'} <b>답만</b> 적어 제출하세요. 객관식은 번호를 누르고(답이 두 개면 두 개 다), 주관식은 <b>보기 중에서 내 답을 누르면</b> 돼요. 내가 구한 답이 보기에 없으면 다시 풀어 보세요. 보기가 없는 문제만 칸에 답을 적어요.<br>모르는 문제는 <b>「모르겠어요」</b>를 눌러 주세요. 중간에 나가도 적은 답은 이 기기에 남아 있어요.</div>` +
+  if (usePaper()) { $('body').innerHTML = `<div class="mt2">${$('meta').innerHTML}</div>` + swHtml() + `<p class="tip1">시험지의 <b>보기를 누르거나</b> 맨 아래에서 답을 고르면 시험지에 써져요. 적은 답은 이 기기에 남아 있어요.</p><div id="pw"></div>`;
+    drawPaper($('pw')); count(); const f = ans.findIndex((a, i) => !qFilled(i)); openQ(Math.max(0, f), f < 1); return; }
+  $('body').innerHTML = swHtml() + `<div class="note">${task.kind === 'book' ? '교재에서 아래 <b>쪽 · 번호</b>의 문제를 푼 다음' : '프린트(시험지)를 푼 다음'} <b>답만</b> 적어 제출하세요. 객관식은 번호를 누르고(답이 두 개면 두 개 다), 주관식은 <b>보기 중에서 내 답을 누르면</b> 돼요. 내가 구한 답이 보기에 없으면 다시 풀어 보세요. 보기가 없는 문제만 칸에 답을 적어요.<br>모르는 문제는 <b>「모르겠어요」</b>를 눌러 주세요. 중간에 나가도 적은 답은 이 기기에 남아 있어요.</div>` +
     ans.map((a, i) => qHtml(i)).join('');
   count();
 }
 function qHtml(i) {
   const a = ans[i];
-  if (kindOf(i) === 'o') { const d = a === DONT_KNOW; return `<div class="q ${a ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ch">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${!d && a.includes(String(n)) ? 'on' : ''}" onclick="pick(${i},${n})">${CIRC[n - 1]}</button>`).join('')}</div><div class="dkrow"><button type="button" class="dk ${d ? 'on' : ''}" id="dko${i}" onclick="dkO(${i})">모르겠어요</button></div></div></div>`; }
+  if (kindOf(i) === 'o') { const d = a === DONT_KNOW; return `<div class="q oq ${a ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}</div><div class="ch">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${!d && a.includes(String(n)) ? 'on' : ''}" onclick="pick(${i},${n})">${CIRC[n - 1]}</button>`).join('')}</div><div class="dkrow"><button type="button" class="dk ${d ? 'on' : ''}" id="dko${i}" onclick="dkO(${i})">모르겠어요</button></div></div></div>`; }
   const ss = slotsOf(i), multi = ss.length > 1;
   return `<div class="q ${qFilled(i) ? 'filled' : ''}" id="q${i}"><div class="no">${i + 1}</div><div class="bd"><div class="kd">${kdOf(i)}${multi ? ` · 소문제 ${ss.length}개` : ''}</div>${ss.map((s) => slotHtml(s, multi)).join('')}</div></div>`;
 }
@@ -309,10 +372,10 @@ function tHtml(s) { const m = mv[s]; let k = 0;
 }
 const hasX = (s) => SL[s].T && tSlots(SL[s].T).some((x) => x.t === 'b' && x.w === 'x');
 // 보기 5개 중 누르기
-window.pickB = (s, n) => { const v = SL[s].B[n], same = !dk[s] && sv[s] === v; dk[s] = false; sv[s] = same ? '' : v;
-  const q = $('sq' + s); q.classList.remove('dkon'); q.querySelector('.dk').classList.remove('on'); q.querySelectorAll('.pkc button').forEach((b, k) => b.classList.toggle('on', !same && k === n)); focusQ(s); refresh(s); };
+window.pickB = (s, n) => { const was = qFilled(SL[s].i); const v = SL[s].B[n], same = !dk[s] && sv[s] === v; dk[s] = false; sv[s] = same ? '' : v;
+  const q = $('sq' + s); q.classList.remove('dkon'); q.querySelector('.dk').classList.remove('on'); q.querySelectorAll('.pkc button').forEach((b, k) => b.classList.toggle('on', !same && k === n)); focusQ(s); refresh(s); afterPick(SL[s].i, was); };
 function pickHtml(s, multi) { const L = SL[s].B, long = L.some((x) => x.length > 22);
-  return `<div class="sq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''}" id="sq${s}">${multi ? `<span class="sl">(${SL[s].j + 1})</span>` : ''}
+  return `<div class="sq pkq ${slotFilled(s) ? 'filled' : ''} ${dk[s] ? 'dkon' : ''}" id="sq${s}">${multi ? `<span class="sl">(${SL[s].j + 1})</span>` : ''}
     <div class="pkc ${long ? 'long' : ''}">${L.map((x, n) => `<button type="button" class="${!dk[s] && sv[s] === x ? 'on' : ''}" onclick="pickB(${s},${n})">${matHtml(x)}</button>`).join('')}</div>
     <div class="dkrow"><button type="button" class="dk ${dk[s] ? 'on' : ''}" onclick="dkS(${s})">모르겠어요</button></div></div>`; }
 const toolBtns = (s) => `<button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'fr')">분수 넣기</button><button type="button" class="tool" onmousedown="event.preventDefault()" onclick="openMk(${s},'rt')">루트 넣기</button>`;
@@ -328,16 +391,16 @@ function slotHtml(s, multi) { if (SL[s].B) return pickHtml(s, multi); const v = 
     <div class="mk" id="mk${s}"></div>` : ''}
     <div class="dkrow"><button type="button" class="dk ${dk[s] ? 'on' : ''}" onclick="dkS(${s})">모르겠어요</button></div></div>`;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ans, mv, dk })); } catch (e) {} count(); }
-function count() { const f = filled(); $('cnt').innerHTML = `<b>${f}</b> / ${ans.length} 문제 입력`; document.querySelector('#progBar i').style.width = (ans.length ? f / ans.length * 100 : 0) + '%'; }
-window.pick = (i, n) => {
+function save() { if (PV && curQ >= 0) { ink(curQ); } try { localStorage.setItem(KEY, JSON.stringify({ ans, mv, dk })); } catch (e) {} count(); }
+function count() { const f = filled(); const left = ans.length - f; $('cnt').innerHTML = left ? `빈 문제 <b>${left}</b>개` : '<b>모두 적었어요</b>'; $('cnt').classList.toggle('left', !!left); document.querySelector('#progBar i').style.width = (ans.length ? f / ans.length * 100 : 0) + '%'; }
+window.pick = (i, n) => { const was = qFilled(i);
   if (ans[i] === DONT_KNOW) { ans[i] = ''; const d = $('dko' + i); if (d) d.classList.remove('on'); }
   const set = new Set(ans[i].split('').filter((c) => /[1-5]/.test(c))); const k = String(n);
   set.has(k) ? set.delete(k) : set.add(k);
   ans[i] = [...set].sort().join('');
   const el = $('q' + i); el.classList.toggle('filled', !!ans[i]);
   el.querySelectorAll('.ch button').forEach((b, j) => b.classList.toggle('on', set.has(String(j + 1))));
-  save();
+  save(); afterPick(i, was);
 };
 window.focusQ = (s) => { if (active === s) return; const prev = $('sq' + active); if (prev) prev.classList.remove('on'); active = s; $('sq' + s).classList.add('on'); };
 // 지금 입력 중인 칸 (분수·루트·기호 단추가 들어갈 곳)
@@ -364,9 +427,9 @@ window.dkS = (s) => { dk[s] = !dk[s]; if (SL[s].B) { sv[s] = ''; $('sq' + s).que
   const tf = $('tf' + s); if (tf) tf.classList.toggle('dis', dk[s]); q.querySelectorAll('.frm input').forEach((x) => { x.disabled = dk[s]; });
   const pin = $('in' + s); if (pin) pin.disabled = dk[s];
   if (dk[s]) { closeMk(s); const kk = $('keys' + s); if (kk && !SL[s].T) kk.classList.remove('open'); }
-  focusQ(s); refresh(s); };
+  focusQ(s); refresh(s); if (dk[s]) afterPick(SL[s].i, false); };
 window.dkO = (i) => { const on = ans[i] !== DONT_KNOW; ans[i] = on ? DONT_KNOW : '';
-  const el = $('q' + i); el.classList.toggle('filled', on); el.querySelectorAll('.ch button').forEach((b) => b.classList.remove('on')); $('dko' + i).classList.toggle('on', on); save(); };
+  const el = $('q' + i); el.classList.toggle('filled', on); el.querySelectorAll('.ch button').forEach((b) => b.classList.remove('on')); $('dko' + i).classList.toggle('on', on); save(); if (on) afterPick(i, false); };
 window.moreKeys = (s) => { const k = $('keys' + s); k.classList.toggle('open'); };
 // ── 분수·루트 넣기 도구: 칸에 수만 넣으면 정해진 꼴로 답 칸(커서 자리)에 들어감 ──
 const wrap = (v) => (/^[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^√[0-9a-zA-Zπθ∞°.]+$/.test(v) || /^[0-9.]+√[0-9a-zA-Zπθ∞°.]+$/.test(v) ? v : `(${v})`);
@@ -407,10 +470,23 @@ window.key = (i, v) => {
   el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {}
   typeIn(el);
 };
-window.submitSheet = async () => {
-  const empty = ans.map((a, i) => (qFilled(i) ? 0 : i + 1)).filter(Boolean);
-  const msg = (empty.length ? `아직 답을 적지 않은 문제가 ${empty.length}개 있어요${task.kind === 'book' ? '' : ` (${empty.slice(0, 12).join(', ')}${empty.length > 12 ? ' …' : ''}번)`}.\n\n` : '') + '제출하면 답을 고칠 수 없어요. 제출할까요?';
-  if (!confirm(msg)) return;
+// ── 번호판 (2026.12.26) — 전 문항의 내 답을 한눈에. 빈 문제는 점선, 누르면 그 문제로. 제출하기를 누르면 같은 판에서 마지막 확인
+const shortAns = (i) => { const a = String(ans[i] || '').trim(); if (!qFilled(i)) return '빈칸'; if (a.includes(DONT_KNOW)) return '모름'; return kindOf(i) === 'o' ? a.split('').map((c) => CIRC[+c - 1] || c).join('') : null; };
+window.openMap = (sub) => {
+  ans.forEach((a, i) => { if (kindOf(i) === 's') joinQ(i); });
+  const empty = ans.map((a, i) => (qFilled(i) ? -1 : i)).filter((i) => i >= 0);
+  $('nmt').textContent = sub ? (empty.length ? `빈 문제가 ${empty.length}개 있어요` : '이대로 제출할까요?') : '내가 적은 답';
+  $('nmp').textContent = (empty.length ? '점선 칸이 빈 문제예요. 누르면 그 문제로 가요. 풀었는데 모르겠으면 「모르겠어요」를 눌러 주세요.' : '번호와 답이 밀리지 않았는지 살펴보세요. 누르면 그 문제로 가요.') + (sub ? ' 제출하면 고칠 수 없어요.' : '');
+  let g = ''; $('nmg').innerHTML = ans.map((a, i) => { const l = String((task.labels || [])[i] || ''), m = /^(\d+쪽)\s*(.+)$/.exec(l); let h = ''; if (m && m[1] !== g) { g = m[1]; h = `<h3>${esc(g)}</h3>`; }
+    const t = shortAns(i); return `${h}<button type="button" class="${t === '빈칸' ? 'no' : t === '모름' ? 'dn' : ''}" onclick="goQ(${i})"><b>${esc(m ? m[2] : l || i + 1)}</b><span>${t === null ? pretty(String(ans[i])) : t}</span></button>`; }).join('');
+  $('nmf').innerHTML = `<button type="button" class="btn w" onclick="${empty.length ? `goQ(${empty[0]})` : 'closeMap()'}">${empty.length ? '빈 문제 채우기' : '더 볼게요'}</button>${sub ? '<button type="button" class="btn" onclick="sendSheet()">제출하기</button>' : ''}`;
+  $('nmw').classList.add('on'); $('nmf').querySelector('button').focus(); };
+window.closeMap = () => { $('nmw').classList.remove('on'); $('cnt').focus({ preventScroll: true }); };
+window.goQ = (i) => { closeMap(); if (usePaper()) { openQ(i); return; } const q = $('q' + i); q.scrollIntoView({ block: 'center' }); const f = q.querySelector('button, input'); if (f) f.focus({ preventScroll: true }); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('nmw').classList.contains('on')) closeMap(); });
+window.submitSheet = () => openMap(true);
+window.sendSheet = async () => {
+  closeMap();
   const btn = $('submitBtn'); btn.disabled = true; btn.textContent = '제출 중…';
   try {
     ans.forEach((a, i) => { if (kindOf(i) === 's') joinQ(i); });
