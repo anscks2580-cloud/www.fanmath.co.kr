@@ -113,6 +113,15 @@ window.csuSpSave = (id) => {
   const d = document.getElementById('csuSpD').value, t = document.getElementById('csuSpT').value; if (!d || !t) { alert('신청 마감을 정해 주세요.'); return; }
   csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { closeAt: Date.parse(`${d}T${t}:00+09:00`), subjects: e.subjects.map((s, i) => ({ ...s, time: (document.getElementById('csuSp' + i) || { value: s.time || '' }).value.trim() })) }) }, '저장했습니다.');
 };
+// 대상 학생 넣기 · 빼기 (고등부 · 누르면 바로 저장. 이미 신청한 학생은 신청을 취소해야 뺄 수 있음)
+let csuSpWho = '';
+window.csuSpWhoToggle = (id) => { csuSpWho = csuSpWho === id ? '' : id; csuRender(); };
+window.csuSpPick = (id, sid) => {
+  const e = csuEvents.find((x) => x.id === id), s = csuLive().find((x) => x.id === sid); if (!e || !s) return;
+  const has = e.studentIds.includes(sid); if (has && csuEntries.some((x) => x.eventId === id && x.studentId === sid)) { alert('이미 신청한 학생입니다. 신청을 먼저 취소해 주세요.'); return; }
+  csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { studentIds: has ? e.studentIds.filter((x) => x !== sid) : [...e.studentIds, sid] }) }, `${s.name} 학생을 대상에서 ${has ? '뺐습니다' : '넣었습니다'}.`);
+};
+const csuSpWhoHtml = (e) => (csuSpWho !== e.id ? '' : `<div style="border:1px solid var(--border-soft);border-radius:8px;padding:10px 12px;margin-bottom:14px;"><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">색이 있는 학생이 신청 대상입니다. 누르면 바로 넣거나 뺍니다.</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${csuLive().filter((s) => csuBr(s) === e.branch && /^고/.test(s.grade || '')).sort(csuSort).map((s) => csuChip(e.studentIds.includes(s.id), `csuSpPick('${e.id}','${csuE(s.id)}')`, `${csuE(s.name)} <span style="font-size:11px;opacity:.7;">${csuE(s.classGroup || '')}</span>`)).join('')}</div></div>`);
 function csuSpCard(e) {
   const en = csuEntries.filter((x) => x.eventId === e.id).sort((a, b) => csuSort({ classGroup: a.classGroup, name: a.studentName }, { classGroup: b.classGroup, name: b.studentName })), st = csuState(e), open = csuOpen === e.id;
   const done = new Set(en.map((x) => x.studentId)), rest = csuLive().filter((s) => (e.studentIds || []).includes(s.id) && !done.has(s.id)).sort(csuSort);
@@ -122,11 +131,13 @@ function csuSpCard(e) {
   const P = csuIsPlan(e) && csuPlan;
   const timeOf = (g, n) => (e.subjects.find((s) => s.grade === g && s.name === n) || {}).time;
   return `<div style="border:1.5px solid rgba(91,63,166,.35);border-radius:10px;margin-bottom:10px;">${head}<div style="padding:0 14px 14px;">
-    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">신청 마감 ${csuClose(e.closeAt)} · 대상 ${(e.studentIds || []).length}명${e.notifiedAt?.toMillis ? ` · 마지막 앱 알림 ${csuClose(e.notifiedAt.toMillis())} (${e.notifiedCount || 0}명)` : ''}</div>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">신청 마감 ${csuClose(e.closeAt)} · 대상 ${csuLive().filter((s) => (e.studentIds || []).includes(s.id)).length}명${e.notifiedAt?.toMillis ? ` · 마지막 앱 알림 ${csuClose(e.notifiedAt.toMillis())} (${e.notifiedCount || 0}명)` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">${csuAllBtn(e, en)}
       <button type="button" class="btn btn-secondary btn-sm" ${csuBusy || !rest.length || st[0] !== '신청 받는 중' ? 'disabled style="opacity:.45;"' : ''} onclick="csuNotify('${e.id}')">미신청 학생 · 학부모 앱 알림</button>
       <button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuSpOpen('${e.id}',${!e.open})">${e.open ? '신청 닫기' : '신청 받기'}</button>
+      <button type="button" class="btn btn-secondary btn-sm" aria-expanded="${csuSpWho === e.id}" onclick="csuSpWhoToggle('${e.id}')">대상 고치기</button>
       <button type="button" class="btn btn-secondary btn-sm" style="color:#C0392B;" ${csuBusy ? 'disabled' : ''} onclick="csuRemove('${e.id}')">삭제</button></div>
+    ${csuSpWhoHtml(e)}
     ${csuIsPlan(e) ? (P ? csuPlanRoster(e, en) : '<div style="color:#B93636;font-size:13px;">반 정보를 불러오지 못했습니다. 새로 고침을 눌러 주세요.</div>') : `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><tr><th style="${td}text-align:left;">과목</th><th style="${td}">신청</th><th style="${td}">시간 (비우면 가능한 요일을 받음)</th>${D.map((d) => `<th style="${td}">${d}</th>`).join('')}</tr>
       ${e.subjects.map((s, i) => { const w = en.filter((x) => x.grade === s.grade && x.subj?.[s.name]), c = D.map((d) => w.filter((x) => (x.subj[s.name].days || []).includes(d)).length), m = Math.max(...c); return `<tr><td style="${td}text-align:left;font-weight:700;">${s.grade} ${csuE(s.name)}${e.branch === '평촌관' && ({ 고1: '공통수학2', 고2: '미적분' })[s.grade] === s.name ? ' <span style="font-size:11.5px;color:var(--muted);font-weight:400;">자동</span>' : ''}</td><td style="${td}">${w.length}명</td><td style="${td}"><input id="csuSp${i}" type="text" maxlength="40" aria-label="${csuE(s.name)} 시간" value="${csuE(s.time)}" placeholder="예: 일 2시 ~ 6시" style="${csuInp}width:150px;"></td>${c.map((n) => `<td style="${td}${n && n === m ? 'background:rgba(245,197,24,.25);font-weight:800;' : ''}">${n || '-'}</td>`).join('')}</tr>`; }).join('')}</table></div>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 16px;font-size:13px;"><span>신청 마감</span><input type="date" id="csuSpD" aria-label="마감 날짜" value="${k.slice(0, 10)}" style="${csuInp}"><input type="time" id="csuSpT" aria-label="마감 시각" value="${k.slice(11, 16)}" style="${csuInp}"><button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuSpSave('${e.id}')">${csuIsPlan(e) ? '마감 저장' : '시간 · 마감 저장'}</button></div>
@@ -149,7 +160,7 @@ function csuCard(e) {
     <span style="margin-left:auto;display:flex;gap:6px;align-items:center;">${ok || ''}<select style="${sel}" aria-label="${csuE(name)} 시간" ${csuBusy ? 'disabled' : ''} onchange="csuPut('${e.id}','${csuE(sid)}',this.value)">${cur ? '' : '<option value="">시간 넣기</option>'}${slotOpt(cur)}</select>${cur ? `<button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuDrop('${e.id}','${csuE(sid)}')">취소</button>` : ''}</span></div>`;
   const appTag = (s) => { const r = typeof pmRoute === 'function' ? pmRoute(s) : null; return r && r.ch === 'app' ? '<span style="font-size:11.5px;font-weight:700;color:#2E9E5B;">앱 알림 가능</span>' : '<span style="font-size:11.5px;color:#C8541F;">앱 알림 없음</span>'; };
   return `<div style="border:1.5px solid rgba(91,63,166,.35);border-radius:10px;margin-bottom:10px;">${head}<div style="padding:0 14px 14px;">
-    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">신청 마감 ${csuClose(e.closeAt)} · 대상 ${(e.studentIds || []).length}명${e.notifiedAt?.toMillis ? ` · 마지막 앱 알림 ${csuClose(e.notifiedAt.toMillis())} (${e.notifiedCount || 0}명)` : ''}</div>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">신청 마감 ${csuClose(e.closeAt)} · 대상 ${csuLive().filter((s) => (e.studentIds || []).includes(s.id)).length}명${e.notifiedAt?.toMillis ? ` · 마지막 앱 알림 ${csuClose(e.notifiedAt.toMillis())} (${e.notifiedCount || 0}명)` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
       ${csuAllBtn(e, en)}<button type="button" class="btn btn-secondary btn-sm" ${csuBusy || !rest.length || st[0] !== '신청 받는 중' ? 'disabled style="opacity:.45;"' : ''} onclick="csuNotify('${e.id}')">미신청 학생 · 학부모 앱 알림</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="csuEdit('${e.id}')">고치기</button><button type="button" class="btn btn-secondary btn-sm" onclick="csuCopy('${e.id}')">복사해서 새로 (한 주 뒤)</button>
