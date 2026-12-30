@@ -198,6 +198,7 @@ function renderConsultList() {
         <div class="cf-actions">
           <button class="btn btn-primary btn-sm" onclick="openConsultRecord('${r.id}')">통합 상담 기록</button>
           <button class="btn btn-secondary btn-sm" onclick="openConsultRecord('${r.id}','form')">신청서 상세</button>
+          <button class="btn btn-secondary btn-sm" onclick="editConsultForm('${r.id}')">내용 수정</button>
           <button class="btn btn-secondary btn-sm" onclick="openConsultRecord('${r.id}','parent')">학부모 결과</button>
           <button class="btn btn-secondary btn-sm" onclick="openConsultRecord('${r.id}','student')">학생 결과</button>
           <button class="btn btn-secondary btn-sm" onclick="startConsultSurvey('${r.id}','student')">학생 설문 시작</button>
@@ -243,6 +244,7 @@ window.openConsultRecord = async function(cid, focus) {
   else document.getElementById('consultRecordModal').scrollTop = 0;
 };
 window.closeConsultRecord = function() {
+  if (!consultEditLeave()) return false;   // 내용 수정 중이면 저장 안 한 내용 확인 (consultedit.js)
   crCurrent = null;
   document.getElementById('consultRecordModal').classList.remove('open');
   if (!document.getElementById('consultKiosk').classList.contains('open')) document.body.classList.remove('ck-lock');
@@ -627,6 +629,7 @@ function consultRecordHtml(cid, d, prof, profErr, CF) {
       <div class="cr-acts">
         <button class="btn btn-primary btn-sm" onclick="startConsultSurvey('${cid}','student')">학생 설문 시작</button>
         ${pDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="startConsultSurvey('${cid}','parent')">학부모 설문 진행</button>`}
+        <button class="btn btn-secondary btn-sm" onclick="editConsultForm('${cid}')">내용 수정</button>
         <button class="btn btn-primary btn-sm" onclick="saveConsultImage('${cid}')">결과 이미지 (카톡 전달용)</button>
         <button class="btn btn-secondary btn-sm" onclick="window.open('consult-deck.html?deck=${/고/.test(d.level || '') ? 'high' : 'middle'}','_blank')">${/고/.test(d.level || '') ? '고등' : '중등'} 상담자료 열기</button>
       </div>
@@ -665,7 +668,7 @@ window.startConsultSurvey = function(cid, role) {
   const q = new URLSearchParams({ cid, role, kiosk: '1' });
   // 학부모 설문은 상담 흐름 그대로(결과 → 안내 영상) 이어서 진행
   if (role === 'parent') { q.set('flow', 'visit'); q.set('src', 'tablet'); }
-  if (document.getElementById('consultRecordModal').classList.contains('open')) closeConsultRecord();
+  if (document.getElementById('consultRecordModal').classList.contains('open') && closeConsultRecord() === false) return;
   openConsultKiosk('learning-profile.html?' + q.toString());
 };
 
