@@ -3898,6 +3898,9 @@ window.hwSave = async function (absent) {
     updatedAt: new Date().toISOString(), updatedBy: (currentTeacher.name || '') + ' 선생님',
   };
   if (dueDate && date && dueDate < date) { showAlert(err, '숙제 기한이 숙제 날짜보다 앞입니다.', 'err'); return; }
+  // (2026.12.30) 여기서 기한을 바꾸면 이 숙제를 받은 학생 모두에게 적용 — 한두 명만이면 「학생별 기한」으로
+  { const was = hwEditing && hwRows.find(r => r.id === hwEditing);
+    if (was && !absent && ids.length > 1 && (was.dueDate || '') !== dueDate && !confirm(`이 숙제를 받은 ${ids.length}명 모두의 기한이 바뀝니다.\n\n한두 명만 바꾸려면 [취소]를 누르고, 아래 숙제 목록의 「학생별 기한」을 쓰세요.\n\n모두 바꿀까요?`)) return; }
   if (absent && !confirm(`${names.join(', ')} — ${ids.length}명을 결석으로 기록할까요?`)) return;
   const btn = document.getElementById('hwSaveBtn'); btn.disabled = true;
   try {
@@ -3948,6 +3951,15 @@ window.hwEdit = function (id, fromPick) {
   else document.getElementById('hwContent').scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 
+// (2026.12.30) 여러 학생에게 한 번에 낸 숙제도 학생마다 기한을 따로 정함
+window.hwDueEach = async function (id) {
+  const r = hwRows.find(x => x.id === id); if (!r) return;
+  try {
+    const m = await import('/hw-due.js?v=20261230b');
+    await m.openHwDue({ title: `${hwLabel(r.date)} ${r.classGroup || ''} · ${String(r.content || '').split('\n')[0]}`, who: (currentTeacher.name || '') + ' 선생님', onDone: hwLoad,
+      rows: (r.studentIds || []).map((sid, i) => ({ sid, name: (r.studentNames || [])[i] || hwRecName(sid), date: r.date, log: r })) });
+  } catch (e) { alert('학생별 기한을 열지 못했습니다: ' + e.message); }
+};
 window.hwDelete = async function (id) {
   const r = hwRows.find(x => x.id === id); if (!r) return;
   if (!confirm(`${hwLabel(r.date)} ${r.classGroup} 숙제를 삭제할까요?\n(관리부 숙제표에서도 함께 지워집니다)`)) return;
@@ -3980,13 +3992,14 @@ function hwRenderList() {
           ${hwMultiBranch() ? `<span style="font-size:11px;color:var(--muted);margin-right:4px;">[${hwEsc(r.branch || hwBranchOf(r.studentIds || []))}]</span>` : ''}<span style="font-weight:700;color:var(--purple, #5B3FA6);">${hwEsc(r.classGroup)}</span>${by}
           <span style="font-size:12px;color:var(--muted);margin-left:6px;">${(r.studentNames || []).length}명</span>
           ${(() => { const ids = r.studentIds || []; const n = ids.filter(id => hwChecked.has(r.id + '_' + id)).length; return ids.length ? `<span style="font-size:11.5px;font-weight:700;margin-left:6px;padding:1px 8px;border-radius:99px;${n >= ids.length ? 'background:rgba(46,158,91,0.12);color:#2E9E5B;' : 'background:rgba(30,24,56,0.05);color:var(--muted);'}">학생 완료 ${n}/${ids.length}</span>` : ''; })()}
-          ${r.dueDate && !r.absent ? `<span style="font-size:11.5px;font-weight:700;margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(245,197,24,0.2);color:#8a6a00;">기한 ${SC.mdw(r.dueDate)}</span>` : ''}
+          ${r.dueDate && !r.absent ? `<span style="font-size:11.5px;font-weight:700;margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(245,197,24,0.2);color:#8a6a00;">기한 ${SC.mdw(r.dueDate)}</span>` : ''}${Object.entries(r.dueExt || {}).filter(([k, e]) => e && e.d && (r.studentIds || []).includes(k)).map(([k, e]) => `<span style="font-size:11.5px;font-weight:700;margin-left:4px;padding:1px 8px;border-radius:99px;background:rgba(217,123,26,0.14);color:#9A5510;">${hwEsc((r.studentNames || [])[(r.studentIds || []).indexOf(k)] || '')} ${SC.mdw(e.d)}</span>`).join('')}
           <div style="font-size:13px;margin-top:4px;white-space:pre-wrap;">${hwEsc(r.content)}</div>
           ${(r.sheets || []).map(s => { const ks = hwTasks.filter(t => t.testId === s.testId && t.logId === r.id); const sub = ks.filter(t => t.submitted).length; const appOn = ks.some(t => SC.canSubmitSheets(t)); return `<div style="font-size:12px;margin-top:4px;"><span style="padding:2px 9px;border-radius:99px;background:rgba(91,63,166,0.1);color:#5B3FA6;font-weight:700;">${hwEsc(s.title)} · ${s.count}문제</span> <span style="color:${ks.length && sub >= ks.length ? '#2E9E5B' : 'var(--muted)'};font-weight:700;">${appOn || !ks.length ? '답안 제출' : '채점'} ${sub}/${ks.length}</span></div>`; }).join('')}
           <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">${(r.studentNames || []).map((nm, i) => hwChecked.has(r.id + '_' + (r.studentIds || [])[i]) ? `<span style="color:#2E9E5B;font-weight:700;">${hwEsc(nm)}</span>` : hwEsc(nm)).join(', ')}</div>
           ${hwOfficeHtml(r)}
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
+          ${r.absent ? '' : `<button class="btn btn-outline btn-sm" onclick="hwDueEach('${r.id}')">학생별 기한</button>`}
           <button class="btn btn-outline btn-sm" onclick="hwEdit('${r.id}')">수정</button>
           <button class="btn btn-danger btn-sm" onclick="hwDelete('${r.id}')">삭제</button>
         </div>

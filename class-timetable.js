@@ -878,7 +878,7 @@ export async function mountTimetable(el, opts = {}) {
             const k = stId(l.id, sid), st = state[k], old = S.status[k];
             const here = att.has(sid);
             return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''}" ${here ? '' : 'style="opacity:.55"'}>
-              <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}${extOf(l, sid) === date ? `<br><small style="color:#9A6510">${mdw(l.dueExt[sid].from || l.dueDate || l.date)}에서 연장</small>` : ''}${canExt ? `<br><button class="btn sm" data-ext="${esc(sid)}" style="margin-top:3px">숙제 연장</button>` : ''}</td>
+              <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}${extOf(l, sid) === date ? `<br><small style="color:#9A6510">${mdw(l.dueExt[sid].from || l.dueDate || l.date)}에서 변경</small>` : ''}${canExt ? `<br><button class="btn sm" data-ext="${esc(sid)}" style="margin-top:3px">숙제 연장</button>` : ''}</td>
               ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
               <td>${canCheck ? `<input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 보일 한마디 (선택)" maxlength="80">` : esc(st.memo)}</td>
               <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'wait' ? '내일 오전 10시 알림' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
@@ -890,7 +890,7 @@ export async function mountTimetable(el, opts = {}) {
       if (!canCheck) return;
       mb.querySelectorAll('[data-ext]').forEach((b) => b.onclick = async () => {
         const sid = b.dataset.ext, pick = logs.filter((l) => [...(l.studentIds || []), ...(l.movedIds || [])].includes(sid)).map((l) => S.logs.find((y) => y.id === l.id)).filter(Boolean);
-        try { const m = await import('/hw-due.js?v=20261230a'); m.openHwExtend({ logs: pick, student: byId[sid], date, who: me.name, onDone: () => { if (cur === 'hw') drawHw(); } }); }
+        try { const m = await import('/hw-due.js?v=20261230b'); m.openHwExtend({ logs: pick, student: byId[sid], date, who: me.name, onDone: () => { if (cur === 'hw') drawHw(); } }); }
         catch (e) { alert('숙제 연장 화면을 열지 못했습니다: ' + e.message); }
       });
       const itemsLen = Object.fromEntries(logs.map((l) => [l.id, itemsOf(l).length]));

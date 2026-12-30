@@ -172,10 +172,19 @@ window.hlLoad = async function () {
         <td style="white-space:nowrap;">${hlEsc(r.classGroup)}</td>
         <td style="font-size:12.5px;color:var(--muted);">${(r.studentNames || []).map(hlEsc).join(', ')}</td>
         <td style="color:${r.absent ? '#D64545' : 'var(--off-white)'};white-space:pre-wrap;${r.absent ? 'font-weight:700;' : ''}">${r.absent ? '결석' : hlEsc(r.content)}${!r.absent && r.dueDate ? `<div style="font-size:11.5px;color:#8a6a00;margin-top:3px;">기한 ${hlEsc(r.dueDate.slice(5).replace('-', '/'))}까지${(r.sheets || []).length ? ' · HCS 시험지 ' + r.sheets.length + '건 연결' : ''}</div>` : ''}${Object.entries(r.dueExt || {}).map(([k, e]) => `<div style="font-size:11.5px;color:#8a6a00;margin-top:2px;">${hlEsc((r.studentNames || [])[(r.studentIds || []).indexOf(k)] || '')} ${hlEsc(String(e.d || '').slice(5).replace('-', '/'))}까지 연장</div>`).join('')}${r.source === 'teacher' ? '<div style="font-size:11px;color:#2E9E5B;margin-top:3px;">✎ 선생님 직접 입력</div>' : ''}</td>
-        <td style="white-space:nowrap;"><button class="btn btn-sm btn-secondary" onclick="hlEdit('${r.id}')">수정</button> <button class="btn btn-sm btn-danger" onclick="hlDelete('${r.id}')">삭제</button></td>
+        <td style="white-space:nowrap;">${r.absent ? '' : `<button class="btn btn-sm btn-secondary" onclick="hlDueEach('${r.id}')">학생별 기한</button> `}<button class="btn btn-sm btn-secondary" onclick="hlEdit('${r.id}')">수정</button> <button class="btn btn-sm btn-danger" onclick="hlDelete('${r.id}')">삭제</button></td>
       </tr>`;
     }).join('');
   } catch (e) { el.innerHTML = `<tr><td colspan="5" style="color:#D64545;padding:20px;">오류: ${hlEsc(e.message)}</td></tr>`; }
+};
+// (2026.12.30) 학생마다 숙제 기한을 따로 정함
+window.hlDueEach = async function (id) {
+  const r = hlRows.find((x) => x.id === id); if (!r) return;
+  try {
+    const m = await import('/hw-due.js?v=20261230b');
+    await m.openHwDue({ title: `${r.date} ${r.teacherName || ''}T ${r.classGroup || ''} · ${String(r.content || '').split('\n')[0]}`, who: (window.currentAdmin && window.currentAdmin.name) || '관리부', onDone: () => hlLoad(),
+      rows: (r.studentIds || []).map((sid, i) => ({ sid, name: (r.studentNames || [])[i] || '', date: r.date, log: r })) });
+  } catch (e) { alert('학생별 기한을 열지 못했습니다: ' + e.message); }
 };
 window.hlEdit = function (id) {
   const r = hlRows.find((x) => x.id === id); if (!r) return;

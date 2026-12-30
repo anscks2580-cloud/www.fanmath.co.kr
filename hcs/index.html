@@ -1282,7 +1282,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
 <script src="/mobile-file.js?v=20261219b"></script>
 <script src="/app-back.js?v=1796600000"></script>
 <script src="/fresh.js?v=20261219b" defer></script>
-<link rel="stylesheet" href="skin.css?v=20261225c" media="screen">
+<link rel="stylesheet" href="skin.css?v=20261230h" media="screen">
 </head>
 <body>
 
@@ -3878,8 +3878,14 @@ function asgRow(t,rs,names,scope){
     <td class="a1"><div class="ttl"><b onclick="showTestPrint('${t.id}')" title="눌러서 미리보기">${esc(tagPre(t.tags||((WS.find(x=>x.id===t.worksheetId)||{}).tags),t.title))}${esc(t.title)}</b>${tag}</div><div class="sub">${t.questionCount}문제${t.range?` · ${esc(t.range)}`:''}</div></td>
     <td class="a2"><div class="ln">${scope||''}<span class="cls">${esc(t.classGroup||'')}</span>${(t.branch||'').split(', ').filter(Boolean).map(brTag).join('')}</div><div class="nm" title="${esc(allNames)} — 눌러서 학생별 출제 취소" style="cursor:pointer" onclick="cxOpenTest('${t.id}')">${esc(names)}</div></td>
     <td class="a3"><div class="ln">${st}${avgT?`<span class="avg">${avgT}</span>`:''}</div>${meta?`<div class="sub">${meta}</div>`:''}</td>
-    <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button><button class="ib del" title="출제 취소 (학생별·전체)" onclick="cxOpenTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
+    <td class="a4"><button class="ib" title="미리보기" onclick="showTestPrint('${t.id}')">${ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')}</button><button class="ib" title="PDF 다운로드" onclick="showTestPrint('${t.id}',true)">${ico('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>')}</button><button class="sm pri gb" onclick="openGrade('${t.id}')">채점 / 오답 입력</button>${t.mode==='class'||(ME&&ME.ta)?'':`<button class="ib" title="학생별 숙제 기한" aria-label="학생별 숙제 기한" onclick="dueEach('${t.id}')">${ico('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M9 15l2 2 4-4"/>')}</button>`}<button class="ib del" title="출제 취소 (학생별·전체)" onclick="cxOpenTest('${t.id}')">${ico('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}</button></td></tr>`;
 }
+// (2026.12.30) 한 번에 낸 숙제도 학생마다 기한을 따로 — 숙제 기록 · 학생 앱 · 학부모 앱이 같은 날짜로 바뀜
+async function dueEach(id){ const idl=String(id).split(','), t=TESTS.find(x=>x.id===idl[0])||{}; const rs=RESULTS.filter(r=>idl.includes(r.testId)&&!r.absent), TM=new Map(TASKS.map(k=>[k.id,k]));
+  if(!rs.length){ toast('출제된 학생이 없어요'); return; }
+  try{ const m=await import('/hw-due.js?v=20261230b');
+    await m.openHwDue({ title:`${t.date||''} · ${t.title||''}`, who:(ME&&ME.name)||'', rows:rs.map(r=>{ const k=`${r.testId}_${r.studentId}`, q=TM.get(k)||{}; return { sid:r.studentId, name:r.studentName||'', sub:r.classGroup||'', date:r.date||t.date||'', due:q.dueDate||r.dueDate||'', logId:q.logId||r.logId||'', taskId:TM.has(k)?k:'' }; }).sort((a,b)=>a.sub.localeCompare(b.sub)||a.name.localeCompare(b.name,'ko')), onDone:loadAssignments });
+  }catch(e){ console.warn(e); toast('학생별 기한을 열지 못했어요: '+e.message); } }
 // 출제 취소: 이 출제와 학생별 시험지(앱·학부모 화면)·채점 기록을 모두 지움. 학습지 자체는 목록에 그대로 남아 다시 출제할 수 있음
 async function delTest(id){ const idl=String(id).split(','); id=idl[0]; const t=TESTS.find(x=>x.id===id); if(!t) return; const rs=RESULTS.filter(r=>idl.includes(r.testId)); const sub=rs.filter(r=>r.submitted).length, g=rs.filter(r=>r.graded&&!r.absent).length;
   if(!confirm(`「${t.title}」(${t.date}) 출제를 취소할까요?\n\n· 학생 ${rs.length}명의 앱·학부모 화면에서 이 시험지가 사라져요.\n· 채점·오답 기록도 함께 지워져요.${sub||g?`\n\n이미 답안 제출 ${sub}명 · 채점 ${g}명이 있어요. 지우면 되돌릴 수 없어요.`:''}\n\n학습지는 그대로 남아서 다시 출제할 수 있어요.`)) return;

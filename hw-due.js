@@ -10,7 +10,7 @@
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteField, FieldPath, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, FieldPath, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 export const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '부분완료', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '미완료', c: '#D64545', bg: '#FDECEC' } };
@@ -294,7 +294,7 @@ function fillSlot(slot, date) {
           const a = attSt(s.id), off = a === 'absent';
           const note = old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B;">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'fail' ? '<span style="color:#D64545;">보내기 실패</span>' : old.pushRes === 'wait' ? '저장됨 · 내일 오전 10시 알림' : '저장됨'}` : '<span style="color:#B7791F;">미확인</span>';
           return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''} ${off ? 'off' : ''}">
-            <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}${extOf(l, s.id) === date ? `<br><small style="color:#9A6510;">${esc(mdw(l.dueExt[s.id].from || l.dueDate || l.date))}에서 연장</small>` : ''}<br><button type="button" class="xbtn" data-ext="${s.id}">숙제 연장</button></td>
+            <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}${extOf(l, s.id) === date ? `<br><small style="color:#9A6510;">${esc(mdw(l.dueExt[s.id].from || l.dueDate || l.date))}에서 변경</small>` : ''}<br><button type="button" class="xbtn" data-ext="${s.id}">숙제 연장</button></td>
             ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
             <td><input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 한마디 (선택)" maxlength="80" style="width:100%;box-sizing:border-box;"></td>
             <td style="font-size:11px;color:#8A8699;line-height:1.4;">${note}<br><button type="button" class="obtn" data-one="${k}" ${st.dirty ? '' : 'disabled'}>이 학생만 보내기</button></td></tr>`;
@@ -457,6 +457,54 @@ export function openHwExtend({ logs, student, date, who, onDone }) {
   };
   $('[data-ok]').onclick = () => run(di.value || null);
   if ($('[data-un]')) $('[data-un]').onclick = () => run('');
+}
+
+// ══ 학생별 숙제 기한 (2026.12.30) — 한 번에 낸 숙제도 학생마다 기한을 따로 (선생님 숙제 목록 · 관리부 숙제 입력 · HCS 출제 목록 공용) ══
+//   rows: [{ sid, name, sub, date 숙제 낸 날, due 지금 기한, log 숙제 기록, logId, taskId }] — log 가 없으면 logId 로 읽음. 바꾼 학생만 저장
+export async function openHwDue({ title, rows, who, onDone }) {
+  document.getElementById('hwExtPop')?.remove();
+  const db = getFirestore(getApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
+  const cacheL = new Map();
+  for (const r of rows) {
+    if (!r.log && r.logId) {
+      if (!cacheL.has(r.logId)) { let v = null; try { const d = await getDoc(doc(db, 'homeworkLogs', r.logId)); if (d.exists()) v = { id: r.logId, ...d.data() }; } catch (e) { console.warn('[학생별 기한 · 숙제 기록]', r.logId, e.message); } cacheL.set(r.logId, v); }
+      r.log = cacheL.get(r.logId);
+    }
+    r.due = extOf(r.log, r.sid) || r.due || (r.log && r.log.dueDate) || '';
+  }
+  const el = document.createElement('div'); el.id = 'hwExtPop';
+  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(26,18,48,.45);display:flex;align-items:center;justify-content:center;font-size:13.5px;color:#1E1838;';
+  const B = 'padding:9px 14px;border-radius:7px;font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer;';
+  el.innerHTML = `<div role="dialog" aria-label="학생별 숙제 기한" style="background:#fff;border-radius:10px;padding:20px 22px;width:92%;max-width:480px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <div style="font-size:16px;font-weight:800;">학생별 숙제 기한</div>
+    <div style="color:#6B6780;margin:4px 0 10px;line-height:1.5;">${esc(title || '')}<br>날짜를 바꾼 학생만 저장됩니다. 나머지 학생은 그대로예요.</div>
+    <div style="overflow:auto;border-top:1px solid #EEEAF7;">${rows.map((r, i) => `<label data-r="${i}" style="display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid #F3F0FA;"><span style="flex:1;min-width:0;"><b>${esc(r.name)}</b>${r.sub ? ` <small style="color:#8A8699;">${esc(r.sub)}</small>` : ''}</span><small data-w style="color:#8A8699;">${r.due ? mdw(r.due) : '기한 없음'}</small><input type="date" value="${esc(r.due)}" min="${r.date ? addDays(r.date, 1) : ''}" style="font-size:13.5px;font-family:inherit;padding:5px 7px;border:1px solid #CFC8E4;border-radius:6px;"></label>`).join('')}</div>
+    <div data-m role="status" style="margin-top:8px;color:#D64545;min-height:18px;"></div>
+    <div style="display:flex;gap:8px;margin-top:6px;"><button type="button" data-ok disabled style="${B}border:0;background:#5B3FA6;color:#fff;flex:1;">저장</button><button type="button" data-x style="${B}border:1px solid #CFC8E4;background:#fff;color:#4A4560;">닫기</button></div></div>`;
+  document.body.appendChild(el);
+  const msg = el.querySelector('[data-m]'), ok = el.querySelector('[data-ok]'), box = (i) => el.querySelector(`[data-r="${i}"]`), val = (i) => box(i).querySelector('input').value;
+  const changed = () => rows.map((r, i) => i).filter((i) => val(i) !== rows[i].due);
+  const paint = () => { const c = changed(); rows.forEach((r, i) => { const on = c.includes(i); box(i).style.background = on ? '#FFF9E8' : ''; const w = box(i).querySelector('[data-w]'); w.textContent = on && val(i) ? `${r.due ? mdw(r.due) : '없음'} → ${mdw(val(i))}` : r.due ? mdw(r.due) : '기한 없음'; w.style.color = on ? '#9A6510' : '#8A8699'; }); ok.disabled = !c.length; ok.style.opacity = c.length ? 1 : .5; ok.textContent = c.length ? `${c.length}명 저장` : '저장'; };
+  el.addEventListener('input', paint); paint();
+  el.querySelector('[data-x]').onclick = () => el.remove();
+  el.onclick = (e) => { if (e.target === el) el.remove(); };
+  ok.onclick = async () => {
+    const c = changed(), wrong = c.find((i) => !val(i) || (rows[i].date && val(i) <= rows[i].date));
+    if (wrong !== undefined) { msg.textContent = `${rows[wrong].name} 학생의 날짜를 숙제 낸 날보다 뒤로 골라 주세요.`; return; }
+    el.querySelectorAll('button,input').forEach((b) => { b.disabled = true; }); msg.style.color = '#6B6780'; msg.textContent = '저장하는 중…';
+    const fail = []; let bad = 0;
+    for (const i of c) {
+      const r = rows[i], to = val(i);
+      try {
+        if (r.log) { const old = r.log.dueExt && r.log.dueExt[r.sid]; bad += await setExtend(r.log, r.sid, old && to === r.log.dueDate ? '' : to, (old && old.from) || r.log.dueDate || r.due || r.date, who); }
+        if (r.taskId) { const p = { dueDate: to }; await updateDoc(doc(db, 'sheetTasks', r.taskId), p); await updateDoc(doc(db, 'dailyTestResults', r.taskId), p); }
+        r.due = to;
+      } catch (e) { console.warn('[학생별 기한]', r.name, e.message); fail.push(r.name); }
+    }
+    if (onDone) { try { await onDone(); } catch (e) { console.warn(e); } }
+    if (fail.length) { el.querySelectorAll('button,input').forEach((b) => { b.disabled = false; }); paint(); msg.style.color = '#D64545'; msg.textContent = `저장하지 못한 학생: ${fail.join(', ')}`; return; }
+    el.remove(); if (bad) alert(`숙제 기한은 바뀌었지만 앱 제출 시험지 ${bad}건의 기한은 바꾸지 못했습니다.`);
+  };
 }
 
 // attendance.js 의 renderAttendance 가 그린 뒤 부름
