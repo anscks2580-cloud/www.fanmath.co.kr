@@ -3097,10 +3097,11 @@ function loadPrefs(me){ let l=null; try{ l=JSON.parse(localStorage.getItem(prefK
 function savePrefs(){ PREFS=curPrefs(); try{ localStorage.setItem(prefKey(),JSON.stringify(PREFS)); }catch(e){}
   clearTimeout(prefT); prefT=setTimeout(()=>{ if(ME&&ME.role==='teacher'&&FB.saveTeacherSetting) FB.saveTeacherSetting(ME.uid,{wsSheetPrefs:PREFS}).catch(e=>console.warn(e)); },1500); }
 function tagPre(tags,title){ return (tags||[]).filter(t=>t&&t!=='기본'&&!String(title||'').startsWith('['+t+']')).map(t=>`[${t}] `).join(''); }   // 학습지 이름 앞에 붙는 태그
-// 시험지 제목 (2026.12.26 원장님): 맨 앞 색 글자는 태그 → 「주간 TEST 도형의 방정식」. 태그가 없거나 「기본」이면 학년 → 「고1 도형의 방정식」
+// 시험지 제목 (2026.12.26 원장님 · 2026.12.30 고침): 맨 앞 색 글자는 학년+태그 → 「고1 주간 TEST 도형의 방정식」. 태그가 없거나 「기본」이면 학년만 → 「고1 도형의 방정식」
 //   tag=태그 글자 · name=이름 · html=태그(색)+이름 · len=크기 단계를 재는 글자 · full=[태그] 이름(내신 시험형 · 글자만 쓰는 곳)
 function headT(w,title){ const gr=String(w.grade||'').trim(), ts=(w.tags||[]).filter(t=>t&&t!=='기본'); let name=String(title||''); for(let i=0;i<ts.length;i++) ts.forEach(t=>{ if(name.startsWith('['+t+']')) name=name.slice(t.length+2).trim(); });
-  let tag=ts.join(' '); if(!tag&&gr){ tag=gr; if(name.startsWith(gr)) name=name.slice(gr.length).trim(); } return { gr, tag, name, full:tagPre(w.tags,title)+(title||''), html:tag?`<em>${esc(tag)}</em>${esc(name)}`:esc(name), len:tag+name }; }
+  // (2026.12.30 평촌관 신고) 태그를 골라도 학년이 맨 앞에 → 「고1 주간 TEST 도형의 방정식」 (예전엔 태그를 고르면 학년이 빠졌음)
+  let tag=ts.join(' '); if(gr){ tag=tag?gr+' '+tag:gr; if(name.startsWith(gr)) name=name.slice(gr.length).trim(); } return { gr, tag, name, full:tagPre(w.tags,title)+(title||''), html:tag?`<em>${esc(tag)}</em>${esc(name)}`:esc(name), len:tag+name }; }
 function sheetHTML(){ return sheetHTMLFrom({problemIds:SEL,opts:sheetOpts(),createdAtStr:todayStr(),grade:$('f_grade').value,tags:curTags()}); }
 // 빠른정답: 한 줄을 세 칸으로 — 짧은 답 1칸, 좀 긴 답 2칸, 아주 긴 답 3칸(6 기준 2·4·6), 번호 순서 유지
 function keyW(ans){ const t=plain(String(ans||'')).replace(/\\(left|right|quad|qquad|displaystyle|text|mathrm)/g,'').replace(/\\[a-zA-Z]+/g,'#').replace(/[{}\s]/g,''); const n=t.length; return n<=14?2:n<=30?4:6; }   // 세 칸 기준(2·4·6) — 세로줄이 모든 줄에서 맞도록
