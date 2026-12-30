@@ -119,7 +119,7 @@ window.csuSpWhoToggle = (id) => { csuSpWho = csuSpWho === id ? '' : id; csuRende
 window.csuSpPick = (id, sid) => {
   const e = csuEvents.find((x) => x.id === id), s = csuLive().find((x) => x.id === sid); if (!e || !s) return;
   const has = e.studentIds.includes(sid); if (has && csuEntries.some((x) => x.eventId === id && x.studentId === sid)) { alert('이미 신청한 학생입니다. 신청을 먼저 취소해 주세요.'); return; }
-  csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { studentIds: has ? e.studentIds.filter((x) => x !== sid) : [...e.studentIds, sid] }) }, `${s.name} 학생을 대상에서 ${has ? '뺐습니다' : '넣었습니다'}.`);
+  csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { studentIds: has ? e.studentIds.filter((x) => x !== sid) : [...e.studentIds, sid] }) }, `${s.name} 학생을 ${has ? '대상에서 뺐습니다' : '대상에 넣었습니다'}.`);
 };
 const csuSpWhoHtml = (e) => (csuSpWho !== e.id ? '' : `<div style="border:1px solid var(--border-soft);border-radius:8px;padding:10px 12px;margin-bottom:14px;"><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">색이 있는 학생이 신청 대상입니다. 누르면 바로 넣거나 뺍니다.</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${csuLive().filter((s) => csuBr(s) === e.branch && /^고/.test(s.grade || '')).sort(csuSort).map((s) => csuChip(e.studentIds.includes(s.id), `csuSpPick('${e.id}','${csuE(s.id)}')`, `${csuE(s.name)} <span style="font-size:11px;opacity:.7;">${csuE(s.classGroup || '')}</span>`)).join('')}</div></div>`);
 function csuSpCard(e) {
