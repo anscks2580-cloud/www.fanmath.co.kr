@@ -10,7 +10,7 @@
    ═══════════════════════════════════════════════════════════ */
 import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDocs, setDoc, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteField, FieldPath, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 export const ST = { o: { t: '완료', c: '#2E9E5B', bg: '#E6F5EC' }, p: { t: '부분완료', c: '#B7791F', bg: '#FFF3D6' }, x: { t: '미완료', c: '#D64545', bg: '#FDECEC' } };
@@ -73,11 +73,22 @@ export function logInClass(l, c, all) {
 // 한 반(관 + 선생님 + 반 이름)의 그 날 확인할 숙제 — logs 는 logInClass 로 그 관 것만 거른 것
 //   (2026.12.23) 바로 전 수업일(prev) 이후에 낸 숙제 + 그 날이 기한인 숙제. 전 수업에 숙제가 없으면 「숙제 없음」
 //   (예전엔 숙제가 기록된 마지막 날을 썼더니, 전 수업에 숙제가 없으면 2주 전 숙제가 떴음)
+// (2026.12.30) 학생별 숙제 연장 — homeworkLogs.dueExt = { 학생uid: { d: 새 기한, from: 원래 확인하던 날, by, at } }
+//   연장한 학생은 원래 날에는 빠지고(「연장됨」으로만 표시) 새 기한 날에 다시 나옴. 나머지 학생은 그대로
+export const extOf = (l, sid) => (l && l.dueExt && l.dueExt[sid] && l.dueExt[sid].d) || '';
+// 그 날 확인할 학생만 남긴 숙제 (studentIds = 그 날 확인할 학생, movedIds = 뒤로 미룬 학생). 해당 없으면 null
+export function viewOn(l, date, prev) {
+  const native = l.date >= prev || l.dueDate === date, ids = l.studentIds || [];
+  if (!l.dueExt) return native ? l : null;
+  const now = ids.filter((id) => { const e = extOf(l, id); return e ? e === date : native; });
+  const moved = native ? ids.filter((id) => extOf(l, id) > date) : [];
+  return now.length || moved.length ? { ...l, studentIds: now, movedIds: moved } : null;
+}
 export function dueLogsOf(logs, teacherUid, cls, date, prev) {
   const n = clsNorm(cls);
   const ls = logs.filter((l) => !l.absent && l.teacherUid === teacherUid && clsNorm(l.classGroup) === n && l.date < date);
   if (!prev) prev = ls.reduce((m, l) => (l.date > m ? l.date : m), '');
-  return ls.filter((l) => l.date >= prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
+  return ls.map((l) => viewOn(l, date, prev)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
 }
 export function todayLogsOf(logs, teacherUid, cls, date) {
   const n = clsNorm(cls);
@@ -114,7 +125,7 @@ export async function loadDueData(date, opts = {}) {
   // HCS 숙제 시험지(수업 테스트 · 교재 숙제 · 예전 일일테스트 제외) — 학생별 한 건
   hc && hc.forEach((d) => { const x = d.data();
     if (x.source !== 'worksheet' || x.mode === 'class' || x.kind === 'book' || x.absent || !x.testId || !x.studentId || !x.date || x.date > date) return;
-    D.hcs.push({ id: d.id, testId: x.testId, studentId: x.studentId, title: x.testTitle || x.title || '시험지', count: x.total || 0, date: x.date, dueDate: x.dueDate || '' }); });
+    D.hcs.push({ id: d.id, testId: x.testId, studentId: x.studentId, title: x.testTitle || x.title || '시험지', count: x.total || 0, date: x.date, dueDate: x.dueDate || '', ext: !!x.dueExt }); });
   // 숙제 기록에 이미 들어 있는 시험지(시험지 + 학생) — 두 번 나오지 않게
   D.logs.forEach((l) => { if (l.absent) return; (Array.isArray(l.sheets) ? l.sheets : []).forEach((sh) => (l.studentIds || []).forEach((id) => D.sheetCov.add(`${sh.testId}_${id}`))); });
   return D;
@@ -129,6 +140,7 @@ export function hcsDueOf(D, c, date) {
   const G = new Map();
   D.hcs.forEach((t) => {
     if (!ids.has(t.studentId) || D.sheetCov.has(`${t.testId}_${t.studentId}`)) return;
+    if (t.ext && t.dueDate !== date) return;   // 연장한 시험지는 새 기한 날에만
     if (!(t.dueDate === date || (c.prev && t.date < date && t.date >= c.prev))) return;
     const k = `${t.testId}|${t.date}|${t.dueDate}`;
     if (!G.has(k)) G.set(k, { id: `hcs:${k}:${c.id}`, hcsOnly: true, date: t.date, dueDate: t.dueDate, teacherUid: c.teacherUid, classGroup: c.cls, studentIds: [], sheets: [{ testId: t.testId, title: t.title, count: t.count }], books: [], memo: '', content: '' });
@@ -165,7 +177,7 @@ export function classesOfDay(D, date, branch) {
     c.end = c.segs.length ? toMin(c.segs[c.segs.length - 1].e) : null;
     const cdays = timed ? Object.keys(saved.times).filter((d) => normSeg(saved.times[d]).length) : [...new Set(c.students.flatMap(daysOf))];
     c.prev = prevClassDate(cdays, date, c.branch);
-    c.due = dueLogsOf(D.logs.filter((l) => logInClass(l, c, D.students)), c.teacherUid, c.cls, date, c.prev).concat(hcsDueOf(D, c, date)).sort((x, y) => x.date.localeCompare(y.date));
+    c.due = dueLogsOf(D.logs.filter((l) => logInClass(l, c, D.students)), c.teacherUid, c.cls, date, c.prev).filter((l) => !l.movedIds || l.studentIds.length).concat(hcsDueOf(D, c, date)).sort((x, y) => x.date.localeCompare(y.date));
     out.push(c);
   });
   return out.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999) || a.branch.localeCompare(b.branch) || clsKey(a.cls) - clsKey(b.cls) || a.cls.localeCompare(b.cls, 'ko'));
@@ -183,6 +195,9 @@ const CSS = `
 .att-hw table{border-collapse:collapse;width:100%;}
 .att-hw th,.att-hw td{border-top:1px solid rgba(30,24,56,0.07);padding:5px 8px;text-align:center;vertical-align:middle;}
 .att-hw th{font-weight:700;color:#4A4560;font-size:11.5px;background:#F4F1FB;}
+.att-hw th.hwt{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45;min-width:150px;}
+.att-hw tr.mv td{background:#FFF9E8;color:#6B5A1E;}
+.att-hw .xbtn{background:#fff;color:#9A6510;border:1px solid #E0B75A;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:4px;white-space:nowrap;}
 .att-hw th.l,.att-hw td.l{text-align:left;}
 .att-hw tr.dirty td{background:#FFFBEA;}
 .att-hw tr.off td{opacity:.5;}
@@ -263,26 +278,27 @@ function fillSlot(slot, date) {
     const ct = D.times && D.times[ctId(g.branch, g.teacherUid, g.cls)];
     const cdays = ct && ct.times && Object.keys(ct.times).some((d) => normSeg(ct.times[d]).length) ? Object.keys(ct.times).filter((d) => normSeg(ct.times[d]).length) : [...new Set((all.length ? all : g.studs).flatMap(daysOf))];
     const mine = D.logs.filter((l) => logInClass(l, { branch: g.branch, students: all.length ? all : g.studs }, cache()));
-    const due = dueLogsOf(mine, g.teacherUid, g.cls, date, prevClassDate(cdays, date, g.branch)).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
+    const due = dueLogsOf(mine, g.teacherUid, g.cls, date, prevClassDate(cdays, date, g.branch)).filter((l) => [...(l.studentIds || []), ...(l.movedIds || [])].some((id) => here.has(id)));
     const todays = todayLogsOf(mine, g.teacherUid, g.cls, date).filter((l) => (l.studentIds || []).some((id) => here.has(id)));
     if (!due.length && !todays.length) return;
     due.forEach((l) => {
       const items = itemsOf(l);
       const rows = (l.studentIds || []).filter((id) => here.has(id)).map((id) => g.studs.find((s) => s.id === id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+      const moved = (l.movedIds || []).filter((id) => here.has(id)).map((id) => g.studs.find((s) => s.id === id)).filter(Boolean);
       html += `<div class="att-hw" data-log="${l.id}" data-t="${esc(g.teacherUid)}" data-cls="${esc(g.cls)}" data-br="${esc(g.branch)}" data-tn="${esc(tName)}">
         <div class="ah-h"><b>숙제 확인</b><span>${mdw(l.date)} 낸 숙제${l.dueDate ? ` · <b style="color:#B7791F;">기한 ${mdw(l.dueDate)}</b>` : ''}</span><span class="mut">${esc(tName ? tName + 'T' : '')}</span>
           <button type="button" class="gbtn ml" data-allo="1">결석 빼고 모두 완료</button></div>
-        <div class="tw"><table><tr><th class="l" style="width:96px;">학생</th>${items.map((t, i) => `<th title="${esc(t)}">${esc(t.length > 24 ? t.slice(0, 23) + '…' : t)}</th>`).join('')}<th style="width:150px;">메모</th><th style="width:96px;">알림</th></tr>
+        <div class="tw"><table><tr><th class="l" style="width:96px;">학생</th>${items.map((t, i) => `<th class="hwt">${esc(t)}</th>`).join('')}<th style="width:150px;">메모</th><th style="width:96px;">알림</th></tr>
         ${rows.map((s) => {
           const k = stId(l.id, s.id), st = stateOf(k, l.id, s.id, items.length), old = D.status[k];
           const a = attSt(s.id), off = a === 'absent';
           const note = old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B;">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'fail' ? '<span style="color:#D64545;">보내기 실패</span>' : old.pushRes === 'wait' ? '저장됨 · 내일 오전 10시 알림' : '저장됨'}` : '<span style="color:#B7791F;">미확인</span>';
           return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''} ${off ? 'off' : ''}">
-            <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}</td>
+            <td class="l"><b>${esc(s.name)}</b>${off ? ' <small style="color:#D64545;">결석</small>' : ''}${D.selfChk.has(k) ? '<br><small style="color:#2E9E5B;">학생 앱 완료 체크</small>' : ''}${extOf(l, s.id) === date ? `<br><small style="color:#9A6510;">${esc(mdw(l.dueExt[s.id].from || l.dueDate || l.date))}에서 연장</small>` : ''}<br><button type="button" class="xbtn" data-ext="${s.id}">숙제 연장</button></td>
             ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
             <td><input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 한마디 (선택)" maxlength="80" style="width:100%;box-sizing:border-box;"></td>
             <td style="font-size:11px;color:#8A8699;line-height:1.4;">${note}<br><button type="button" class="obtn" data-one="${k}" ${st.dirty ? '' : 'disabled'}>이 학생만 보내기</button></td></tr>`;
-        }).join('')}
+        }).join('')}${moved.map((s) => `<tr class="mv"><td class="l"><b>${esc(s.name)}</b>${attSt(s.id) === 'absent' ? ' <small style="color:#D64545;">결석</small>' : ''}</td><td class="l" colspan="${items.length + 2}"><b>${mdw(extOf(l, s.id))}로 연장됨</b> <small>그날 숙제 확인에 다시 나옵니다</small> <button type="button" class="xbtn" style="margin:0 0 0 6px;" data-ext="${s.id}">날짜 바꾸기 · 취소</button></td></tr>`).join('')}
         </table></div>
         <div class="ah-f"><button type="button" class="sbtn" data-save="1" disabled>바뀐 학생 모두 보내기</button><span class="msg">항목마다 완료 · 부분완료 · 미완료를 누르고 학생별 「이 학생만 보내기」 또는 「모두 보내기」를 누르면 학부모님 앱으로 다음 날 오전 10시에 알림이 갑니다.</span></div>
       </div>`;
@@ -294,6 +310,13 @@ function fillSlot(slot, date) {
 }
 
 function bindBox(box, date) {
+  box.querySelectorAll('[data-ext]').forEach((b) => { b.onclick = () => {
+    const s = cache().find((x) => x.id === b.dataset.ext); if (!s) return;
+    // 같은 날 확인할 이 학생의 숙제를 한 번에 (숙제가 여러 건으로 나뉘어 있어도 함께 미룸)
+    const slot = box.closest('.att-hw-slot');
+    const logs = [...slot.querySelectorAll('.att-hw[data-log]')].filter((x) => x.querySelector(`[data-ext="${window.CSS.escape(s.id)}"]`)).map((x) => H.data.logs.find((l) => l.id === x.dataset.log)).filter(Boolean);
+    openHwExtend({ logs, student: s, date, who: (window.currentAdmin && window.currentAdmin.name) || '관리부', onDone: () => { document.querySelectorAll('.att-hw-slot').forEach((x) => fillSlot(x, date)); } });
+  }; });
   const mark = (tr) => { H.state[tr.dataset.k].dirty = true; tr.classList.add('dirty'); const ob = tr.querySelector('[data-one]'); if (ob) ob.disabled = false; updFt(box); };
   box.querySelectorAll('tr[data-k]').forEach((tr) => {
     const k = tr.dataset.k;
@@ -351,7 +374,7 @@ async function saveBox(box, date, onlyK) {
   if (noReason.length) { alert(`부분완료 이유를 골라 주세요 (기타는 이유를 적어야 합니다).\n${noReason.map(([, x]) => nameOf(x.sid)).join(', ')}`); return; }
   const empty = dirty.filter(([, x]) => !x.items.some(Boolean));
   if (empty.length && !confirm(`${empty.map(([, x]) => nameOf(x.sid)).join(', ')} — 확인한 항목이 없습니다. 이 학생은 빼고 저장할까요?`)) return;
-  const btn = onlyK ? box.querySelector(`[data-one="${CSS.escape(onlyK)}"]`) : box.querySelector('[data-save]'); if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+  const btn = onlyK ? box.querySelector(`[data-one="${window.CSS.escape(onlyK)}"]`) : box.querySelector('[data-save]'); if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
   const who = (window.currentAdmin && window.currentAdmin.name) || user.email || '관리부';
   let ok = 0, fail = 0;
   for (const [k, x] of dirty) {
@@ -373,6 +396,67 @@ async function saveBox(box, date, onlyK) {
   if (nb) { nb.textContent = fail ? `${ok}명 저장 · ${fail}명 실패 (권한 확인)` : `${ok}명 저장했습니다. 학부모님 앱으로 다음 날 오전 10시에 알림이 갑니다.`; nb.style.color = fail ? '#D64545' : '#2E9E5B'; }
   // 알림 결과(앱 알림 보냄 / 앱 미설치)를 몇 초 뒤 다시 읽어 표시
   setTimeout(async () => { if (H.date !== date) return; await ensureData(date, true); document.querySelectorAll('.att-hw-slot').forEach((s) => fillSlot(s, date)); }, 6000);
+}
+
+// ══ 숙제 연장 (2026.12.30) — 병결 등으로 그날 확인하지 못한 학생의 숙제 기한을 다음 수업일로 (출결 화면 · 반별 시간표 공용) ══
+//   숙제 기록(dueExt)과 연결된 HCS 시험지 · 교재 앱 숙제의 그 학생 기한만 바꿈. 학생 · 학부모 앱에도 새 기한이 보임
+export function nextClassFor(student, date) {
+  const days = daysOf(student), off = window.swcOff || null;
+  for (let i = 1; i <= 28; i++) { const d = addDays(date, i); if ((!days.length || days.includes(dowOf(d))) && !(off && off.isOff(d, student.branch))) return d; }
+  return addDays(date, 1);
+}
+async function setExtend(log, sid, to, from, who) {
+  const db = getFirestore(getApp(), (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
+  const val = to ? { d: to, from, by: who || '', at: new Date().toISOString() } : null;
+  await updateDoc(doc(db, 'homeworkLogs', log.id), new FieldPath('dueExt', sid), val || deleteField());
+  log.dueExt = { ...(log.dueExt || {}) }; if (val) log.dueExt[sid] = val; else delete log.dueExt[sid];
+  // 연결된 앱 제출 시험지 (이 숙제에 묶인 것 + 숙제에 적힌 HCS 시험지)
+  const tests = new Set((Array.isArray(log.sheets) ? log.sheets : []).map((x) => x.testId)); let bad = 0;
+  let q = null; const col = collection(db, 'sheetTasks');
+  try { q = await getDocs(query(col, where('studentId', '==', sid))); }
+  catch (e) { try { q = await getDocs(query(col, where('studentId', '==', sid), where('teacherUid', '==', log.teacherUid || ''))); } catch (e2) { console.warn('[숙제 연장 · 시험지 목록]', e2.message); return tests.size; } }
+  for (const d of q.docs) {
+    const t = d.data(); if (t.submitted || !(t.logId === log.id || tests.has(t.testId))) continue;
+    if (!to && !t.dueExt) continue;
+    const orig = t.dueExt ? (t.dueOrig || '') : (t.dueDate || '');
+    const p = to ? { dueDate: to, dueOrig: orig, dueExt: true } : { dueDate: orig, dueOrig: deleteField(), dueExt: deleteField() };
+    try { await updateDoc(doc(db, 'sheetTasks', d.id), p); await updateDoc(doc(db, 'dailyTestResults', d.id), p); } catch (e) { bad++; console.warn('[숙제 연장 · 시험지]', d.id, e.message); }
+  }
+  return bad;
+}
+export function openHwExtend({ logs, student, date, who, onDone }) {
+  document.getElementById('hwExtPop')?.remove();
+  if (!logs.length) return;
+  const had = logs.filter((l) => extOf(l, student.id)), away = had.find((l) => extOf(l, student.id) > date);
+  const next = away ? extOf(away, student.id) : nextClassFor(student, date);
+  const el = document.createElement('div'); el.id = 'hwExtPop';
+  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(26,18,48,.45);display:flex;align-items:center;justify-content:center;font-size:13.5px;color:#1E1838;';
+  const B = 'padding:9px 14px;border-radius:7px;font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer;';
+  el.innerHTML = `<div role="dialog" aria-label="숙제 연장" style="background:#fff;border-radius:10px;padding:20px 22px;width:92%;max-width:440px;max-height:86vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25);">
+    <div style="font-size:16px;font-weight:800;margin-bottom:4px;">${esc(student.name)} 숙제 연장</div>
+    <div style="color:#6B6780;margin-bottom:12px;line-height:1.5;">이 학생만 미뤄지고, 고른 날의 숙제 확인에 다시 나옵니다.</div>
+    ${logs.map((l, i) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid #EEEAF7;line-height:1.5;"><input type="checkbox" data-l="${i}" checked style="margin-top:4px;"><span><b>${mdw(l.date)} 낸 숙제</b><br>${itemsOf(l).map(esc).join('<br>')}</span></label>`).join('')}
+    <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:700;">새 기한 <input type="date" data-d value="${next}" min="${addDays(date, 1)}" style="font-size:14px;font-family:inherit;padding:6px 8px;border:1px solid #CFC8E4;border-radius:6px;"> <span data-w style="color:#9A6510;">${mdw(next)}</span></label>
+    <div data-m role="status" style="margin-top:8px;color:#D64545;min-height:18px;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" data-ok style="${B}border:0;background:#5B3FA6;color:#fff;flex:1;">연장하기</button>${had.length ? `<button type="button" data-un style="${B}border:1px solid #D64545;background:#fff;color:#D64545;">연장 취소</button>` : ''}<button type="button" data-x style="${B}border:1px solid #CFC8E4;background:#fff;color:#4A4560;">닫기</button></div></div>`;
+  document.body.appendChild(el);
+  const $ = (q) => el.querySelector(q), di = $('[data-d]');
+  di.onchange = () => { $('[data-w]').textContent = di.value ? mdw(di.value) : ''; };
+  $('[data-x]').onclick = () => el.remove();
+  el.onclick = (e) => { if (e.target === el) el.remove(); };
+  const run = async (to) => {
+    const pick = [...el.querySelectorAll('[data-l]')].filter((c) => c.checked).map((c) => logs[+c.dataset.l]).filter((l) => to || extOf(l, student.id));
+    if (!pick.length) { $('[data-m]').textContent = '숙제를 골라 주세요.'; return; }
+    if (to !== '' && (!to || to <= date)) { $('[data-m]').textContent = `${mdw(date)} 뒤의 날짜를 골라 주세요.`; return; }
+    el.querySelectorAll('button').forEach((b) => { b.disabled = true; }); $('[data-m]').style.color = '#6B6780'; $('[data-m]').textContent = '저장하는 중…';
+    let bad = 0;
+    try { for (const l of pick) bad += await setExtend(l, student.id, to, (l.dueExt && l.dueExt[student.id] && l.dueExt[student.id].from) || date, who); }
+    catch (e) { console.warn('[숙제 연장]', e); el.querySelectorAll('button').forEach((b) => { b.disabled = false; }); $('[data-m]').style.color = '#D64545'; $('[data-m]').textContent = '저장하지 못했습니다: ' + e.message; if (onDone) onDone(); return; }
+    el.remove(); if (onDone) onDone();
+    if (bad) alert(`숙제는 바뀌었지만 앱 제출 시험지 ${bad}건의 기한은 바꾸지 못했습니다.`);
+  };
+  $('[data-ok]').onclick = () => run(di.value || null);
+  if ($('[data-un]')) $('[data-un]').onclick = () => run('');
 }
 
 // attendance.js 의 renderAttendance 가 그린 뒤 부름

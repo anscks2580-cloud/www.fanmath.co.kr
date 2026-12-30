@@ -171,7 +171,7 @@ window.hlLoad = async function () {
         <td style="font-weight:700;color:var(--purple, #5B3FA6);">${showT ? hlEsc(r.teacherName) + 'T' : ''}</td>
         <td style="white-space:nowrap;">${hlEsc(r.classGroup)}</td>
         <td style="font-size:12.5px;color:var(--muted);">${(r.studentNames || []).map(hlEsc).join(', ')}</td>
-        <td style="color:${r.absent ? '#D64545' : 'var(--off-white)'};white-space:pre-wrap;${r.absent ? 'font-weight:700;' : ''}">${r.absent ? '결석' : hlEsc(r.content)}${!r.absent && r.dueDate ? `<div style="font-size:11.5px;color:#8a6a00;margin-top:3px;">기한 ${hlEsc(r.dueDate.slice(5).replace('-', '/'))}까지${(r.sheets || []).length ? ' · HCS 시험지 ' + r.sheets.length + '건 연결' : ''}</div>` : ''}${r.source === 'teacher' ? '<div style="font-size:11px;color:#2E9E5B;margin-top:3px;">✎ 선생님 직접 입력</div>' : ''}</td>
+        <td style="color:${r.absent ? '#D64545' : 'var(--off-white)'};white-space:pre-wrap;${r.absent ? 'font-weight:700;' : ''}">${r.absent ? '결석' : hlEsc(r.content)}${!r.absent && r.dueDate ? `<div style="font-size:11.5px;color:#8a6a00;margin-top:3px;">기한 ${hlEsc(r.dueDate.slice(5).replace('-', '/'))}까지${(r.sheets || []).length ? ' · HCS 시험지 ' + r.sheets.length + '건 연결' : ''}</div>` : ''}${Object.entries(r.dueExt || {}).map(([k, e]) => `<div style="font-size:11.5px;color:#8a6a00;margin-top:2px;">${hlEsc((r.studentNames || [])[(r.studentIds || []).indexOf(k)] || '')} ${hlEsc(String(e.d || '').slice(5).replace('-', '/'))}까지 연장</div>`).join('')}${r.source === 'teacher' ? '<div style="font-size:11px;color:#2E9E5B;margin-top:3px;">✎ 선생님 직접 입력</div>' : ''}</td>
         <td style="white-space:nowrap;"><button class="btn btn-sm btn-secondary" onclick="hlEdit('${r.id}')">수정</button> <button class="btn btn-sm btn-danger" onclick="hlDelete('${r.id}')">삭제</button></td>
       </tr>`;
     }).join('');
@@ -204,7 +204,7 @@ window.hlCopyPrev = async function () {
   rows = rows.filter((r) => r.date === last);
   if (!confirm(`${hlBranch} ${last} 기록 ${rows.length}건을 ${date}로 복사할까요? (내용은 그대로 복사되니 수정해 주세요)`)) return;
   for (const r of rows) {
-    const { id, ...rest } = r;
+    const { id, dueExt, ...rest } = r;   // 학생별 연장은 복사하지 않음
     await addDoc(collection(db, 'homeworkLogs'), { ...rest, branch: hlBranch, date, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), copiedFrom: last });
   }
   showMsg('hlMsg', `${rows.length}건 복사했습니다. 내용을 고쳐주세요.`, 'success');

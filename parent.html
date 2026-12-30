@@ -219,6 +219,8 @@ function hwResultHtml(r) {
   </div>`;
 }
 let pSheets = [];   // sheetTasks — HCS에서 출제된 시험지(어떤 시험지인지 + 답안 제출 여부만 보임. 채점 결과는 선생님만)
+// (2026.12.30) 이 학생만 숙제 기한이 연장된 경우 새 기한으로 (homeworkLogs.dueExt)
+function hwExt(h, sid) { const e = h.dueExt && h.dueExt[sid]; if (e && e.d) { h.dueDate = e.d; h.extended = true; } return h; }
 let cur = 'homework', child = null, weekly = [], monthly = [], comments = [], homework = [], me = null, attDays = [], notices = [], attErr = '', absences = [];
 let consults = [];   // (2026.12.11) 전화상담 요청 — phoneConsults
 // (2026.12.17) 알림을 눌러 들어왔는데 주소에 화면 정보가 없으면(로그인 화면 거쳐 옴) 기억해 둔 알림 주소로 한 번 이동
@@ -337,7 +339,7 @@ async function loadChild(studentId) {
         ? query(collection(db, 'homeworkLogs'), where('teacherUid', '==', user.uid))
         : query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', studentId))),
     ]);
-    homework = []; hs.forEach((d) => { const x = d.data(); if ((x.studentIds || []).includes(studentId)) homework.push({ id: d.id, ...x }); });
+    homework = []; hs.forEach((d) => { const x = d.data(); if ((x.studentIds || []).includes(studentId)) homework.push(hwExt({ id: d.id, ...x }, studentId)); });
     // 학생이 학원 앱에서 누른 숙제 완료 체크 (homeworkChecks)
     hwChecks = {};
     try { const hc = await getDocs(query(collection(db, 'homeworkChecks'), where('studentId', '==', studentId))); hc.forEach((d) => { const x = d.data(); if (x.logId && x.done) hwChecks[x.logId] = x; }); } catch (e) { console.warn('[숙제 체크]', e.message); }
@@ -400,7 +402,7 @@ async function pRefreshHw() {
   pHwLoadAt = Date.now();
   try {
     const hs = await getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', child.id)));
-    homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() })); homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    homework = []; hs.forEach((d) => homework.push(hwExt({ id: d.id, ...d.data() }, child.id))); homework.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     await loadHwResults(child.id);
     try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', child.id))); pSheets = []; sh.forEach((d) => pSheets.push({ id: d.id, ...d.data() })); pSheets.sort((a, b) => (b.date || '').localeCompare(a.date || '')); } catch (e) {}
     if (!document.querySelector('textarea:focus, input:focus')) render();
@@ -1069,7 +1071,7 @@ function render() {
           <div class="t"><span>${d.getMonth() + 1}월 ${d.getDate()}일 (${dow})${isToday ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><small>${esc(h.teacherName || '')} 선생님 · ${esc(h.classGroup || '')}</small></div>
           <div style="font-size:14.5px;color:var(--ink);margin-top:6px;white-space:pre-wrap;">${esc(h.content)}</div>
           ${!h.absent && h.problemCount ? `<div style="margin-top:6px;"><span class="pill" style="font-size:12px;">📘 교재 숙제 ${h.problemCount}문제</span></div>` : ''}
-          ${!h.absent && h.dueDate ? `<div style="margin-top:6px;font-size:12.5px;color:var(--muted);">기한 <b style="color:var(--ink);">${dueInfo(h.dueDate, true).text}</b></div>` : ''}
+          ${!h.absent && h.dueDate ? `<div style="margin-top:6px;font-size:12.5px;color:var(--muted);">기한 <b style="color:var(--ink);">${dueInfo(h.dueDate, true).text}</b>${h.extended ? ' (연장됨)' : ''}</div>` : ''}
           ${h.absent ? '' : hwChecks[h.id] ? (() => { const t = hwChecks[h.id].checkedAt?.toDate ? hwChecks[h.id].checkedAt.toDate() : null; return `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">✅ 학생이 완료 체크했어요${t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''}</div>`; })() : '<div style="margin-top:8px;font-size:12.5px;color:var(--muted);">⏳ 아직 완료 체크 안 함</div>'}
           ${h.absent ? '' : hwResultHtml(hwResults[h.id])}
         </div>`; }).join('') : '<div class="empty">아직 등록된 숙제가 없습니다.</div>'}</div>` : ''}

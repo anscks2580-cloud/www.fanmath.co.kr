@@ -143,13 +143,14 @@ window.initParentMsgTab = async function () {
     pmInited = true;
     document.getElementById('pmDate').value = pmToday();
     const wk = document.getElementById('pmWeek');
-    wk.innerHTML = Array.from({ length: 8 }, (_, i) => `<option value="${pmWeekKey(i)}">${pmWeekName(i)}${i === 0 ? ' (이번 주)' : i === 1 ? ' (지난주)' : ''}</option>`).join('');
-    wk.value = pmWeekKey(1);
+    pmFillWeeks();
     const t = pmToday(); const d = new Date(t.slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() - 1);
     document.getElementById('pmMonth').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const sm = document.getElementById('pmSettleMonth'); if (sm) sm.value = pmToday().slice(0, 7);
     pmApplyDefaults();
   }
+  pmFillWeeks();   // 화면을 켜 둔 채 월요일이 되면 새 주간으로 바뀜
+  pmLoadWeekStat();
   pmSyncUI();
   pmRenderStatus();
   pmRenderPickers();
@@ -359,12 +360,96 @@ function pmInjectCss() {
   document.head.appendChild(st);
 }
 
+// ══ 주간성취도 — 지금 보낼 한 주만 (2026.12.30) ══
+//   보낼 것은 늘 「지난주」 하나. 이번 주 것은 다음 주 월요일에 선생님이 쓰므로 그 전에는 목록에 없음
+//   선생님이 쓴 것이 다 나가면 「완료」, 월요일에 새 주간이 열리면 「새로 옴」 표시. 예전 주간은 「지난 기록 보기」로만
+let pmWk = { key: '', done: null, sent: null, at: 0, err: '' }, pmWkOld = false;
+const pmWeekOff = () => Math.max(0, document.getElementById('pmWeek')?.selectedIndex ?? 0) + 1;
+function pmFillWeeks() {
+  const wk = document.getElementById('pmWeek'); if (!wk || wk.dataset.first === pmWeekKey(1)) return;
+  const keep = pmWkOld ? wk.value : '';
+  wk.innerHTML = Array.from({ length: 7 }, (_, i) => `<option value="${pmWeekKey(i + 1)}">${pmWeekName(i + 1)}${i ? '' : ' (지금 보낼 것)'}</option>`).join('');
+  wk.dataset.first = pmWeekKey(1);
+  wk.value = keep && [...wk.options].some((o) => o.value === keep) ? keep : pmWeekKey(1);
+  pmApplyDefaults();
+}
+async function pmLoadWeekStat() {
+  const key = pmWeekKey(1);
+  try {
+    const [ws, ls] = await Promise.all([
+      getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', key))),
+      getDocs(query(collection(db, 'msgLogs'), where('type', '==', 'weekly'), where('key', '==', key))),
+    ]);
+    const done = new Set(), sent = new Set();
+    ws.forEach((d) => { const x = d.data(); if (x.studentId) done.add(x.studentId); });
+    ls.forEach((d) => { const x = d.data(); if (x.ok && x.studentId && x.who !== 'student') sent.add(x.studentId); });
+    pmWk = { key, done, sent, at: Date.now(), err: '' };
+  } catch (e) { console.warn('[주간성취도 발송 현황]', e); pmWk = { key, done: null, sent: null, at: Date.now(), err: e.message }; }
+  pmRenderWeekBox();
+}
+// 관 하나의 현황 → { state: before 작성 전 · writing 쓰는 중 · send 보낼 것 있음 · done 완료 · none 쓴 것 없음, rows: 선생님별 }
+function pmWeekStat(br) {
+  if (!pmWk.done || pmWk.key !== pmWeekKey(1)) return null;
+  const off = window.swcOff, t = pmToday(), mon = off ? off.mondayOf(t) : '';
+  const m = new Map();
+  studentsCache.filter((s) => s.branch === br && s.status !== '퇴원' && s.teacherUid && pmReportTarget(s)).forEach((s) => {
+    if (!m.has(s.teacherUid)) m.set(s.teacherUid, { name: s.teacherName || (teachersCache.find((x) => x.id === s.teacherUid) || {}).name || '선생님', all: 0, wrote: 0, left: 0, sent: 0 });
+    const r = m.get(s.teacherUid); r.all++;
+    if (!pmWk.done.has(s.id)) return; r.wrote++;
+    if (pmWk.sent.has(s.id)) r.sent++; else if (pmRoute(s).ch === 'kakao') r.left++;   // 앱 쓰는 분은 앱 알림으로 받으므로 카톡 대상이 아님
+  });
+  const rows = [...m.values()].map((r) => {
+    const w = off ? off.weeklyDays(mon, br, r.name) : null, start = w ? (w.from || w.write) : '', end = w ? w.write : '';
+    const open = w ? !!end && t <= end : new Date(t + 'T00:00:00').getDay() === 1;   // 아직 쓸 수 있는 날인지
+    const state = r.left ? 'send' : r.wrote < r.all && open ? (start && t < start ? 'before' : 'writing') : r.wrote ? 'done' : 'none';
+    return { ...r, state, start };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const has = (k) => rows.some((r) => r.state === k);
+  const state = has('send') ? 'send' : has('writing') ? 'writing' : has('before') ? 'before' : has('done') ? 'done' : 'none';
+  return { state, rows, left: rows.reduce((a, r) => a + r.left, 0), miss: rows.reduce((a, r) => a + r.all - r.wrote, 0), start: rows.map((r) => r.start).filter(Boolean).sort()[0] || '' };
+}
+function pmNextWeekText() {
+  const off = window.swcOff; let d = '';
+  if (off) d = off.weeklyDays(off.addDays(off.mondayOf(pmToday()), 7), pmBranch).write;
+  if (!d) { const m = pmMonday(-1); d = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-${String(m.getDate()).padStart(2, '0')}`; }
+  return `다음 주간성취도(${pmWeekName(0)})는 ${pmMD(d)}에 선생님이 쓰면 여기에 새로 뜹니다.`;
+}
+function pmRenderWeekBox() {
+  const st = pmWeekStat(pmBranch);
+  // 「주간성취도」 단추 옆 표시
+  const tab = document.querySelector('[data-pmtpl="weekly"]');
+  if (tab) {
+    const k = st && st.state, b = k === 'done' ? ['완료', '#2E9E5B'] : k === 'send' || k === 'writing' ? ['새로 옴', '#D64545'] : null;
+    tab.innerHTML = '주간성취도' + (b ? ` <span style="display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:${b[1]};color:#fff;font-size:11px;font-weight:800;">${b[0]}</span>` : '');
+  }
+  const wk = document.getElementById('pmWeek'); if (wk) wk.style.display = pmWkOld ? '' : 'none';
+  const lb = document.getElementById('pmWeekNow'); if (lb) { lb.style.display = pmWkOld ? 'none' : ''; lb.textContent = pmWeekName(1); }
+  const ob = document.getElementById('pmWeekOldBtn'); if (ob) ob.textContent = pmWkOld ? '지금 보낼 것으로' : '지난 기록 보기';
+  const el = document.getElementById('pmWkBox'); if (!el) return;
+  if (pmTpl !== 'weekly' || pmWkOld) { el.innerHTML = ''; return; }
+  if (!st) { el.innerHTML = pmWk.err ? `<div style="color:#D64545;font-size:12.5px;margin-bottom:8px;">발송 현황을 불러오지 못했습니다: ${pmEsc(pmWk.err)}</div>` : ''; return; }
+  const H = { done: ['완료 — 모두 보냈습니다', '#2E9E5B', 'rgba(46,158,91,0.09)'], send: [`카톡 보낼 학생 ${st.left}명`, '#C8541F', 'rgba(224,165,38,0.10)'], writing: ['선생님이 쓰는 중 — 지금까지 쓴 것은 모두 보냈습니다', '#5B3FA6', 'rgba(91,63,166,0.06)'], before: [`${st.start ? pmMD(st.start) + '에 ' : ''}선생님이 씁니다`, '#5B3FA6', 'rgba(91,63,166,0.06)'], none: ['선생님이 쓴 주간성취도가 없습니다', '#8A8699', 'rgba(30,24,56,0.04)'] }[st.state];
+  if (st.state === 'writing' && !st.rows.some((r) => r.wrote)) H[0] = '선생님이 쓰는 중 — 아직 쓴 것이 없습니다';
+  const S = { done: ['완료', '#2E9E5B'], writing: ['쓰는 중', '#5B3FA6'], before: ['작성 전', '#8A8699'], none: ['안 씀', '#8A8699'] };
+  el.innerHTML = `<div role="status" style="border:1.5px solid ${H[1]};background:${H[2]};border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.6;">
+    <div style="font-size:14px;font-weight:800;color:${H[1]};">${st.state === 'done' ? '✓ ' : ''}${pmEsc(pmBranch)} · ${H[0]}</div>
+    ${st.rows.map((r) => { const s = r.state === 'send' ? [`보낼 카톡 ${r.left}명`, '#C8541F'] : S[r.state]; return `<div style="display:flex;gap:8px;font-size:12.5px;"><b style="min-width:62px;">${pmEsc(r.name)}</b><span style="color:var(--muted);">작성 ${r.wrote}/${r.all}명</span><b style="margin-left:auto;color:${s[1]};">${s[0]}</b></div>`; }).join('')}
+    ${st.state === 'done' && st.miss ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">선생님이 쓰지 않은 학생 ${st.miss}명은 빠져 있습니다.</div>` : ''}
+    <div style="font-size:12px;color:var(--muted);margin-top:4px;">${pmNextWeekText()}</div></div>`;
+}
+window.pmWeekOld = function () {
+  pmWkOld = !pmWkOld;
+  if (!pmWkOld) document.getElementById('pmWeek').value = pmWeekKey(1);
+  else document.getElementById('pmWeek').selectedIndex = 1;
+  pmRenderWeekBox(); pmDateChanged();
+};
+
 // ── 기본값 (날짜 칸 등) ──
 function pmApplyDefaults() {
   const date = document.getElementById('pmDate')?.value || pmToday();
   ['hw', 'att'].forEach((t) => { (pmCommon[t] = pmCommon[t] || {}).날짜 = pmMD(date); });
   const wk = document.getElementById('pmWeek');
-  if (wk) { const off = Math.max(0, wk.selectedIndex); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
+  if (wk) { const off = pmWeekOff(); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
   // 토요클리닉은 이번 주 토요일
   const d = new Date(pmToday() + 'T00:00:00'); const sat = new Date(d); sat.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
   pmCommon.clinic = pmCommon.clinic || {};
@@ -387,7 +472,7 @@ window.pmDateChanged = function () {
       (pmCommon.clinic = pmCommon.clinic || {}).날짜 = pmSatLabel(v);
     } else (pmCommon[pmTpl] = pmCommon[pmTpl] || {}).날짜 = pmMD(v);
   }
-  if (pmTpl === 'weekly') { const off = Math.max(0, document.getElementById('pmWeek').selectedIndex); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
+  if (pmTpl === 'weekly') { const off = pmWeekOff(); (pmCommon.weekly = pmCommon.weekly || {}).주차 = pmWeekName(off); }
   pmRenderCompose(); pmRenderRcpt();
   if (PM_AUTOABLE[pmTpl] && !pmAutoNow()) pmFetchAuto();
 };
@@ -628,7 +713,7 @@ window.pmFetchAuto = async function () {
         map.set(s.id, { 날짜: pmMD(key), 출결: txt });
       });
     } else if (t === 'weekly') {
-      const off = Math.max(0, document.getElementById('pmWeek').selectedIndex);
+      const off = pmWeekOff();
       const label = pmWeekName(off);
       const qs = await getDocs(query(collection(db, 'weeklyReports'), where('weekKey', '==', key)));
       qs.forEach((d) => {
@@ -654,11 +739,14 @@ window.pmFetchAuto = async function () {
       ls.forEach((d) => { const x = d.data(); if (x.ok && x.studentId && x.who !== 'student') logged[x.studentId] = x; });
     } catch (e) {}
     pmAutoBy[`${t}|${key}|${br}`] = { type: t, key, branch: br, map, logged };
+    if (t === 'weekly') await pmLoadWeekStat();   // 보낸 뒤 · 다시 불러올 때 완료 표시도 새로
     // 토요클리닉: 해당없는 학생은 받는 사람에서도 뺌
     if (t === 'clinic' && pmTpl === 'clinic') { [...pmRcpt.keys()].forEach((sid) => { if (!map.has(sid)) pmRcpt.delete(sid); }); if (!pmRcpt.has(pmPrevSid)) pmPrevSid = pmRcpt.keys().next().value || ''; pmRenderPickers(); }
     pmRenderAutoInfo(); pmRenderRcpt(); pmRenderCompose();
   } catch (e) { if (info) info.innerHTML = `<span style="color:#D64545;">${pmEsc(e.message)}</span>`; }
 };
+// 아직 안 보낸 학생 — 주간성취도는 카톡으로 받는 분만 셈 (앱 쓰는 분은 앱 알림으로 이미 받음)
+const pmStillUnsent = (au, id) => { if (au.logged[id]) return false; if (pmTpl !== 'weekly') return true; const s = studentsCache.find((x) => x.id === id); return !!s && pmRoute(s).ch === 'kakao'; };
 function pmRenderAutoInfo() {
   const info = document.getElementById('pmAutoInfo'); if (!info) return;
   const au = pmAutoNow();
@@ -669,13 +757,16 @@ function pmRenderAutoInfo() {
   const ids = [...au.map.keys()];
   const inR = ids.filter((id) => pmRcpt.has(id)).length;
   const noData = [...pmRcpt.keys()].filter((id) => !au.map.has(id)).length;
-  const sent = ids.filter((id) => au.logged[id]).length;
+  const sent = ids.filter((id) => au.logged[id]).length, left = ids.filter((id) => pmStillUnsent(au, id)).length;
+  // 주간성취도를 다 보낸 뒤에는 「모두 넣기」를 앞세우지 않음 (같은 카톡이 또 나가지 않게)
+  const wst = pmTpl === 'weekly' && !pmWkOld && pmWeekStat(pmBranch);
+  if (wst && wst.state === 'done' && !left) { info.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmFetchAuto()">↻ 다시 불러오기</button><button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmAddAuto(false)">다시 보낼 학생 고르려면 ${ids.length}명 넣기</button></div>`; return; }
   info.innerHTML = ids.length
     ? `<div style="border:1.5px solid rgba(91,63,166,0.35);background:rgba(91,63,166,0.05);border-radius:10px;padding:10px 12px;line-height:1.6;">
         <b>${pmEsc(pmBranch)}</b> · ${who} <b style="color:#5B3FA6;">${ids.length}명</b> 불러옴 <span style="color:var(--muted);">(받는 사람에 ${inR}명 들어 있음${sent ? ` · 이미 보낸 학생 ${sent}명` : ''})</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
           <button type="button" class="btn btn-primary btn-sm" onclick="pmAddAuto(false)">${ids.length}명 모두 받는 사람에 넣기</button>
-          ${sent ? `<button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmAddAuto(true)">안 보낸 ${ids.length - sent}명만 넣기</button>` : ''}
+          ${sent && left ? `<button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmAddAuto(true)">안 보낸 ${left}명만 넣기</button>` : ''}
           <button type="button" class="pm-b" style="padding:5px 10px;" onclick="pmFetchAuto()">↻ 다시 불러오기</button>
         </div>
         <div style="font-size:12px;color:var(--muted);margin-top:5px;">학생마다 입력된 내용이 그대로 들어가요. 받는 사람 목록에서 이름을 누르면 왼쪽에 그 학생 내용이 보여요.</div>
@@ -684,7 +775,7 @@ function pmRenderAutoInfo() {
 }
 window.pmAddAuto = function (onlyUnsent) {
   const au = pmAutoNow(); if (!au) return;
-  const list = [...au.map.keys()].filter((id) => !onlyUnsent || !au.logged[id]).map((id) => studentsCache.find((s) => s.id === id)).filter(Boolean);
+  const list = [...au.map.keys()].filter((id) => !onlyUnsent || pmStillUnsent(au, id)).map((id) => studentsCache.find((s) => s.id === id)).filter(Boolean);
   pmAddStudents(list, `${PM_TPL_SHORT[pmTpl]} 자료 있는 학생${onlyUnsent ? '(안 보낸)' : ''}`);
   pmRenderAutoInfo();
 };
@@ -711,7 +802,7 @@ function pmRenderCompose() {
   const ab = document.getElementById('pmAutoBtn'); if (ab) ab.style.display = PM_AUTOABLE[pmTpl] ? '' : 'none';
   const wp = document.getElementById('pmWhoP'); if (wp) wp.checked = pmWho.parent;
   const ws = document.getElementById('pmWhoS'); if (ws) ws.checked = pmWho.student;
-  pmRenderAutoInfo();
+  pmRenderWeekBox(); pmRenderAutoInfo();
   if (pmMode === 'kakao') pmRenderKakaoPhone(); else pmRenderSmsPhone();
   pmRenderUnder();
 }

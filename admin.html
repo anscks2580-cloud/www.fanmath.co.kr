@@ -2091,10 +2091,11 @@
             </div>
             <div class="pm-row">
               <span id="pmDateWrap"><input type="date" id="pmDate" class="pm-in" onchange="pmDateChanged()"></span>
-              <span id="pmWeekWrap" style="display:none;"><select id="pmWeek" class="pm-in" onchange="pmDateChanged()"></select></span>
+              <span id="pmWeekWrap" style="display:none;"><b id="pmWeekNow" style="font-size:14px;margin-right:6px;"></b><select id="pmWeek" class="pm-in" style="display:none;" onchange="pmDateChanged()"></select> <button type="button" id="pmWeekOldBtn" class="pm-b" style="padding:5px 10px;" onclick="pmWeekOld()">지난 기록 보기</button></span>
               <span id="pmMonthWrap" style="display:none;"><input type="month" id="pmMonth" class="pm-in" onchange="pmDateChanged()"></span>
               <button type="button" id="pmAutoBtn" class="btn btn-primary btn-sm" onclick="pmFetchAuto()">학생별 내용 자동 채우기</button>
             </div>
+            <div id="pmWkBox"></div>
             <div id="pmAutoInfo" style="font-size:12.5px;margin-bottom:10px;"></div>
           </div>
           <div id="pmPhone"></div>
@@ -3320,14 +3321,14 @@
 <script defer src="admin/js/reports.js?v=20261230a"></script>
 <script defer src="admin/js/studyreport.js?v=1796240000"></script>
 <script defer src="admin/js/parents.js?v=1797010000f"></script>
-<script defer src="admin/js/homeworklog.js?v=1794660000"></script>
+<script defer src="admin/js/homeworklog.js?v=1798600000"></script>
 <script defer src="admin/js/sheetstatus.js?v=1794660000"></script>
 <script defer src="admin/js/pushclose.js?v=20261222b"></script>
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
 <script defer src="admin/js/examscores.js?v=1796520000"></script>
 <script defer src="admin/js/dailyreport.js?v=20261223a"></script>
 <script defer src="admin/js/attendance.js?v=20261226a"></script>
-<script type="module">import('/hw-due.js?v=20261225a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
+<script type="module">import('/hw-due.js?v=20261230a').then(() => { if (window.attHwPending) window.attHwFill(window.attHwPending); }).catch((e) => console.warn('오늘 숙제 불러오기 실패', e));</script>
 <script defer src="admin/js/absences.js?v=20261226a"></script>
 <script defer src="admin/js/phoneconsult.js?v=20261222a"></script>
 <script defer src="admin/js/classsignup.js?v=20261230c"></script>
@@ -3335,7 +3336,7 @@
 <script type="module" src="parent-note.js?v=20261223a"></script>
 <script defer src="admin/js/absentsync.js?v=20261216a"></script>
 <script defer src="admin/js/checkinout.js?v=20261217a"></script>
-<script defer src="admin/js/parentmsg.js?v=20261230a"></script>
+<script defer src="admin/js/parentmsg.js?v=20261230b"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
 <script defer src="admin/js/drafts.js?v=20261216a"></script>
@@ -3367,7 +3368,7 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261225a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261230a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>

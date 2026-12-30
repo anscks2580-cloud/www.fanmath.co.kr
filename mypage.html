@@ -118,7 +118,7 @@ onAuthStateChanged(auth, async (user) => {
     if (stu.status === '퇴원') { $app.innerHTML = '<div class="empty">퇴원 처리된 계정입니다. 학원에 문의해 주세요.</div>'; try { await signOut(auth); } catch (e) {} return; }
     savedFcm = stu.fcmToken || null;
     const hs = await getDocs(query(collection(db, 'homeworkLogs'), where('studentIds', 'array-contains', user.uid)));
-    homework = []; hs.forEach((d) => homework.push({ id: d.id, ...d.data() }));
+    homework = []; hs.forEach((d) => { const h = { id: d.id, ...d.data() }, e = h.dueExt && h.dueExt[user.uid]; if (e && e.d) h.dueDate = e.d; homework.push(h); });
     homework.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(a.teacherName || '').localeCompare(String(b.teacherName || ''), 'ko'));
     byDate = {}; homework.forEach((h) => { if (h.date) (byDate[h.date] = byDate[h.date] || []).push(h); });
     // HCS에서 출제된 시험지(답안 제출용) — 규칙이 아직 없으면 조용히 건너뜀

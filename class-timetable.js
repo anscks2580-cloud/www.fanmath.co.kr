@@ -65,6 +65,7 @@ function normSeg(v) {
 }
 const segText = (segs) => (segs || []).map((g) => `${g.k} ${g.s}~${g.e}`).join(' · ');
 const ctId = (branch, uid, cls) => `${branch}__${uid}__${cls}`.replace(/\//g, '_');
+const extOf = (l, sid) => (l && l.dueExt && l.dueExt[sid] && l.dueExt[sid].d) || '';
 const stId = (logId, sid) => `${logId}_${sid}`;
 // 숙제 한 건 → 체크 항목 (교재 · HCS 시험지 · 메모 줄)
 function itemsOf(log) {
@@ -425,7 +426,12 @@ export async function mountTimetable(el, opts = {}) {
   function dueLogs(c, date) {
     const ls = logsOfCls(c).filter((l) => l.date < date);
     const prev = prevClass(c, date) || ls.reduce((m, l) => (l.date > m ? l.date : m), '');
-    return ls.filter((l) => l.date >= prev || l.dueDate === date).sort((a, b) => a.date.localeCompare(b.date));
+    // (2026.12.30) 학생별 연장(dueExt): 미룬 학생은 원래 날에서 빠지고 새 기한 날에 나옴 — hw-due.js viewOn 과 같은 규칙
+    return ls.map((l) => {
+      const native = l.date >= prev || l.dueDate === date; if (!l.dueExt) return native ? l : null;
+      const ids = l.studentIds || [], now = ids.filter((id) => { const e = extOf(l, id); return e ? e === date : native; }), moved = native ? ids.filter((id) => extOf(l, id) > date) : [];
+      return now.length || moved.length ? { ...l, studentIds: now, movedIds: moved } : null;
+    }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
   }
   const attending = (c, date) => { const d = dowOf(date); return c.students.filter((s) => daysOf(s).includes(d)); };
   function checkStat(c, date) {
@@ -855,6 +861,7 @@ export async function mountTimetable(el, opts = {}) {
       const todays = logsOfCls(c).filter((l) => l.date === date);
       const att = new Set(attending(c, date).map((s) => s.id));
       const byId = Object.fromEntries(S.students.map((s) => [s.id, s]));
+      const canExt = canCheck && me.role !== 'ta';   // 숙제 기한은 관리부 · 담당 선생님만
       let html = '';
       if (!logs.length) html += `<div class="note">${mdw(date)} 수업 전에 이 반에 입력된 숙제가 없습니다.</div>`;
       logs.forEach((l) => {
@@ -866,21 +873,26 @@ export async function mountTimetable(el, opts = {}) {
         });
         html += `<div class="hwbox"><div class="hh"><b>${mdw(l.date)} 숙제</b>${l.dueDate ? `<span style="color:var(--mut)">기한 ${mdw(l.dueDate)}</span>` : ''}<span style="color:var(--mut)">${esc(l.updatedBy || l.teacherName || '')}</span>
             ${canCheck ? `<button class="btn sm" data-allo="${l.id}" style="margin-left:auto">오늘 온 학생 모두 완료</button>` : ''}</div>
-          <table class="tb"><tr><th class="l" style="width:110px">학생</th>${items.map((t, i) => `<th title="${esc(t)}">${esc(t.length > 22 ? t.slice(0, 21) + '…' : t)}${canCheck ? `<br><button class="btn sm" data-colo="${l.id}" data-i="${i}" style="margin-top:2px;font-weight:400">모두 완료</button>` : ''}</th>`).join('')}<th style="width:180px">메모</th><th style="width:90px">알림</th></tr>
+          <table class="tb"><tr><th class="l" style="width:110px">학생</th>${items.map((t, i) => `<th style="white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45;min-width:140px">${esc(t)}${canCheck ? `<br><button class="btn sm" data-colo="${l.id}" data-i="${i}" style="margin-top:2px;font-weight:400">모두 완료</button>` : ''}</th>`).join('')}<th style="width:180px">메모</th><th style="width:90px">알림</th></tr>
           ${rows.map((sid) => {
             const k = stId(l.id, sid), st = state[k], old = S.status[k];
             const here = att.has(sid);
             return `<tr data-k="${k}" class="${st.dirty ? 'dirty' : ''}" ${here ? '' : 'style="opacity:.55"'}>
-              <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}</td>
+              <td class="l">${esc(byId[sid].name)}${here ? '' : ' <small style="color:var(--mut)">(오늘 수업 없음)</small>'}${S.selfChk.has(k) ? '<br><small style="color:#2E9E5B">학생 앱 완료 체크</small>' : ''}${extOf(l, sid) === date ? `<br><small style="color:#9A6510">${mdw(l.dueExt[sid].from || l.dueDate || l.date)}에서 연장</small>` : ''}${canExt ? `<br><button class="btn sm" data-ext="${esc(sid)}" style="margin-top:3px">숙제 연장</button>` : ''}</td>
               ${items.map((_, i) => `<td data-ci="${i}">${cellHtml(st, i)}</td>`).join('')}
               <td>${canCheck ? `<input class="memo" value="${esc(st.memo)}" placeholder="학부모님께 보일 한마디 (선택)" maxlength="80">` : esc(st.memo)}</td>
               <td style="font-size:11px;color:var(--mut)">${old ? `${esc(old.checkedBy || '')}<br>${old.pushRes === 'ok' ? '<span style="color:#2E9E5B">앱 알림 보냄</span>' : old.pushRes === 'none' ? '앱 미설치·알림 꺼짐' : old.pushRes === 'wait' ? '내일 오전 10시 알림' : old.pushRes ? '보내기 실패' : '저장됨'}` : '미확인'}</td></tr>`;
-          }).join('')}</table></div>`;
+          }).join('')}${(l.movedIds || []).filter((sid) => byId[sid]).map((sid) => `<tr style="background:#FFF9E8"><td class="l">${esc(byId[sid].name)}</td><td class="l" colspan="${items.length + 2}"><b>${mdw(extOf(l, sid))}로 연장됨</b> <span style="color:var(--mut)">그날 숙제 확인에 다시 나옵니다</span>${canExt ? ` <button class="btn sm" data-ext="${esc(sid)}">날짜 바꾸기 · 취소</button>` : ''}</td></tr>`).join('')}</table></div>`;
       });
       if (todays.length) html += `<div class="hwbox"><div class="hh"><b>${mdw(date)} 오늘 낸 숙제</b><span style="color:var(--mut)">다음 수업 때 확인</span></div><div style="padding:8px 10px;">${todays.map((l) => `<div style="margin-bottom:4px;">${esc(itemsOf(l).join(' / '))} <span style="color:var(--mut)">· ${(l.studentNames || []).length}명</span></div>`).join('')}</div></div>`;
       html += `<div class="note">항목마다 완료 · 부분완료 · 미완료 중 하나를 누르세요 (다시 누르면 취소). 부분완료는 이유를 골라야 하고, 기타는 이유를 적어야 합니다. 「저장」하면 학부모님 학원 앱으로 다음 날 오전 10시에 알림이 갑니다 (카톡은 보내지 않음).</div>`;
       mb.innerHTML = html;
       if (!canCheck) return;
+      mb.querySelectorAll('[data-ext]').forEach((b) => b.onclick = async () => {
+        const sid = b.dataset.ext, pick = logs.filter((l) => [...(l.studentIds || []), ...(l.movedIds || [])].includes(sid)).map((l) => S.logs.find((y) => y.id === l.id)).filter(Boolean);
+        try { const m = await import('/hw-due.js?v=20261230a'); m.openHwExtend({ logs: pick, student: byId[sid], date, who: me.name, onDone: () => { if (cur === 'hw') drawHw(); } }); }
+        catch (e) { alert('숙제 연장 화면을 열지 못했습니다: ' + e.message); }
+      });
       const itemsLen = Object.fromEntries(logs.map((l) => [l.id, itemsOf(l).length]));
       const mark = (k) => { state[k].dirty = true; const tr = mb.querySelector(`tr[data-k="${CSS.escape(k)}"]`); if (tr) tr.classList.add('dirty'); updFt(); };
       mb.querySelectorAll('tr[data-k]').forEach((tr) => {

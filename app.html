@@ -582,7 +582,7 @@ async function loadAll() {
     maxWatchedSeconds: x.maxWatchedSeconds || 0, lastPositionSeconds: x.lastPositionSeconds || 0, duration: x.duration || 0,
     updatedAt: x.lastWatchedAt?.toMillis ? x.lastWatchedAt.toMillis() : 0,
   }); });
-  homework = []; if (hs) hs.forEach((d) => homework.push({ id: d.id, ...d.data() }));
+  homework = []; if (hs) hs.forEach((d) => { const h = { id: d.id, ...d.data() }, e = h.dueExt && h.dueExt[uid]; if (e && e.d) h.dueDate = e.d; homework.push(h); });
   homework.sort((a, b) => (b.date || '').localeCompare(a.date || '') || ko(a.teacherName, b.teacherName));
   checks = {}; if (cs) cs.forEach((d) => { const x = d.data(); if (x.logId) checks[x.logId] = x; });
   study = {}; if (ss) ss.forEach((d) => { const x = d.data(); if (x.date) study[x.date] = x.seconds || 0; });

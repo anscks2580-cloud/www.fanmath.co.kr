@@ -3436,7 +3436,7 @@ async function hwLinkSheets(logId, date, ids, dueDate, testIds) {
   for (const t of hwTasks) {
     const want = t.date === date && sel.has(t.testId) && idSet.has(t.studentId);
     let patch = null;
-    if (want && (t.logId !== logId || (t.dueDate || '') !== dueDate)) patch = { logId, dueDate };
+    if (want && (t.logId !== logId || (!t.dueExt && (t.dueDate || '') !== dueDate))) patch = t.dueExt ? { logId } : { logId, dueDate };   // 연장한 학생(dueExt)의 기한은 그대로
     else if (!want && t.logId === logId) patch = { logId: '' };
     if (!patch) continue;
     try {
@@ -3837,7 +3837,7 @@ async function hwBookAppTasks(logId, date, ids, dueDate, books, prev) {
     for (const s of stus) {
       const id = `${a.testId}_${s.id}`;
       try { const ex = await getDoc(doc(db, 'sheetTasks', id));
-        if (ex.exists()) { const pt = { logId, ...(dueDate ? { dueDate } : {}) }; await updateDoc(doc(db, 'sheetTasks', id), pt); await setDoc(doc(db, 'dailyTestResults', id), pt, { merge: true }); continue; }
+        if (ex.exists()) { const pt = { logId, ...(dueDate && !ex.data().dueExt ? { dueDate } : {}) }; await updateDoc(doc(db, 'sheetTasks', id), pt); await setDoc(doc(db, 'dailyTestResults', id), pt, { merge: true }); continue; }
         const t = await getDoc(doc(db, 'dailyTests', a.testId)); if (!t.exists()) continue; const T = t.data(); const dd = dueDate || SC.nextClassDate(SC.daysOf(s), date);
         await setDoc(doc(db, 'dailyTestResults', id), { testId: a.testId, source: 'worksheet', kind: 'book', book: T.book, worksheetId: '', teacherUid: T.teacherUid, teacherName: T.teacherName, studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', branch: s.branch || '', date, grade: T.grade || '', classGroup: hwClsOf(s), testTitle: T.title, sessionId: T.sessionId, sheetLabel: 'A', total: T.questionCount, wrong: [], absent: false, graded: false, score: null, percentage: null, submitted: false, dueDate: dd, logId, retakeOf: '', updatedAt: serverTimestamp() }, { merge: true });
         await setDoc(doc(db, 'sheetTasks', id), { testId: a.testId, worksheetId: '', kind: 'book', book: T.book, labels: T.labels || [], studentId: s.id, studentName: s.name || '', studentGrade: s.grade || '', teacherUid: T.teacherUid, teacherName: T.teacherName, branch: s.branch || '', classGroup: hwClsOf(s), date, title: T.title, range: T.range || '', count: T.questionCount, kinds: T.kinds, ...hwbSubs(T.answers || []), dueDate: dd, logId, answers: [], submitted: false, submittedAt: null, synced: false, retakeOf: '', createdAt: serverTimestamp() });
