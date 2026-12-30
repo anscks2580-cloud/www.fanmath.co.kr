@@ -40,6 +40,7 @@ window.initClassSignupTab = async function () {
 };
 async function csuLoad() {
   const [ev, en] = await Promise.all([getDocs(collection(db, 'classSignupEvents')), getDocs(collection(db, 'classSignupEntries'))]);
+  if (ev.docs.some((d) => csuIsPlan(d.data()))) await csuPlanLoad();
   csuEvents = ev.docs.map((d) => ({ id: d.id, ...d.data() })); csuEntries = en.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 // 서버에 맡기고 다시 불러옴. 끝나면 안내 글을 보여 줌
@@ -84,6 +85,23 @@ window.csuOk = (eid, sid) => {
 };
 window.csuUnok = (eid, sid) => { const x = csuEntries.find((v) => v.eventId === eid && v.studentId === sid); if (x && confirm(`${x.studentName} 학생의 확정을 풀까요? 알림은 가지 않습니다.`)) csuRun({ op: 'unconfirm', eventId: eid, studentId: sid }, '확정을 풀었습니다.'); };
 
+// ══ 반을 고르는 특강 (산본관 · 2026.12.30) — 반별 명단 · 토요일 영상 보충반 · 1주차 보충 명단 · 학생별 기본 과목 ══
+let csuPlan = null;
+const csuIsPlan = (e) => e.kind === 'special' && e.branch === '산본관' && String(e.date || '') <= '2027-03-01';
+async function csuPlanLoad() { if (!csuPlan) { try { csuPlan = (await csuCall({ op: 'plan' })).plan; } catch (e) { console.warn('[특강 반]', e.message); } } }
+const csuPlanTime = (k, c) => { if (c === csuPlan.video) return csuPlan.videoTime; const q = (csuPlan.classes[k] || []).find((x) => x[0] === c); return q ? `${q[1]} ${q[2]}시 ~ ${q[3]}시` : ''; };
+const csuPlanName = (k, c) => (c === csuPlan.video ? '토요일 영상 보충반' : c ? c + '반' : '');
+const csuBaseOf = (e, s) => { const l = csuPlan.bases[s.grade] || [], b = (e.baseBy || {})[s.id]; return l.includes(b) ? b : csuPlan.base[s.grade] || ''; };
+const csuPlanText = (x) => Object.entries(x.subj || {}).map(([k, v]) => `<b>${csuE(k)}</b> ${csuE([csuPlanName(k, v.c), csuPlanTime(k, v.c)].filter(Boolean).join(' '))}`).join(' / ') + (x.noFree ? ' / 무료 과목 안 들음' : '') + (x.w1 ? ' / 1주차 보충' : '');
+window.csuBase = (eid, sid, base) => csuRun({ op: 'base', eventId: eid, studentId: sid, base }, '기본 과목을 저장했습니다.');
+function csuPlanRoster(e, en) {
+  const row = (t, l) => `<div style="display:flex;gap:4px 12px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--border-soft);font-size:13px;"><b style="min-width:210px;">${csuE(t)}</b><b>${l.length}명</b><span>${l.map((x) => `${csuE(x.studentName)} <span style="color:var(--muted);font-size:12px;">${csuE(x.classGroup)}</span>`).join(', ')}</span></div>`;
+  const h = (t) => `<h4 style="margin:14px 0 6px;font-size:13.5px;">${t}</h4>`, V = csuPlan.video;
+  return h('반별 명단') + Object.entries(csuPlan.classes).map(([k, l]) => l.map((q) => row([k, csuPlanName(k, q[0]), csuPlanTime(k, q[0])].filter(Boolean).join(' '), en.filter((x) => x.subj?.[k]?.c === q[0]))).join('')).join('')
+    + h('토요일 영상 보충반 · ' + csuE(csuPlan.videoTime)) + Object.keys(csuPlan.classes).map((k) => [k, en.filter((x) => x.subj?.[k]?.c === V)]).filter((r) => r[1].length).map((r) => row(r[0], r[1])).join('')
+    + h('1주차 보충 · ' + csuE(csuPlan.week1Day)) + Object.entries(csuPlan.week1).map(([k, t]) => row(`${k} ${t}`, en.filter((x) => x.w1 && x.subj?.[k] && x.subj[k].c !== V))).join('');
+}
+
 // ══ 방학특강 ══
 const csuSpEvent = (e, o) => ({ kind: 'special', branch: e.branch, title: e.title, date: e.date, note: e.note, open: e.open, closeAt: e.closeAt, studentIds: e.studentIds, subjects: e.subjects, ...o });
 window.csuSpOpen = (id, on) => {
@@ -93,7 +111,7 @@ window.csuSpOpen = (id, on) => {
 window.csuSpSave = (id) => {
   const e = csuEvents.find((x) => x.id === id); if (!e) return;
   const d = document.getElementById('csuSpD').value, t = document.getElementById('csuSpT').value; if (!d || !t) { alert('신청 마감을 정해 주세요.'); return; }
-  csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { closeAt: Date.parse(`${d}T${t}:00+09:00`), subjects: e.subjects.map((s, i) => ({ ...s, time: document.getElementById('csuSp' + i).value.trim() })) }) }, '저장했습니다.');
+  csuRun({ op: 'save', eventId: id, event: csuSpEvent(e, { closeAt: Date.parse(`${d}T${t}:00+09:00`), subjects: e.subjects.map((s, i) => ({ ...s, time: (document.getElementById('csuSp' + i) || { value: s.time || '' }).value.trim() })) }) }, '저장했습니다.');
 };
 function csuSpCard(e) {
   const en = csuEntries.filter((x) => x.eventId === e.id).sort((a, b) => csuSort({ classGroup: a.classGroup, name: a.studentName }, { classGroup: b.classGroup, name: b.studentName })), st = csuState(e), open = csuOpen === e.id;
@@ -101,6 +119,7 @@ function csuSpCard(e) {
   const head = `<button type="button" onclick="csuToggle('${e.id}')" aria-expanded="${open}" style="width:100%;border:0;background:none;text-align:left;font-family:inherit;color:inherit;cursor:pointer;padding:13px 14px;display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;"><b style="font-size:15px;">${csuE(e.title)}</b><span style="font-size:12px;color:var(--muted);">방학특강</span><span style="font-size:12px;font-weight:700;color:${st[1]};">${st[0]}</span><span style="margin-left:auto;font-size:13px;"><b>${en.length}</b>명 신청 · 미신청 <b style="color:${rest.length ? '#C8541F' : 'inherit'};">${rest.length}</b>명</span></button>`;
   if (!open) return `<div style="border:1px solid var(--border-soft);border-radius:10px;margin-bottom:8px;">${head}</div>`;
   const D = [...'월화수목금토일'], td = 'padding:7px 6px;border-bottom:1px solid var(--border-soft);font-size:13px;text-align:center;white-space:nowrap;', k = csuKst(e.closeAt);
+  const P = csuIsPlan(e) && csuPlan;
   const timeOf = (g, n) => (e.subjects.find((s) => s.grade === g && s.name === n) || {}).time;
   return `<div style="border:1.5px solid rgba(91,63,166,.35);border-radius:10px;margin-bottom:10px;">${head}<div style="padding:0 14px 14px;">
     <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">신청 마감 ${csuClose(e.closeAt)} · 대상 ${(e.studentIds || []).length}명${e.notifiedAt?.toMillis ? ` · 마지막 앱 알림 ${csuClose(e.notifiedAt.toMillis())} (${e.notifiedCount || 0}명)` : ''}</div>
@@ -108,11 +127,11 @@ function csuSpCard(e) {
       <button type="button" class="btn btn-secondary btn-sm" ${csuBusy || !rest.length || st[0] !== '신청 받는 중' ? 'disabled style="opacity:.45;"' : ''} onclick="csuNotify('${e.id}')">미신청 학생 · 학부모 앱 알림</button>
       <button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuSpOpen('${e.id}',${!e.open})">${e.open ? '신청 닫기' : '신청 받기'}</button>
       <button type="button" class="btn btn-secondary btn-sm" style="color:#C0392B;" ${csuBusy ? 'disabled' : ''} onclick="csuRemove('${e.id}')">삭제</button></div>
-    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><tr><th style="${td}text-align:left;">과목</th><th style="${td}">신청</th><th style="${td}">시간 (비우면 가능한 요일을 받음)</th>${D.map((d) => `<th style="${td}">${d}</th>`).join('')}</tr>
-      ${e.subjects.map((s, i) => { const w = en.filter((x) => x.grade === s.grade && x.subj?.[s.name]), c = D.map((d) => w.filter((x) => (x.subj[s.name].days || []).includes(d)).length), m = Math.max(...c); return `<tr><td style="${td}text-align:left;font-weight:700;">${s.grade} ${csuE(s.name)}</td><td style="${td}">${w.length}명</td><td style="${td}"><input id="csuSp${i}" type="text" maxlength="40" aria-label="${csuE(s.name)} 시간" value="${csuE(s.time)}" placeholder="예: 일 2시 ~ 6시" style="${csuInp}width:150px;"></td>${c.map((n) => `<td style="${td}${n && n === m ? 'background:rgba(245,197,24,.25);font-weight:800;' : ''}">${n || '-'}</td>`).join('')}</tr>`; }).join('')}</table></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 16px;font-size:13px;"><span>신청 마감</span><input type="date" id="csuSpD" aria-label="마감 날짜" value="${k.slice(0, 10)}" style="${csuInp}"><input type="time" id="csuSpT" aria-label="마감 시각" value="${k.slice(11, 16)}" style="${csuInp}"><button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuSpSave('${e.id}')">시간 · 마감 저장</button></div>
-    ${en.map((x) => `<div style="display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border-soft);font-size:13px;"><b>${csuE(x.studentName)}</b><span style="font-size:12px;color:var(--muted);">${csuE(x.classGroup)}</span>${csuBy(x)}<span>${Object.entries(x.subj || {}).map(([n, v]) => `<b>${csuE(n)}</b> ${csuE(timeOf(x.grade, n) || '')}${(v.days || []).length ? ` (${csuE(v.days.join(''))} ${csuE(v.bands.join('·'))})` : ''}`).join(' / ')}</span><span style="margin-left:auto;display:flex;gap:6px;align-items:center;">${csuOkBtn(e, x)}<button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuDrop('${e.id}','${csuE(x.studentId)}')">취소</button></span>${x.memo ? `<span style="flex-basis:100%;color:var(--muted);">남길 말: ${csuE(x.memo)}</span>` : ''}</div>`).join('')}
-    <div style="border:1px dashed rgba(200,84,31,.45);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.7;"><b style="color:#C8541F;">아직 신청하지 않은 학생 ${rest.length}명</b><br>${rest.map((s) => `${csuE(s.name)} <span style="color:var(--muted);font-size:12px;">${csuE(s.classGroup)}</span>`).join(', ')}</div>
+    ${csuIsPlan(e) ? (P ? csuPlanRoster(e, en) : '<div style="color:#B93636;font-size:13px;">반 정보를 불러오지 못했습니다. 새로 고침을 눌러 주세요.</div>') : `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><tr><th style="${td}text-align:left;">과목</th><th style="${td}">신청</th><th style="${td}">시간 (비우면 가능한 요일을 받음)</th>${D.map((d) => `<th style="${td}">${d}</th>`).join('')}</tr>
+      ${e.subjects.map((s, i) => { const w = en.filter((x) => x.grade === s.grade && x.subj?.[s.name]), c = D.map((d) => w.filter((x) => (x.subj[s.name].days || []).includes(d)).length), m = Math.max(...c); return `<tr><td style="${td}text-align:left;font-weight:700;">${s.grade} ${csuE(s.name)}${e.branch === '평촌관' && ({ 고1: '공통수학2', 고2: '미적분' })[s.grade] === s.name ? ' <span style="font-size:11.5px;color:var(--muted);font-weight:400;">자동</span>' : ''}</td><td style="${td}">${w.length}명</td><td style="${td}"><input id="csuSp${i}" type="text" maxlength="40" aria-label="${csuE(s.name)} 시간" value="${csuE(s.time)}" placeholder="예: 일 2시 ~ 6시" style="${csuInp}width:150px;"></td>${c.map((n) => `<td style="${td}${n && n === m ? 'background:rgba(245,197,24,.25);font-weight:800;' : ''}">${n || '-'}</td>`).join('')}</tr>`; }).join('')}</table></div>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 16px;font-size:13px;"><span>신청 마감</span><input type="date" id="csuSpD" aria-label="마감 날짜" value="${k.slice(0, 10)}" style="${csuInp}"><input type="time" id="csuSpT" aria-label="마감 시각" value="${k.slice(11, 16)}" style="${csuInp}"><button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuSpSave('${e.id}')">${csuIsPlan(e) ? '마감 저장' : '시간 · 마감 저장'}</button></div>
+    ${en.map((x) => `<div style="display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border-soft);font-size:13px;"><b>${csuE(x.studentName)}</b><span style="font-size:12px;color:var(--muted);">${csuE(x.classGroup)}</span>${csuBy(x)}<span>${P ? csuPlanText(x) : Object.entries(x.subj || {}).map(([n, v]) => `<b>${csuE(n)}</b> ${csuE(timeOf(x.grade, n) || '')}${(v.days || []).length ? ` (${csuE(v.days.join(''))} ${csuE(v.bands.join('·'))})` : ''}`).join(' / ')}</span><span style="margin-left:auto;display:flex;gap:6px;align-items:center;">${csuOkBtn(e, x)}<button type="button" class="btn btn-secondary btn-sm" ${csuBusy ? 'disabled' : ''} onclick="csuDrop('${e.id}','${csuE(x.studentId)}')">취소</button></span>${x.memo ? `<span style="flex-basis:100%;color:var(--muted);">남길 말: ${csuE(x.memo)}</span>` : ''}</div>`).join('')}
+    <div style="border:1px dashed rgba(200,84,31,.45);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.7;"><b style="color:#C8541F;">아직 신청하지 않은 학생 ${rest.length}명</b><br>${P ? rest.map((s) => { const l = csuPlan.bases[s.grade] || [], b = csuBaseOf(e, s); return `<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--border-soft);padding:5px 0;"><b>${csuE(s.name)}</b><span style="color:var(--muted);font-size:12px;">${csuE(s.classGroup)}</span><span style="margin-left:auto;">기본 과목 ${l.length > 1 ? `<select aria-label="${csuE(s.name)} 기본 과목" style="${csuInp}padding:5px 7px;" ${csuBusy ? 'disabled' : ''} onchange="csuBase('${e.id}','${csuE(s.id)}',this.value)">${l.map((k) => `<option ${k === b ? 'selected' : ''}>${csuE(k)}</option>`).join('')}</select>` : `<b>${csuE(b || '없음')}</b>`}</span></div>`; }).join('') : rest.map((s) => `${csuE(s.name)} <span style="color:var(--muted);font-size:12px;">${csuE(s.classGroup)}</span>`).join(', ')}</div>
   </div></div>`;
 }
 

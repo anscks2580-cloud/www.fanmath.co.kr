@@ -39,6 +39,10 @@ const CSS = `.su{--sp:#5B3FA6;--sd:#2A1E55;--ss:#EEE9F8;--sg:#F5C518;--si:#1A123
 .su-cf.su-fx{animation:suPop2 .5s cubic-bezier(.2,.9,.3,1) both}.su-fx .su-st{animation:suStp .42s .3s cubic-bezier(.2,1.4,.4,1) both}.su-fx .su-dt{animation:suUp .45s .45s both}.su-fx .su-tm{animation:suUp .45s .55s both}.su-fx .su-wh{animation:suUp .4s .68s both}
 .su-pop{position:fixed;inset:0;z-index:9400;background:rgba(26,18,48,.62);display:flex;align-items:center;justify-content:center;padding:18px;animation:suFade .2s both}.su-pop>div{background:#fff;border-radius:26px;width:100%;max-width:390px;max-height:88vh;overflow:auto;padding:26px 20px 12px;text-align:center;animation:suPop2 .35s cubic-bezier(.2,.9,.3,1) both}.su-pop h3{font-size:25px;font-weight:800;line-height:1.3;margin:0 0 4px}.su-pop .su-ps{color:var(--s2);font-size:15px;margin:0 0 18px}
 .su-pi{display:block;width:100%;border:0;border-radius:18px;background:var(--sp);color:#fff;padding:18px 16px 16px;margin-bottom:10px}.su-pi b{display:block;font-size:20px;font-weight:800}.su-pi small{display:block;font-size:14px;opacity:.9;margin-top:2px}.su-pi em{display:block;font-style:normal;background:var(--sg);color:var(--sd);border-radius:12px;padding:12px;font-size:17px;font-weight:800;margin-top:13px}
+.su-au>div{display:flex;align-items:center;min-height:58px;padding:10px 14px;gap:11px;background:var(--ss)}.su-au b{display:block;font-size:16px}
+.su-gh{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;margin:20px 0 9px}.su-gh i{font-style:normal;font-weight:800;font-size:13px;background:var(--sp);color:#fff;border-radius:8px;padding:3px 9px}.su-gh i.f{background:var(--sg);color:var(--sd)}.su-gh b{font-size:17px}.su-gh span{font-size:13.5px;color:var(--sm)}.su-meta+.su-gh{margin-top:4px}
+.su-pl .su-slot small{font-size:13.5px;color:var(--s2)}.su-pl .su-slot em{flex:none;padding-left:8px}.su-pl .su-slot:disabled small{color:var(--sm)}.su-pl .su-slot:disabled em{color:var(--sbad)}
+.su-wk{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:1.5px solid #E9CF72;background:#FFF8DF;border-radius:14px;padding:12px 14px;margin:16px 0 14px;color:var(--si)}.su-wk b{display:block;font-size:15px}.su-wk small{font-size:13.5px;color:var(--s2)}.su-wk.on .su-ck{background:var(--sp);border-color:var(--sp);color:#fff}
 @keyframes suFade{from{opacity:0}}@keyframes suPop{from{transform:scale(0)}}@keyframes suChk{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}@keyframes suUp{from{opacity:0;transform:translateY(14px)}}@keyframes suFly{0%{opacity:1;transform:rotate(var(--a)) translateY(-30px)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1*var(--d) - 24px)) rotate(200deg)}}@keyframes suRg{20%,60%{transform:rotate(16deg)}40%,80%{transform:rotate(-16deg)}}@keyframes suPop2{from{opacity:0;transform:scale(.94)}}@keyframes suStp{from{opacity:0;transform:scale(2) rotate(-9deg)}}@keyframes suDrop{from{opacity:0;transform:translateY(-110px)}}
 @media (prefers-reduced-motion:reduce){.su *,.su-cf,.su-drop,.su-pop{animation:none!important;transition:none!important}}`;
 
@@ -73,21 +77,46 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
     if (op === 'apply' && !err[eid]) scrollTo({ top: 0 });
   }
   const ev = (id) => events.find((x) => x.id === id);
-  const D = (id) => (draft[id] = draft[id] || (ev(id) && ev(id).mine && ev(id).mine.subj ? JSON.parse(JSON.stringify(ev(id).mine)) : { subj: {}, memo: '' }));
+  const D = (id) => (draft[id] = draft[id] || (ev(id) && ev(id).mine && ev(id).mine.subj ? JSON.parse(JSON.stringify(ev(id).mine)) : { subj: Object.fromEntries(((ev(id) || {}).subjects || []).filter((q) => q.auto).map((q) => [q.name, { days: [], bands: [] }])), memo: '' }));   // 자동으로 들어가는 과목은 처음부터 담아 둠
   const good = (e, d) => { const k = Object.keys(d.subj); return k.length > 0 && e.subjects.every((s) => !d.subj[s.name] || s.time || ((d.subj[s.name].days || []).length && (d.subj[s.name].bands || []).length)); };
+  // ── 반을 고르는 특강 (산본관 · 2026.12.30): 기본 과목은 학원이 정하고, 학생은 기본 과목의 반 + 무료 과목 하나를 고름
+  const clsOf = (e, k, c) => (e.plan.classes[k] || []).find((q) => q.c === c);
+  const hit = (a, b) => a && b && a.day === b.day && a.s < b.e && b.s < a.e;
+  const w1Of = (e, u) => Object.keys(u).find((k) => e.plan.week1[k] && u[k].c !== e.plan.video);
+  const planOk = (e, d) => !!(d.subj[e.plan.base] && (d.noFree || e.plan.free.some((k) => d.subj[k])));
+  const planLine = (e, k, v) => { const q = clsOf(e, k, v.c); return v.c === e.plan.video ? `토요일 영상 보충반 · 매주 ${e.plan.videoTime}` : q ? `${q.c ? q.c + '반 · ' : ''}매주 ${q.day} ${q.s}시 ~ ${q.e}시 · ${q.start} 개강` : ''; };
+  const planExtra = (e) => (e.mine.w1 && w1Of(e, e.mine.subj) ? `<div><b>1주차 보충</b><span>${esc(e.plan.week1Day)} ${esc(e.plan.week1[w1Of(e, e.mine.subj)])}</span></div>` : '');
+  function planForm(e) {
+    const P = e.plan, d = D(e.id), u = d.subj, id = esc(e.id), multi = P.free.length > 1, live = Object.keys(u).filter((k) => u[k].c !== P.video).map((k) => [k, clsOf(e, k, u[k].c)]);
+    const opt = (k, q) => { const v = !q, c = v ? P.video : q.c, on = !!u[k] && u[k].c === c, x = !v && k !== P.base && live.find(([n, r]) => n === P.base && hit(q, r));
+      return `<button type="button" class="su-slot ${on ? 'on' : ''}" aria-pressed="${on}" ${x || busy ? 'disabled' : ''} onclick="suCls('${id}','${esc(k)}','${esc(c)}')"><span>${v ? '토요일 영상 보충반' : `${q.c ? esc(q.c) + '반 · ' : ''}${q.day}요일`}<small>${v ? '오후 1시 ~ 5시 · 개념강의 시청 + 대표원장 첨삭' : `오후 ${q.s}시 ~ ${q.e}시 · ${esc(q.start)} 개강`}</small></span><em>${x ? esc(P.base) + ' 시간과 겹침' : on ? '선택' : ''}</em></button>`; };
+    const w = w1Of(e, u);
+    return `<div class="su-gh"><i>기본</i><b>${esc(P.base)}</b><span>반을 골라 주세요</span></div>${P.classes[P.base].map((q) => opt(P.base, q)).join('')}
+      <div class="su-gh"><i class="f">무료</i><b>${P.free.map(esc).join(' 또는 ')}</b><span>${multi ? '한 과목만 골라 주세요' : '함께 들을 수 있어요'}</span></div>
+      ${P.free.map((k) => (multi ? `<span class="su-lb">${esc(k)}</span>` : '') + P.classes[k].map((q) => opt(k, q)).join('') + opt(k)).join('')}
+      <button type="button" class="su-slot ${d.noFree ? 'on' : ''}" aria-pressed="${!!d.noFree}" ${busy ? 'disabled' : ''} onclick="suNoFree('${id}')"><span>무료 과목은 듣지 않을게요</span></button>
+      ${w ? `<button type="button" class="su-wk ${d.w1 ? 'on' : ''}" aria-pressed="${!!d.w1}" onclick="suW1('${id}')"><span class="su-ck" aria-hidden="true">✓</span><span><b>방학 전이라 1주차 수업에 못 가요</b><small>${esc(w)} 보충: ${esc(P.week1Day)} ${esc(P.week1[w])}</small></span></button>` : ''}`;
+  }
   const show1 = (f) => (...a) => { if (busy) return; f(...a); redraw(); };
   window.suPick = show1((id, sl) => { pick[id] = sl; err[id] = ''; });
-  window.suSubj = show1((id, i) => { const n = ev(id).subjects[i].name, d = D(id).subj; if (d[n]) delete d[n]; else d[n] = { days: [], bands: [] }; err[id] = ''; });
+  window.suSubj = show1((id, i) => { const q = ev(id).subjects[i], n = q.name, d = D(id).subj; if (q.auto) return; if (d[n]) delete d[n]; else d[n] = { days: [], bands: [] }; err[id] = ''; });
   window.suTog = show1((id, i, f, v) => { const a = D(id).subj[ev(id).subjects[i].name][f], k = a.indexOf(v), o = f === 'days' ? DAYS : BANDS; if (k < 0) a.push(v); else a.splice(k, 1); a.sort((x, y) => o.indexOf(x) - o.indexOf(y)); });
+  window.suCls = show1((id, k, c) => { const e = ev(id), P = e.plan, d = D(id), u = d.subj, on = u[k] && u[k].c === c; err[id] = '';
+    if (P.free.includes(k)) { P.free.forEach((q) => delete u[q]); d.noFree = false; }
+    if (on) delete u[k]; else u[k] = { c };
+    if (k === P.base && u[k]) P.free.forEach((q) => { if (u[q] && u[q].c !== P.video && hit(clsOf(e, k, c), clsOf(e, q, u[q].c))) delete u[q]; });   // 기본 반과 겹치게 된 무료 반은 풀어 줌
+    if (!w1Of(e, u)) d.w1 = false; });
+  window.suNoFree = show1((id) => { const d = D(id); ev(id).plan.free.forEach((q) => delete d.subj[q]); d.noFree = !d.noFree; err[id] = ''; });
+  window.suW1 = show1((id) => { const d = D(id); d.w1 = !d.w1; });
   window.suMemo = (id, v) => { D(id).memo = v; };
-  window.suGo = (id) => { const e = ev(id); if (!e) return; try { document.activeElement.blur(); } catch (x) {} if (isSp(e)) { const d = D(id); if (good(e, d)) act('apply', e, { subj: d.subj, memo: d.memo }); } else if (pick[id]) act('apply', e, { slotId: pick[id] }); };
+  window.suGo = (id) => { const e = ev(id); if (!e) return; try { document.activeElement.blur(); } catch (x) {} if (e.plan) { const d = D(id); if (planOk(e, d)) act('apply', e, { subj: d.subj, memo: d.memo, noFree: !!d.noFree, w1: !!d.w1 }); } else if (isSp(e)) { const d = D(id); if (good(e, d)) act('apply', e, { subj: d.subj, memo: d.memo }); } else if (pick[id]) act('apply', e, { slotId: pick[id] }); };
   window.suEdit = show1((id, on) => { editing[id] = on; delete pick[id]; delete draft[id]; err[id] = ''; asking = ''; });
   window.suAsk = show1((id) => { asking = id; });
   window.suCancel = (id) => { const e = ev(id); if (e) act('cancel', e); };
   window.suReload = () => { state = 'loading'; redraw(); load(); };
   window.suOpen = (id) => { only = id; go(); };
 
-  const sub = (e, k, v) => { const t = (e.subjects.find((s) => s.name === k) || {}).time; return t ? `매주 ${t}` : `${(v.days || []).join('·')} / ${(v.bands || []).join('·')}`; };
+  const sub = (e, k, v) => { if (e.plan) return planLine(e, k, v); const t = (e.subjects.find((s) => s.name === k) || {}).time; return t ? `매주 ${t}` : `${(v.days || []).join('·')} / ${(v.bands || []).join('·')}`; };
   function finish(e, inner) {
     const on = fx === e.id && Date.now() - fxAt < 2500;
     return `<div class="su-fin ${on ? 'su-fx' : ''}" role="status"><div class="su-ring">${on ? Array.from({ length: 14 }, (_, i) => `<u style="--a:${i * 25.7}deg;--c:${['#F5C518', '#5B3FA6', '#2E9E5B'][i % 3]};--d:${58 + i % 3 * 14}px"></u>`).join('') : ''}<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div>
@@ -102,7 +131,7 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
     const on = Date.now() - (cfAt[e.id] || 0) < 2500; try { localStorage.setItem(seenKey(e), e.rev); } catch (x) {}
     const s = isSp(e) ? null : e.slots.find((x) => x.id === e.mine), d = dayOf(e.date);
     return `<div class="su-cf ${on ? 'su-fx' : ''}" role="status"><div class="su-st">${nameOf(e)} 확정</div>
-      ${isSp(e) ? `<div class="su-tm">${Object.entries(e.mine.subj).map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(sub(e, k, v))}</span></div>`).join('')}</div>`
+      ${isSp(e) ? `<div class="su-tm">${Object.entries(e.mine.subj).map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(sub(e, k, v))}</span></div>`).join('')}${e.plan ? planExtra(e) : ''}</div>`
         : `<div class="su-dt">${d.md}<small>${d.w}요일</small></div><div class="su-tm">${s ? `${csuTime(s.s)}<i>부터</i><br>${csuTime(s.e)}<i>까지</i>` : ''}</div>`}
       <div class="su-wh"><b>${esc(e.branch)}</b><span>${esc(e.name)} · ${esc(e.cls)}</span></div>
       <p>${nameOf(e)} 신청이 확정되었습니다.<br>${isSp(e) ? '매주 해당 시간에' : '해당 시간에'} 학원으로 등원 부탁드립니다.</p></div>
@@ -114,17 +143,17 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
     const top = `<h2>${esc(e.title)}</h2><div class="su-meta">${meta}</div>`;
     if (e.mine && !(editing[e.id] && !e.over)) {
       const s = isSp(e) ? null : e.slots.find((x) => x.id === e.mine);
-      return `<div class="su-card">${top}${error(e)}${finish(e, isSp(e) ? Object.entries(e.mine.subj).map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(sub(e, k, v))}</span></div>`).join('') + (e.mine.memo ? `<div><span>남길 말: ${esc(e.mine.memo)}</span></div>` : '')
+      return `<div class="su-card">${top}${error(e)}${finish(e, isSp(e) ? Object.entries(e.mine.subj).map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(sub(e, k, v))}</span></div>`).join('') + (e.plan ? planExtra(e) : '') + (e.mine.memo ? `<div><span>남길 말: ${esc(e.mine.memo)}</span></div>` : '')
         : `<div><b>${csuDay(e.date)}</b><span>${s ? range(s) : ''}${s && s.tn ? ` · ${esc(s.tn)} 선생님` : ''}</span></div>`)}</div>${foot(e)}`;
     }
     const keep = e.mine ? `<button type="button" class="su-x" onclick="suEdit('${id}',false)">그대로 두기</button>` : '';
     if (isSp(e)) {
-      const d = D(e.id), ok = good(e, d), n = Object.keys(d.subj).length;
-      return `<div class="su-card">${top}${e.note ? `<div class="su-note">${esc(e.note)}</div>` : ''}${error(e)}
-        ${e.subjects.map((s, i) => { const v = d.subj[s.name]; return `<div class="su-sj ${v ? 'on' : ''}"><button type="button" aria-pressed="${!!v}" onclick="suSubj('${id}',${i})"><span class="su-ck" aria-hidden="true">✓</span><span><b>${esc(s.name)}</b><small>${s.time ? '매주 ' + esc(s.time) : '가능한 요일을 골라 주세요'}</small></span></button>
+      const d = D(e.id), ok = e.plan ? planOk(e, d) : good(e, d), n = Object.keys(d.subj).length;
+      return `<div class="su-card ${e.plan ? 'su-pl' : ''}">${top}${e.note ? `<div class="su-note">${esc(e.note)}</div>` : ''}${error(e)}
+        ${e.plan ? planForm(e) : e.subjects.map((s, i) => { const v = d.subj[s.name], au = e.subjects.some((q) => q.auto), hd = !au ? '' : s.auto ? '<div class="su-gh"><i>기본</i><span>자동으로 신청됩니다</span></div>' : !(e.subjects[i - 1] || { auto: 1 }).auto ? '' : '<div class="su-gh"><i class="f">선택</i><span>더 들을 과목이 있으면 골라 주세요</span></div>'; if (s.auto) return `${hd}<div class="su-sj on su-au"><div><span class="su-ck" aria-hidden="true">✓</span><span><b>${esc(s.name)}</b><small>매주 ${esc(s.time)}</small></span></div></div>`; return `${hd}<div class="su-sj ${v ? 'on' : ''}"><button type="button" aria-pressed="${!!v}" onclick="suSubj('${id}',${i})"><span class="su-ck" aria-hidden="true">✓</span><span><b>${esc(s.name)}</b><small>${s.time ? '매주 ' + esc(s.time) : '가능한 요일을 골라 주세요'}</small></span></button>
           ${v && !s.time ? `<div class="su-sb"><span class="su-lb">가능한 요일 (여러 개)</span><div class="su-dy">${DAYS.map((q) => `<button type="button" class="su-c ${v.days.includes(q) ? 'on' : ''}" aria-pressed="${v.days.includes(q)}" onclick="suTog('${id}',${i},'days','${q}')">${q}</button>`).join('')}</div><span class="su-lb">가능한 시간대 (여러 개)</span><div class="su-bd">${BANDS.map((q) => `<button type="button" class="su-c ${v.bands.includes(q) ? 'on' : ''}" aria-pressed="${v.bands.includes(q)}" onclick="suTog('${id}',${i},'bands','${q}')">${q}</button>`).join('')}</div></div>` : ''}</div>`; }).join('')}
         <label class="su-lb" for="suMemo-${id}">남길 말 (선택)</label><textarea id="suMemo-${id}" rows="2" maxlength="300" oninput="suMemo('${id}',this.value)">${esc(d.memo)}</textarea>
-        <button type="button" class="su-go" ${ok && !busy ? '' : 'disabled'} onclick="suGo('${id}')">${wait ? '신청하는 중…' : ok ? (e.mine ? '바꾼 내용으로 신청하기' : '신청하기') : n ? '가능한 요일과 시간대를 골라 주세요' : '과목을 골라 주세요'}</button>${keep}</div>`;
+        <button type="button" class="su-go" ${ok && !busy ? '' : 'disabled'} onclick="suGo('${id}')">${wait ? '신청하는 중…' : ok ? (e.mine ? '바꾼 내용으로 신청하기' : '신청하기') : e.plan ? (d.subj[e.plan.base] ? '무료 과목을 골라 주세요' : esc(e.plan.base) + ' 반을 골라 주세요') : n ? '가능한 요일과 시간대를 골라 주세요' : '과목을 골라 주세요'}</button>${keep}</div>`;
     }
     const p = pick[e.id];
     return `<div class="su-card">${top}${e.note ? `<div class="su-note">${esc(e.note)}</div>` : ''}${error(e)}
