@@ -70,7 +70,7 @@ export function makeSignup({ call, child, can, redraw, tab, me = 'parent', go })
     if (busy) return;
     const eid = e.id;
     busy = eid; err[eid] = ''; redraw();
-    try { await call({ op, eventId: eid, studentId: child().id, seen: e.rev || '', ...extra }); delete pick[eid]; delete draft[eid]; editing[eid] = false; if (op === 'apply') { fx = eid; fxAt = Date.now(); } }
+    try { await call({ op, eventId: eid, studentId: child().id, seen: e.rev || '', ...extra }); delete pick[eid]; delete draft[eid]; editing[eid] = false; if (op === 'apply') { fx = eid; fxAt = Date.now(); if (!isSp(e)) [70, 125].forEach((t) => setTimeout(() => { if (!busy && state !== 'idle') load(true); }, t * 1000)); }   /* 보충은 1분쯤 뒤 저절로 확정 → 켜 둔 화면에도 뜨게 */ }
     catch (x) { err[eid] = x.code && !/internal|unavailable|deadline/.test(x.code) ? x.message : '연결이 원활하지 않습니다. 잠시 뒤 다시 눌러 주세요.'; if (/이미|취소된/.test(err[eid])) { editing[eid] = false; delete pick[eid]; delete draft[eid]; } }
     busy = ''; asking = '';
     await load(true);
