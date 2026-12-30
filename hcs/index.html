@@ -1499,7 +1499,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
         <div class="hgonly note" style="margin:-8px 0 14px;line-height:1.6">한 장에 6문제. 「문항 간격」을 줄이면 8문제, 늘리면 4문제가 돼요.</div>
         <div class="exonly note" style="margin:-8px 0 14px;line-height:1.6">위에 학년 · 반 · 이름 · 점수 표가 있는 흑백 시험지예요. 객관식을 앞으로, 주관식을 뒤 「서답형」으로 자동으로 모아요.<div class="chk" style="color:var(--txt)"><input type="checkbox" id="f_pts" checked> 문항마다 배점 표시 <span class="note">(합계 100점 — 어려운 문제부터 1점씩 더 줌)</span></div></div>
         <label>학습지 태그</label>
-        <div id="tagRow"><span class="chip on">기본</span><span class="chip">연습문제</span><span class="chip">숙제</span><span class="chip">복습</span><span class="chip">일일 TEST</span><span class="chip">주간 TEST</span><span class="chip">단원 TEST</span><span class="chip nsonly">내신대비</span><span class="chip">오답</span><span class="chip">변형</span><span class="chip">클리닉</span></div>
+        <div id="tagRow"><span class="chip on">기본</span><span class="chip">연습문제</span><span class="chip">숙제</span><span class="chip">복습</span><span class="chip">일일 TEST</span><span class="chip">주간 TEST</span><span class="chip">단원 TEST</span><span class="chip nsonly">내신대비</span><span class="chip">오답</span><span class="chip">변형</span><span class="chip">클리닉</span><span class="chip">입학 테스트</span></div>
         <div class="frow">
           <div><label>문항 간격 <span class="note" id="f_gap_v">66px</span></label><input type="range" id="f_gap" min="8" max="160" step="2" value="66" style="padding:0"></div>
         </div>
@@ -2465,7 +2465,7 @@ function dlOpenModal(){
 //   다운로드 창이 열리면 지금 체크된 구성(파일 하나로 받기)으로 PDF를 뒤에서 만들기 시작 → 「다운로드」를 누르는 순간에는 이미 다 됐거나 거의 다 된 상태
 //   #dlbody(쪽을 그리는 숨은 자리)는 하나뿐이라 만드는 일은 한 줄로 세움(DLQ). 구성을 바꾸면 그 구성으로 다시 만들고, 누른 구성과 미리 만든 구성이 다르면 그때 새로 만듦
 let DLPRE=null, DLQ=Promise.resolve(), DLPRE_T=0;
-const dlKey=(jobs,name)=>name+'|'+jobs.map(j=>[j.w.id||'',j.w.title||'',JSON.stringify(j.w.opts||{}),(j.w.problemIds||[]).join(','),j.kinds.join('')].join('~')).join('||');
+const dlKey=(jobs,name)=>name+'|'+jobs.map(j=>[j.w.id||'',j.w.title||'',JSON.stringify(j.w.opts||{}),(j.w.tags||[]).join(','),(j.w.problemIds||[]).join(','),j.kinds.join('')].join('~')).join('||');
 const dlOpen=()=>$('m_down').classList.contains('on');
 const dlSrc=()=>dlOpen()?DLWS:($('printview').classList.contains('on')?PVWS:[]);   // 미리 만들 대상: 다운로드 창이 열려 있으면 그 학습지, 아니면 화면에 떠 있는 학습지
 // ws를 주면(창이 아직 안 열린 때) 창을 열었을 때 체크돼 있을 구성으로 — 교사용은 그 학습지가 교사용을 만든 것일 때만 체크됨
@@ -3037,11 +3037,15 @@ document.querySelectorAll('#tagRow .chip').forEach(c=>c.onclick=()=>{ setTag(c.t
 // 태그는 하나만 (2026.12.26). 예전에 여러 개 단 학습지는 「기본」이 아닌 첫 태그로
 function setTag(t){ const L=[...document.querySelectorAll('#tagRow .chip')]; if(!L.some(c=>c.textContent===t)) t='기본'; L.forEach(c=>c.classList.toggle('on',c.textContent===t)); }
 const oneTag=ts=>(ts||[]).find(t=>t&&t!=='기본')||'기본';
+// (2026.12.30) 입학 테스트 시험지만 청록색 — 색 고르기는 없앤 그대로 두고 태그로 자동 구분 (나머지는 기본 보라)
+const ENTRY_TAG='입학 테스트', ENTRY_COLOR='#0f766e';
+const sheetColor=(tags,c)=>oneTag(tags)===ENTRY_TAG?ENTRY_COLOR:(c||BASE_COLOR);
 let pvT=0;
 const curTags=()=>[...document.querySelectorAll('#tagRow .chip.on')].map(c=>c.textContent);
 // 이름·출제자를 칠 때마다 시험지 전체(문제·수식·로고)를 다시 그려서 글자가 버벅였음 → 머리글 글자만 바꾸고, 크기·간격은 값만 바꿈
 function pvLight(id){ const pv=$('pv3'); if(!pv||!pv.querySelector('.sheet')) return false;
   // (2026.12.26) 이름·학년·태그: 시험지를 그릴 때와 같은 규칙(headT)으로 제목을 만들어 첫 장 제목과 이어지는 장의 작은 머리를 함께 바꿈 — 예전엔 태그·학년을 바꿔도 미리보기가 그대로였고, 이름을 고치면 앞의 학년이 사라졌음
+  if(id==='tags'&&$('f_frame').value!=='exam') pv.querySelectorAll('[style*="--sc"]').forEach(e=>e.style.setProperty('--sc',sheetColor(curTags(),color)));
   if(id==='f_title'||id==='f_grade'||id==='tags'){ const v=$('f_title').value, g=$('f_grade').value, H=headT({grade:g,tags:curTags()},v);
     const hs=()=>[...pv.querySelectorAll('.hd,.hx')].map(e=>e.offsetHeight).join(), h0=hs(), size=(e,t)=>{ e.classList.remove('L1','L2','L3','L4'); const c=t1Cls(t); if(c) e.classList.add(c); };
     pv.querySelectorAll('.hd .t1').forEach(e=>{ e.innerHTML=H.html; size(e,H.len); }); pv.querySelectorAll('.hthd .t1').forEach(e=>{ e.innerHTML=H.html; size(e,H.len); }); pv.querySelectorAll('.hghd .t1').forEach(e=>{ e.textContent=H.name; size(e,H.len); }); pv.querySelectorAll('.hghd .hxt').forEach(e=>e.textContent=H.tag); pv.querySelectorAll('.exhd .t1').forEach(e=>{ e.textContent=H.full; size(e,H.full); }); pv.querySelectorAll('.hx .hxg').forEach(e=>e.textContent=g);
@@ -3119,7 +3123,7 @@ function sheetHTMLFrom(w){
   // (2026.12.15) 고른 표지 제목(클리닉 · 숙제 …)을 프린트 맨 앞 제목에 [클리닉] 처럼 붙임
   const HT=headT(w,o.title), fullT=HT.full; const t=esc(fullT), au=esc(o.author); const ds=(w.createdAtStr||todayStr()).replace(/-/g,'.');
   const lv=layV(o);
-  const st=`--sc:${o.color||'#5b3fd1'};--fs:${lv.fs};--gap:${lv.gap};--sgap:${lv.sgap};--sp:${o.sp||'50px'}`;
+  const st=`--sc:${ex?'#111':sheetColor(w.tags,o.color)};--fs:${lv.fs};--gap:${lv.gap};--sgap:${lv.sgap};--sp:${o.sp||'50px'}`;
   // (2026.12.23) 제목 앞에 학년을 색으로 · 제목 아래 단원 범위 · 이어지는 장에는 작은 머리(제목 / 학년)
   const gr=HT.gr, tH=HT.html, tLen=HT.len, tn=esc(HT.name), tg=esc(HT.tag);
   const mtit=ex?`data-mt="${t}" data-ms="${esc(gr)}"`:`data-mt="${tn}" data-mk="${tg}" data-ms=""`, rgT=esc(rangeText(sel));
