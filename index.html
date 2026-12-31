@@ -459,9 +459,10 @@ h2.card-title { margin-top: 0; }
       })();
     </script>
 
-    <!-- 설명회 참석 신청 메인 배너 (2026.12.23 학부모 설명회 · 관리자 '설명회 신청'에서 접수를 끄면 즉시 숨김 / 제목·일정은 관리자 설정 그대로) -->
+    <!-- 설명회 참석 신청 메인 배너 (2026.12.23 학부모 설명회 · 관리자 '설명회 신청'에서 접수를 끄면 즉시 숨김 / 제목·일정은 관리자 설정 그대로)
+         (2027.01.01) 날짜가 지난 설명회는 관별로 저절로 빠지고, 남은 것이 없으면 배너를 숨김. 관리부가 새 날짜를 넣으면 다시 보임 — seminar-when.js -->
     <a href="seminar.html" id="seminarBanner" style="
-      display:flex; align-items:center; justify-content:space-between;
+      display:none; align-items:center; justify-content:space-between;
       width:100%; max-width:720px;
       margin: 0 0 20px;
       padding: 0;
@@ -528,7 +529,6 @@ h2.card-title { margin-top: 0; }
               <span style="font-size:11px;color:rgba(91,63,166,1);letter-spacing:1px;">Seminar</span>
             </div>
             <div class="seminar-sessions" id="seminarBannerSessions">
-              <span><b>산본관</b> 12월 23일(수) 오후 6시</span><span><b>평촌관</b> 12월 23일(수) 오후 8시</span>
             </div>
           </div>
         </div>
@@ -874,6 +874,7 @@ document.addEventListener('click', function(e) {
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+<script src="/seminar-when.js?v=20270101"></script>
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -961,11 +962,12 @@ async function syncSeminarBanner() {
   if (!el) return;
   try {
     const snap = await getDoc(doc(db, 'seminarConfig', 'current'));
-    if (!snap.exists()) return;
-    const c = snap.data();
+    const c = snap.exists() ? snap.data() : {};
     if (c.open === false) { el.remove(); return; }
     if (c.title) document.getElementById('seminarBannerTitle').textContent = c.title + ' 참석 신청';
-    const sessions = Array.isArray(c.sessions) ? c.sessions.filter(x => x && x.branch && x.when) : [];
+    const ended = (x) => !!(window.swcSeminarEnded && window.swcSeminarEnded(x.when, c.updatedAt));
+    const sessions = (Array.isArray(c.sessions) ? c.sessions : []).filter(x => x && x.branch && x.when && !ended(x));
+    el.style.display = sessions.length ? 'flex' : 'none';
     if (sessions.length) {
       document.getElementById('seminarBannerSessions').innerHTML = sessions
         .map(x => `<span><b>${noticeEsc(x.branch)}</b> ${noticeEsc(x.when)}</span>`).join('');

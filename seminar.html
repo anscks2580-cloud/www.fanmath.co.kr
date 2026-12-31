@@ -139,7 +139,7 @@
     <!-- 접수 마감 안내 (관리자 설정에서 접수를 끄면 표시) -->
     <div class="f-section hidden" id="closedBox" style="text-align:center;padding:36px 24px;">
       <div style="font-size:36px;margin-bottom:12px;">⏰</div>
-      <div style="font-size:16px;font-weight:700;margin-bottom:8px;">설명회 신청이 마감되었습니다</div>
+      <div id="closedTitle" style="font-size:16px;font-weight:700;margin-bottom:8px;">설명회 신청이 마감되었습니다</div>
       <p id="closedMsg" style="font-size:13px;color:var(--muted);line-height:1.7;">궁금하신 점은 학원으로 전화 문의해 주세요.</p>
     </div>
 
@@ -234,6 +234,7 @@
   </div>
 </div>
 
+<script src="/seminar-when.js?v=20270101"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, doc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -263,6 +264,8 @@ const DEFAULT_CONFIG = {
   ],
 };
 let config = DEFAULT_CONFIG;
+// (2027.01.01) 날짜가 지난 설명회는 관별로 저절로 닫힘 — seminar-when.js (못 읽는 날짜면 열어 둠)
+const ended = (when) => !!(window.swcSeminarEnded && window.swcSeminarEnded(when, config.updatedAt));
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -272,16 +275,24 @@ function applyConfig() {
   document.getElementById('semIntro').innerHTML = esc(config.intro || DEFAULT_CONFIG.intro).replace(/\n/g, '<br>');
 
   const grid = document.getElementById('sessionGrid');
-  const sessions = (config.sessions || []).filter(s => s && s.branch);
+  const all = (config.sessions || []).filter(s => s && s.branch);
+  const sessions = all.filter(s => !ended(s.when)), past = all.filter(s => ended(s.when));
   grid.innerHTML = sessions.map((s, i) => `
     <label class="session-card">
       <input type="radio" name="branch" value="${esc(s.branch)}" data-when="${esc(s.when || '')}" data-place="${esc(s.place || '')}" ${i === 0 ? 'required' : ''}>
       <div class="sc-branch"><span class="tick">✓</span>${esc(s.branch)}</div>
       <div class="sc-when">📅 ${esc(s.when || '일정 추후 안내')}</div>
       ${s.place ? `<div class="sc-place">📍 ${esc(s.place)}</div>` : ''}
-    </label>`).join('');
+    </label>`).join('') + past.map((s) => `
+    <div class="session-card" style="opacity:.6;cursor:default;">
+      <div class="sc-branch">${esc(s.branch)}</div>
+      <div class="sc-when">다음 설명회 준비 중</div>
+    </div>`).join('');
 
-  const closed = config.open === false;
+  const allPast = config.open !== false && all.length > 0 && !sessions.length;
+  const closed = config.open === false || allPast;
+  document.getElementById('closedTitle').textContent = allPast ? '다음 설명회를 준비 중입니다' : '설명회 신청이 마감되었습니다';
+  document.getElementById('semIntro').classList.toggle('hidden', allPast);
   document.getElementById('closedBox').classList.toggle('hidden', !closed);
   document.getElementById('closedMsg').innerHTML = esc(config.closedMessage || DEFAULT_CONFIG.closedMessage).replace(/\n/g, '<br>');
   document.getElementById('rsvpForm').classList.toggle('hidden', closed);
@@ -353,6 +364,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const branchEl = form.querySelector('input[name=branch]:checked');
   if (!branchEl) { alert('참석하실 설명회를 선택해 주세요.'); return; }
+  if (ended(branchEl.dataset.when)) { alert('이 설명회는 날짜가 지났습니다. 다음 설명회를 준비 중입니다.'); applyConfig(); return; }
 
   const fd = new FormData(form);
   const gradeSel = fd.get('grade') || '';
