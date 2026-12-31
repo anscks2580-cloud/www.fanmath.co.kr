@@ -28,7 +28,11 @@ function attAutoSave(uid, statusOnly) {
     if (!s || !s.branch) return;
     const date = toLocalDateStr(attCurrentDate);
     try {
+      // 확인한 사유서의 자동 결석 — 직원이 직접 바꾼 것(touched)과 섞이지 않게 따로 저장 (2027.01.01, absentsync.js)
+      const abs = statusOnly ? attCurAbsMap()[uid] : null;
+      if (abs) { await absMarkDay(abs, date, s.branch); return; }
       const data = { date, branch: s.branch, status: { [uid]: attStatus[uid] || 'none' }, touched: { [uid]: true }, savedAt: new Date().toISOString() };   // touched = 관리부가 직접 바꾼 학생 (2026.12.11)
+      if (window.attTouched.has(uid)) data.fromAbs = { [uid]: '' };   // 직원이 직접 누른 출결 — 학부모가 사유서를 취소해도 그대로 둠
       if (!statusOnly) data.reasons = { [uid]: (attReasons[date] || {})[uid] || '' };   // 사유서 자동 결석 저장 때는 입력해 둔 사유를 건드리지 않음
       await setDoc(doc(db, 'dailyDrafts', `att_${s.branch}_${date}`), data, { merge: true });
       const el = document.getElementById('att-draft-status');
@@ -65,9 +69,9 @@ async function attLoadSaved(dateKey) {
 
 function attEsc(t) { return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function attReasonMap() { const k = toLocalDateStr(attCurrentDate); if (!attReasons[k]) attReasons[k] = {}; return attReasons[k]; }
-// 학생 한 명의 결석 사유 — 관리부가 입력한 사유만 (2026.11.12: 사유서 내용은 참고로만 보여주고 자동 입력 안 함)
+// 학생 한 명의 결석 사유 — 관리부가 고른 사유가 먼저, 없으면 사유서(학부모 앱 · 전화 접수)에 적힌 사유 (2027.01.01)
 function attReasonOf(s, absMap) {
-  return (attReasonMap()[s.id] || '').trim();
+  return (attReasonMap()[s.id] || '').trim() || (typeof absReasonText === 'function' ? absReasonText((absMap || {})[s.id]) : '');
 }
 function attCurAbsMap() { return typeof absMapFor === 'function' ? absMapFor(toLocalDateStr(attCurrentDate)) : {}; }
 
@@ -238,7 +242,7 @@ window.renderAttReasons = function() {
             return `<div style="display:flex;gap:6px;flex-wrap:wrap;">
             <select id="att-reason-${s.id}" onchange="attPickReason('${s.id}', this.value)"
               style="padding:8px 10px;border:1px solid rgba(30,24,56,0.18);border-radius:8px;font-size:13px;font-family:inherit;background:#fff;color:#1E1838;">
-              <option value="" ${cur ? '' : 'selected'}>사유 선택</option>
+              <option value="" ${cur ? '' : 'selected'}>${a ? '사유서에 적힌 대로' : '사유 선택'}</option>
               ${ATT_REASONS.map((r) => `<option ${cur === r ? 'selected' : ''}>${r}</option>`).join('')}
               <option value="개인사유" ${isEtc ? 'selected' : ''}>개인사유(작성)</option>
             </select>
@@ -330,7 +334,7 @@ window.renderAttendance = function() {
     const a = attAbsMap[s.id];
     if (a && !window.attAbsApplied[s.id]) {
       attStatus[s.id] = 'absent'; window.attAbsApplied[s.id] = true;
-      // 사유는 자동 입력하지 않음 — 관리부가 아래 결석 사유 칸에 직접 입력
+      // 사유는 관리부가 아래 결석 사유 칸에서 고른 것이 먼저, 고르지 않으면 사유서에 적힌 사유로 나옴
       // 관리부가 확인한 사유서(전화 접수 포함)는 출결 기록(결석)에도 저장 — 이전에 확인한 것도 화면을 열면 채워짐
       if (a.source === 'phone' || a.verified) attAutoSave(s.id, true);
     }

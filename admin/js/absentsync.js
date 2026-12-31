@@ -19,10 +19,12 @@ function absTeacherLabel(n) {
   if (!t) return '담당 미지정';
   return /[Tt]$/.test(t) ? t.replace(/t$/, 'T') : t + 'T';
 }
-// 결석 사유서 → 보고서용 사유 (예: 병결 / 병결(장염))
+// 결석 사유서 → 출결 · 보고서용 사유 (예: 질병·병원 / 질병·병원(감기))
+//   전화 접수의 detail 은 학원에서만 보는 통화 내용 메모라 붙이지 않음
 function absReasonText(a) {
+  if (!a) return '';
   const r = String(a.reason || '').trim();
-  const d = String(a.detail || '').replace(/\s+/g, ' ').trim();
+  const d = a.source === 'phone' ? '' : String(a.detail || '').replace(/\s+/g, ' ').trim();
   if (!d) return r || '사유서';
   const short = d.length > 20 ? d.slice(0, 20) + '…' : d;
   return r ? `${r}(${short})` : short;
@@ -91,7 +93,7 @@ window.absentBuild = async function (branch, dateStr) {
     out.push({
       sid: s.id, name: s.name || '', grade: s.grade || '', cls: s.classGroup || '',
       teacher: absTeacherLabel(s.teacherName),
-      reason: String(reasons[s.id] || '').trim(),   // 사유는 관리부가 출결 체크에서 입력한 것만
+      reason: String(reasons[s.id] || '').trim() || absReasonText(abs),   // 관리부가 출결 체크에서 고른 사유가 먼저, 없으면 사유서에 적힌 사유 (2027.01.01)
       abs, warn: absNeedsCheck(abs), noCheckin,
     });
   });
@@ -138,6 +140,15 @@ window.absentWarnHtml = function (items, refreshFn) {
 //  → 출결 체크 · 일일 업무보고 · 원장 페이지 출결에 그대로 잡힘
 //  사유서를 지우면 그 날짜 결석을 출석으로 되돌림 (입력한 사유는 그대로 둠)
 // ══════════════════════════════════════════
+//  (2027.01.01) fromAbs[학생] = 사유서id — 이 사유서 때문에 들어간 결석이라는 표시. 학부모가 취소하면 서버가 이것만 풂 (staffNotify.js)
+//    직원이 직접 누른 결석(touched)이 이미 있으면 표시하지 않음 → 취소해도 그대로 남음
+window.absMarkDay = async function (a, date, branch) {
+  const ref = doc(db, 'dailyDrafts', `att_${branch}_${date}`), sid = a.studentId;
+  const sn = await getDoc(ref), d = sn.exists() ? sn.data() : {};
+  const was = (d.status || {})[sid] === 'absent', by = (d.fromAbs || {})[sid];
+  if (was && (by || (d.touched || {})[sid])) return;
+  await setDoc(ref, { date, branch, status: { [sid]: 'absent' }, fromAbs: { [sid]: a.id || '' }, savedAt: new Date().toISOString() }, { merge: true });
+};
 window.absApplyToAttendance = async function (a, on) {
   if (!a || !a.studentId || !Array.isArray(a.dates) || !a.dates.length) return 0;
   const s = (typeof studentsCache !== 'undefined' ? studentsCache : []).find((x) => x.id === a.studentId);
@@ -148,14 +159,14 @@ window.absApplyToAttendance = async function (a, on) {
     const ref = doc(db, 'dailyDrafts', `att_${branch}_${date}`);
     try {
       if (on) {
-        await setDoc(ref, { date, branch, status: { [a.studentId]: 'absent' }, savedAt: new Date().toISOString() }, { merge: true });
+        await absMarkDay(a, date, branch);
         n++;
       } else {
         const sn = await getDoc(ref);
         if (!sn.exists()) continue;
         const d = sn.data();
         if ((d.status || {})[a.studentId] !== 'absent') continue;
-        await setDoc(ref, { status: { [a.studentId]: 'present' }, savedAt: new Date().toISOString() }, { merge: true });
+        await setDoc(ref, { status: { [a.studentId]: 'present' }, fromAbs: { [a.studentId]: '' }, savedAt: new Date().toISOString() }, { merge: true });
         n++;
       }
     } catch (e) { console.warn('출결 반영 실패', date, e); }
@@ -183,5 +194,5 @@ window.absVerify = async function (id, after) {
     if (typeof renderAbsences === 'function') { try { renderAbsences(); } catch (e) {} }
     if (typeof renderAttReasons === 'function') { try { renderAttReasons(); } catch (e) {} }
     if (typeof after === 'function') after();
-  } catch (e) { alert('확인 표시 실패: ' + e.message); }
+  } catch (e) { if (typeof absGone === 'function' && await absGone(e)) return; alert('확인 표시 실패: ' + e.message); }
 };

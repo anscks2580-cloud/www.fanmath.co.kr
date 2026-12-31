@@ -5162,6 +5162,13 @@ async function loadMyAbsences() {
     const qs = await getDocs(query(collection(db, 'absences'), where('teacherUid', '==', currentTeacher.uid)));
     tAbs = []; qs.forEach((d) => tAbs.push({ id: d.id, ...d.data() }));
   } catch (e) { tAbs = []; }
+  // (2027.01.01) 전화 접수 「통화 내용 메모」는 직원만 읽는 absenceMemos 에 따로 있음
+  if (tAbs.some((a) => a.source === 'phone' && !a.detail)) {
+    try {
+      const m = {}; (await getDocs(query(collection(db, 'absenceMemos'), where('teacherUid', '==', currentTeacher.uid)))).forEach((d) => { m[d.id] = (d.data() || {}).memo || ''; });
+      tAbs.forEach((a) => { if (a.source === 'phone' && !a.detail && m[a.id]) a.detail = m[a.id]; });
+    } catch (e) { console.warn('통화 내용 메모 불러오기 실패', e.message); }
+  }
   const today = calTodayStr();
   const unread = tAbs.filter((a) => !a.readByTeacher && (a.dates || []).some((d) => d >= today)).length;
   const b = document.getElementById('absBadge'); if (b) { b.textContent = unread || ''; b.style.display = unread ? 'inline-flex' : 'none'; }
