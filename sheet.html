@@ -179,7 +179,7 @@ footer .cnt { border:1.5px solid var(--line); background:#fff; border-radius:12p
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, tFilled, sameAnswer, DONT_KNOW } from "./sheet-core.js?v=1798710000";
+import { dueInfo, mdw, CIRC, canSubmitSheets, splitSubs, joinSubs, parseForm, joinForm, splitForm, tSlots, sameAnswer, DONT_KNOW } from "./sheet-core.js?v=1798710000";
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -194,6 +194,10 @@ let task = null, ans = [], active = -1;
 //   P 인수분해 ( □ )( □ ) / E a = □ / C 몫 □ / M (가) □ — 칸 값(mv)을 합쳐 sv(제출 글자열)를 만듦
 //   T 답안 틀(2026.12.17): 정답 모양대로 그린 칸 — mv[s] = 칸·단추 값들(tSlots 차례), dk[s] = 「모르겠어요」
 let SL = [], sv = [], mv = [], dk = [];
+// (2027.01.01) 비워도 되는 칸은 루트 앞의 수뿐. ㄱㄴㄷ 고르기(pk)의 o 는 보기 목록이라, 하나도 안 고르면 빈 문제로 셈
+const optT = (x) => x.t === 'b' && !!x.o;
+const fullT = (nodes, vals) => tSlots(nodes).every((x, k) => x.t === 'sg' || x.t === 'op' || optT(x) || String(vals[k] ?? '').trim());
+const pkEmpty = (i) => slotsOf(i).some((s) => !dk[s] && SL[s].T && tSlots(SL[s].T).some((x, k) => x.t === 'pk' && !String(mv[s][k] ?? '').trim()));
 const subN = (i) => { const k = +((task.subs || [])[i] || 0); return kindOf(i) === 's' && k >= 2 ? k : 1; };
 function formsFor(i, k) { const f = String((task.forms || [])[i] || ''); if (!f) return []; const p = f.split('‖'); return p.length === k ? p : []; }
 function buildSlots(saved) { SL = []; sv = []; mv = []; dk = [];
@@ -201,12 +205,12 @@ function buildSlots(saved) { SL = []; sv = []; mv = []; dk = [];
     for (let j = 0; j < k; j++) { const F = parseForm(fs[j]); const form = F ? fs[j] : ''; const v = String(parts[j] ?? ''); const s = SL.length;
       SL.push({ i, j, k, form, T: F && F.type === 'T' ? F.nodes : null, B: F && F.type === 'B' ? F.list : null });
       let sm = saved && saved.mv && Array.isArray(saved.mv[s]) ? saved.mv[s] : null;
-      if (sm && F && F.type === 'T' && sm.length !== F.n) { const sl = tSlots(F.nodes); if (sm.length === sl.filter((x) => !x.o).length) { const q = [...sm]; sm = sl.map((x) => (x.o ? '' : q.shift())); } }   // (2026.12.26) 앞 수 칸이 생기기 전에 적어 둔 답
+      if (sm && F && F.type === 'T' && sm.length !== F.n) { const sl = tSlots(F.nodes); if (sm.length === sl.filter((x) => !optT(x)).length) { const q = [...sm]; sm = sl.map((x) => (optT(x) ? '' : q.shift())); } }   // (2026.12.26) 앞 수 칸이 생기기 전에 적어 둔 답
       const kn = v.trim() === DONT_KNOW || !!(saved && saved.dk && saved.dk[s]);
       const B = SL[s].B; dk.push(kn); sv.push(kn ? DONT_KNOW : B ? (v.trim() && B.find((c) => c === v.trim() || sameAnswer(c, v))) || '' : v);
       mv.push(!form || B ? null : sm && sm.length === F.n ? sm.map((x) => String(x ?? '')) : F.type === 'T' ? Array(F.n).fill('') : splitForm(form, kn ? '' : v)); } }); }
 const slotsOf = (i) => SL.map((x, s) => (x.i === i ? s : -1)).filter((s) => s >= 0);
-const slotFilled = (s) => dk[s] || (SL[s].T ? tFilled(SL[s].T, mv[s]) : mv[s] ? mv[s].every((x) => String(x).trim()) : !!sv[s].trim());
+const slotFilled = (s) => dk[s] || (SL[s].T ? fullT(SL[s].T, mv[s]) : mv[s] ? mv[s].every((x) => String(x).trim()) : !!sv[s].trim());
 const qFilled = (i) => (kindOf(i) === 'o' ? !!String(ans[i]).trim() : slotsOf(i).every(slotFilled));
 const calcSv = (s) => { sv[s] = dk[s] ? DONT_KNOW : mv[s] ? joinForm(SL[s].form, mv[s]) : sv[s]; };
 function joinQ(i) { const ss = slotsOf(i); ss.forEach((s) => { if (dk[s] || mv[s]) calcSv(s); });
@@ -258,7 +262,7 @@ onAuthStateChanged(auth, async (user) => {
     task = s.data();
     if (task.studentId !== user.uid) { fail('본인에게 출제된 시험지만 제출할 수 있어요.'); return; }
     // (2026.12.15) 앱 답안 제출은 고1·고2만
-    if (!task.submitted) { try { const st = await getDoc(doc(db, 'students', user.uid)); if (st.exists() && !canSubmitSheets(st.data())) { fail('앱 답안 제출은 고1·고2 학생만 쓸 수 있어요.'); return; } } catch (e) {} }
+    if (!task.submitted) { try { const st = await getDoc(doc(db, 'students', user.uid)); if (st.exists() && !canSubmitSheets(st.data())) { fail('이 숙제는 앱에서 답을 내지 않아요.<br>앱 답안 제출은 고1·고2만 쓰고, 다른 학년은 선생님이 직접 채점해요.<br>종이나 교재에 풀어서 수업에 가져오세요.'); return; } } catch (e) {} }
     const n = task.count || (task.kinds || []).length;
     ans = Array.from({ length: n }, (_, i) => String((task.answers || [])[i] ?? ''));
     let saved = null;
@@ -266,7 +270,8 @@ onAuthStateChanged(auth, async (user) => {
       if (d && Array.isArray(d.ans) && d.ans.length === n) { ans = d.ans.map((x) => String(x ?? '')); saved = d; }
       else if (Array.isArray(d) && d.length === n) ans = d.map((x) => String(x ?? '')); } catch (e) {} }
     buildSlots(saved); PAPER = await loadPaper(); render();
-  } catch (e) { fail('불러오지 못했어요.<br><small>' + esc(e.code || e.message) + '</small>'); }
+  } catch (e) { if (e.code === 'permission-denied') { fail('선생님이 이 시험지를 취소했거나 다시 낸 것 같아요.<br>숙제 화면에서 새 시험지가 있는지 보고, 없으면 선생님께 여쭤 보세요.'); return; }
+    fail('불러오지 못했어요.<br><small>' + esc(e.code || e.message) + '</small>'); }
 });
 
 // ── 시험지에 쓰기 (2026.12.26) — HCS가 저장해 둔 종이(hcs/paper.js)가 있으면 그 위에서 답을 적음. 없으면 예전처럼 목록
@@ -382,8 +387,8 @@ function tHtml(s) { const m = mv[s]; let k = 0;
   const sl = tSlots(SL[s].T);
   const tips = [];
   if (sl.some((x) => x.t === 'b' && x.w === 'x')) tips.push('「식」 칸: x²은 x2로 적고, √는 아래 「루트 넣기」를 눌러요');
-  if (sl.some((x) => x.o)) tips.push('루트 앞에 수가 없으면 점선 칸은 비워 두세요');
-  if (sl.some((x) => x.t === 'pk')) tips.push('맞는 것을 모두 눌러요');
+  if (sl.some(optT)) tips.push('루트 앞에 수가 없으면 점선 칸은 비워 두세요');
+  if (sl.some((x) => x.t === 'pk')) tips.push('맞는 것을 모두 눌러요. 맞는 것이 하나도 없으면 비워 두고 그대로 내도 돼요');
   return `<div class="tf ${dk[s] ? 'dis' : ''}" id="tf${s}">${body}</div>${tips.length ? `<div class="th">${tips.join(' · ')}</div>` : ''}`;
 }
 const hasX = (s) => SL[s].T && tSlots(SL[s].T).some((x) => x.t === 'b' && x.w === 'x');
@@ -494,7 +499,8 @@ window.openMap = (sub) => {
   $('nmt').textContent = sub ? (empty.length ? `빈 문제가 ${empty.length}개 있어요` : '이대로 제출할까요?') : '내가 적은 답';
   $('nmp').textContent = (empty.length ? '점선 칸이 빈 문제예요. 누르면 그 문제로 가요. 풀었는데 모르겠으면 「모르겠어요」를 눌러 주세요.' : '번호와 답이 밀리지 않았는지 살펴보세요. 누르면 그 문제로 가요.') ; $('nmw').classList.toggle('sub', !!sub);
   const two = ans.map((a, i) => (kindOf(i) === 'o' && a !== DONT_KNOW && String(a).length > 1 ? i : -1)).filter((i) => i >= 0), nm = (i) => (task.labels || [])[i] || `${i + 1}번`;
-  $('nmx').innerHTML = (two.length ? `<p class="two">답을 두 개 이상 고른 문제: <b>${two.map((i) => esc(nm(i))).join(', ')}</b></p>` : '') + (sub ? '<p class="fin">제출하면 고칠 수 없어요.</p>' : '');
+  const pk0 = empty.filter(pkEmpty);   // ㄱㄴㄷ 문제인데 아무것도 안 고른 것 — 「해당 없음」이 답일 수도 있어 알려 주기만 함
+  $('nmx').innerHTML = (pk0.length ? `<p class="two">ㄱㄴㄷ에서 아무것도 안 고른 문제: <b>${pk0.map((i) => esc(nm(i))).join(', ')}</b><br>맞는 것이 하나도 없다고 생각하면 그대로 제출해도 돼요.</p>` : '') + (two.length ? `<p class="two">답을 두 개 이상 고른 문제: <b>${two.map((i) => esc(nm(i))).join(', ')}</b></p>` : '') + (sub ? '<p class="fin">제출하면 고칠 수 없어요.</p>' : '');
   let g = ''; $('nmg').innerHTML = ans.map((a, i) => { const l = String((task.labels || [])[i] || ''), m = /^(\d+쪽)\s*(.+)$/.exec(l); let h = ''; if (m && m[1] !== g) { g = m[1]; h = `<h3>${esc(g)}</h3>`; }
     const t = shortAns(i); return `${h}<button type="button" class="${t === '빈칸' ? 'no' : t === '모름' ? 'dn' : two.includes(i) ? 'tw' : ''}" onclick="goQ(${i})"><b>${esc(m ? m[2] : l || i + 1)}</b><span>${t === null ? pretty(String(ans[i])) : t}</span></button>`; }).join('');
   $('nmf').innerHTML = `<button type="button" class="btn w" onclick="${empty.length ? `goQ(${empty[0]})` : 'closeMap()'}">${empty.length ? '빈 문제 채우기' : '더 볼게요'}</button>${sub ? '<button type="button" class="btn" id="sendB" disabled onclick="sendSheet()">' + (empty.length ? `빈칸 ${empty.length}개 그대로 제출` : '제출하기') + '</button>' : ''}`;
@@ -504,6 +510,19 @@ window.closeMap = () => { $('nmw').classList.remove('on'); $('cnt').focus({ prev
 window.goQ = (i) => { closeMap(); if (usePaper()) { openQ(i); return; } const q = $('q' + i); q.scrollIntoView({ block: 'center' }); const f = q.querySelector('button, input'); if (f) f.focus({ preventScroll: true }); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('nmw').classList.contains('on')) closeMap(); });
 window.submitSheet = () => openMap(true);
+// (2027.01.01) 제출하지 못한 까닭을 쉬운 말로. 적은 답은 화면과 이 기기에 그대로 둠
+//   취소된(지워진) 시험지는 학생이 읽을 수도 없어서 permission-denied 로 나옴
+async function sendFail(e) {
+  let msg = '제출하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 적은 답은 그대로 있어요.';
+  if (e.code === 'permission-denied' || e.code === 'not-found') {
+    let now = null; try { const d = await getDoc(doc(db, 'sheetTasks', id)); if (d.exists()) now = d.data(); else now = false; } catch (err) { if (err.code === 'permission-denied') now = false; }
+    msg = now && now.submitted ? '이미 제출한 시험지예요. 다른 기기에서 냈거나 선생님이 직접 확인했어요. 제출한 뒤에는 답을 고칠 수 없어요.'
+      : now === false ? '선생님이 이 시험지를 취소했거나 다시 낸 것 같아요. 그래서 지금은 제출할 수 없어요. 적은 답은 아래에 그대로 있으니 선생님께 보여 드리세요.'
+      : '지금은 이 시험지를 제출할 수 없어요. 적은 답은 그대로 있으니 선생님께 말씀해 주세요.';
+  }
+  let el = $('sendErr'); if (!el) { el = document.createElement('div'); el.id = 'sendErr'; el.className = 'note'; el.setAttribute('role', 'alert'); el.style.cssText = 'border:1px solid var(--bad);color:var(--bad);font-weight:700;'; $('body').prepend(el); }
+  el.textContent = msg; window.scrollTo({ top: 0 }); toast('제출하지 못했어요');
+}
 window.sendSheet = async () => {
   closeMap();
   const btn = $('submitBtn'); btn.disabled = true; btn.textContent = '제출 중…';
@@ -514,7 +533,7 @@ window.sendSheet = async () => {
     task.answers = clean; task.submitted = true; task.submittedAt = new Date(); ans = clean;
     try { localStorage.removeItem(KEY); } catch (e) {}
     window.scrollTo({ top: 0 }); render(); toast('제출했어요 👏');
-  } catch (e) { btn.disabled = false; btn.textContent = '제출하기'; toast('제출하지 못했어요 (' + (e.code || e.message) + ')'); }
+  } catch (e) { btn.disabled = false; btn.textContent = '제출하기'; await sendFail(e); }
 };
 </script>
 <script type="module" src="/consent.js?v=20261225d"></script>

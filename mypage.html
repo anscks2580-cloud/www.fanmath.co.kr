@@ -88,6 +88,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, mdw as shMdw, canSubmitSheets } from "./sheet-core.js?v=1798710000";   // HCS 시험지 연동(기한·답안 제출)
+import { hwAuto } from "./hw-link.js?v=20270101";   // 시험지를 낸 숙제는 완료로
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
 const auth = getAuth(app), db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })());
@@ -122,8 +123,9 @@ onAuthStateChanged(auth, async (user) => {
     homework.sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(a.teacherName || '').localeCompare(String(b.teacherName || ''), 'ko'));
     byDate = {}; homework.forEach((h) => { if (h.date) (byDate[h.date] = byDate[h.date] || []).push(h); });
     // HCS에서 출제된 시험지(답안 제출용) — 규칙이 아직 없으면 조용히 건너뜀
-    mySheets = [];
-    try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', user.uid))); sh.forEach((d) => { if (canSubmitSheets(d.data())) mySheets.push({ id: d.id, ...d.data() }); }); }   /* 앱 답안 제출 학년만 — 중등은 선생님이 직접 채점 */ catch (e) { console.warn('[시험지]', e.message); }
+    mySheets = []; allSheets = []; hwRes = {};
+    try { const sh = await getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', user.uid))); sh.forEach((d) => { allSheets.push({ id: d.id, ...d.data() }); if (canSubmitSheets(d.data())) mySheets.push({ id: d.id, ...d.data() }); }); }   /* 앱 답안 제출 학년만 — 중등은 선생님이 직접 채점 */ catch (e) { console.warn('[시험지]', e.message); }
+    try { const rs = await getDocs(query(collection(db, 'hwStatus'), where('studentId', '==', user.uid))); rs.forEach((d) => { const x = d.data(); if (x.logId) hwRes[x.logId] = x; }); } catch (e) { console.warn('[숙제 확인 결과]', e.message); }
     mySheets.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     // 처음 선택 날짜: 오늘 숙제가 있으면 오늘, 없으면 가장 최근 숙제 날짜
     const qd = new URLSearchParams(location.search).get('date');
@@ -141,6 +143,7 @@ function branchHtml(b) {
 function daysText(d) { return Array.isArray(d) ? d.join('·') : (d || '-'); }
 
 let mySheets = [];
+let allSheets = [], hwRes = {};   // (2027.01.01) 받은 시험지 전부 · 선생님이 매긴 숙제 결과(logId → hwStatus) — 숙제가 끝났는지 계산할 때만 씀
 const dueTag = (due, done) => { const di = dueInfo(due, done); return di ? `<small style="font-weight:800;padding:1px 8px;border-radius:99px;margin-left:6px;${di.late ? 'background:#FDECEA;color:#D64545;' : 'background:#FFF4CC;color:#8A6A00;'}">${di.text}${done ? '' : ' · ' + di.dday}</small>` : ''; };
 function sheetHtml(s) {
   return `<div class="hw" style="display:flex;gap:12px;align-items:center;">
@@ -155,8 +158,11 @@ function pendingSheetsHtml() {
 }
 function hwHtml(h) {
   const isToday = h.date === TODAY;
+  const au = h.absent ? {} : hwAuto(h, allSheets, hwRes[h.id]);
+  const chip = (t, ok) => `<small style="font-weight:800;padding:1px 8px;border-radius:99px;margin-left:6px;${ok ? 'background:#E6F7EE;color:#2E9E5B;' : 'background:#FDECEA;color:#D64545;'}">${t}</small>`;
+  const st = au.done ? chip('완료', true) : au.sent ? chip('시험지 제출됨', true) : '';
   return `<div class="hw ${isToday ? 'today' : ''} ${h.absent ? 'abs' : ''}">
-    <div class="t"><span>${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}</span><small>${esc(h.classGroup || '')}</small>${h.absent ? '' : dueTag(h.dueDate, false)}</div>
+    <div class="t"><span>${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}</span><small>${esc(h.classGroup || '')}</small>${h.absent ? '' : dueTag(h.dueDate, !!au.done) + st}</div>
     <div class="c">${h.absent ? '🚫 결석' : esc(h.content)}</div>
   </div>`;
 }
@@ -225,6 +231,7 @@ function render() {
         <button class="tab ${view === 'cal' ? 'active' : ''}" onclick="mpView('cal')">날짜별 보기</button>
         <button class="tab ${view === 'list' ? 'active' : ''}" onclick="mpView('list')">전체 목록</button>
       </div>
+      ${allSheets.length && !canSubmitSheets(stu) ? '<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px;">선생님이 직접 채점하는 학년이라 앱에는 답 적는 칸이 없어요. 종이나 교재에 풀어서 수업에 가져오세요.</div>' : ''}
       ${view === 'cal' ? calHtml() : listHtml()}
     </div>
     <div class="foot">송우찬수학학원 · 숙제는 선생님·관리부가 등록한 내용이에요.</div>`;
