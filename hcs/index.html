@@ -3626,6 +3626,7 @@ async function wsHwLogs(own,stus,o){ const n=o.count||0; const adm=ME&&ME.role==
     for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
   } }
 async function saveAssign(){
+  const btn=document.querySelector('#m_assign .mf button.pri'); if(btn.disabled) return;   // (2027.01) 두 번 누르면 두 번 나가던 것 막음
   if(!assignMode){ toast('숙제인지 수업 테스트인지 먼저 골라 주세요'); const a=document.querySelector('#m_assign .amode'); if(a){ a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); } return; }
   if(!assignSel.size){ toast('학생을 골라 주세요'); return; }
   const mode=assignMode; const date=$('a_date').value||todayStr(); const w=assignW; const stus0=[...assignSel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean), stus=stus0;
@@ -3635,6 +3636,7 @@ async function saveAssign(){
   const LBL=w.labels||((w.items||[]).some(it=>it.label)?w.items.map(it=>it.label||(it.n+'번')):null);   // 위클리 테스트는 1-1, 1-2… 번호 그대로
   if(LBL&&!w.px) PXF.labels=LBL;   // 기출문제 PDF 출제: 문제 데이터 없이 정답만
   const dueIn=$('a_due').value; const dueOf=s=>mode==='class'?'':(dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):''));
+  btn.disabled=true; btn.textContent='출제하는 중…'; let made=false, held=true; const free=()=>{ if(!held) return; held=false; btn.disabled=false; setAssignMode(assignMode); };
   try{
   for(const own of asgOwners(await freshStus(stus0))){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
@@ -3652,7 +3654,7 @@ async function saveAssign(){
   const test={ kinds, mode, retakeOf:w.sourceResultId||'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:w.id||'', date, grade:w.grade||'', classGroup:cls, branch:branches, title:w.title, tags:w.tags||[], range:w.range||'', questionCount:w.count,
     items:w.items.map(it=>({n:it.n,type:it.type||'',unit:it.unitName||'',diff:it.diff||'',kind:it.kind||''})), itemsParsed:true, itemsSource:w.px?'pastExam':'worksheet', problemIds:w.problemIds||[], answers:w.items.map(it=>it.answer), ...PXF,
     fileName:'', filePath:'', downloadURL:'', fileSize:0, sessionId, sheetLabel:'A' };
-    const testId=await FB.createTest(test);
+    const testId=await FB.createTest(test); made=true;
     await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:w.sourceResultId||'' } })));
     // 학생 앱·학부모·선생님 페이지·관리부·원장 페이지가 함께 보는 학생별 시험지 문서(정답 없음)
     // 수업 테스트는 학생 앱·숙제 목록에 올리지 않음(학원에서 종이로 풀고 선생님이 채점)
@@ -3663,10 +3665,12 @@ async function saveAssign(){
     // 오답 시험지를 출제한 것이면 원래 결과에 「오답 시험지 출제함」 표시 → 선생님 페이지·관리부·원장 페이지에 반영
     if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetTestId:testId, wrongSheetSentAt:new Date().toISOString() }); }catch(e){ console.warn(e); } }
   }
-    $('m_assign').classList.remove('on'); toast(`${stus.length}명에게 ${mode==='class'?'수업 테스트로':'숙제로'} 출제했어요`); await loadAssignments();
+    $('m_assign').classList.remove('on'); free(); toast(`${stus.length}명에게 ${mode==='class'?'수업 테스트로':'숙제로'} 출제했어요`); await loadAssignments();
     if(pendingContinue){ continueWiz(); return; }
     document.querySelector('.nav .menu span[data-v="lesson"]').click();
-  }catch(e){ console.warn(e); toast('출제 실패: '+e.message); }
+  }catch(e){ console.warn(e); toast('출제 실패: '+e.message);
+    if(made&&held) await Promise.race([loadAssignments(),new Promise(r=>setTimeout(r,5000))]); }   // 일부만 나갔으면 목록을 새로 받아 둠 → 다시 누르면 이미 나간 출제에 이어서 더함
+  finally{ free(); }
 }
 // --- 출제 목록
 var TASKS=[];
@@ -4442,10 +4446,10 @@ function bkHwList(){ const ts=bkTargets();
   $('bh_list').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:4px 14px">${ts.map(s=>{ const h=bkAssigned(s.id).has(BH.book);
     return `<label class="st" style="border:0;min-width:120px;white-space:nowrap;cursor:${h?'pointer':'default'};${h?'':'color:#aaa'}"><input type="checkbox" ${BH.sel.has(s.id)?'checked':''} ${h?'':'disabled'} onchange="this.checked?BH.sel.add('${s.id}'):BH.sel.delete('${s.id}');bkHwSel()">${esc(s.name)}${h?'':' <small>(교재 미출제)</small>'}</label>`; }).join('')}</div>`; bkHwSel(); }
 function bkHwSel(){ $('bh_sel').textContent=BH.sel.size?`${BH.sel.size}명에게 출제`:'선택된 학생 없음'; }
-async function bkHwSave(){ const ps=bkHwPs(); if(!ps.length){ toast('낼 문제가 없어요'); return; } if(ps.length>200){ toast('한 번에 200문제까지만 낼 수 있어요'); return; }
+async function bkHwSave(){ const btn=$('bh_go'); if(btn.disabled) return; const ps=bkHwPs(); if(!ps.length){ toast('낼 문제가 없어요'); return; } if(ps.length>200){ toast('한 번에 200문제까지만 낼 수 있어요'); return; }
   if(!BH.sel.size){ toast('학생을 골라 주세요'); return; }
-  if(ps.some(p=>!p._full)){ busy(true); return needProbs(ps.map(p=>p.id),()=>{ busy(false); if(ps.some(p=>!p._full)){ toast('정답을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; } bkHwSave(); }); }
-  const stus=[...BH.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const btn=$('bh_go'); btn.disabled=true;
+  if(ps.some(p=>!p._full)){ btn.disabled=true; busy(true); return needProbs(ps.map(p=>p.id),()=>{ busy(false); btn.disabled=false; if(ps.some(p=>!p._full)){ toast('정답을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; } bkHwSave(); }); }
+  const stus=[...BH.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); btn.disabled=true;
   try{ const range=bkHwRange(); const ed=BH.edit;
     if(ed){ const o=bkHwTests().find(x=>x.t.id===ed.testId); if(o) await bkHwDrop(o.t,o.rs); }
     await bkAssignCore(BH.book,ps,stus,$('bh_date').value||todayStr(),$('bh_due').value,range,ed&&ed.due);
