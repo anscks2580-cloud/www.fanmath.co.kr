@@ -199,17 +199,20 @@
     }
     return fixed;
   }
-  function autoTargets() {
+  //   opt (반 이동 때 미리 셈): students 이 학생들만 · until 이 날짜까지 · ignore 없는 것으로 칠 청구 번호
+  function autoTargets(opt) {
+    opt = opt || {};
     const t = today();
     // 매월 genDay일(기본 20일)이 되면 다음 달 수강료까지 미리 만듦 (아카와 같은 방식)
     const gd = Math.min(28, Math.max(1, Number(S.settings.genDay) || 20));
-    const limit = Number(t.slice(8, 10)) >= gd ? dueOf(addMonths(ymOf(t), 1), 31) : dueOf(ymOf(t), 31);
+    let limit = Number(t.slice(8, 10)) >= gd ? dueOf(addMonths(ymOf(t), 1), 31) : dueOf(ymOf(t), 31);
+    if (opt.until && opt.until > limit) limit = opt.until;
     const lower = [S.settings.autoStartMonth || ymOf(t), addMonths(ymOf(t), -2)].sort().pop();
     const out = [];
     // 아카 등에서 이미 들어온 같은 반·같은 달 수강료가 있으면 자동으로 또 만들지 않음 (중복 방지 · 복귀로 되살린 자동 청구도 포함)
     const have = new Set();
-    S.charges.forEach((c) => { if (c.item === '수강료' && c.status !== '취소') have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
-    S.students.forEach((s) => {
+    S.charges.forEach((c) => { if (c.item === '수강료' && c.status !== '취소' && !(opt.ignore && opt.ignore.has(c.id))) have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
+    (opt.students || S.students).forEach((s) => {
       if (s.status !== '재원') return;
       if (!s.payDay && !(s.enrollments || []).some((e) => e.payDay || BLC.modeOf(e, classById(e.classId)) === 'session')) return;
       // 아카에서 옮겨 온 학생은 아카 마지막 청구 다음 달부터 (autoFrom)
@@ -510,6 +513,14 @@
       } }] });
   }
 
+  // 같은 반 · 같은 달 수강료가 이미 있으면 물어봄 → 만들어도 되면 true
+  async function askSameTuition(s, c, due) {
+    if (!c) return true;
+    const m = ymOf(due), dup = BLC.sameTuition(await chargesOfStudent(s), c.id, c.name, m);
+    if (!dup.length) return true;
+    return confirm(s.name + ' 학생은 ' + c.name + ' 반 ' + Number(m.slice(5)) + '월 수강료가 이미 있어요.\n\n' +
+      dup.map((x) => '· ' + (x.title || '수강료') + ' · 기한 ' + x.dueDate + ' · ' + won(x.amount) + '원 (' + (x.status || statusOf(x.amount, x.paid)) + ')').join('\n') + '\n\n그래도 하나 더 만들까요?');
+  }
   function chargeModal(s, after, preset) {
     const pre = preset || {};
     const etc = S.settings.etcItems || [];
@@ -550,6 +561,7 @@
         if (!due) { alert('납입 기한을 넣어 주세요'); return false; }
         let title = val(root, '[data-k=title]');
         if (!title) title = item === '기타' ? '(' + val(root, '[data-k=etc]') + ')' + (c ? ' ' + c.name : '') : '(' + item + ') ' + (c ? c.name : '');
+        if (item === '수강료' && !(await askSameTuition(s, c, due))) return false;
         await addCharge(s, { item, title, amount, dueDate: due, classId: c ? c.id : '', className: c ? c.name : '', note: val(root, '[data-k=note]') });
         toast(title + ' ' + won(amount) + '원 청구했어요');
         after && after();
@@ -635,7 +647,7 @@
         '<td class="r"><b>' + won(p.amount) + '</b></td><td>' + methodBadge(p.method) + (p.cardCompany ? ' <small>' + esc(p.cardCompany) + '</small>' : '') + (p.biz ? ' <small class="bl-tag gray">' + esc(p.biz) + '</small>' : '') + onlineCell(p) + '</td>' +
         '<td class="wrap">' + esc((p.allocations || []).map((a) => a.title).join(', ') || p.memo || '') + '</td>' +
         '<td>' + cashCell(p) + '</td><td>' + esc(p.by || '') + '</td>' +
-        (showStudent ? '' : '<td>' + (p.canceled ? '<small style="color:var(--muted)">' + esc(p.canceledBy || '') + ' 취소</small>' : '<button class="bl-mini red" onclick="BL.cancelPay(\'' + p.id + '\')">납입 취소</button>') + '</td>') +
+        (showStudent ? '' : '<td>' + (p.canceled ? '<small style="color:var(--muted)">' + esc(p.canceledBy || '') + ' 취소</small>' : '<button class="bl-mini red" onclick="BL.cancelPay(\'' + p.id + '\')">' + (p.kind === '환불' ? '환불 취소' : '납입 취소') + '</button>') + '</td>') +
         '</tr>').join('') + '</tbody></table></div>';
   }
   // 온라인 결제(토스) 표시 — 영수증 링크 · 토스에서 취소된 결제 경고 · 초과 납입 경고
@@ -705,7 +717,7 @@
   BL.cancelPay = async (id) => {
     try {
       const p = await payDoc(id);
-      if (!confirm(p.studentName + ' ' + won(p.amount) + '원 ' + (p.kind === '환불' ? '환불 기록' : '납입') + '을 취소할까요?\n연결된 청구는 다시 미납으로 돌아가요.')) return;
+      if (!confirm(p.studentName + ' ' + won(p.amount) + '원 ' + (p.kind === '환불' ? '환불 기록' : '납입') + '을 취소할까요?' + (p.kind === '환불' ? '\n환불한 돈이 납입 합계에 다시 더해져요.' : '\n연결된 청구는 다시 미납으로 돌아가요.'))) return;
       await cancelPayment(p); toast('취소했어요'); rerenderAll();
     } catch (e) { fail(e); }
   };
@@ -1100,6 +1112,8 @@
         const ne = { id: e.id || uid(), classId: c.id, className: c.name, fee: num(val(r, '[data-k=fee]')), discount: dd.amount, discountPct: dd.pct || null,
           discountReason: dd.amount > 0 ? val(r, '[data-k=dr]').trim() : '', start: val(r, '[data-k=st]'), end: val(r, '[data-k=en]'), auto: chk(r, '[data-k=auto]'),
           payDay: Math.max(0, Math.min(31, num(val(r, '[data-k=pd]')))) || null };
+        ['skipMonths', 'fromEnrollId', 'acaNet'].forEach((k) => { if (e[k] != null) ne[k] = e[k]; });   // 화면에 없는 값은 그대로 이어감
+        if (isNew && chk(r, '[data-k=first]') && !(await askSameTuition(s, c, val(r, '[data-k=fd]') || today()))) return false;
         const list = (s.enrollments || []).filter((x) => x.id !== ne.id).concat([ne]);
         await saveStudent(s, { enrollments: list });
         if (isNew && chk(r, '[data-k=first]')) {
@@ -1226,18 +1240,25 @@
   };
   BL.refund = () => {
     const s = studentById(S.cur.student); if (!s) return;
+    const lim0 = BLC.refundable(S.cur.pays);
     modal({ title: '환불 기록 · ' + s.name, body:
       '<div class="row"><label class="bl-f"><span>환불일</span><input type="date" class="bl-in" data-k="d" value="' + today() + '"></label>' +
       '<label class="bl-f"><span>환불액</span><input class="bl-in num" data-k="a"></label></div>' +
       '<div class="row"><label class="bl-f"><span>환불 형태</span><select class="bl-in" data-k="m">' + opts(METHODS, '계좌이체') + '</select></label>' +
       '<label class="bl-f"><span>카드사 (카드 취소일 때)</span><select class="bl-in" data-k="c">' + opts(S.settings.cardCompanies || [], '', '-') + '</select></label></div>' +
-      '<label class="bl-f"><span>환불 사유</span><input class="bl-in" data-k="r" placeholder="예: 10/20 퇴원 · 잔여 수업분"></label>' +
+      '<label class="bl-f"><span>환불 사유 (꼭 입력)</span><input class="bl-in" data-k="r" placeholder="예: 10/20 퇴원 · 잔여 수업분"></label>' +
+      '<div class="bl-note">낸 돈 ' + won(lim0.paid) + '원' + (lim0.back ? ' − 이미 환불 · 이월한 돈 ' + won(lim0.back) + '원' : '') + ' → <b>환불할 수 있는 돈 ' + won(lim0.max) + '원</b></div>' +
       '<div class="bl-note">환불은 납입 합계에서 빠져요. 청구 자체는 그대로 두고, 앞으로 받을 청구는 "취소"하세요.</div>',
       buttons: [{ label: '취소' }, { label: '환불 기록', cls: 'btn-danger', onClick: async (r) => {
-        const a = num(val(r, '[data-k=a]')); if (!a) { alert('환불액을 넣어 주세요'); return false; }
+        const a = num(val(r, '[data-k=a]')); if (a <= 0) { alert('환불액을 넣어 주세요'); return false; }
+        const why = val(r, '[data-k=r]'); if (!why) { alert('환불 사유를 넣어 주세요'); return false; }
+        // 창을 열어 둔 사이 바뀌었을 수 있어 납입 기록을 다시 읽어서 견줌
+        const lim = BLC.refundable((await getDocs(query(collection(db, C.payments), where('bsId', '==', s.id)))).docs.map((d) => d.data()));
+        if (a > lim.max) { alert('환불액(' + won(a) + '원)이 환불할 수 있는 돈(' + won(lim.max) + '원)보다 많아요.\n\n낸 돈 ' + won(lim.paid) + '원 · 이미 환불하거나 이월한 돈 ' + won(lim.back) + '원'); return false; }
+        if (!confirm(s.name + ' 학생에게 ' + won(a) + '원을 환불한 것으로 기록할까요?\n\n· 형태: ' + val(r, '[data-k=m]') + '\n· 사유: ' + why + '\n· 기록 뒤 남는 납입 합계: ' + won(lim.max - a) + '원')) return false;
         const F = await fsx();
         await addDoc(collection(db, C.payments), { bsId: s.id, studentName: s.name, branch: s.branch || '', kind: '환불', date: val(r, '[data-k=d]') || today(), amount: -a,
-          method: val(r, '[data-k=m]'), cardCompany: val(r, '[data-k=c]'), allocations: [], memo: val(r, '[data-k=r]'), cash: { need: false, issued: false }, by: who(), createdAt: F.serverTimestamp(), canceled: false });
+          method: val(r, '[data-k=m]'), cardCompany: val(r, '[data-k=c]'), allocations: [], memo: why, cash: { need: false, issued: false }, by: who(), createdAt: F.serverTimestamp(), canceled: false });
         toast('환불 ' + won(a) + '원 기록했어요'); renderScard();
       } }] });
   };
@@ -1488,6 +1509,30 @@
     } catch (e) { fail(e); }
   };
   function moveTargets() { return [...document.querySelectorAll('#blMove .blMk:checked')].map((x) => studentById(x.value)).filter(Boolean); }
+  // 한 학생의 반 이동 뒤 수강반 목록 (아직 저장 안 함)
+  function moveEnroll(s, from, to, d, keep) {
+    let disc = 0, reason = '', fromId = null;
+    const enr = (s.enrollments || []).map((e) => { if (e.classId === from.id && !e.end) { disc = e.discount || 0; reason = e.discountReason || ''; fromId = e.id; return { ...e, end: addDays(d, -1), endReason: '전반' }; } return e; });
+    const ne = { id: uid(), fromEnrollId: fromId, classId: to.id, className: to.name, fee: to.fee || 0, discount: keep ? disc : 0, discountReason: keep ? reason : '', start: d, end: '', auto: true };
+    enr.push(ne);
+    return { s, enr, ne, fromId };
+  }
+  /* 반을 옮기면 겹치는 예전 반 수강료 찾기 (저장된 것은 바꾸지 않음)
+     · open: 안 낸 예전 반 수강료 — over 면 새 반에서도 같은 달 수강료가 생김
+     · paid: 이미 (일부라도) 낸 예전 반 수강료인데 새 반에서도 같은 달이 생김 → 새 반은 그 달을 건너뜀 (학생 관리 「전반」과 같은 규칙) */
+  function moveOverlap(mv, from, d, charges) {
+    const olds = charges.filter((c) => c.item === '수강료' && c.status !== '취소' && (c.enrollId ? c.enrollId === mv.fromId : c.classId ? c.classId === from.id : nk(c.className) === nk(from.name)));
+    const out = { open: [], paid: [] }; if (!olds.length) return out;
+    const until = dueOf(olds.map((c) => c.month).sort().pop(), 31);
+    const made = new Set(autoTargets({ students: [{ ...mv.s, status: '재원', enrollments: mv.enr }], until, ignore: new Set(olds.map((c) => c.id)) }).filter((x) => x.data.enrollId === mv.ne.id).map((x) => x.data.month));
+    olds.forEach((c) => {
+      const per = BLC.chargePeriod(c), over = made.has(c.month);
+      if ((c.paid || 0) > 0) { if (over && per.end >= d) out.paid.push(c); return; }
+      if (c.auto && c.feeMode === 'session' && (from.days || []).length) return;   // 횟수제 자동 청구는 종료일에 맞춰 회차 · 금액이 저절로 다시 계산됨
+      if (remain(c) > 0 && (c.dueDate >= d || over)) out.open.push({ c, over, pick: over && per.start >= d });
+    });
+    return out;
+  }
   BL.bulkMove = async () => {
     const from = classById(S.ui.classes.moveCls), to = classById(val(document, '#blMto')), d = val(document, '#blMd') || today(), keep = chk(document, '#blMkeep');
     const list = moveTargets();
@@ -1496,14 +1541,45 @@
     if (!list.length) { alert('학생을 체크해 주세요'); return; }
     if (!confirm(list.length + '명을 ' + from.name + ' → ' + to.name + '(으)로 ' + d + '에 옮길까요?\n' + from.name + ' 수강은 전날로 종료되고, ' + to.name + ' 수강료(' + won(to.fee) + '원)로 새로 시작해요.')) return;
     try {
-      const F = await fsx(); const batch = F.writeBatch(db);
-      list.forEach((s) => {
-        let disc = 0, reason = '', fromId = null;
-        const enr = (s.enrollments || []).map((e) => { if (e.classId === from.id && !e.end) { disc = e.discount || 0; reason = e.discountReason || ''; fromId = e.id; return { ...e, end: addDays(d, -1), endReason: '전반' }; } return e; });
-        enr.push({ id: uid(), fromEnrollId: fromId, classId: to.id, className: to.name, fee: to.fee || 0, discount: keep ? disc : 0, discountReason: keep ? reason : '', start: d, end: '', auto: true });
-        batch.update(doc(db, C.students, s.id), { enrollments: enr }); s.enrollments = enr;
-      });
-      await batch.commit(); toast(list.length + '명 반 이동했어요'); renderClasses();
+      // 예전 반 수강료가 남아 있으면 먼저 알려 주고 고르게 함 (저절로 지우지 않음)
+      const moves = [];
+      for (const s of list) {
+        const cs = await chargesOfStudent(s); cs.forEach((c) => S.charges.set(c.id, c));
+        const mv = moveEnroll(s, from, to, d, keep); mv.ov = moveOverlap(mv, from, d, cs); moves.push(mv);
+      }
+      const run = async (cancelIds) => {
+        const F = await fsx(); const batch = F.writeBatch(db); let nCancel = 0; const late = [], done = [];
+        for (const mv of moves) {
+          const skip = mv.ov.paid.map((c) => c.month);
+          for (const { c, over } of mv.ov.open) {
+            if (!cancelIds.has(c.id)) { if (over) skip.push(c.month); continue; }
+            // 고르는 사이에 낸 것은 취소하지 않음
+            const sn = await getDoc(doc(db, C.charges, c.id)), now = sn.exists() ? sn.data() : null;
+            if (!now || now.status === '취소') continue;
+            if ((now.paid || 0) > 0) { late.push(mv.s.name + ' ' + (c.title || '')); if (over) skip.push(c.month); continue; }
+            const patch = { status: '취소', cancelReason: '반 이동', history: (now.history || []).concat([{ at: today(), by: who(), text: '청구 취소 · 반 이동 ' + from.name + ' → ' + to.name + ' (' + d + ')' }]) };
+            batch.update(doc(db, C.charges, c.id), patch); done.push([c.id, { id: c.id, ...now, ...patch }]); nCancel++;
+          }
+          if (skip.length) mv.ne.skipMonths = [...new Set(skip)];
+          batch.update(doc(db, C.students, mv.s.id), { enrollments: mv.enr });
+        }
+        await batch.commit();
+        moves.forEach((mv) => { mv.s.enrollments = mv.enr; }); done.forEach(([id, c]) => S.charges.set(id, c));
+        let made = 0; try { made = (await autoGenerate(F)).made; } catch (e) { console.error('[수납] 자동 발생 실패', e); }
+        toast(list.length + '명 반 이동했어요' + (nCancel ? ' · 예전 반 청구 ' + nCancel + '건 취소' : '') + (made ? ' · 수강료 ' + made + '건 발생' : ''));
+        if (late.length) alert('그 사이에 납입된 청구라 취소하지 않았어요.\n' + late.join('\n'));
+        renderClasses();
+      };
+      const hit = moves.filter((mv) => mv.ov.open.length || mv.ov.paid.length);
+      if (!hit.length) { await run(new Set()); return; }
+      const nOpen = hit.reduce((a, mv) => a + mv.ov.open.length, 0);
+      modal({ title: '예전 반 수강료가 남아 있어요', wide: true, body:
+        '<div class="bl-note" style="margin-bottom:8px;">' + esc(from.name) + ' 반으로 이미 만든 수강료예요. ' + (nOpen ? '<b>체크한 것은 취소</b>하고, 체크를 풀면 그대로 두고 받아요. 그대로 둔 달은 ' + esc(to.name) + ' 반 수강료를 또 만들지 않아요.' : '이미 낸 달이라 ' + esc(to.name) + ' 반 수강료를 또 만들지 않아요.') + '</div>' +
+        '<div class="bl-tw mid"><table class="bl-t"><thead><tr><th class="c">취소</th><th>학생</th><th>예전 반 수강료</th><th>납입기한</th><th class="r">금액</th><th>안내</th></tr></thead><tbody>' +
+        hit.map((mv) => mv.ov.open.map((x) => '<tr><td class="c"><input type="checkbox" data-mvc="' + esc(x.c.id) + '"' + (x.pick ? ' checked' : '') + '></td><td><b>' + esc(mv.s.name) + '</b></td><td>' + esc(x.c.title || '') + '</td><td>' + shortD(x.c.dueDate) + '</td><td class="r">' + won(x.c.amount) + '</td><td class="wrap">' +
+            (x.over ? '취소하면 ' + esc(to.name) + ' 반 수강료로 새로 생겨요' : '이 달은 ' + esc(to.name) + ' 반 수강료가 저절로 생기지 않아요. 취소하면 이 달 수강료를 직접 만들어야 해요') + '</td></tr>').join('') +
+          mv.ov.paid.map((c) => '<tr><td class="c">-</td><td><b>' + esc(mv.s.name) + '</b></td><td>' + esc(c.title || '') + '</td><td>' + shortD(c.dueDate) + '</td><td class="r">' + won(c.amount) + '</td><td class="wrap">' + won(c.paid) + '원을 이미 내서 그대로 둬요</td></tr>').join('')).join('') + '</tbody></table></div>',
+        buttons: [{ label: '옮기지 않기' }, { label: nOpen ? '고른 대로 옮기기' : '옮기기', cls: 'btn-primary', onClick: async (r) => { await run(new Set([...r.querySelectorAll('[data-mvc]')].filter((x) => x.checked).map((x) => x.dataset.mvc))); } }] });
     } catch (e) { fail(e); }
   };
   BL.bulkEnd = async (leave) => {
@@ -1665,6 +1741,11 @@
       buttons: [{ label: '취소' }, { label: type, cls: 'btn-primary', onClick: async (r) => {
         const q = num(val(r, '[data-k=q]')); if (q <= 0) { alert('권수를 넣어 주세요'); return false; }
         const F = await fsx(); const delta = type === '입고' ? q : -q;
+        // 재고보다 많이 뺄 수 없음 (폐기 · 증정). 다른 자리에서 바뀌었을 수 있어 지금 재고를 다시 읽음
+        if (type === '폐기' || type === '증정') {
+          const sn = await getDoc(doc(db, C.books, b.id)); if (sn.exists()) b.stock = Number(sn.data().stock) || 0;
+          if (q > (b.stock || 0)) { alert('재고(' + (b.stock || 0) + '권)보다 많이 ' + type + '할 수 없어요. (' + q + '권)\n재고가 실제와 다르면 먼저 「입고」로 맞춰 주세요.'); return false; }
+        }
         await updateDoc(doc(db, C.books, b.id), { stock: F.increment(delta) });
         await addDoc(collection(db, C.moves), { bookId: b.id, bookName: b.name, type, qty: q, date: val(r, '[data-k=d]') || today(), vendor: val(r, '[data-k=v]'), memo: val(r, '[data-k=m]'), by: who(), createdAt: F.serverTimestamp() });
         b.stock = (b.stock || 0) + delta; toast(type + ' ' + q + '권 처리했어요'); renderBooks();
@@ -1715,22 +1796,24 @@
   };
   BL.importBooks = () => {
     modal({ title: '엑셀로 교재 한꺼번에 넣기', body:
-      '<div class="bl-note">첫 줄 제목: <b>교재명 · 구매가 · 판매가 · 재고</b> (아카 판매집계 엑셀을 그대로 써도 돼요 — "교재명", "현재재고", "판매가격" 칸을 찾아 읽어요). 같은 이름 교재는 가격·재고를 덮어써요.</div>' +
+      '<div class="bl-note">첫 줄 제목: <b>교재명 · 구매가 · 판매가 · 재고</b> (아카 판매집계 엑셀을 그대로 써도 돼요 — "교재명", "현재재고", "판매가격" 칸을 찾아 읽어요). 같은 이름 교재는 가격·재고를 덮어써요. 파일에 재고 칸이 없거나 비어 있으면 재고는 그대로 둬요.</div>' +
       '<input type="file" accept=".xlsx,.xls,.csv" class="bl-in" data-k="f">',
       buttons: [{ label: '취소' }, { label: '넣기', cls: 'btn-primary', onClick: async (r) => {
         const f = r.querySelector('[data-k=f]').files[0]; if (!f) { alert('파일을 골라 주세요'); return false; }
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
         const pickCol = (row, names) => { for (const k of Object.keys(row)) { const kk = k.replace(/\s+/g, ''); if (names.some((n) => kk === n)) return row[k]; } return ''; };
-        let add = 0, upd = 0;
+        const has = (v) => /\d/.test(String(v == null ? '' : v));   // 칸이 없거나 비어 있으면 false (0 은 true)
+        let add = 0, upd = 0, noStock = 0;
         for (const row of rows) {
           const name = String(pickCol(row, ['교재명', '책제목', '교재'])).trim(); if (!name) continue;
-          const d = { name, buyPrice: num(pickCol(row, ['구매가', '구매가격'])), sellPrice: num(pickCol(row, ['판매가', '판매가격'])), stock: num(pickCol(row, ['재고', '현재재고', '재고권수'])), active: true };
+          const stockCell = pickCol(row, ['재고', '현재재고', '재고권수']);
+          const d = { name, buyPrice: num(pickCol(row, ['구매가', '구매가격'])), sellPrice: num(pickCol(row, ['판매가', '판매가격'])), stock: num(stockCell), active: true };
           const ex = S.books.find((b) => b.name === name);
-          if (ex) { const p = {}; ['buyPrice', 'sellPrice', 'stock'].forEach((k) => { if (d[k] || k === 'stock') p[k] = d[k]; }); await updateDoc(doc(db, C.books, ex.id), p); Object.assign(ex, p); upd++; }
+          if (ex) { const p = {}; ['buyPrice', 'sellPrice', 'stock'].forEach((k) => { if (k === 'stock' ? has(stockCell) : d[k]) p[k] = d[k]; }); if (!has(stockCell)) noStock++; if (Object.keys(p).length) { await updateDoc(doc(db, C.books, ex.id), p); Object.assign(ex, p); upd++; } }
           else { d.safeStock = 0; const ref = await addDoc(collection(db, C.books), d); S.books.push({ id: ref.id, ...d }); add++; }
         }
-        toast('새 교재 ' + add + '개 · 바뀐 교재 ' + upd + '개'); renderBooks();
+        toast('새 교재 ' + add + '개 · 바뀐 교재 ' + upd + '개' + (noStock ? ' · 재고 칸이 없어 재고를 그대로 둔 교재 ' + noStock + '개' : '')); renderBooks();
       } }] });
   };
 
@@ -2003,6 +2086,26 @@
     if (b !== n) { c = S.students.filter((s) => normName(s.name) === b && same(s)); if (c.length === 1) return c[0]; }
     return null;
   }
+  // 이 반의 기존 수강반 (수강 중인 것 먼저)
+  const oldEnrollOf = (s, classId) => { const olds = ((s && s.enrollments) || []).filter((x) => x.classId === classId); return olds.find((x) => !x.end) || olds[olds.length - 1]; };
+  /* JOIN 의 매달 청구액이 아카와 다른지. 같으면 null
+     · hand: 지난번 아카에서 가져온 금액(acaNet)과 지금 금액이 다름 = 그 뒤에 손으로 고친 것 → 다시 가져와도 지킴
+     · acaNet 이 없는 예전 자료는 저장된 아카 청구의 마지막 달 금액으로 견줌. 그것도 없으면 알 수 없음(hand: false) → 예전처럼 아카 금액 */
+  function handOf(s, e) {
+    const c = s && S.classes.find((x) => nk(x.name) === nk(e.className) && x.branch === e.branch), old = c && oldEnrollOf(s, c.id);
+    if (!old || BLC.modeOf(old, c) === 'session') return null;
+    const net = (Number(old.fee) || 0) - (Number(old.discount) || 0);
+    if (net === e.net) return null;
+    let base = old.acaNet;
+    if (base == null) {
+      const cs = [...S.charges.values()].filter((x) => x.bsId === s.id && x.source === 'aca' && x.item === '수강료' && x.status !== '취소' && x.dueDate && (x.classId ? x.classId === c.id : nk(x.className) === nk(c.name)));
+      const last = cs.map((x) => x.dueDate).sort().pop();
+      if (last) base = cs.filter((x) => x.dueDate === last).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    }
+    return { old, net, hand: base != null && net !== base };
+  }
+  const planHand = (p, e) => handOf(p.action === 'link' ? studentById(p.match) : null, e);
+  const handText = (h, e) => !h ? '' : h.hand ? 'JOIN 에서 고친 ' + won(h.net) + '원을 그대로 둠 (아카는 ' + won(e.net) + '원)' : h.net > 0 ? '지금 JOIN 금액 ' + won(h.net) + '원이 아카 금액 ' + won(e.net) + '원으로 바뀜' : '';
   function drawPlan() {
     const st = S.imp, plan = st.plan;
     const cur = plan.filter((p) => p.status === '재원');
@@ -2016,7 +2119,7 @@
       '<option value="skip"' + (p.action === 'skip' ? ' selected' : '') + '>건너뛰기</option>' +
       S.students.slice().sort((a, b) => sortKo(a.name, b.name)).map((s) => '<option value="id:' + s.id + '"' + (p.action === 'link' && p.match === s.id ? ' selected' : '') + '>' + esc(s.name) + ' · ' + branchShort(s.branch) + '</option>').join('') + '</select>';
     const row = (p) => '<tr' + (p.match ? '' : ' class="sel"') + '><td><b>' + esc(p.name) + '</b></td><td>' + branchShort(p.branch) + '</td><td>' + stOpts(p) + '</td>' +
-      '<td class="wrap">' + (p.enr.length ? p.enr.map((e) => esc(e.className) + ' <b>' + won(e.net) + '</b>' + (e.discount ? ' <small class="bl-note">(' + won(e.fee) + ' − ' + won(e.discount) + ' ' + esc(e.discountReason) + ')</small>' : '') + (e.auto ? '' : ' <small class="bl-tag gray">자동 끔</small>') + (e.warn ? '<br><small style="color:var(--bl-red)">확인: ' + esc(e.warn) + '</small>' : '')).join('<br>') : '<span style="color:var(--muted)">-</span>') + '</td>' +
+      '<td class="wrap">' + (p.enr.length ? p.enr.map((e) => esc(e.className) + ' <b>' + won(e.net) + '</b>' + (e.discount ? ' <small class="bl-note">(' + won(e.fee) + ' − ' + won(e.discount) + ' ' + esc(e.discountReason) + ')</small>' : '') + (e.auto ? '' : ' <small class="bl-tag gray">자동 끔</small>') + (e.warn ? '<br><small style="color:var(--bl-red)">확인: ' + esc(e.warn) + '</small>' : '') + ((x) => x ? '<br><small style="color:var(--bl-red)">' + esc(x) + '</small>' : '')(handText(planHand(p, e), e))).join('<br>') : '<span style="color:var(--muted)">-</span>') + '</td>' +
       '<td class="c">' + (p.payDay || '') + '</td><td>' + esc(p.autoFrom || '') + '</td>' +
       '<td class="r">' + (p.openN || '') + '</td><td class="r' + (p.open ? ' bl-cell-m' : '') + '">' + (p.open ? won(p.open) : '') + '</td><td class="r">' + (p.paidN || '') + '</td><td class="r">' + (p.paid ? won(p.paid) : '') + '</td></tr>';
     const head = '<thead><tr><th>이름</th><th>관</th><th>홈페이지 학생 연결</th><th>수강반 · 매달 청구액</th><th class="c">납입일</th><th>자동 발생 시작</th><th class="r">미납</th><th class="r">미납액</th><th class="r">납입</th><th class="r">납입 합계</th></tr></thead>';
@@ -2034,18 +2137,20 @@
       '<div class="bl-tw mid"><table class="bl-t">' + head + '<tbody>' + left.map(row).join('') + '</tbody></table></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:14px;"><button class="btn btn-primary" id="blImRun">가져오기 실행</button><span class="bl-note" id="blImMsg"></span></div></div>';
     $('blImOut').querySelectorAll('[data-imp]').forEach((el) => { el.onchange = () => { const p = plan.find((x) => x.key === el.dataset.imp); const v = el.value;
-      if (v.startsWith('id:')) { p.action = 'link'; p.match = v.slice(3); } else { p.action = v; p.match = ''; } }; });
+      const before = p.enr.map((e) => handText(planHand(p, e), e)).join('|');
+      if (v.startsWith('id:')) { p.action = 'link'; p.match = v.slice(3); } else { p.action = v; p.match = ''; }
+      if (p.enr.map((e) => handText(planHand(p, e), e)).join('|') !== before) drawPlan(); }; });   // 연결한 학생이 바뀌면 금액 안내도 다시
     $('blImOut').querySelectorAll('[data-wn]').forEach((el) => { el.oninput = () => { const [k, n] = el.dataset.wn.split('|'); const p = plan.find((x) => x.key === k); if (!p || !p.enr[n]) return;
       if (el.type === 'date') p.enr[n].setEnd = el.value; else p.enr[n].setNet = el.value.trim() === '' ? null : num(el.value); }; });
     $('blImRun').onclick = runImport;
   }
   // 확인할 학생: 매달 청구액 · 마지막 수업일을 여기서 바로 고쳐서 가져옴 (평촌관 · 산본관 따로)
   function warnBox(cur) {
-    const w = cur.filter((p) => p.enr.some((e) => e.warn)); if (!w.length) return '';
-    return '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">매달 청구액을 확인할 학생 <b>' + w.length + '명</b> — 다르면 여기서 고쳐 주세요. 수강료를 안 받는 학생은 0, 그만두는 학생은 마지막 수업일을 적으면 그 뒤로는 수강료가 생기지 않아요.' +
+    const w = cur.filter((p) => p.enr.some((e) => e.warn || (planHand(p, e) || {}).hand)); if (!w.length) return '';
+    return '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">매달 청구액을 확인할 학생 <b>' + w.length + '명</b> — 다르면 여기서 고쳐 주세요. 수강료를 안 받는 학생은 0, 그만두는 학생은 마지막 수업일을 적으면 그 뒤로는 수강료가 생기지 않아요. JOIN 에서 고쳐 둔 금액은 그대로 지켜요 — 아카 금액으로 바꾸려면 칸에 아카 금액을 적어 주세요.' +
       ['평촌관', '산본관'].map((b) => { const x = w.filter((p) => p.branch === b); if (!x.length) return '';
         return '<div style="margin-top:10px;"><b>' + b + ' ' + x.length + '명</b></div><div class="bl-tw"><table class="bl-t"><thead><tr><th>학생</th><th>반</th><th>아카 마지막 금액</th><th>매달 청구액</th><th>마지막 수업일</th><th>이유</th></tr></thead><tbody>' +
-          x.map((p) => p.enr.map((e, n) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(e.className) + '</td><td class="num">' + won(e.net) + '</td><td><input class="bl-in num" style="width:110px;" inputmode="numeric" data-wn="' + esc(p.key) + '|' + n + '" value="' + won(e.setNet == null ? e.net : e.setNet) + '"></td><td><input type="date" class="bl-in" data-wn="' + esc(p.key) + '|' + n + '" value="' + esc(e.setEnd || '') + '"></td><td class="wrap">' + esc(e.warn || '') + '</td></tr>').join('')).join('') + '</tbody></table></div>'; }).join('') + '</div>';
+          x.map((p) => p.enr.map((e, n) => { const h = planHand(p, e); return '<tr><td>' + esc(p.name) + '</td><td>' + esc(e.className) + '</td><td class="num">' + won(e.net) + '</td><td><input class="bl-in num" style="width:110px;" inputmode="numeric" data-wn="' + esc(p.key) + '|' + n + '" value="' + won(e.setNet != null ? e.setNet : h && h.hand ? h.net : e.net) + '"></td><td><input type="date" class="bl-in" data-wn="' + esc(p.key) + '|' + n + '" value="' + esc(e.setEnd || '') + '"></td><td class="wrap">' + esc([e.warn, h && h.hand ? handText(h, e) : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('')).join('') + '</tbody></table></div>'; }).join('') + '</div>';
   }
   async function ensureClass(branch, name, fee, teacher, sure) {
     let c = S.classes.find((x) => nk(x.name) === nk(name) && x.branch === branch);
@@ -2061,7 +2166,7 @@
   async function runImport() {
     const plan = S.imp.plan;
     const todo = plan.filter((p) => p.action !== 'skip');
-    if (!confirm('학생 ' + todo.length + '명의 아카 기록을 가져올까요?\n· 재원생은 수강반·매달 청구액·납입일이 아카 기준으로 바뀌어요\n· 이미 들어간 줄은 건너뛰어요')) return;
+    if (!confirm('학생 ' + todo.length + '명의 아카 기록을 가져올까요?\n· 재원생은 수강반·매달 청구액·납입일이 아카 기준으로 바뀌어요 (JOIN 에서 고친 매달 청구액은 그대로 지켜요)\n· 이미 들어간 줄은 건너뛰어요')) return;
     const btn = $('blImRun'); btn.disabled = true;
     const msg = (x) => { $('blImMsg').textContent = x; };
     try {
@@ -2069,7 +2174,7 @@
       const exist = new Map();
       (await getDocs(query(collection(db, C.charges), where('source', '==', 'aca')))).forEach((d) => exist.set(d.id, d.data().bsId));
       (await getDocs(query(collection(db, C.payments), where('source', '==', 'aca')))).forEach((d) => { if (d.data().kind === '환불') exist.set(d.id, d.data().bsId); });
-      let batch = F.writeBatch(db), ops = 0, nC = 0, nP = 0, nNew = 0, nSkip = 0, nUpd = 0;
+      let batch = F.writeBatch(db), ops = 0, nC = 0, nP = 0, nNew = 0, nSkip = 0, nUpd = 0, nHand = 0;
       const flush = async () => { if (ops) { await batch.commit(); batch = F.writeBatch(db); ops = 0; } };
       const add = async (fn) => { fn(batch); ops++; if (ops >= 400) await flush(); };
       let i = 0;
@@ -2081,12 +2186,17 @@
         const enrollments = [];
         for (const e of p.enr) {
           const c = await ensureClass(e.branch, e.className, S.imp.clsFee[e.branch + '|' + e.className] || e.fee, e.teacher, S.imp.feeSure[e.branch + '|' + e.className]);
-          const olds = ((s && s.enrollments) || []).filter((x) => x.classId === c.id), old = olds.find((x) => !x.end) || olds[olds.length - 1];
+          const old = oldEnrollOf(s, c.id);
+          // JOIN 에서 손으로 고친 매달 청구액은 지킴 (미리 보기에서 다른 금액을 적었으면 그 금액)
+          const h = handOf(s, e), keepHand = !!(h && h.hand && (e.setNet == null || e.setNet === h.net)); if (keepHand) nHand++;
           // 미리 보기에서 고친 매달 청구액 · 마지막 수업일. 0원이면 자동 발생을 끔
           const fixed = e.setNet != null && e.setNet !== e.net, fee = fixed ? (e.setNet > 0 ? e.setNet + (e.discount || 0) : 0) : e.fee;
           // JOIN 에서 적어 둔 종료일은 다시 가져와도 그대로 (그 뒤 기한의 아카 청구가 새로 있으면 다시 다니는 것)
           const keepEnd = old && old.end && old.endReason !== '아카 기준 정리' && !(e.lastDue > old.end) ? old.end : '';
-          enrollments.push({ id: old ? old.id : uid(), classId: c.id, className: c.name, fee, payDay: e.payDay || null, discount: fixed && !e.setNet ? 0 : (e.discount || 0), discountReason: e.discountReason || '', start: old && old.start ? old.start : (e.start || ''), end: e.setEnd || keepEnd, auto: (old && old.auto === false) || (fixed && !e.setNet) ? false : e.auto });   // JOIN 에서 자동을 꺼 둔 수강반은 다시 가져와도 꺼진 그대로
+          enrollments.push({ id: old ? old.id : uid(), classId: c.id, className: c.name, payDay: e.payDay || null, acaNet: e.net || 0,
+            ...(keepHand ? { fee: Number(old.fee) || 0, discount: Number(old.discount) || 0, discountPct: old.discountPct || null, discountReason: old.discountReason || '' }
+              : { fee, discount: fixed && !e.setNet ? 0 : (e.discount || 0), discountReason: e.discountReason || '' }),
+            start: old && old.start ? old.start : (e.start || ''), end: e.setEnd || keepEnd, auto: (old && old.auto === false) || (!keepHand && fixed && !e.setNet) ? false : e.auto });   // JOIN 에서 자동을 꺼 둔 수강반은 다시 가져와도 꺼진 그대로
         }
         if (!s) {
           if (p.rows.length && p.rows.every((L) => exist.has('aca_' + L.key)) && p.status !== '재원') { nSkip += p.rows.length; continue; }
@@ -2185,7 +2295,7 @@
       const check = line('납입', want.pn, want.pa, got.pn, got.pa) + '\n' + line('미납', want.un, want.ua, got.un, got.ua);
       S.lastImport = { want, got, nNew, nUpd, nC, nP, nSkip, nOld, nDup };
       msg('');
-      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n· 아카에서 바뀐 옛 납입 정리 ' + nOldPay + '건 ' + won(oldPayAmt) + '원' + (payHold ? '\n※ 새 납입 엑셀에 없는 옛 납입이 ' + payHold + '건이라 정리하지 않았어요. 납입 엑셀 기간을 확인해 주세요.' : '') + '\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
+      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n· 아카에서 바뀐 옛 납입 정리 ' + nOldPay + '건 ' + won(oldPayAmt) + '원' + (nHand ? '\n· JOIN 에서 고친 매달 청구액을 그대로 둔 수강반 ' + nHand + '개' : '') + (payHold ? '\n※ 새 납입 엑셀에 없는 옛 납입이 ' + payHold + '건이라 정리하지 않았어요. 납입 엑셀 기간을 확인해 주세요.' : '') + '\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
       S.imp = null; await loadAll(true); renderImport();
     } catch (e) { fail(e); btn.disabled = false; }
   }
@@ -2382,6 +2492,11 @@
         if (use > 0) await payCharges(to, open, { amount: use, date: d, method: '이월', memo: '형제 이월 ← ' + s.name + (memo ? ' · ' + memo : ''), biz: '' });
         const rest = X - use;
         if (rest > 0) { await updateDoc(doc(db, C.students, to.id), { credit: F.increment(rest), creditFrom: '형제 이월 ← ' + s.name }); to.credit = (Number(to.credit) || 0) + rest; to.creditFrom = '형제 이월 ← ' + s.name; }
+        // 이미 퇴원한 학생이면 「퇴원일 뒤 낸 수강료 · 환불 확인」 금액에서 이월한 돈을 뺌
+        if (s.status === '퇴원' && s.leaveDate && window.billLeave && window.billLeave.paidAfter) {
+          const v = window.billLeave.paidAfter(mine, s.leaveDate).amount;
+          if (v !== (Number(s.leavePaidAfter) || 0)) { await updateDoc(doc(db, C.students, s.id), { leavePaidAfter: v }); s.leavePaidAfter = v; }
+        }
         toast(to.name + ' 학생에게 ' + won(X) + '원 이월' + (use ? ' · 미납 ' + won(use) + '원 처리' : '') + (rest ? ' · 이월 잔액 ' + won(rest) + '원' : ''));
         after && after();
       } }] });

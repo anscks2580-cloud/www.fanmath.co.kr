@@ -74,6 +74,21 @@
   // 실제로 남아 있는 납입액 = 낸 금액 − 형제에게 이월해 준 금액
   const netPaid = (c) => Math.max(0, (Number(c.paid) || 0) - (Number(c.carried) || 0));
 
+  // 환불할 수 있는 돈 = 낸 돈(취소된 납입 빼고) − 이미 환불 · 이월한 돈 (0원 밑으로는 안 내려감)
+  function refundable(pays) {
+    let paid = 0, back = 0;
+    (pays || []).forEach((p) => { if (!p || p.canceled) return; const a = Number(p.amount) || 0; if (p.kind === '환불') back += Math.abs(a); else paid += a; });
+    return { paid, back, max: Math.max(0, paid - back) };
+  }
+  // 반 이름 비교용 (billing.js 의 nk 와 같음)
+  const nameKey = (n) => String(n || '').replace(/[\s()-]/g, '').toUpperCase();
+  // 같은 반 · 같은 달에 이미 있는 수강료 청구 (취소한 것은 빼고). 반을 안 고른 청구(과외 등)는 견주지 않음
+  function sameTuition(charges, classId, className, month) {
+    if (!classId && !nameKey(className)) return [];
+    return (charges || []).filter((c) => c.item === '수강료' && c.status !== '취소' && c.month === month &&
+      (classId && c.classId ? c.classId === classId : nameKey(c.className) === nameKey(className)));
+  }
+
   /* 선생님별 배분
      · 그 기간에 수강반(전반으로 이어진 반 포함)마다 수업한 횟수를 세어 낸 금액(c.paid)을 횟수대로 나눔
      · 수업 요일이 없는 반이 하나라도 있으면 날짜 수(달력 일수)로 나눔
@@ -148,7 +163,7 @@
     return { period, total, used, remain, amount: remainAmount(c, total, used), unit: byDays ? '일' : '회', mode: c.feeMode === 'session' ? 'session' : 'month' };
   }
 
-  const api = { DOW, addDays, addMonths, ymOf, dueOf, lastDay, holidaySet, sessionDates, calDays, modeOf, sessionFeeOf, sessionMonth, chargePeriod, chainOf, splitCharge, remainOf, remainAmount, monthTotal, netPaid };
+  const api = { DOW, addDays, addMonths, ymOf, dueOf, lastDay, holidaySet, sessionDates, calDays, modeOf, sessionFeeOf, sessionMonth, chargePeriod, chainOf, splitCharge, remainOf, remainAmount, monthTotal, netPaid, refundable, sameTuition };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BLC = api;
 })(typeof window !== 'undefined' ? window : globalThis);
