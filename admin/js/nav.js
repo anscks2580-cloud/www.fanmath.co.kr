@@ -4,7 +4,7 @@
    - (2026.12.22) 첫 화면 = 전체 메뉴판(#tab-board). 모든 메뉴를 묶음별로 한 화면에 펼침 → 아래 BOARD
    - 메뉴를 추가할 때: ① admin.html의 #legacyTabs에 기존 방식대로 버튼 한 줄
                      ② 아래 ADMIN_GROUPS의 알맞은 그룹에 항목 한 줄 (볼 수 있는 권한 기준)
-                     ③ 아래 BOARD의 알맞은 묶음에 id 한 개 (빠뜨리면 메뉴판 「설정」에 자동으로 붙음)
+                     ③ 아래 BOARD의 알맞은 묶음에 id 한 개 (빠뜨리면 메뉴판 「원장 전용」에 자동으로 붙음)
    - 메뉴 열기는 항상 숨겨진 기존 탭 버튼을 클릭하는 방식 → switchTab + 초기화 함수가
      예전과 똑같이 실행됩니다.
    ═══════════════════════════════════════════════════════════ */
@@ -18,7 +18,7 @@
     //   · 보이는 권한은 '학생' 묶음과 같음 (isVisible) · 반 · 수강료 설정은 수납 테스트 중이라 지정 계정에만
     { id: 'aca', label: 'JOIN 시스템', icon: '', items: [
       { id: 'roster', label: '학생 관리', desc: '입력 · 입학 · 전반 · 퇴원 · 복귀 · 정보 수정 · 메모 · 입학자료 · 강의 배정 (평촌관 · 산본관)', keywords: ['학생', '원생', '학생정보', '학생등록', '신규등록', '직접 등록', '입학', '전반', '퇴원', '복귀', '상담생', '계정', '학생계정', '명단', '삭제', '메모', '입학자료'] },
-      { id: 'calldesk', label: '상담 전화', desc: '전화가 오면 학생 정보 · 신규 문의 입력 + 반별 시간표 · 진도 · 수강료 · 커리큘럼을 찾아보며 통화 (평촌관 · 산본관)', keywords: ['전화', '상담전화', '전화상담', '전화문의', '신규', '문의', '발신번호', '수신', '학원비', '수강료', '커리큘럼', '백서'] },
+      { id: 'calldesk', label: '걸려온 전화', desc: '전화가 오면 학생 정보 · 신규 문의 입력 + 반별 시간표 · 진도 · 수강료 · 커리큘럼을 찾아보며 통화 (평촌관 · 산본관)', keywords: ['전화', '상담 전화', '전화상담', '전화문의', '신규', '문의', '발신번호', '수신', '학원비', '수강료', '커리큘럼', '백서'] },
       { id: 'timetable',   label: '시간표', desc: '평촌관 · 산본관 반별 시간표 · 수업 · 클리닉 (시간대별 · 선생님별 · 학년별) · 숙제 항목별 확인 → 학부모 앱 알림 · 반별 진도 · 수업 시간 설정', keywords: ['시간표', '수업시간', '수업 시간', '반별', '숙제', '숙제확인', '숙제 확인', '숙제체크', '숙제 현황', '진도', '반별진도', '선생님별', '학년별', '시간대별'] },
       { id: 'classes', label: '반 · 수강료 설정', emails: ['smc1823@nate.com', 'dncksfly@naver.com', 'aniyo227@naver.com'], desc: '반 만들기 · 반별 한 달 수강료 · 담임 · 반형태 (평촌관 · 산본관) — 입학 처리 때 이 수강료로 첫 수강료 발생', keywords: ['반', '반만들기', '반 만들기', '수강료', '반설정', '반 수강료', '수납', '원비'] },
     ] },
@@ -31,7 +31,7 @@
       { id: 'weekly',     bundle: '보고서', tab: '주간성취도', label: '주간성취도', desc: '선생님이 제출한 중등부 주간성취도', keywords: ['성취도', '주간', '주간성취도', '테스트', '점수', '성적'] },
       { id: 'progress',   bundle: '수업 기록', tab: '반별진도', label: '반별진도',   desc: '반별 수업 진도', keywords: ['진도', '반별진도', '진도표', '수업진도'] },
       { id: 'monthly',    bundle: '보고서', tab: '월말보고서', label: '월말보고서', desc: '선생님별 월말보고서 PDF', keywords: ['월말', '월말보고서', '보고서', '리포트', '학부모보고서', '월간'] },
-      { id: 'studyreport', bundle: '보고서', tab: '학습보고서 생성', label: '학습보고서 생성', desc: '일일테스트 오답 → 학생별 월간 학습보고서', keywords: ['학습보고서', '보고서 생성', '일일테스트', '오답', '월간보고서', '성취도', '매쓰플랫', '등급'] },
+      { id: 'studyreport', bundle: '보고서', tab: '월간 보고서 만들기', label: '월간 보고서 만들기', desc: '일일테스트 오답 → 학생별 월간 학습보고서', keywords: ['학습보고서', '학습보고서 생성', '보고서 생성', '일일테스트', '오답', '월간보고서', '성취도', '매쓰플랫', '등급'] },
       { id: 'satclinic',  bundle: '수업 기록', tab: '토요클리닉', label: '토요클리닉', desc: '토요 추가클리닉 보고', keywords: ['토요', '토요클리닉', '클리닉', '주말', '보충'] },
       { id: 'examscore',  bundle: '수업 기록', tab: '시험 점수', label: '시험 점수',   desc: '시험 점수 입력·조회 (관리부 입력 가능) · 시험 선택 · 평촌관/산본관 · 선생님별 · 미입력 확인', keywords: ['시험', '시험점수', '시험 점수', '점수', '성적', '기말고사', '기말', '중간고사', '중간', '내신', '미입력', '점수 입력'] },
     ] },
@@ -57,12 +57,12 @@
       { id: 'attendance',  label: '학생 출결',    desc: '미등원·지각 알림 · 출석 코드 · 출결 입력', keywords: ['미등원', '지각 알림', '미등원 알림', '출결', '출석', '결석', '지각', '조퇴', '출석부', '출석코드', '얼굴', '얼굴인식', '얼굴 등록', '키오스크', '아이패드', '입구'] },
       { id: 'absences',    label: '결석 사유서',  desc: '학부모 앱 제출 · 전화 접수 결석 사유서 확인 · 댓글 (평촌관 · 산본관)', keywords: ['결석', '사유서', '결석사유서', '결석 사유서', '사유', '병결', '전화 접수', '확인 댓글'] },
       { id: 'homeworklog', bundle: '학부모 알림', tab: '숙제 입력', label: '숙제 입력',    desc: '날짜별 반 숙제 기록 → 학부모 페이지', keywords: ['숙제', '과제', '숙제입력', '숙제취합', '숙제조사', '과제조사', '학부모'] },
-      { id: 'phoneconsult', label: '전화상담 요청', desc: '학부모가 담당 선생님께 보낸 전화상담 요청 · 답했는지 조회 (평촌관 · 산본관)', keywords: ['전화상담', '상담 요청', '전화', '학부모 상담', '답글'] },
+      { id: 'phoneconsult', label: '학부모 앱 상담 요청', desc: '학부모가 담당 선생님께 보낸 전화상담 요청 · 답했는지 조회 (평촌관 · 산본관)', keywords: ['전화상담', '전화상담 요청', '상담 요청', '전화', '학부모 상담', '답글'] },
       { id: 'videoenroll', label: '영상 수강신청', desc: '영상강의 이상 신청 · 이상 시청 알림과 이유 · 학생별 신청 현황 · 알림 기준 (평촌관 · 산본관)', keywords: ['영상', '강의', '수강신청', '영상강의', '이상', '알림', '반복', '시청', '신청'] },
       { id: 'classsignup', label: '보충 · 특강 신청', desc: '보충 · 추가 클리닉 · 방학특강 — 학생 · 학부모가 앱에서 신청 · 신청 현황 · 확정과 앱 알림 (평촌관 · 산본관)', keywords: ['특강', '방학특강', '확정', '보충', '통합보충', '보충 신청', '클리닉 신청', '추가 클리닉', '신청', '정원', '휴강', '보강'] },
       { id: 'pushclose',   bundle: '학부모 알림', tab: '알림 마감', label: '알림 마감',    desc: '숙제 입력 · HCS 시험지 출제 알림을 반별로 확인하고 마감 때 학생 · 학부모에게 한 번에 (평촌관 · 산본관)', keywords: ['알림 마감', '알림마감', '마감', '푸시', '알림', '숙제 알림', '시험지 알림', 'HCS', '반별'] },
       { id: 'parentnote',  bundle: '학부모 알림', tab: '개별 안내', label: '학부모 개별 안내', desc: '학생 한 명의 학부모님께 바로 앱 알림 · 일찍 귀가 · 컨디션 등 (평촌관 · 산본관)', keywords: ['개별', '개별 안내', '학부모', '안내', '귀가', '조퇴', '컨디션', '알림', '앱'] },
-      { id: 'parentmsg',   bundle: '학부모 알림', tab: '학부모 발송', label: '학부모 발송',  desc: '숙제·출결·주간성취도·월말보고서 → 앱 알림 · 카톡 · 문자', keywords: ['카톡', '카카오', '알림톡', '문자', '발송', '학부모', '숙제', '출결', '주간성취도', '월말보고서', '등원', '하원', '알림', 'sms', '솔라피', '정산', '발송 비용', '잔액'] },
+      { id: 'parentmsg',   bundle: '학부모 알림', tab: '카톡·문자 발송', label: '카톡·문자 발송', desc: '숙제·출결·주간성취도·월말보고서 → 카톡 · 문자 (앱 알림도 함께)', keywords: ['학부모 발송', '카톡', '카카오', '알림톡', '문자', '발송', '학부모', '숙제', '출결', '주간성취도', '월말보고서', '등원', '하원', '알림', 'sms', '솔라피', '정산', '발송 비용', '잔액'] },
       { id: 'dailyreport', bundle: '업무일지', tab: '관리부 마감', label: '관리부 마감',  desc: '일일업무보고서 이미지 만들기', keywords: ['마감', '관리부', '일일', '일일업무', '업무보고', '일일보고'] },
       { id: 'weeklylog',   bundle: '업무일지', tab: '주간업무일지', label: '주간업무일지', desc: '주간 업무일지 작성', keywords: ['업무일지', '주간', '일지', '업무', '주간업무'] },
       { id: 'covers',      label: '교재 표지 · 안내문', desc: '교재 앞·뒤표지 글자 수정 · 저장 · PDF/PNG 내려받기', keywords: ['표지', '교재표지', '안내문', '앞표지', '뒤표지', '수컬', '커버', 'cover', '교재 디자인', '인쇄'] },
@@ -86,19 +86,18 @@
   ];
 
   // 첫 화면 메뉴판 묶음 (2026.12.22) — 보이는 자리만 정함. 볼 수 있는 권한은 위 ADMIN_GROUPS 의 묶음 · emails 를 그대로 따름
+  //   · (2027.01.01) 11묶음 → 하는 일 순서로 6묶음 + 원장님께만 보이는 2묶음. 계정에 저장된 권한(menuGroups)은 ADMIN_GROUPS 의 id 라서 여기 이름 · 자리를 바꿔도 그대로
+  //   · 업무 프로그램 메뉴(desk/menu.js)도 같은 묶음 · 같은 이름으로 맞춰 둠 → 바꿀 때 함께
   const BOARD = [
-    { label: 'JOIN 시스템', color: '#4B3391', ids: ['roster', 'calldesk', 'timetable', 'classes'] },
-    { label: '학생 가입',   color: '#2F7FD6', ids: ['signups', 'appstatus', 'consentstatus'] },
-    { label: '출결 · 알림', color: '#0B7A6B', ids: ['attendance', 'absences', 'homeworklog', 'pushclose', 'parentnote', 'parentmsg', 'classsignup'] },
-    { label: '상담',        color: '#1B8A45', ids: ['consult', 'phoneconsult', 'seminar', 'consultdeck', 'cleanup'] },
-    { label: '수업 보고',   color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
-    { label: '업무일지',    color: '#C8352E', ids: ['dailyreport', 'weeklylog', 'records'] },
-    { label: '영상',        color: '#8A3FB0', ids: ['videoenroll', 'videos', 'weeklyclear', 'apexvideo', 'exammaterials'] },
-    { label: '교재 · 자료', color: '#B25E09', ids: ['pastexams', 'textbooks', 'varreq', 'tamaterials', 'covers'] },
-    { label: '공지 · 일정', color: '#5B5BD6', ids: ['notice', 'homepopup', 'schedule', 'meetingdocs'] },
-    { label: '조교 관리',   color: '#0E7490', ids: ['taatt', 'tapay'] },
-    { label: '설정',        color: '#475569', ids: ['teachers', 'adminmgmt'] },
-    { label: '바로가기',    color: '#2B2938', ids: [], links: [['HCS 문제은행', 'hcs/'], ['출결 패드', 'checkin-pad.html'], ['학원 홈페이지', 'index.html']] },
+    { label: '매일 할 일',    color: '#0B7A6B', ids: ['attendance', 'absences', 'homeworklog', 'pushclose', 'dailyreport'] },
+    { label: '학생',          color: '#4B3391', ids: ['roster', 'timetable', 'signups', 'classsignup', 'videoenroll', 'appstatus', 'consentstatus'] },
+    { label: '상담',          color: '#1B8A45', ids: ['calldesk', 'consult', 'phoneconsult', 'seminar', 'consultdeck'] },
+    { label: '학부모 연락',   color: '#2F7FD6', ids: ['parentnote', 'parentmsg', 'notice', 'homepopup'] },
+    { label: '수업 보고',     color: '#C43A6E', ids: ['weekly', 'monthly', 'studyreport', 'progress', 'satclinic', 'examscore'] },
+    { label: '일정 · 기록',   color: '#5B5BD6', ids: ['schedule', 'meetingdocs', 'weeklylog', 'records', 'taatt', 'covers'] },
+    { label: '영상 · 자료실', color: '#8A3FB0', ids: ['videos', 'weeklyclear', 'apexvideo', 'exammaterials', 'pastexams', 'textbooks', 'varreq', 'tamaterials'] },
+    { label: '원장 전용',     color: '#475569', ids: ['classes', 'tapay', 'teachers', 'adminmgmt', 'cleanup'] },
+    { label: '바로가기',      color: '#2B2938', ids: [], links: [['HCS 문제은행', 'hcs/'], ['학원 홈페이지', 'index.html']] },   // (2027.01.01) 「출결 패드」(checkin-pad.html) 뺌 — 입구 기기 계정만 쓰는 화면이라 관리부가 누르면 로그아웃만 됨
   ];
   const BOARD_TAG = { roster: '전체처리' };   // 메뉴 이름 옆 작은 글씨 (아카에서 쓰던 이름)
 
@@ -148,11 +147,11 @@
   let current = 'board';
   const inDesk = window.parent !== window;   // 업무 프로그램 창 안 (메뉴판 · 뒤로는 그 프로그램 것을 씀)
 
-  // 메뉴판에 안 적힌 메뉴는 「설정」 묶음에 자동으로 붙임 (누락 방지)
+  // 메뉴판에 안 적힌 메뉴는 「원장 전용」 묶음에 자동으로 붙임 (누락 방지)
   const boardOf = {};
   BOARD.forEach((b) => { b.ids = b.ids.filter((id) => itemById[id]); b.ids.forEach((id) => { boardOf[id] = b; }); });
-  const etc = BOARD.find((b) => b.label === '설정');
-  items.forEach((m) => { if (m.group !== 'home' && !boardOf[m.id]) { etc.ids.push(m.id); boardOf[m.id] = etc; console.warn('[메뉴] BOARD에 없는 메뉴를 설정 묶음에 배치:', m.id); } });
+  const etc = BOARD.find((b) => b.label === '원장 전용');
+  items.forEach((m) => { if (m.group !== 'home' && !boardOf[m.id]) { etc.ids.push(m.id); boardOf[m.id] = etc; console.warn('[메뉴] BOARD에 없는 메뉴를 원장 전용 묶음에 배치:', m.id); } });
 
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function isVisible(groupId) { if (groupId === 'aca') groupId = 'student'; return groupId === 'home' || groupId === 'tamgmt' || !visibleGroups || visibleGroups.includes(groupId); }   // 조교 관리는 계정(emails)으로만 가림
@@ -184,9 +183,9 @@
     el.innerHTML = BOARD.map((b) => {
       const ms = boardItems(b);
       if (!ms.length && !b.links) return '';
-      no++;
+      if (!b.links) no++;   // 바로가기는 번호 없이
       const hit = (m) => !q ? '' : [m.label, m.desc, b.label, BOARD_TAG[m.id]].concat(m.keywords || []).some((k) => norm(k).includes(q)) ? ' hit' : ' dim';
-      return '<div class="bd-g"><h3 style="background:' + b.color + '">' + no + '. ' + esc(b.label) + '</h3>' +
+      return '<div class="bd-g"><h3 style="background:' + b.color + '">' + (b.links ? '' : no + '. ') + esc(b.label) + '</h3>' +
         ms.map((m) => '<button type="button" class="bd-i' + hit(m) + '" data-open="' + m.id + '"><span>' + esc(m.label) + '</span>' + (BOARD_TAG[m.id] ? '<em>' + esc(BOARD_TAG[m.id]) + '</em>' : '') + badgeHtml(badges[m.id]) + '</button>').join('') +
         (b.links || []).map((l) => '<a class="bd-i' + (q ? (norm(l[0]).includes(q) ? ' hit' : ' dim') : '') + '" href="' + l[1] + '">' + esc(l[0]) + '</a>').join('') + '</div>';
     }).join('');
@@ -222,6 +221,7 @@
 
   // ── 메뉴 열기: 숨겨진 기존 탭 버튼 클릭 → 기존 onclick(switchTab + 초기화) 실행 ──
   function openMenu(id, opts = {}) {
+    if (id === 'students') id = 'roster';   // (2027.01.01) 오늘 현황 등에 남은 예전 「학생 관리」 단추 → 새 화면으로 (눌러도 안 열리던 문제)
     const m = itemById[id]; if (!m) return;
     if ((!isVisible(m.group) || !itemAllowed(m)) && !opts.force) { showToastSafe('이 계정에서는 열 수 없는 메뉴입니다'); return; }
     const btn = legacyBtn(id); if (!btn) return;
@@ -322,6 +322,7 @@
     const want = (location.hash || '').replace('#', '');
     if (want === 'home' && !inDesk) return;   // 예전 첫 화면 주소로 들어와도 전체 메뉴부터
     if (want && want !== current && itemById[want] && isVisible(itemById[want].group)) openMenu(want, { keepScroll: true });
+    else if (inDesk && HIDDEN_MENUS.includes(want) && legacyBtn(want)) legacyBtn(want).click();   // (2027.01.01) 업무 프로그램에만 있는 메뉴(일괄 진급 등)를 맨 처음 눌러도 바로 열리게
   }
   window.addEventListener('admin:ready', onAdminReady);
   if (window.__adminReady) onAdminReady();   // 이미 준비가 끝난 뒤에 이 파일이 실행된 경우
