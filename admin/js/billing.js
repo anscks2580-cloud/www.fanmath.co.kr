@@ -1741,6 +1741,11 @@
       buttons: [{ label: '취소' }, { label: type, cls: 'btn-primary', onClick: async (r) => {
         const q = num(val(r, '[data-k=q]')); if (q <= 0) { alert('권수를 넣어 주세요'); return false; }
         const F = await fsx(); const delta = type === '입고' ? q : -q;
+        // 재고보다 많이 뺄 수 없음 (폐기 · 증정). 다른 자리에서 바뀌었을 수 있어 지금 재고를 다시 읽음
+        if (type === '폐기' || type === '증정') {
+          const sn = await getDoc(doc(db, C.books, b.id)); if (sn.exists()) b.stock = Number(sn.data().stock) || 0;
+          if (q > (b.stock || 0)) { alert('재고(' + (b.stock || 0) + '권)보다 많이 ' + type + '할 수 없어요. (' + q + '권)\n재고가 실제와 다르면 먼저 「입고」로 맞춰 주세요.'); return false; }
+        }
         await updateDoc(doc(db, C.books, b.id), { stock: F.increment(delta) });
         await addDoc(collection(db, C.moves), { bookId: b.id, bookName: b.name, type, qty: q, date: val(r, '[data-k=d]') || today(), vendor: val(r, '[data-k=v]'), memo: val(r, '[data-k=m]'), by: who(), createdAt: F.serverTimestamp() });
         b.stock = (b.stock || 0) + delta; toast(type + ' ' + q + '권 처리했어요'); renderBooks();
@@ -1791,22 +1796,24 @@
   };
   BL.importBooks = () => {
     modal({ title: '엑셀로 교재 한꺼번에 넣기', body:
-      '<div class="bl-note">첫 줄 제목: <b>교재명 · 구매가 · 판매가 · 재고</b> (아카 판매집계 엑셀을 그대로 써도 돼요 — "교재명", "현재재고", "판매가격" 칸을 찾아 읽어요). 같은 이름 교재는 가격·재고를 덮어써요.</div>' +
+      '<div class="bl-note">첫 줄 제목: <b>교재명 · 구매가 · 판매가 · 재고</b> (아카 판매집계 엑셀을 그대로 써도 돼요 — "교재명", "현재재고", "판매가격" 칸을 찾아 읽어요). 같은 이름 교재는 가격·재고를 덮어써요. 파일에 재고 칸이 없거나 비어 있으면 재고는 그대로 둬요.</div>' +
       '<input type="file" accept=".xlsx,.xls,.csv" class="bl-in" data-k="f">',
       buttons: [{ label: '취소' }, { label: '넣기', cls: 'btn-primary', onClick: async (r) => {
         const f = r.querySelector('[data-k=f]').files[0]; if (!f) { alert('파일을 골라 주세요'); return false; }
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
         const pickCol = (row, names) => { for (const k of Object.keys(row)) { const kk = k.replace(/\s+/g, ''); if (names.some((n) => kk === n)) return row[k]; } return ''; };
-        let add = 0, upd = 0;
+        const has = (v) => /\d/.test(String(v == null ? '' : v));   // 칸이 없거나 비어 있으면 false (0 은 true)
+        let add = 0, upd = 0, noStock = 0;
         for (const row of rows) {
           const name = String(pickCol(row, ['교재명', '책제목', '교재'])).trim(); if (!name) continue;
-          const d = { name, buyPrice: num(pickCol(row, ['구매가', '구매가격'])), sellPrice: num(pickCol(row, ['판매가', '판매가격'])), stock: num(pickCol(row, ['재고', '현재재고', '재고권수'])), active: true };
+          const stockCell = pickCol(row, ['재고', '현재재고', '재고권수']);
+          const d = { name, buyPrice: num(pickCol(row, ['구매가', '구매가격'])), sellPrice: num(pickCol(row, ['판매가', '판매가격'])), stock: num(stockCell), active: true };
           const ex = S.books.find((b) => b.name === name);
-          if (ex) { const p = {}; ['buyPrice', 'sellPrice', 'stock'].forEach((k) => { if (d[k] || k === 'stock') p[k] = d[k]; }); await updateDoc(doc(db, C.books, ex.id), p); Object.assign(ex, p); upd++; }
+          if (ex) { const p = {}; ['buyPrice', 'sellPrice', 'stock'].forEach((k) => { if (k === 'stock' ? has(stockCell) : d[k]) p[k] = d[k]; }); if (!has(stockCell)) noStock++; if (Object.keys(p).length) { await updateDoc(doc(db, C.books, ex.id), p); Object.assign(ex, p); upd++; } }
           else { d.safeStock = 0; const ref = await addDoc(collection(db, C.books), d); S.books.push({ id: ref.id, ...d }); add++; }
         }
-        toast('새 교재 ' + add + '개 · 바뀐 교재 ' + upd + '개'); renderBooks();
+        toast('새 교재 ' + add + '개 · 바뀐 교재 ' + upd + '개' + (noStock ? ' · 재고 칸이 없어 재고를 그대로 둔 교재 ' + noStock + '개' : '')); renderBooks();
       } }] });
   };
 
