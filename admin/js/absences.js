@@ -30,11 +30,37 @@ window.absLoad = async function (force) {
   try {
     const snap = await getDocs(query(collection(db, 'absences'), orderBy('createdAt', 'desc')));
     absAll = []; snap.forEach((d) => absAll.push({ id: d.id, ...d.data() }));
+    await absMemoFill(absAll);
     absLoadedAt = Date.now();
     absBadges();
   } catch (e) { console.warn('결석 사유서 불러오기 실패', e); }
   return absAll;
 };
+// (2027.01.01) 전화 접수 「통화 내용 메모」 — 학부모 계정이 읽을 수 있는 absences 가 아니라 직원만 읽는 absenceMemos/{사유서id} 에 둠
+//   화면에서는 예전처럼 a.detail 로 씀. 예전 메모(absences.detail 에 남은 것)도 그대로 보임
+async function absMemoFill(list) {
+  if (!list.some((a) => a.source === 'phone' && !a.detail)) return;
+  try {
+    const m = {}; (await getDocs(collection(db, 'absenceMemos'))).forEach((d) => { m[d.id] = (d.data() || {}).memo || ''; });
+    list.forEach((a) => { if (a.source === 'phone' && !a.detail && m[a.id]) { a.detail = m[a.id]; a.memoMoved = true; } });
+  } catch (e) { console.warn('통화 내용 메모 불러오기 실패', e); }
+}
+const absMemoData = (a, memo) => ({ studentId: a.studentId || '', teacherUid: a.teacherUid || '', branch: a.branch || '', memo, savedAt: new Date().toISOString() });
+// 예전 메모를 absenceMemos 로 옮김 — 「결석 사유서」 메뉴를 열 때 한 번. 새 자리에 적은 것을 확인한 뒤에만 원래 칸을 비움
+let absMemoMoving = false;
+async function absMemoMove() {
+  if (absMemoMoving) return; absMemoMoving = true;
+  try {
+    for (const a of absAll.filter((x) => x.source === 'phone' && x.detail && !x.memoMoved)) {
+      await setDoc(doc(db, 'absenceMemos', a.id), absMemoData(a, a.detail));
+      const s = await getDoc(doc(db, 'absenceMemos', a.id));
+      if (!s.exists() || s.data().memo !== a.detail) break;
+      await updateDoc(doc(db, 'absences', a.id), { detail: '' });
+      a.memoMoved = true;
+    }
+  } catch (e) { console.warn('통화 내용 메모 옮기기 멈춤 (다음에 이어서 함)', e); }
+  absMemoMoving = false;
+}
 // 그 날짜의 결석 사유서 { 학생uid: 사유서 }
 window.absMapFor = function (dateStr) {
   const m = {};
@@ -58,6 +84,7 @@ const absTabOpen = () => !!document.getElementById('tab-absences')?.classList.co
 
 window.initAbsences = async function () {
   await absLoad(true);
+  absMemoMove();
   if (absFocusId) {
     absMarkId = absFocusId; absFocusId = '';
     try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
@@ -129,9 +156,17 @@ function absCards(rows, today) {
   }).join('');
 }
 
+// 켜 둔 화면에 남아 있지만 학부모가 이미 취소한 사유서를 눌렀을 때 — 알려 주고 목록을 새로 받음 (2027.01.01)
+window.absGone = async function (e) {
+  if (!e || e.code !== 'not-found') return false;
+  alert('학부모님이 이미 취소한 사유서입니다. 목록을 새로 불러옵니다.');
+  absReplyOpenId = '';
+  await absLoad(true); renderAbsences(); afterAbsChange();
+  return true;
+};
 window.absMarkRead = async function (id) {
   try { await updateDoc(doc(db, 'absences', id), { readByAdmin: true }); const a = absAll.find((x) => x.id === id); if (a) a.readByAdmin = true; renderAbsences(); if (typeof window.refreshHomeTab === 'function') window.refreshHomeTab(); }
-  catch (e) { alert('처리 실패: ' + e.message); }
+  catch (e) { if (await absGone(e)) return; alert('처리 실패: ' + e.message); }
 };
 // (2026.12.23) 담당 선생님 앱으로 「댓글을 달 수 있어요」 알림 — 확인할 때 자동으로 가고, 이미 확인된 것은 이 버튼으로 (서버 notifyTeacherOnAbsenceVerified)
 window.absPingTeacher = async function (id) {
@@ -139,13 +174,17 @@ window.absPingTeacher = async function (id) {
   if (!confirm(`${a.teacherName || '담당'} 선생님께 알림을 보낼까요?\n\n${a.studentName} 학생 결석 사유서에 댓글을 달 수 있다고 앱 알림이 갑니다.`)) return;
   const at = new Date().toISOString();
   try { await updateDoc(doc(db, 'absences', id), { teacherPingAt: at }); a.teacherPingAt = at; renderAbsences(); alert('알림을 보냈습니다. 선생님이 앱 알림을 꺼 두었으면 가지 않습니다.'); }
-  catch (e) { alert('보내지 못했습니다: ' + e.message); }
+  catch (e) { if (await absGone(e)) return; alert('보내지 못했습니다: ' + e.message); }
 };
 window.absDelete = async function (id) {
   const a = absAll.find((x) => x.id === id); if (!a) return;
   if (!confirm(`${a.studentName} 학생의 결석 사유서(${(a.dates || []).map(absMD).join(', ')})를 삭제할까요?\n출결 체크의 자동 결석도 같이 풀립니다.`)) return;
   try {
-    await deleteDoc(doc(db, 'absences', id)); absAll = absAll.filter((x) => x.id !== id);
+    // 관리부가 지운 것이라고 먼저 적음 → 서버가 「학부모님이 취소했습니다」 알림을 보내지 않음 (staffNotify.js notifyStaffOnAbsenceCancel)
+    if (a.source !== 'phone') { try { await updateDoc(doc(db, 'absences', id), { deletedBy: 'admin' }); } catch (e) { if (e.code !== 'not-found') throw e; } }
+    await deleteDoc(doc(db, 'absences', id));
+    if (a.source === 'phone') { try { await deleteDoc(doc(db, 'absenceMemos', id)); } catch (e) {} }
+    absAll = absAll.filter((x) => x.id !== id);
     if (a.source === 'phone' || a.verified) await absApplyToAttendance(a, false);   // 출결에 넣었던 결석 되돌림
     renderAbsences(); afterAbsChange();
   }
@@ -205,17 +244,20 @@ window.absSubmitForm = async function () {
   if (!absFormReason) { alert('결석 사유를 골라 주세요.'); return; }
   const btn = document.getElementById('absFormGo'); btn.disabled = true;
   try {
+    const memo = (document.getElementById('absFormDetail').value || '').trim().slice(0, 1000);
     const absData = {
       studentId: s.id, studentName: s.name || '', branch: s.branch || '', grade: s.grade || '', classGroup: s.classGroup || '',
       teacherUid: s.teacherUid || '', teacherName: s.teacherName || '',
-      dates, reason: absFormReason, detail: (document.getElementById('absFormDetail').value || '').trim().slice(0, 1000),
+      dates, reason: absFormReason, detail: '',   // 통화 내용 메모는 absenceMemos 에 (학부모 계정이 못 읽게)
       source: 'phone', submittedBy: (window.currentAdmin && window.currentAdmin.uid) || '', readByAdmin: true, readByTeacher: false, createdAt: Timestamp.now(),
     };
-    await addDoc(collection(db, 'absences'), absData);
+    absData.id = (await addDoc(collection(db, 'absences'), absData)).id;
+    let memoErr = '';
+    if (memo) { try { await setDoc(doc(db, 'absenceMemos', absData.id), absMemoData(absData, memo)); } catch (e) { memoErr = e.message; } }
     await absApplyToAttendance(absData, true);   // 전화 접수는 바로 출결에 결석 반영
     absCloseForm();
     await absLoad(true); renderAbsences(); afterAbsChange();
-    alert(`${s.name} 학생 결석 입력 완료 (${dates.map(absMD).join(', ')})`);
+    alert(`${s.name} 학생 결석 입력 완료 (${dates.map(absMD).join(', ')})${memoErr ? `\n\n통화 내용 메모는 저장하지 못했습니다: ${memoErr}\n[메모] ${memo}` : ''}`);
   } catch (e) { alert('입력 실패: ' + e.message); }
   finally { btn.disabled = false; }
 };
@@ -281,7 +323,7 @@ window.absReplySend = async function (id) {
     renderAbsences();
     if (typeof renderAttReasons === 'function') { try { renderAttReasons(); } catch (e) {} }
     if (typeof window.refreshHomeTab === 'function') window.refreshHomeTab();
-  } catch (e) { alert('댓글 등록 실패: ' + e.message); if (btn) btn.disabled = false; }
+  } catch (e) { if (await absGone(e)) return; alert('댓글 등록 실패: ' + e.message); if (btn) btn.disabled = false; }
 };
 window.absReplyDelete = async function (id, idx) {
   const a = absAll.find((x) => x.id === id); if (!a || !Array.isArray(a.replies)) return;
