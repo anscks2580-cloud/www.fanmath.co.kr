@@ -2079,6 +2079,26 @@
     if (b !== n) { c = S.students.filter((s) => normName(s.name) === b && same(s)); if (c.length === 1) return c[0]; }
     return null;
   }
+  // 이 반의 기존 수강반 (수강 중인 것 먼저)
+  const oldEnrollOf = (s, classId) => { const olds = ((s && s.enrollments) || []).filter((x) => x.classId === classId); return olds.find((x) => !x.end) || olds[olds.length - 1]; };
+  /* JOIN 의 매달 청구액이 아카와 다른지. 같으면 null
+     · hand: 지난번 아카에서 가져온 금액(acaNet)과 지금 금액이 다름 = 그 뒤에 손으로 고친 것 → 다시 가져와도 지킴
+     · acaNet 이 없는 예전 자료는 저장된 아카 청구의 마지막 달 금액으로 견줌. 그것도 없으면 알 수 없음(hand: false) → 예전처럼 아카 금액 */
+  function handOf(s, e) {
+    const c = s && S.classes.find((x) => nk(x.name) === nk(e.className) && x.branch === e.branch), old = c && oldEnrollOf(s, c.id);
+    if (!old || BLC.modeOf(old, c) === 'session') return null;
+    const net = (Number(old.fee) || 0) - (Number(old.discount) || 0);
+    if (net === e.net) return null;
+    let base = old.acaNet;
+    if (base == null) {
+      const cs = [...S.charges.values()].filter((x) => x.bsId === s.id && x.source === 'aca' && x.item === '수강료' && x.status !== '취소' && x.dueDate && (x.classId ? x.classId === c.id : nk(x.className) === nk(c.name)));
+      const last = cs.map((x) => x.dueDate).sort().pop();
+      if (last) base = cs.filter((x) => x.dueDate === last).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    }
+    return { old, net, hand: base != null && net !== base };
+  }
+  const planHand = (p, e) => handOf(p.action === 'link' ? studentById(p.match) : null, e);
+  const handText = (h, e) => !h ? '' : h.hand ? 'JOIN 에서 고친 ' + won(h.net) + '원을 그대로 둠 (아카는 ' + won(e.net) + '원)' : h.net > 0 ? '지금 JOIN 금액 ' + won(h.net) + '원이 아카 금액 ' + won(e.net) + '원으로 바뀜' : '';
   function drawPlan() {
     const st = S.imp, plan = st.plan;
     const cur = plan.filter((p) => p.status === '재원');
@@ -2092,7 +2112,7 @@
       '<option value="skip"' + (p.action === 'skip' ? ' selected' : '') + '>건너뛰기</option>' +
       S.students.slice().sort((a, b) => sortKo(a.name, b.name)).map((s) => '<option value="id:' + s.id + '"' + (p.action === 'link' && p.match === s.id ? ' selected' : '') + '>' + esc(s.name) + ' · ' + branchShort(s.branch) + '</option>').join('') + '</select>';
     const row = (p) => '<tr' + (p.match ? '' : ' class="sel"') + '><td><b>' + esc(p.name) + '</b></td><td>' + branchShort(p.branch) + '</td><td>' + stOpts(p) + '</td>' +
-      '<td class="wrap">' + (p.enr.length ? p.enr.map((e) => esc(e.className) + ' <b>' + won(e.net) + '</b>' + (e.discount ? ' <small class="bl-note">(' + won(e.fee) + ' − ' + won(e.discount) + ' ' + esc(e.discountReason) + ')</small>' : '') + (e.auto ? '' : ' <small class="bl-tag gray">자동 끔</small>') + (e.warn ? '<br><small style="color:var(--bl-red)">확인: ' + esc(e.warn) + '</small>' : '')).join('<br>') : '<span style="color:var(--muted)">-</span>') + '</td>' +
+      '<td class="wrap">' + (p.enr.length ? p.enr.map((e) => esc(e.className) + ' <b>' + won(e.net) + '</b>' + (e.discount ? ' <small class="bl-note">(' + won(e.fee) + ' − ' + won(e.discount) + ' ' + esc(e.discountReason) + ')</small>' : '') + (e.auto ? '' : ' <small class="bl-tag gray">자동 끔</small>') + (e.warn ? '<br><small style="color:var(--bl-red)">확인: ' + esc(e.warn) + '</small>' : '') + ((x) => x ? '<br><small style="color:var(--bl-red)">' + esc(x) + '</small>' : '')(handText(planHand(p, e), e))).join('<br>') : '<span style="color:var(--muted)">-</span>') + '</td>' +
       '<td class="c">' + (p.payDay || '') + '</td><td>' + esc(p.autoFrom || '') + '</td>' +
       '<td class="r">' + (p.openN || '') + '</td><td class="r' + (p.open ? ' bl-cell-m' : '') + '">' + (p.open ? won(p.open) : '') + '</td><td class="r">' + (p.paidN || '') + '</td><td class="r">' + (p.paid ? won(p.paid) : '') + '</td></tr>';
     const head = '<thead><tr><th>이름</th><th>관</th><th>홈페이지 학생 연결</th><th>수강반 · 매달 청구액</th><th class="c">납입일</th><th>자동 발생 시작</th><th class="r">미납</th><th class="r">미납액</th><th class="r">납입</th><th class="r">납입 합계</th></tr></thead>';
@@ -2110,18 +2130,20 @@
       '<div class="bl-tw mid"><table class="bl-t">' + head + '<tbody>' + left.map(row).join('') + '</tbody></table></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:14px;"><button class="btn btn-primary" id="blImRun">가져오기 실행</button><span class="bl-note" id="blImMsg"></span></div></div>';
     $('blImOut').querySelectorAll('[data-imp]').forEach((el) => { el.onchange = () => { const p = plan.find((x) => x.key === el.dataset.imp); const v = el.value;
-      if (v.startsWith('id:')) { p.action = 'link'; p.match = v.slice(3); } else { p.action = v; p.match = ''; } }; });
+      const before = p.enr.map((e) => handText(planHand(p, e), e)).join('|');
+      if (v.startsWith('id:')) { p.action = 'link'; p.match = v.slice(3); } else { p.action = v; p.match = ''; }
+      if (p.enr.map((e) => handText(planHand(p, e), e)).join('|') !== before) drawPlan(); }; });   // 연결한 학생이 바뀌면 금액 안내도 다시
     $('blImOut').querySelectorAll('[data-wn]').forEach((el) => { el.oninput = () => { const [k, n] = el.dataset.wn.split('|'); const p = plan.find((x) => x.key === k); if (!p || !p.enr[n]) return;
       if (el.type === 'date') p.enr[n].setEnd = el.value; else p.enr[n].setNet = el.value.trim() === '' ? null : num(el.value); }; });
     $('blImRun').onclick = runImport;
   }
   // 확인할 학생: 매달 청구액 · 마지막 수업일을 여기서 바로 고쳐서 가져옴 (평촌관 · 산본관 따로)
   function warnBox(cur) {
-    const w = cur.filter((p) => p.enr.some((e) => e.warn)); if (!w.length) return '';
-    return '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">매달 청구액을 확인할 학생 <b>' + w.length + '명</b> — 다르면 여기서 고쳐 주세요. 수강료를 안 받는 학생은 0, 그만두는 학생은 마지막 수업일을 적으면 그 뒤로는 수강료가 생기지 않아요.' +
+    const w = cur.filter((p) => p.enr.some((e) => e.warn || (planHand(p, e) || {}).hand)); if (!w.length) return '';
+    return '<div class="bl-box gold" style="margin-bottom:10px;font-size:13px;">매달 청구액을 확인할 학생 <b>' + w.length + '명</b> — 다르면 여기서 고쳐 주세요. 수강료를 안 받는 학생은 0, 그만두는 학생은 마지막 수업일을 적으면 그 뒤로는 수강료가 생기지 않아요. JOIN 에서 고쳐 둔 금액은 그대로 지켜요 — 아카 금액으로 바꾸려면 칸에 아카 금액을 적어 주세요.' +
       ['평촌관', '산본관'].map((b) => { const x = w.filter((p) => p.branch === b); if (!x.length) return '';
         return '<div style="margin-top:10px;"><b>' + b + ' ' + x.length + '명</b></div><div class="bl-tw"><table class="bl-t"><thead><tr><th>학생</th><th>반</th><th>아카 마지막 금액</th><th>매달 청구액</th><th>마지막 수업일</th><th>이유</th></tr></thead><tbody>' +
-          x.map((p) => p.enr.map((e, n) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(e.className) + '</td><td class="num">' + won(e.net) + '</td><td><input class="bl-in num" style="width:110px;" inputmode="numeric" data-wn="' + esc(p.key) + '|' + n + '" value="' + won(e.setNet == null ? e.net : e.setNet) + '"></td><td><input type="date" class="bl-in" data-wn="' + esc(p.key) + '|' + n + '" value="' + esc(e.setEnd || '') + '"></td><td class="wrap">' + esc(e.warn || '') + '</td></tr>').join('')).join('') + '</tbody></table></div>'; }).join('') + '</div>';
+          x.map((p) => p.enr.map((e, n) => { const h = planHand(p, e); return '<tr><td>' + esc(p.name) + '</td><td>' + esc(e.className) + '</td><td class="num">' + won(e.net) + '</td><td><input class="bl-in num" style="width:110px;" inputmode="numeric" data-wn="' + esc(p.key) + '|' + n + '" value="' + won(e.setNet != null ? e.setNet : h && h.hand ? h.net : e.net) + '"></td><td><input type="date" class="bl-in" data-wn="' + esc(p.key) + '|' + n + '" value="' + esc(e.setEnd || '') + '"></td><td class="wrap">' + esc([e.warn, h && h.hand ? handText(h, e) : ''].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('')).join('') + '</tbody></table></div>'; }).join('') + '</div>';
   }
   async function ensureClass(branch, name, fee, teacher, sure) {
     let c = S.classes.find((x) => nk(x.name) === nk(name) && x.branch === branch);
@@ -2137,7 +2159,7 @@
   async function runImport() {
     const plan = S.imp.plan;
     const todo = plan.filter((p) => p.action !== 'skip');
-    if (!confirm('학생 ' + todo.length + '명의 아카 기록을 가져올까요?\n· 재원생은 수강반·매달 청구액·납입일이 아카 기준으로 바뀌어요\n· 이미 들어간 줄은 건너뛰어요')) return;
+    if (!confirm('학생 ' + todo.length + '명의 아카 기록을 가져올까요?\n· 재원생은 수강반·매달 청구액·납입일이 아카 기준으로 바뀌어요 (JOIN 에서 고친 매달 청구액은 그대로 지켜요)\n· 이미 들어간 줄은 건너뛰어요')) return;
     const btn = $('blImRun'); btn.disabled = true;
     const msg = (x) => { $('blImMsg').textContent = x; };
     try {
@@ -2145,7 +2167,7 @@
       const exist = new Map();
       (await getDocs(query(collection(db, C.charges), where('source', '==', 'aca')))).forEach((d) => exist.set(d.id, d.data().bsId));
       (await getDocs(query(collection(db, C.payments), where('source', '==', 'aca')))).forEach((d) => { if (d.data().kind === '환불') exist.set(d.id, d.data().bsId); });
-      let batch = F.writeBatch(db), ops = 0, nC = 0, nP = 0, nNew = 0, nSkip = 0, nUpd = 0;
+      let batch = F.writeBatch(db), ops = 0, nC = 0, nP = 0, nNew = 0, nSkip = 0, nUpd = 0, nHand = 0;
       const flush = async () => { if (ops) { await batch.commit(); batch = F.writeBatch(db); ops = 0; } };
       const add = async (fn) => { fn(batch); ops++; if (ops >= 400) await flush(); };
       let i = 0;
@@ -2157,12 +2179,17 @@
         const enrollments = [];
         for (const e of p.enr) {
           const c = await ensureClass(e.branch, e.className, S.imp.clsFee[e.branch + '|' + e.className] || e.fee, e.teacher, S.imp.feeSure[e.branch + '|' + e.className]);
-          const olds = ((s && s.enrollments) || []).filter((x) => x.classId === c.id), old = olds.find((x) => !x.end) || olds[olds.length - 1];
+          const old = oldEnrollOf(s, c.id);
+          // JOIN 에서 손으로 고친 매달 청구액은 지킴 (미리 보기에서 다른 금액을 적었으면 그 금액)
+          const h = handOf(s, e), keepHand = !!(h && h.hand && (e.setNet == null || e.setNet === h.net)); if (keepHand) nHand++;
           // 미리 보기에서 고친 매달 청구액 · 마지막 수업일. 0원이면 자동 발생을 끔
           const fixed = e.setNet != null && e.setNet !== e.net, fee = fixed ? (e.setNet > 0 ? e.setNet + (e.discount || 0) : 0) : e.fee;
           // JOIN 에서 적어 둔 종료일은 다시 가져와도 그대로 (그 뒤 기한의 아카 청구가 새로 있으면 다시 다니는 것)
           const keepEnd = old && old.end && old.endReason !== '아카 기준 정리' && !(e.lastDue > old.end) ? old.end : '';
-          enrollments.push({ id: old ? old.id : uid(), classId: c.id, className: c.name, fee, payDay: e.payDay || null, discount: fixed && !e.setNet ? 0 : (e.discount || 0), discountReason: e.discountReason || '', start: old && old.start ? old.start : (e.start || ''), end: e.setEnd || keepEnd, auto: (old && old.auto === false) || (fixed && !e.setNet) ? false : e.auto });   // JOIN 에서 자동을 꺼 둔 수강반은 다시 가져와도 꺼진 그대로
+          enrollments.push({ id: old ? old.id : uid(), classId: c.id, className: c.name, payDay: e.payDay || null, acaNet: e.net || 0,
+            ...(keepHand ? { fee: Number(old.fee) || 0, discount: Number(old.discount) || 0, discountPct: old.discountPct || null, discountReason: old.discountReason || '' }
+              : { fee, discount: fixed && !e.setNet ? 0 : (e.discount || 0), discountReason: e.discountReason || '' }),
+            start: old && old.start ? old.start : (e.start || ''), end: e.setEnd || keepEnd, auto: (old && old.auto === false) || (!keepHand && fixed && !e.setNet) ? false : e.auto });   // JOIN 에서 자동을 꺼 둔 수강반은 다시 가져와도 꺼진 그대로
         }
         if (!s) {
           if (p.rows.length && p.rows.every((L) => exist.has('aca_' + L.key)) && p.status !== '재원') { nSkip += p.rows.length; continue; }
@@ -2261,7 +2288,7 @@
       const check = line('납입', want.pn, want.pa, got.pn, got.pa) + '\n' + line('미납', want.un, want.ua, got.un, got.ua);
       S.lastImport = { want, got, nNew, nUpd, nC, nP, nSkip, nOld, nDup };
       msg('');
-      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n· 아카에서 바뀐 옛 납입 정리 ' + nOldPay + '건 ' + won(oldPayAmt) + '원' + (payHold ? '\n※ 새 납입 엑셀에 없는 옛 납입이 ' + payHold + '건이라 정리하지 않았어요. 납입 엑셀 기간을 확인해 주세요.' : '') + '\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
+      alert('가져오기 끝!\n· 새로 만든 수납 학생 ' + nNew + '명 · 정보 맞춘 학생 ' + nUpd + '명\n· 청구 ' + nC + '건 · 납입/환불 기록 ' + nP + '건\n· 이미 있어서 건너뛴 줄 ' + nSkip + '건\n· 그 사이 정리된 옛 미납 ' + nOld + '건 · 겹친 자동 청구 ' + nDup + '건\n· 아카에서 바뀐 옛 납입 정리 ' + nOldPay + '건 ' + won(oldPayAmt) + '원' + (nHand ? '\n· JOIN 에서 고친 매달 청구액을 그대로 둔 수강반 ' + nHand + '개' : '') + (payHold ? '\n※ 새 납입 엑셀에 없는 옛 납입이 ' + payHold + '건이라 정리하지 않았어요. 납입 엑셀 기간을 확인해 주세요.' : '') + '\n\n[대조]\n' + check + '\n\n이제 자동 발생 규칙에 따라 다음 수강료가 생겨요.');
       S.imp = null; await loadAll(true); renderImport();
     } catch (e) { fail(e); btn.disabled = false; }
   }
