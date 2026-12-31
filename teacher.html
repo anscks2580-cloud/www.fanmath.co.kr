@@ -7199,12 +7199,24 @@ onAuthStateChanged(auth, async (u) => {
 });
 
 // 스레드 = 같은 대상(targetType+targetId)에 달린 댓글 묶음
+// (2027.01.01) 답글을 써야 「답글 완료」. 열어만 본 것은 「읽음 · 답글 전」으로 남고, 답글을 지우면 완료도 풀림.
+//   답글이 필요 없는 댓글은 「답글 없이 정리」 → readByTeacher 에 'noreply' 로 적음 (다른 화면에서는 지금처럼 읽은 것으로 보임)
+//   예전에 읽기만 한 댓글이 한꺼번에 쏟아지지 않게, 읽은 지 오래된 것(30일 넘은 댓글)은 「답글 필요」에 넣지 않음
+const PC_OLD = 30 * 86400;
+function pcState(items) {
+  let last = -1; items.forEach((c, i) => { if (c.authorRole === 'teacher') last = i; });
+  const after = items.filter((c, i) => i > last && c.authorRole === 'parent');
+  const left = after.filter((c) => c.readByTeacher !== 'noreply');
+  const old = Date.now() / 1000 - PC_OLD;
+  const unread = items.filter((c) => c.authorRole === 'parent' && !c.readByTeacher).length;
+  return { unread, left, wait: unread || left.filter((c) => (c.createdAt?.seconds || Infinity) > old).length, st: unread ? 'new' : left.length ? 'read' : after.length ? 'skip' : 'done' };
+}
 function pcThreads() {
   const map = {};
   pcAll.forEach((c) => { const k = `${c.targetType}|${c.targetId}`; (map[k] = map[k] || { key: k, c: c, items: [] }).items.push(c); });
   const th = Object.values(map);
-  th.forEach((x) => { x.items.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)); x.unread = x.items.filter((c) => c.authorRole === 'parent' && !c.readByTeacher).length; x.last = x.items[x.items.length - 1]; });
-  th.sort((a, b) => b.unread - a.unread || (b.last.createdAt?.seconds || 0) - (a.last.createdAt?.seconds || 0));
+  th.forEach((x) => { x.items.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)); Object.assign(x, pcState(x.items)); x.last = x.items[x.items.length - 1]; });
+  th.sort((a, b) => b.unread - a.unread || !!b.wait - !!a.wait || (b.last.createdAt?.seconds || 0) - (a.last.createdAt?.seconds || 0));
   return th;
 }
 window.pcLoad = async function (first = false) {
@@ -7239,17 +7251,27 @@ window.pcFilter = function (m, btn) { pcMode = m; document.querySelectorAll('[id
 function pcRender() {
   const el = $('pcList'); if (!el) return;
   let th = pcThreads();
-  const unreadTotal = th.reduce((a, x) => a + x.unread, 0);
+  const unreadTotal = th.reduce((a, x) => a + x.wait, 0);
   $('pcStat').textContent = th.length ? `${th.length}개 대화 · 답글 필요 ${unreadTotal}건` : '';
-  if (pcMode === 'unread') th = th.filter((x) => x.unread);
+  if (pcMode === 'unread') th = th.filter((x) => x.wait);
   if (!th.length) { el.innerHTML = `<div class="empty-state">${pcMode === 'unread' ? '답글이 필요한 댓글이 없습니다.' : '아직 학부모 댓글이 없습니다.'}</div>`; return; }
   el.innerHTML = th.map((x) => `
     <div class="rv-item ${pcCurStudent === x.c.studentId ? 'active' : ''}" onclick="pcOpenStudent('${x.c.studentId}')" style="flex-wrap:wrap;">
       <span class="nm">${esc(x.c.studentName)}<small>${esc(x.c.targetLabel || '')}</small></span>
-      ${x.unread ? `<span class="rv-st draft">새 댓글 ${x.unread}</span>` : `<span class="rv-st reviewed">답글 완료</span>`}
+      ${x.st === 'new' ? `<span class="rv-st draft">새 댓글 ${x.unread}</span>` : x.st === 'read' ? '<span class="rv-st draft">읽음 · 답글 전</span>' : x.st === 'skip' ? '<span class="rv-st reviewed">답글 없이 정리</span>' : '<span class="rv-st reviewed">답글 완료</span>'}
       <div style="width:100%;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(x.last.authorRole === 'parent' ? '학부모: ' : '나: ')}${esc(x.last.text)}</div>
+      ${x.st === 'new' || x.st === 'read' ? `<button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="event.stopPropagation();pcNoReply('${esc(x.key)}')">답글 없이 정리</button>` : ''}
     </div>`).join('');
 }
+// 답글이 필요 없는 댓글 정리 (「감사합니다」 같은 글)
+window.pcNoReply = async function (key) {
+  const x = pcThreads().find((t) => t.key === key); if (!x) return;
+  if (!confirm(`${x.c.studentName || ''} 학생 학부모님 댓글을 답글 없이 정리할까요?\n「답글 필요」 목록에서 빠지고, 학부모님께는 알림이 가지 않습니다.`)) return;
+  try {
+    for (const c of x.items.filter((c) => c.authorRole === 'parent' && (!c.readByTeacher || x.left.includes(c)))) await updateDoc(doc(db, 'reportComments', c.id), { readByTeacher: 'noreply' });
+  } catch (e) { note('pc-err', '정리하지 못했습니다: ' + e.message, 'err'); }
+  await pcLoad();
+};
 let pcCurStudent = null;
 window.pcOpenStudent = function (sid) {
   pcCurStudent = sid;
