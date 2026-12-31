@@ -222,7 +222,7 @@ function adminPanels() {
     ['고등 · N수', sumBy(S, (s) => !isMid(s))],
     [`${D.d.getMonth() + 1}월 신규`, sumBy(S, (s) => inMonth(s.createdAt))],
     [`${D.d.getMonth() + 1}월 퇴원`, sumBy(D.withdrawn, (s) => s.leaveDate && String(s.leaveDate).slice(0, 7) === monthKey)],
-  ]), 'admin.html#students'));
+  ]), 'admin.html#roster'));
 
   // 2. 기준일 출결
   const cls = todayClassStudents(S), absToday = absOn(D.day);
@@ -238,7 +238,7 @@ function adminPanels() {
 
   // 3. 학년별 학생 인원
   const gRows = GRADES.map((g) => [g, sumBy(S, (s) => gradeOf(s) === g)]).filter(([, o]) => o['합계']);
-  out.push(panel('학년별 학생 인원', countTable(gRows), 'admin.html#students'));
+  out.push(panel('학년별 학생 인원', countTable(gRows), 'admin.html#roster'));
 
   // 4. 상담 현황
   const C = D.consults.filter((c) => !c.hidden);

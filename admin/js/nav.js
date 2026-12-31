@@ -98,7 +98,7 @@
     { label: '공지 · 일정', color: '#5B5BD6', ids: ['notice', 'homepopup', 'schedule', 'meetingdocs'] },
     { label: '조교 관리',   color: '#0E7490', ids: ['taatt', 'tapay'] },
     { label: '설정',        color: '#475569', ids: ['teachers', 'adminmgmt'] },
-    { label: '바로가기',    color: '#2B2938', ids: [], links: [['HCS 문제은행', 'hcs/'], ['출결 패드', 'checkin-pad.html'], ['학원 홈페이지', 'index.html']] },
+    { label: '바로가기',    color: '#2B2938', ids: [], links: [['HCS 문제은행', 'hcs/'], ['학원 홈페이지', 'index.html']] },   // (2027.01.01) 「출결 패드」(checkin-pad.html) 숨김 — 입구 기기 계정만 쓰는 화면이라 관리부가 누르면 로그아웃만 됨
   ];
   const BOARD_TAG = { roster: '전체처리' };   // 메뉴 이름 옆 작은 글씨 (아카에서 쓰던 이름)
 

@@ -903,8 +903,9 @@ onAuthStateChanged(auth, async (user) => {
     if (studentDoc.exists()) {
       const d = studentDoc.data();
       nameHtml = `${d.branch || ''} | ${d.grade || ''} <b style="color:var(--off-white);font-weight:700;">${d.name}</b> 학생`;
-      // 학생: 화면 아래 「출석 체크」 버튼
-      if (!document.getElementById('ckFab')) {
+      // 학생: 화면 아래 「출석 체크」 버튼 — (2027.01.01) 숨김: 등원 · 하원 코드를 쓰지 않음(입구 출결 패드 사용). 다시 쓰려면 USE_CODE 를 true 로
+      const USE_CODE = false;
+      if (USE_CODE && !document.getElementById('ckFab')) {
         const fab = document.createElement('a');
         fab.id = 'ckFab'; fab.href = 'checkin.html';
         fab.innerHTML = '✅ 등원 · 하원 체크';
