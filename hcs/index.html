@@ -1701,6 +1701,7 @@ table.asgt td.a4 .gb{padding:0 12px;font-size:13px}
     </div>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px"><div><label>출제 날짜</label><input type="date" id="bh_date" style="width:170px"></div>
       <div><label>숙제 기한 <small class="note" style="font-weight:400">비우면 학생별 다음 수업일</small></label><input type="date" id="bh_due" style="width:170px"></div></div>
+    <div class="note" id="bh_dueN" style="display:none;margin-top:8px;padding:9px 12px;background:var(--y2);border-radius:6px;color:#8a5d00;line-height:1.5"></div>
     <div id="bh_list" style="margin-top:12px;max-height:30vh;overflow:auto"></div>
     <div class="note" style="margin-top:6px">학생 앱에 번호와 답 칸이 뜨고, 답을 내면 바로 채점돼요. 선생님 포털 숙제 목록에도 자동으로 들어가요.</div>
     <div id="bh_hist"></div>
@@ -4407,7 +4408,8 @@ function bkHwOpen(book){ if(needLogin()) return; const ts=bkTargets(); if(!ts.le
   $('bh_title').textContent=bkStuOf()?`${bkStuOf().name} · ${clsBr(bkStuOf())}`:`${BK.cls} · ${ts.length}명`;
   $('bh_date').value=todayStr(); $('bh_due').value='';
   $('bh_books').innerHTML=books.map(b=>`<span class="chip sm ${b.book===BH.book?'on':''}" data-bk="${esc(b.book)}" onclick="bkHwBook(this.dataset.bk)">${esc(b.book.replace('세쌍둥이 ',''))}</span>`).join('');
-  BH.edit=null; $('bh_go').textContent='숙제 출제'; $('m_bhw').classList.add('on'); bkHwBook(BH.book); }
+  bhEditOff(); $('m_bhw').classList.add('on'); bkHwBook(BH.book); }
+function bhEditOff(){ if(BH.edit) $('bh_due').value=''; BH.edit=null; $('bh_go').textContent='숙제 출제'; $('bh_dueN').style.display='none'; }
 function bkHwBook(book){ BH.book=book; document.querySelectorAll('#bh_books .chip').forEach(c=>c.classList.toggle('on',c.dataset.bk===book));
   const ts=bkTargets(); BH.sel=new Set(ts.filter(s=>bkAssigned(s.id).has(book)).map(s=>s.id));
   BH.us=bkUnits(book); const L=bkLastHw(book,[...BH.sel]);
@@ -4418,7 +4420,7 @@ function bkHwBook(book){ BH.book=book; document.querySelectorAll('#bh_books .chi
   else { const PG=bkData(book).PG; let f=0; if(L&&L.page!=null){ const i=PG.findIndex(g=>+g.page>L.page); if(i>=0) f=i; }
     BH.u=null; $('bh_unitRow').style.display='none'; $('bh_fromLab').textContent='시작 쪽'; $('bh_toLab').textContent='끝 쪽';
     BH.items=PG.map(g=>({lab:`${g.page}쪽`,ps:g.ps})); bkHwWheels(f,PG.length-1); }
-  if(BH.edit){ BH.edit=null; $('bh_go').textContent='숙제 출제'; }
+  bhEditOff();
   bkHwList(); bkHwHist(); }
 function bkHwUnit(u,f,t){ BH.u=+u; const ux=BH.us.find(x=>x.u===+u)||BH.us[0];
   $('bh_unitRow').style.display=''; $('bh_fromLab').textContent='시작 번호'; $('bh_toLab').textContent='끝 번호';
@@ -4446,8 +4448,8 @@ async function bkHwSave(){ const ps=bkHwPs(); if(!ps.length){ toast('낼 문제�
   const stus=[...BH.sel].map(id=>STUDENTS.find(s=>s.id===id)).filter(Boolean); const btn=$('bh_go'); btn.disabled=true;
   try{ const range=bkHwRange(); const ed=BH.edit;
     if(ed){ const o=bkHwTests().find(x=>x.t.id===ed.testId); if(o) await bkHwDrop(o.t,o.rs); }
-    await bkAssignCore(BH.book,ps,stus,$('bh_date').value||todayStr(),$('bh_due').value,range);
-    BH.edit=null; $('bh_go').textContent='숙제 출제';
+    await bkAssignCore(BH.book,ps,stus,$('bh_date').value||todayStr(),$('bh_due').value,range,ed&&ed.due);
+    bhEditOff();
     $('m_bhw').classList.remove('on'); toast(`${stus.length}명에게 ${BH.book.replace('세쌍둥이 ','')} ${range} 숙제를 ${ed?'고쳐서 다시 ':''}냈어요`); await loadAssignments(); bkRender(); }
   catch(e){ console.warn(e); toast('숙제 출제 실패: '+e.message); }
   finally{ btn.disabled=false; } }
@@ -4464,8 +4466,11 @@ function bkHwHist(){ const el=$('bh_hist'); if(!el) return; const L=bkHwTests().
   el.innerHTML=`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px"><b style="font-size:14px">나간 숙제</b>${L.map(({t,rs})=>{ const d=rs.filter(r=>bkHwDone(t,r)).length; const ed=BH.edit&&BH.edit.testId===t.id;
     return `<div style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid #f1f1f4;font-size:13.5px;${ed?'background:var(--y2)':''}"><span class="note" style="min-width:52px">${esc(shortDate(t.date))}</span><b>${esc(t.range||t.title)}</b><span class="note" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(rs.map(r=>r.studentName).join(', '))}</span><span class="note">제출 ${d}/${rs.length}</span>${ed?'<span class="pill y">수정 중</span>':`<button class="sm" onclick="bkHwEdit('${t.id}')">수정</button>`}<button class="sm" style="color:var(--bad)" onclick="bkHwCancel('${t.id}')">취소</button></div>`; }).join('')}</div>`; }
 function bkHwEdit(testId){ const o=bkHwTests().find(x=>x.t.id===testId); if(!o) return; const t=o.t;
-  BH.edit={testId, sids:o.rs.map(r=>r.studentId)}; BH.sel=new Set(o.rs.filter(r=>!bkHwDone(t,r)).map(r=>r.studentId));
-  $('bh_date').value=t.date||todayStr(); $('bh_due').value='';
+  // (2027.01) 원래 기한을 그대로 — 학생마다 다르면 칸은 비우고, 비운 채 저장하면 학생마다 원래 기한을 유지
+  const due=new Map(o.rs.map(r=>[r.studentId,(TASKS.find(x=>x.id===`${t.id}_${r.studentId}`)||{}).dueDate||r.dueDate||''])), left=o.rs.filter(r=>!bkHwDone(t,r)), ds=[...new Set(left.map(r=>due.get(r.studentId)))];
+  BH.edit={testId, sids:o.rs.map(r=>r.studentId), due:ds.length>1?due:null}; BH.sel=new Set(o.rs.filter(r=>!bkHwDone(t,r)).map(r=>r.studentId));
+  $('bh_date').value=t.date||todayStr(); $('bh_due').value=ds.length===1?ds[0]:'';
+  $('bh_dueN').style.display=ds.length>1?'':'none'; $('bh_dueN').innerHTML=ds.length>1?`학생마다 숙제 기한이 달라요. <b>기한 칸을 비워 두면 학생마다 원래 기한이 그대로 유지돼요.</b> 날짜를 넣으면 모두 그 날짜로 바뀌어요.<br>${left.map(r=>`${esc(r.studentName)} ${due.get(r.studentId)?esc(shortDate(due.get(r.studentId))):'기한 없음'}`).join(' · ')}`:'';
   const ids=t.problemIds||[];
   if(BH.us){ const nums=ids.map(id=>/-U(\d+)-(\d+)$/.exec(id)).filter(Boolean); if(nums.length){ const u=+nums[0][1]; const ux=BH.us.find(x=>x.u===u); const ns=nums.map(m=>+m[2]);
       if(ux){ bkHwUnit(u, Math.max(0,ux.items.findIndex(x=>x.n===Math.min(...ns))), ux.items.findIndex(x=>x.n===Math.max(...ns))); } } }
@@ -4479,13 +4484,13 @@ async function bkHwDrop(t,rs){ const out=rs.filter(r=>!bkHwDone(t,r)); const sid
 async function bkHwCancel(testId){ const o=bkHwTests().find(x=>x.t.id===testId); if(!o) return;
   const left=o.rs.filter(r=>!bkHwDone(o.t,r)); if(!left.length){ toast('모든 학생이 이미 답을 냈어요. 취소할 숙제가 없어요'); return; }
   if(!confirm(`「${o.t.range||o.t.title}」 숙제를 취소할까요?\n${left.map(r=>r.studentName).join(', ')} (${left.length}명)\n\n학생 앱 숙제와 선생님 포털 숙제 기록에서 빠져요.${o.rs.length>left.length?`\n이미 답을 낸 ${o.rs.length-left.length}명 것은 그대로 남아요.`:''}`)) return;
-  busy(true); try{ const r=await bkHwDrop(o.t,o.rs); if(BH.edit&&BH.edit.testId===testId){ BH.edit=null; $('bh_go').textContent='숙제 출제'; } await loadAssignments(); bkHwHist(); bkHwSum(); bkRender(); toast(`${r.n}명 숙제를 취소했어요`); }
+  busy(true); try{ const r=await bkHwDrop(o.t,o.rs); if(BH.edit&&BH.edit.testId===testId) bhEditOff(); await loadAssignments(); bkHwHist(); bkHwSum(); bkRender(); toast(`${r.n}명 숙제를 취소했어요`); }
   catch(e){ toast('숙제 취소 실패: '+e.message); } finally{ busy(false); } }
-async function bkAssignCore(book,ps,stusAll,date,dueIn,range){
+async function bkAssignCore(book,ps,stusAll,date,dueIn,range,keep){   // keep: 수정할 때 학생마다 다른 원래 기한 {학생id → 날짜} (기한 칸을 비웠을 때만 씀)
   const answers=ps.map(p=>String(p.answer||'')); const kinds=answers.map(a=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a)?'o':'s');
   const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
   const title=`${book} ${range}`; const grade=bkGradeKey(book);
-  const dueOf=s=>dueIn||(window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
+  const dueOf=s=>dueIn||(keep&&keep.has(s.id)&&!(keep.get(s.id)&&keep.get(s.id)<date)?keep.get(s.id):window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
   for(const own of asgOwners(await freshStus(stusAll))){ const stus=own.stus;
     const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', '); const sessionId=`${own.uid}_${Date.now()}`;
     const test={ kinds, kind:'book', book, labels, pages, retakeOf:'', teacherUid:own.uid, teacherName:own.name, ...own.by, source:'worksheet', worksheetId:'', date, grade, classGroup:cls, branch:branches, title, range, questionCount:ps.length,
@@ -4495,7 +4500,7 @@ async function bkAssignCore(book,ps,stusAll,date,dueIn,range){
     await FB.writeResults(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, source:'worksheet', kind:'book', book, worksheetId:'', teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade, classGroup:clsOf(s), testTitle:title, sessionId, sheetLabel:'A', total:ps.length, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
     try{ await FB.createTasks(stus.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, worksheetId:'', kind:'book', book, labels, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', teacherUid:own.uid, teacherName:own.name, ...own.by, branch:s.branch||'', classGroup:clsOf(s), date, title, range, count:ps.length, kinds, ...subsF(answers), dueDate:dueOf(s), logId:'', answers:[], submitted:false, submittedAt:null, synced:false, retakeOf:'' } }))); }
     catch(e){ console.warn(e); toast('학생 앱 연동 저장 실패(출제는 됨): '+e.message); }
-    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
+    try{ await bkHwLogs(own,stus,{testId,title,book,ps,date,dueIn,dueOf,keep}); }catch(e){ console.warn('[숙제 기록]',e); toast('숙제 기록 저장 실패(학생 앱 숙제는 나감): '+e.message); }
   } }
 
 // (2026.12.17) HCS 「교재 → 숙제 내기」도 선생님 페이지 숙제 입력과 똑같이 숙제 기록(homeworkLogs)을 반별로 남김
@@ -4509,12 +4514,15 @@ async function bkHwLogs(own,stus,o){
   const byCls=new Map(); stus.forEach(s=>{ const k=clsOf(s)+'\u0000'+(s.branch||''); (byCls.get(k)||byCls.set(k,[]).get(k)).push(s); });
   for(const arr of byCls.values()){ const cls=clsOf(arr[0]);
     const cnt={}; arr.forEach(s=>{ if(s.branch) cnt[s.branch]=(cnt[s.branch]||0)+1; }); const br=(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
-    const due=o.dueIn||o.dueOf(arr[0])||'';
+    let due=o.dueIn||o.dueOf(arr[0])||''; const ext={};
+    // 학생마다 기한이 다르면: 가장 많은 날짜를 숙제 기한으로, 나머지 학생은 학생별 기한(dueExt)으로 — hw-due.js 「학생별 숙제 기한」과 같은 모양
+    if(o.keep&&!o.dueIn){ const n={}; arr.forEach(s=>{ const d=o.dueOf(s); if(d) n[d]=(n[d]||0)+1; }); due=(Object.entries(n).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]||[''])[0];
+      arr.forEach(s=>{ const d=o.dueOf(s); if(d&&d!==due) ext[s.id]={ d, from:due, by:ME.name||'', at:new Date().toISOString() }; }); }
     const books=hb?[{ bookId:hb.id, name:hb.name, range, count:n, ...ux }]:[];
     const content=hb?(ux.u?`${hb.name} ${ux.range} (${n}문제)`:`${hb.name} p.${range.replace(/\s+/g,'')} (${n}문제)`):`${o.title} (${n}문제)`;
-    const logId=await FB.addHwLog({ date:o.date, branch:br, teacherUid:own.uid, teacherName:own.name||'', ...own.by, classGroup:cls, studentIds:arr.map(s=>s.id), studentNames:arr.map(s=>s.name||''), content, absent:false, dueDate:due,
+    const logId=await FB.addHwLog({ date:o.date, branch:br, teacherUid:own.uid, teacherName:own.name||'', ...own.by, classGroup:cls, studentIds:arr.map(s=>s.id), studentNames:arr.map(s=>s.name||''), content, absent:false, dueDate:due, ...(Object.keys(ext).length?{dueExt:ext}:{}),
       sheets:[{ testId:o.testId, title:o.title, count:n }], books, memo:'', problemCount:n, appBooks:hb?[{ bookId:hb.id, range, testId:o.testId, title:o.title, count:n }]:[], source:'hcs', updatedBy:(ME.name||'')+(ME.ta?' 조교':' 선생님')+' (HCS)' });
-    for(const s of arr){ const id=`${o.testId}_${s.id}`; try{ await FB.patchTask(id,{logId}); await FB.patchResult(id,{logId}); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
+    for(const s of arr){ const id=`${o.testId}_${s.id}`; const f=ext[s.id]?{logId,dueExt:true,dueOrig:due}:{logId}; try{ await FB.patchTask(id,f); await FB.patchResult(id,f); }catch(e){ console.warn('[숙제 연결]',id,e.message); } }
   }
 }
 async function bkSaveAssign(){
