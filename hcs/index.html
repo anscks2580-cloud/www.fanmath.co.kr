@@ -3122,7 +3122,7 @@ function fillStep3Defaults(){
   const sel=SEL.map(byId).filter(Boolean); if(!sel.length) return;
   if(!$('f_title').value) $('f_title').value=(srcTab==='mock'&&moTitle(sel))||(srcTab==='exam'&&EX.whole&&exTitle())||chapText(sel)||rangeText(sel);
   // 학년: 모의고사 · 학교 시험지 통째로는 그 시험의 학년, 고치는 학습지는 저장된 학년, 나머지는 고른 과목의 학년
-  const m0=srcTab==='mock'&&mockSrc(sel[0]), x0=srcTab==='exam'&&EX.whole&&(sel[0].exam||[]).find(x=>exKey(x)===EX.whole), g=(m0&&m0.g)||(x0&&x0.g)||(EDIT&&EDIT.w.grade)||gradeOf(curSubject)||gradeOf(subjectOf(sel[0].unit));
+  const m0=srcTab==='mock'&&mockSrc(sel[0]), x0=srcTab==='exam'&&EX.whole&&(sel[0].exam||[]).find(x=>exKey(x)===EX.whole), g=(m0&&m0.g)||(x0&&x0.g)||(EDIT&&EDIT.w.grade)||(sel.some(p=>subjectOf(p.unit)===curSubject)&&gradeOf(curSubject))||gradeOf(subjectOf(sel[0].unit));   // 고른 과목의 문제가 하나도 없으면 뽑힌 문제의 학년
   if(g) $('f_grade').value=g;
   if(ME) $('f_author').value=ME.name;
 }
@@ -3212,7 +3212,7 @@ function sheetHTMLFrom(w){
     s+=`</div></div>`; pages.push(s);
   }
   if(o.teacher){
-    pages.push(`<div class="sheet m ${fc} ${o.space?'spc':''} tch" ${mtit} data-sec="t" style="${st}"><div class="tmark">교사용</div>${qhd}<div class="cols ${hg?'gr':o.space?'c1':'c2'}">${qBlocks(true)}</div></div>`);
+    pages.push(`<div class="sheet m ${fc} ${o.space?'spc':''} tch" ${mtit} data-sec="t" style="${st}">${qhd}<div class="tmark">교사용</div><div class="cols ${hg?'gr':o.space?'c1':'c2'}">${qBlocks(true)}</div></div>`);
   }
   return `<div class="wsdoc" data-pgno="${o.pgno!==false?1:0}" data-solref="${o.sol&&o.solref!==false?1:0}" data-keysol="${o.key&&o.sol?1:0}" data-rows="${parseFloat(lv.gap)<40?4:parseFloat(lv.gap)>100?2:3}">${pages.join('')}</div>`;
 }
@@ -4155,7 +4155,7 @@ function readForm(){ const o={}; F.forEach(k=>o[k]=$('e_'+k).value.trim()); o.ch
 function preview(){ if(!cur)return; const p={...cur,...readForm()}; $('pv').innerHTML=`<div><b style="color:var(--acc)">${esc(p.num)}</b> <span class="tag mf">${esc(mfOf(p))}</span><span class="tag">${esc(p.type)}</span><span class="tag">${p.level}</span></div><div style="display:flex;gap:10px;margin-top:6px"><div style="flex:1">${qText(p)}</div>${p.figure?`<img src="${p.figure}" style="max-width:130px">`:''}</div><div class="ans">정답 ${esc(p.answer)}</div><div class="solbox">${solHTML(esc(p.solution))}</div>`; km($('pv')); }
 document.querySelectorAll('#v_db input,#v_db textarea,#v_db select').forEach(el=>el.addEventListener('input',preview));
 function saveProblem(){ if(!cur)return; Object.assign(cur,readForm()); buildCnt(); renderDB(); toast('저장됨(이 화면 안에서만)'); }
-function newProblem(){ const id='NEW-'+Date.now(); DB.push({id,source:'자체제작',book:'자체제작',page:'',num:'N'+String(DB.length+1).padStart(3,'0'),unit:SECS[0].code,type:'',level:'중',kind:'객관식',body:'',choices:[],answer:'',figure:'',solution:'',parent:'',_full:1}); openProblem(id); }
+function newProblem(){ const id='NEW-'+Date.now(); DB.push({id,source:'자체제작',book:'자체제작',page:'',num:'N'+String(DB.length+1).padStart(3,'0'),unit:SECS[0].code,type:'',level:'중',kind:'객관식',body:'',choices:[],answer:'',figure:'',solution:'',parent:'',_full:1}); buildCnt(); /* 번호표를 다시 만들어야 새 문항이 열림 — 안 그러면 보던 문항이 그대로 열려 있어 덮어써졌음 */ openProblem(id); }
 function addTwin(v){ if(!cur)return; saveProblem(); const base=cur.parent?byId(cur.parent):cur; const n=kidsOf(base.id).length+1; const t=JSON.parse(JSON.stringify(base)); t.id=base.id+'-'+v.toUpperCase()[0]+n; t.num=base.num+'-'+{easy:'E',similar:'S',hard:'H'}[v]+n; t.parent=base.id; t.variant=v; t.source='자체제작'; t.book='자체제작'; DB.push(t); buildCnt(); openProblem(t.id); toast('원본이 복사됐어요. 내용을 고쳐서 저장하세요.'); }
 function delProblem(){ if(!cur||!confirm('삭제할까요?'))return; DB=DB.filter(p=>p.id!==cur.id&&p.parent!==cur.id); cur=null; $('pv').innerHTML=''; buildCnt(); renderDB(); }
 $('e_figfile').onchange=e=>{const f=e.target.files[0];if(!f||!cur)return;const r=new FileReader();r.onload=()=>{cur.figure=r.result;$('figstat').textContent='그림 있음';preview();};r.readAsDataURL(f);};
