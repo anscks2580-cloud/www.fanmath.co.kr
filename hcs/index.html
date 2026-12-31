@@ -792,7 +792,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sheet .keylist .ki{display:flex;gap:10px;align-items:center;border-right:1px solid #d6d6de;border-bottom:1px solid #d6d6de;padding:7px 12px;font-size:12.5px;min-width:0}
 .sheet .keylist .ki.w1{grid-column:span 2}.sheet .keylist .ki.w2{grid-column:span 3}.sheet .keylist .ki.w3{grid-column:span 6}
 .sheet .keylist .ki b{color:var(--sc,#5b3fd1);flex:none;width:22px}
-.sheet .keylist .ki span{min-width:0;overflow-wrap:anywhere}
+/* (2026.12.31 신고 V2GXs1vf · acvf8D0Q 「빠른정답 자간」) 예전엔 '.ki span'이 수식(KaTeX) 속 칸까지 잡아 지수 · 근호 뒤 받침 칸(.vlist-s 2px)이 0이 됨
+   → 수식이 2px씩 좁게 잡혀 a^{2/3} − b^{2/3}의 − 가 b에 붙고, 네제곱근 2의 2가 「배」와 겹쳤음. 정답 칸(바로 아래 span)에만 걸리게 */
+.sheet .keylist .ki>span{min-width:0;overflow-wrap:anywhere}
 /* ===== 교재: 숙제 내기 · 채점 · 현황 · 오답 뽑기 (2026.11.28) ===== */
 .bk{display:flex;gap:16px;height:calc(100vh - 110px)}
 .bk .bkstu{width:290px;flex:none;display:flex;flex-direction:column;overflow:hidden}
