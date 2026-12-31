@@ -513,6 +513,14 @@
       } }] });
   }
 
+  // 같은 반 · 같은 달 수강료가 이미 있으면 물어봄 → 만들어도 되면 true
+  async function askSameTuition(s, c, due) {
+    if (!c) return true;
+    const m = ymOf(due), dup = BLC.sameTuition(await chargesOfStudent(s), c.id, c.name, m);
+    if (!dup.length) return true;
+    return confirm(s.name + ' 학생은 ' + c.name + ' 반 ' + Number(m.slice(5)) + '월 수강료가 이미 있어요.\n\n' +
+      dup.map((x) => '· ' + (x.title || '수강료') + ' · 기한 ' + x.dueDate + ' · ' + won(x.amount) + '원 (' + (x.status || statusOf(x.amount, x.paid)) + ')').join('\n') + '\n\n그래도 하나 더 만들까요?');
+  }
   function chargeModal(s, after, preset) {
     const pre = preset || {};
     const etc = S.settings.etcItems || [];
@@ -553,6 +561,7 @@
         if (!due) { alert('납입 기한을 넣어 주세요'); return false; }
         let title = val(root, '[data-k=title]');
         if (!title) title = item === '기타' ? '(' + val(root, '[data-k=etc]') + ')' + (c ? ' ' + c.name : '') : '(' + item + ') ' + (c ? c.name : '');
+        if (item === '수강료' && !(await askSameTuition(s, c, due))) return false;
         await addCharge(s, { item, title, amount, dueDate: due, classId: c ? c.id : '', className: c ? c.name : '', note: val(root, '[data-k=note]') });
         toast(title + ' ' + won(amount) + '원 청구했어요');
         after && after();
@@ -1103,6 +1112,8 @@
         const ne = { id: e.id || uid(), classId: c.id, className: c.name, fee: num(val(r, '[data-k=fee]')), discount: dd.amount, discountPct: dd.pct || null,
           discountReason: dd.amount > 0 ? val(r, '[data-k=dr]').trim() : '', start: val(r, '[data-k=st]'), end: val(r, '[data-k=en]'), auto: chk(r, '[data-k=auto]'),
           payDay: Math.max(0, Math.min(31, num(val(r, '[data-k=pd]')))) || null };
+        ['skipMonths', 'fromEnrollId', 'acaNet'].forEach((k) => { if (e[k] != null) ne[k] = e[k]; });   // 화면에 없는 값은 그대로 이어감
+        if (isNew && chk(r, '[data-k=first]') && !(await askSameTuition(s, c, val(r, '[data-k=fd]') || today()))) return false;
         const list = (s.enrollments || []).filter((x) => x.id !== ne.id).concat([ne]);
         await saveStudent(s, { enrollments: list });
         if (isNew && chk(r, '[data-k=first]')) {
