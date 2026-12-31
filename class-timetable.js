@@ -198,7 +198,8 @@ const CSS_TEXT = `
 .ctt-ov .cell.x{background:#FDECEC;color:#D64545;border-color:#E99;font-weight:700}
 .ctt-ov tr.dirty td{background:#FFFBEA}
 .ctt-ov .ft{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--ln);background:var(--bg2)}
-.ctt-ov .ft .msg{color:var(--mut);font-size:12px}
+.ctt-ov .ft .msg{display:inline;color:var(--mut);font-size:12px}
+.ctt td .msg{display:block;margin:2px 0 0;padding:0;border:0;background:none}
 .ctt-ov .pg{border:1px solid var(--ln);border-radius:6px;padding:8px 10px;margin-bottom:8px}
 .ctt-ov .pg .k{color:var(--mut);display:inline-block;min-width:64px}
 .ctt .q{font:inherit;border:1px solid var(--ln2);border-radius:5px;padding:4px 8px;width:170px;background:#fff}
@@ -450,6 +451,15 @@ export async function mountTimetable(el, opts = {}) {
   }
 
   // ═══ 그리기 ═══
+  // (2027.01.01) 수업 시간 설정에서 고치고 저장하지 않은 반 (반 번호) — 다른 화면으로 넘어가기 전에 물어봄
+  const unsaved = new Set();
+  const setLeave = () => {
+    if (S.view !== 'set' || !unsaved.size) return true;
+    const names = S.classes.filter((c) => unsaved.has(c.id)).map((c) => `${c.branch} ${c.cls}`);
+    if (!confirm(`저장하지 않은 반이 있습니다 (${names.slice(0, 6).join(', ')}${names.length > 6 ? ' 외' : ''}).\n저장하지 않고 넘어갈까요?`)) return false;
+    unsaved.clear(); return true;
+  };
+  window.addEventListener('beforeunload', (e) => { if (el.isConnected && unsaved.size) { e.preventDefault(); e.returnValue = ''; } });
   function render() {
     const real = ymd(new Date());
     const today = S.view === 'day' ? S.day : real;     // 일별 화면은 고른 날짜 기준
@@ -481,6 +491,7 @@ export async function mountTimetable(el, opts = {}) {
     else if (S.view === 'status') renderStatus(body, list);
     else if (S.view === 'set') renderSet(body, list);
     el.querySelectorAll('.seg[data-g] button').forEach((b) => b.onclick = () => {
+      if (!setLeave()) return;
       const g = b.parentElement.dataset.g;
       if (g === 'branch') { S.branch = b.dataset.v; try { localStorage.setItem('ctt_branch', S.branch); } catch (e) {} S.teacher = ''; S.statusTeacher = ''; }
       if (g === 'view') { S.view = b.dataset.v; if (S.view === 'day' && mondayOf(S.day) !== S.week) { S.day = ymd(new Date()); if (mondayOf(S.day) !== S.week) { S.week = mondayOf(S.day); loadWeekData().then(render); return; } } }
@@ -765,7 +776,12 @@ export async function mountTimetable(el, opts = {}) {
       <div class="mb"></div><div class="ft" hidden></div></div>`;
     document.body.appendChild(ov);
     const mb = ov.querySelector('.mb'), ft = ov.querySelector('.ft');
+    // 반 정보의 정원 · 상담 메모를 고치고 저장하지 않았으면 물어봄 (2027.01.01)
+    let infoBase = null;
+    const infoNow = () => { const a = mb.querySelector('input.capi'), b = mb.querySelector('textarea.note2'); return a && b ? a.value.trim() + '|' + b.value.trim() : null; };
+    const infoLeave = () => cur !== 'info' || infoBase === null || infoNow() === null || infoNow() === infoBase || confirm('정원 · 상담 메모가 아직 저장되지 않았습니다. 저장하지 않고 넘어갈까요?');
     const close = () => {
+      if (!infoLeave()) return;
       if (Object.values(state).some((x) => x.dirty) && !confirm('저장하지 않은 숙제 확인이 있습니다. 닫을까요?')) return;
       ov.remove(); document.removeEventListener('keydown', onKey); render();
     };
@@ -774,6 +790,7 @@ export async function mountTimetable(el, opts = {}) {
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     ov.querySelector('.x').onclick = close;
     ov.querySelectorAll('[data-dd]').forEach((b) => b.onclick = async () => {
+      if (!infoLeave()) return;
       if (Object.values(state).some((x) => x.dirty) && !confirm('저장하지 않은 숙제 확인이 있습니다. 넘어갈까요?')) return;
       // 이 반의 이전/다음 수업일
       let d = date; const step = +b.dataset.dd;
@@ -782,7 +799,7 @@ export async function mountTimetable(el, opts = {}) {
       if (wk !== S.week) { S.week = wk; await loadWeekData(); }
       ov.remove(); document.removeEventListener('keydown', onKey); openClass(c, d, cur);
     });
-    ov.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { cur = b.dataset.tab; ov.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
+    ov.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { if (!infoLeave()) return; cur = b.dataset.tab; ov.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });
 
     function draw() {
       ft.hidden = true;
@@ -829,6 +846,7 @@ export async function mountTimetable(el, opts = {}) {
           </div>
         </div></div>`;
       if (!canEdit) return;
+      infoBase = infoNow();
       ft.hidden = false;
       ft.innerHTML = '<button class="btn pri" data-isave>정원 · 메모 저장</button><span class="msg"></span>';
       ft.querySelector('[data-isave]').onclick = async () => {
@@ -1004,6 +1022,7 @@ export async function mountTimetable(el, opts = {}) {
 
   // ═══ 수업 시간 설정 (관리부) — 요일마다 수업 · 클리닉 칸을 여러 개 ═══
   function renderSet(body, list) {
+    unsaved.clear();
     const ts = [...new Set(list.map((c) => c.teacherName))];
     const draft = {};
     const wkSort = (a, b) => WEEK.indexOf(a) - WEEK.indexOf(b);
@@ -1052,7 +1071,7 @@ export async function mountTimetable(el, opts = {}) {
     body.querySelectorAll('tr[data-id]').forEach((tr) => {
       const id = tr.dataset.id, msg = tr.querySelector('.msg'), td = tr.querySelector('td[data-days]');
       const redraw = () => { td.innerHTML = daysHtml(id); };
-      const dirty = () => { draft[id].est = false; msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
+      const dirty = () => { unsaved.add(id); draft[id].est = false; msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
       td.addEventListener('input', (e) => { const x = e.target; if (!x.dataset.f) return; const g = draft[id].days[x.dataset.d][+x.dataset.j]; g[x.dataset.f] = x.value; if (x.dataset.f === 'k') x.closest('.sg').classList.toggle('cl', x.value === '클리닉'); dirty(); });
       td.addEventListener('change', (e) => { const x = e.target; if (x.matches('[data-addday]') && x.value) { draft[id].days[x.value] = [{ s: '', e: '', k: '수업' }]; redraw(); dirty(); } });
       td.addEventListener('click', (e) => {
@@ -1061,21 +1080,22 @@ export async function mountTimetable(el, opts = {}) {
         if (dl) { draft[id].days[dl.dataset.del].splice(+dl.dataset.j, 1); redraw(); dirty(); }
       });
       tr.querySelector('[data-hide]').onchange = dirty;
-      tr.querySelector('[data-cap]').oninput = () => { msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
-      tr.querySelector('[data-note]').oninput = () => { msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
+      tr.querySelector('[data-cap]').oninput = () => { unsaved.add(id); msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
+      tr.querySelector('[data-note]').oninput = () => { unsaved.add(id); msg.style.color = '#B7791F'; msg.textContent = '저장 안 됨'; };
       tr.querySelector('[data-save]').onclick = async () => {
         const c = S.classes.find((x) => x.id === id); if (!c) return;
         const { times, bad } = collect(id);
         if (bad) { msg.style.color = '#D64545'; msg.textContent = `${bad}요일 시간을 확인해 주세요 (끝이 시작보다 늦어야 하고, 칸끼리 겹치면 안 됩니다).`; return; }
         const cv = tr.querySelector('[data-cap]').value.trim();
         const ex = { cap: cv === '' ? null : Math.max(0, Math.min(99, parseInt(cv, 10) || 0)) || null, note: tr.querySelector('[data-note]').value.trim().slice(0, 300) };
-        try { await saveOne(c, times, tr.querySelector('[data-hide]').checked, ex); buildClasses(); msg.style.color = '#2E9E5B'; msg.textContent = '저장했습니다.'; }
+        try { await saveOne(c, times, tr.querySelector('[data-hide]').checked, ex); unsaved.delete(id); buildClasses(); msg.style.color = '#2E9E5B'; msg.textContent = '저장했습니다.'; }
         catch (e) { msg.style.color = '#D64545'; msg.textContent = '저장 실패: ' + e.message; }
       };
     });
     body.querySelectorAll('[data-fill]').forEach((b) => b.onclick = async () => {
       const cs = list.filter((c) => c.teacherName === b.dataset.fill && !Object.keys(c.times).length && Object.keys(c.est).length);
       if (!confirm(`${b.dataset.fill} — 시간을 아직 안 정한 ${cs.length}개 반을 예전 시간표(수업 · 클리닉)대로 저장할까요?\n${cs.map((c) => c.cls).join(', ')}`)) return;
+      if (!setLeave()) return;
       b.disabled = true; let n = 0;
       for (const c of cs) { try { await saveOne(c, c.est, c.hidden); n++; } catch (e) { console.warn('[시간 저장]', c.cls, e.message); } }
       buildClasses(); render();
@@ -1088,9 +1108,9 @@ export async function mountTimetable(el, opts = {}) {
   render();
   let rzT = 0, rzW = el.clientWidth;
   window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!el.isConnected || el.clientWidth === rzW || !el.clientWidth) return; rzW = el.clientWidth; if (S.view !== 'set' && !document.querySelector('.ctt-ov')) render(); }, 200); });
-  return { reload: async () => { S.noRules = []; await loadBase(); await loadWeekData(); render(); },
+  return { reload: async () => { if (!setLeave()) return; S.noRules = []; await loadBase(); await loadWeekData(); render(); },
     // 상담 전화 화면(call-desk.html)에서 씀 (2026.12.22): 관 · 학년 골라 보여 주기 · 반 목록
-    show: (o = {}) => { if (o.view) S.view = o.view; if (o.branch !== undefined) S.branch = o.branch; if (o.grade !== undefined) S.infoGrade = o.grade; if (o.q !== undefined) S.infoQ = o.q; render(); },
+    show: (o = {}) => { if (!setLeave()) return; if (o.view) S.view = o.view; if (o.branch !== undefined) S.branch = o.branch; if (o.grade !== undefined) S.infoGrade = o.grade; if (o.q !== undefined) S.infoQ = o.q; render(); },
     classes: () => S.classes.filter((c) => !c.tutoring && !c.hidden).map((c) => ({ branch: c.branch, cls: c.cls, grade: c.grade, teacherName: c.teacherName, count: c.students.length, cap: c.cap, note: c.note, time: weekTimeRows(c).map((r) => r.days + ' ' + r.txt.replace(/<[^>]+>/g, '') + (r.est ? ' (추정)' : '')).join(' / '), prog: (() => { const p = progOf(c)[0]; return p ? [p.textbook, p.curprogress].filter(Boolean).join(' · ') : ''; })() })),
   };
 }

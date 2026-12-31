@@ -606,7 +606,7 @@ onAuthStateChanged(auth, async (u) => {
   bind(); renderAll(); setIdle();
   if (PAGE === 'classes') { openClsView(); return; }
   // 상담 전화 화면에서 「학생 관리에서 열기」 (2026.12.22)
-  const openAsked = async () => { let k = ''; try { k = sessionStorage.getItem('swc_roster_open') || ''; sessionStorage.removeItem('swc_roster_open'); } catch (e) {} if (!k) return; if (!PEOPLE.some((p) => p.key === k)) { await load(); renderAll(); } showPerson(k); };
+  const openAsked = async () => { let k = ''; try { k = sessionStorage.getItem('swc_roster_open') || ''; sessionStorage.removeItem('swc_roster_open'); } catch (e) {} if (!k) return; if (!PEOPLE.some((p) => p.key === k)) { await load(); renderAll(); } goPerson(k); };
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'swc-roster-open') openAsked(); });
   // 「반 · 수강료 설정」에서 반을 만들거나 고치면 열려 있던 이 화면의 반목록도 바로 바뀜 (입력 중이던 내용은 그대로)
   try { new BroadcastChannel('swc_classes').onmessage = async () => { await loadDefs(); renderAll(); }; } catch (e) {}
@@ -735,7 +735,7 @@ function bind() {
   $('q').oninput = renderSearch;
   ['fIn', 'fCs', 'fOut', 'fBk'].forEach((id) => $(id).onchange = renderSearch);
   $('btnReload').onclick = () => reload('새로 불러왔습니다');
-  $('btnQuery').onclick = () => openAdm(null, 'query');
+  $('btnQuery').onclick = () => { if (admLeave()) openAdm(null, 'query'); };
   $('f_grade').innerHTML = '<option value="">선택</option>' + GRADES.map((g) => `<option>${g}</option>`).join('');
   $('bPrep').onclick = prepNew;
   $('bInput').onclick = inputNew;
@@ -752,6 +752,7 @@ function bind() {
   bindAdm(); bindStu();
 }
 async function reload(msg) {
+  if (MODE === 'new' && !formLeave()) return;   // 고른 학생이 있으면 고치던 칸은 그대로 남음 (showPerson)
   $('btnReload').disabled = true;
   try { await load(); renderAll(); if (sel.person && PEOPLE.some((p) => p.key === sel.person)) showPerson(sel.person); else setIdle(); if (msg) toast(msg); }
   catch (e) { alert('불러오기 실패: ' + e.message); }
@@ -783,7 +784,7 @@ function renderSearch() {
   }).sort((a, b) => order[stOf(a)] - order[stOf(b)] || a.name.localeCompare(b.name, 'ko'));
   $('searchList').innerHTML = list.map((p) => `<div class="item two${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${kTag(p)}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(subLine(p))}</span>${branch ? '' : brTag(p.branch)}<span class="sub l2">학생 ${esc(phoneFmt(p.phone) || '없음')} · 부모 ${esc(phoneFmt(p.parentPhone) || '없음')}</span></div>`).join('') || '<div class="empty">검색 결과가 없습니다.</div>';
   $('searchCnt').textContent = `${list.length}명`;
-  $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
+  $('searchList').querySelectorAll('.item').forEach((el) => el.onclick = () => goPerson(el.dataset.k));
 }
 
 /* ── 오른쪽: 반형태별 / 담당별 ── */
@@ -848,7 +849,7 @@ function renderMembers() {
   $('memberHd').textContent = sel.cls === '*' ? '전체 명단' : sel.cls;
   $('memberList').innerHTML = list.map((p) => `<div class="item${sel.person === p.key ? ' on' : ''}" data-k="${esc(p.key)}">${kTag(p)}<span class="nm">${esc(p.name)}</span><span class="sub">${esc(p.kind === 'cs' ? [p.grade || p.school, phoneFmt(p.parentPhone)].filter(Boolean).join(' · ') : [p.grade, p.classGroup, phoneFmt(p.parentPhone)].filter(Boolean).join(' · '))}</span>${markTags(p)}${p.sameName ? '<span class="tag cs">동명 재원생</span>' : ''}</div>`).join('') || '<div class="empty">없음</div>';
   $('memberCnt').textContent = list.length + '명';
-  $('memberList').querySelectorAll('.item').forEach((el) => el.onclick = () => showPerson(el.dataset.k));
+  $('memberList').querySelectorAll('.item').forEach((el) => el.onclick = () => goPerson(el.dataset.k));
 }
 
 /* ── 반 정보 (같은 반 재원생 기준: 관 · 담당 · 등원 요일 · 학년 · 같이 듣는 강의) ── */
@@ -928,6 +929,19 @@ function writeForm(o) {
   $('f_status').value = o.status || ''; $('f_class').value = o.classGroup || ''; $('f_teacher').value = o.teacher || '';
   $('memoBox').value = o.memo || '';
 }
+/* ── 저장하지 않은 내용 (2027.01.01) ──
+   학생을 고르거나 빈 화면을 열 때의 값을 기억해 두고, 사람이 바꾼 칸이 있을 때만 나가기 전에 물어봄 */
+let formBase = null;
+const formRaw = () => { const o = {}; F.forEach((k) => { o['f_' + k] = String($('f_' + k).value || '').trim(); }); o.memoBox = $('memoBox').value.trim(); o.gender = (document.querySelector('input[name="f_gender"]:checked') || {}).value || ''; o.days = readDays().join(''); return o; };
+const formChanged = () => { if (!formBase) return []; const n = formRaw(); return Object.keys(n).filter((k) => n[k] !== formBase[k]); };
+function formLeave() {
+  if (!formChanged().length) return true;
+  const p = cur();
+  return confirm(p ? `${p.name} 학생의 정보 · 메모를 고치고 아직 「수정」을 누르지 않았습니다.\n저장하지 않고 넘어갈까요?` : '입력하던 새 학생 내용이 아직 저장되지 않았습니다.\n저장하지 않고 넘어갈까요?');
+}
+// 사람이 다른 학생을 눌렀을 때 — 고친 것이 있으면 먼저 물어봄
+function goPerson(key) { if (key !== sel.person && !formLeave()) return false; showPerson(key); return true; }
+addEventListener('beforeunload', (e) => { if (formChanged().length || admChanged()) { e.preventDefault(); e.returnValue = ''; } });
 function readForm() {
   const o = {};
   F.forEach((k) => { o[k] = String($('f_' + k).value || '').trim(); });
@@ -959,13 +973,13 @@ function markSel() { document.querySelectorAll('.item[data-k]').forEach((el) => 
 // 기본 화면 = 바로 입력할 수 있는 빈 화면. 「입력준비」는 고른 학생 · 쓰던 내용을 지우고 다시 빈 화면으로
 function setIdle(focus) {
   MODE = 'new'; sel.person = null; markSel();
-  writeForm({ consultDate: today(), branch: branch, status: '상담생' }); lockForm(false, false); setButtons('new');
+  writeForm({ consultDate: today(), branch: branch, status: '상담생' }); lockForm(false, false); setButtons('new'); formBase = formRaw();
   $('fTitle').textContent = ''; $('fTags').innerHTML = ''; $('fMode').textContent = '새 학생 입력'; $('fMode').className = 'mode new';
   $('fInfo').textContent = '작성 후 「입력」을 누르면 상담생으로 저장됩니다.'; $('extra').innerHTML = ''; renderAssign();
   $('infoPane').className = 'info'; $('bBlack').textContent = '블랙 지정';
   if (focus) $('f_name').focus();
 }
-function prepNew() { setIdle(true); }
+function prepNew() { if (formLeave()) setIdle(true); }
 function checkForm(o) {
   if (!o.name) return '성명을 입력해 주세요.';
   if (!o.branch) return '관(평촌관 · 산본관)을 선택해 주세요.';
@@ -1066,7 +1080,7 @@ async function renameParent(stu, oldName, newName) {
 /* ── 수정 ── */
 async function editSave() {
   const p = cur(); if (!p) return;
-  const o = readForm();
+  const o = readForm(), sent = formRaw();   // sent: 저장한 뒤 기준값
   const memo = $('memoBox').value.trim();
   const old = noteOf(p);
   const patch = { info: o, memo };
@@ -1074,7 +1088,7 @@ async function editSave() {
   if (p.kind === 'cs') {
     const err = checkForm(o); if (err) { alert(err); return; }
     $('bEdit').disabled = true;
-    try { await saveNote(p, patch); const key = p.key; await load(); renderAll(); showPerson(key); toast('수정했습니다'); }
+    try { await saveNote(p, patch); formBase = sent; const key = p.key; await load(); renderAll(); showPerson(key); toast('수정했습니다'); }
     catch (e) { alert('저장 실패: ' + e.message); $('bEdit').disabled = false; }
     return;
   }
@@ -1114,7 +1128,7 @@ async function editSave() {
       try { const r = await linkParent(stu, o.parentPhone); note += r === 'created' ? ' · 학부모 계정 생성' : r === 'updated' ? ' · 학부모 번호 변경' : ''; }
       catch (e) { note += '\n※ 학부모 계정: ' + e.message; }
     }
-    await saveNote(p, patch);
+    await saveNote(p, patch); formBase = sent;
     const key = p.key; await load(); renderAll(); showPerson(key);
     if (note.includes('※')) alert('저장했습니다.' + note); else toast('수정했습니다' + note);
   } catch (e) { alert('저장 실패: ' + (e.message || e.code)); $('bEdit').disabled = false; }
@@ -1218,6 +1232,8 @@ function accountBlock(p) {
 }
 function showPerson(key) {
   const p = PEOPLE.find((x) => x.key === key); if (!p) return;
+  // 같은 학생을 다시 그릴 때(입학시험 저장 · 형제 저장 · 새로고침 등) 고치던 칸은 지우지 않고 그대로 둠
+  const keep = {}; if (MODE === 'view' && sel.person === key) { const n0 = formRaw(); formChanged().forEach((k) => { keep[k] = n0[k]; }); }
   MODE = 'view'; sel.person = key; markSel();
   const n = noteOf(p), i = n.info || {};
   const enrolled = p.kind !== 'cs', s0 = p.raw || {};
@@ -1228,7 +1244,12 @@ function showPerson(key) {
     : { ...i, name: p.name, branch: p.branch, phone: p.phone, parentPhone: p.parentPhone, grade: p.grade, school: p.school, consultDate: p.consultDate, motive: p.motive || i.motive,
         status: ST_KO[stOf(p)], classGroup: '', teacher: '', memo: n.memo };
   ['phone', 'parentPhone', 'payPhone'].forEach((k) => { o[k] = phoneFmt(o[k]); });
-  writeForm(o); lockForm(false, enrolled, p); setButtons('view', p);
+  writeForm(o); lockForm(false, enrolled, p); setButtons('view', p); formBase = formRaw();
+  Object.entries(keep).forEach(([k, v]) => {
+    if (k === 'gender') document.querySelectorAll('input[name="f_gender"]').forEach((r) => r.checked = r.value === v);
+    else if (k === 'days') document.querySelectorAll('.f_day').forEach((c) => c.checked = v.includes(c.value));
+    else if ($(k).tagName === 'SELECT') setSelect(k, v); else $(k).value = v;
+  });
   const same = sameNames(p.name, p.key);
   $('fTitle').textContent = p.name; $('fTags').innerHTML = kTag(p) + brTag(p.branch) + (same.length ? `<span class="tag cs">같은 이름 ${same.length}명</span>` : '');
   $('fMode').textContent = '조회 · 수정'; $('fMode').className = 'mode';
@@ -1989,7 +2010,21 @@ function openAdm(p, tab) {
   if (p) { const types = Object.keys(admDraft.exams); $('examType').value = types.includes(CFG.types[0]) || !types.length ? CFG.types[0] : types[0]; renderExam(); renderIv(); }
   switchTab(p ? tab : 'query');
 }
-function closeAdm() { $('admWin').style.display = 'none'; $('admWin').classList.remove('max'); if ($('stuWin').style.display === 'none') $('shade').classList.remove('on'); }
+// 입학시험 · 면담에서 저장하지 않은 내용 (2027.01.01) — 불러온 때와 달라졌을 때만 물어봄
+let examBase = '', ivBase = '', examShown = '';
+const admOpen = () => !!admP && $('admWin').style.display !== 'none';
+const examNow = () => { const r = collectExam().rec; return JSON.stringify([r.date, r.scores]); };
+const examChanged = () => admOpen() && !!examBase && examNow() !== examBase;
+const ivChanged = () => admOpen() && !!ivBase && JSON.stringify(collectIv()) !== ivBase;
+const admChanged = () => examChanged() || ivChanged();
+function admLeave() {
+  const what = [examChanged() ? '입학시험' : '', ivChanged() ? '입학상담(면담)' : ''].filter(Boolean);
+  return !what.length || confirm(`${admP.name} 학생의 ${what.join(' · ')} 내용이 아직 저장되지 않았습니다.\n저장하지 않고 넘어갈까요?`);
+}
+function closeAdm() {
+  if (!admLeave()) return;
+  examBase = ''; ivBase = '';
+  $('admWin').style.display = 'none'; $('admWin').classList.remove('max'); if ($('stuWin').style.display === 'none') $('shade').classList.remove('on'); }
 function switchTab(t) {
   document.querySelectorAll('#admTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   ['input', 'query', 'set'].forEach((x) => $('tab-' + x).classList.toggle('on', x === t));
@@ -2016,6 +2051,7 @@ function renderExam() {
   $('examDate').value = e?.date || today();
   $('examRows').innerHTML = subs.map((s) => { const v = e?.scores?.[s] || {}; return `<tr data-s="${esc(s)}"><td class="k">${esc(s)}</td><td><input type="text" value="${esc(v.score || '')}" style="min-height:58px"></td><td><textarea>${esc(v.opinion || '')}</textarea></td></tr>`; }).join('');
   $('btnExamDel').disabled = !e;
+  examShown = $('examType').value; examBase = examNow();
 }
 function renderIv() {
   const iv = admDraft.interview || {};
@@ -2024,6 +2060,7 @@ function renderIv() {
   const n = noteOf(admP);
   $('ivHint').textContent = n.ivAt ? '마지막 저장 ' + ymd(n.ivAt) + (n.ivBy ? ' · ' + n.ivBy : '') : '';
   $('btnIvFill').style.display = admP.consults.length ? '' : 'none';
+  ivBase = JSON.stringify(collectIv());
 }
 function collectIv() { const o = {}; $('ivRows').querySelectorAll('tr').forEach((tr) => { o[tr.dataset.k] = tr.querySelector('textarea').value.trim(); }); return o; }
 
@@ -2031,7 +2068,10 @@ function bindAdm() {
   $('admTabs').querySelectorAll('button').forEach((b) => b.onclick = () => { if (!b.disabled) switchTab(b.dataset.t); });
   $('btnAdmClose').onclick = closeAdm;
   $('shade').onclick = () => {};
-  $('examType').onchange = () => renderExam();
+  $('examType').onchange = () => {
+    if (examChanged() && !confirm(`「${examShown}」 점수 · 의견이 아직 저장되지 않았습니다.\n저장하지 않고 다른 시험으로 넘어갈까요?`)) { $('examType').value = examShown; return; }
+    renderExam();
+  };
   $('btnExamSave').onclick = async () => {
     const { type, rec } = collectExam();
     if (!Object.values(rec.scores).some((v) => v.score || v.opinion)) { alert('점수나 평가의견을 하나 이상 입력해 주세요.'); return; }
@@ -2075,6 +2115,7 @@ function bindAdm() {
     const lines = (id) => [...new Set($(id).value.split('\n').map((s) => s.trim()).filter(Boolean))];
     const c = { types: lines('setTypes'), subjects: lines('setSubjects'), items: lines('setItems') };
     if (!c.types.length || !c.subjects.length || !c.items.length) { alert('세 칸 모두 한 줄 이상 있어야 합니다.'); return; }
+    if (!admLeave()) return;   // 항목을 바꾸면 입력 칸을 새로 그림
     try { await setDoc(doc(db, 'rosterConfig', 'admission'), { ...c, updatedAt: serverTimestamp(), updatedBy: ME.name }); CFG = c; fillTypeSelects(); if (admP) { renderExam(); renderIv(); } toast('상담항목을 적용했습니다'); } catch (e) { alert('저장 실패: ' + e.message); }
   };
 }
@@ -2097,7 +2138,7 @@ function renderQuery() {
   $('qHead').innerHTML = `<tr><th>시험일</th><th>시험 종류</th><th>이름</th><th>구분</th><th>관</th><th>학년 / 학교</th>${subs.map((s) => `<th>${esc(s)}</th>`).join('')}<th>입력</th></tr>`;
   $('qBody').innerHTML = rows.map((r, i) => `<tr class="c" data-i="${i}"><td>${esc(r.e.date || '')}</td><td>${esc(r.type)}</td><td><b>${esc(r.p.name)}</b></td><td>${kTag(r.p)}</td><td>${esc(brShort(r.p.branch))}</td><td>${esc(r.p.grade || r.p.school || '')}</td>${subs.map((s) => `<td style="text-align:center">${esc(r.e.scores?.[s]?.score || '')}</td>`).join('')}<td>${esc(r.e.savedBy || '')}</td></tr>`).join('') || `<tr><td colspan="${7 + subs.length}" style="text-align:center;color:#8C86A3;padding:20px">조건에 맞는 입학시험 기록이 없습니다.</td></tr>`;
   $('qCnt').textContent = rows.length + '건';
-  $('qBody').querySelectorAll('tr.c').forEach((tr) => tr.onclick = () => { const r = rows[+tr.dataset.i]; showPerson(r.p.key); openAdm(r.p, 'input'); $('examType').value = r.type; renderExam(); });
+  $('qBody').querySelectorAll('tr.c').forEach((tr) => tr.onclick = () => { const r = rows[+tr.dataset.i]; if (!admLeave() || !goPerson(r.p.key)) return; openAdm(r.p, 'input'); $('examType').value = r.type; renderExam(); });
 }
 </script>
 </body>

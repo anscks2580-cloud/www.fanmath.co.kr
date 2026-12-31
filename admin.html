@@ -320,7 +320,7 @@
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20261228a'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20270101'; setTimeout(window.placeRosterTab, 300); };
     window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20261223a'; setTimeout(window.placeRosterTab, 300); };
     // 상담 전화 화면 → 학생 관리에서 그 학생 열기
     window.openRosterPerson = function (key) { try { sessionStorage.setItem('swc_roster_open', key); } catch (e) {} window.adminOpenMenu('roster'); var f = document.getElementById('rosterFrame'); try { f.contentWindow.postMessage('swc-roster-open', location.origin); } catch (e) {} };
@@ -3371,7 +3371,7 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261231a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20270101'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
