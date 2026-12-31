@@ -148,6 +148,13 @@ button { font-family:inherit; cursor:pointer; }
 .seg button.on { background:var(--p); color:#fff; }
 
 /* 강의실 */
+/* 강의 코드 · 제목 검색 (2026.12.31) */
+.cls-find { position:relative; margin-bottom:12px; }
+.cls-find svg { position:absolute; left:15px; top:15px; width:20px; height:20px; fill:none; stroke:var(--mute); stroke-width:2.2; stroke-linecap:round; pointer-events:none; }
+.cls-find input { width:100%; box-sizing:border-box; height:50px; border:1.5px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); font:inherit; font-size:16px; padding:0 48px 0 44px; outline:none; -webkit-appearance:none; appearance:none; }
+.cls-find input:focus { border-color:var(--p); }
+.cls-find button { position:absolute; right:3px; top:3px; width:44px; height:44px; border:0; background:none; color:var(--mute); font-size:16px; }
+.fd-c { font-weight:800; color:var(--p); }
 .chips { display:flex; gap:6px; overflow-x:auto; margin:0 -16px 12px; padding:0 16px; scrollbar-width:none; }
 .chips::-webkit-scrollbar { display:none; }
 .chip { flex-shrink:0; border:1px solid var(--line); background:#fff; color:var(--ink2); font-size:13px; font-weight:700; padding:8px 14px; border-radius:99px; }
@@ -350,7 +357,14 @@ button { font-family:inherit; cursor:pointer; }
   <!-- ══ 강의실 ══ -->
   <section class="page" id="pg-class">
     <div class="top"><h1>내 강의실</h1></div>
-    <div class="wrap" id="classBody"></div>
+    <div class="wrap">
+      <div class="cls-find" id="clsFind" style="display:none">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+        <input id="clsQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="강의 코드 또는 제목 검색" placeholder="강의 코드 또는 제목 검색" oninput="findLec(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        <button type="button" id="clsQx" onclick="clearFind()" aria-label="검색어 지우기" style="display:none">✕</button>
+      </div>
+      <div id="classBody"></div>
+    </div>
   </section>
 
   <!-- ══ 숙제 ══ -->
@@ -692,7 +706,7 @@ SWCMenu.on('home', hashOf, (want) => {
 });
 SWCMenu.guard({ watch: $('player'), inner: () => $('player').classList.contains('on'), back: () => closePlayer() });   // 영상을 보다가 뒤로 가기 = 영상만 닫기
 // 강의실 탭을 누르면 항상 강좌 목록부터
-document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (classView.course) { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); } });
+document.querySelector('.tabbar button[data-p="class"]').addEventListener('click', () => { if (findQ) { findQ = ''; $('clsQ').value = ''; if (!classView.course) renderClass(); } if (classView.course) { classView.course = null; renderClass(); SWCMenu.go('class', 'home'); } });
 
 function render() {
   renderBadges();
@@ -894,8 +908,33 @@ function courseCard(c) {
     <div class="bd"><div class="t">${esc(c.label)}</div>${open ? `<div class="s">총 ${st.total}강, ${st.done}강 완강${st.last ? ` (최종 ${ymd(new Date(st.last))})` : ''}</div><div class="pbar ${st.pct >= 100 ? 'done' : ''}"><i style="width:${st.pct}%"></i></div>` : `<div class="s">총 ${st.total}강${st.started ? `, 듣던 기록 ${st.started}강` : ''}</div>`}</div>
     ${open ? `<div class="pct">${st.pct}%</div>` : '<div class="ap">수강신청</div>'}</button>`;
 }
+// ── 강의 코드 · 제목 검색 (2026.12.31) — 홈페이지 동영상강의(videos.html)와 같은 규칙: 코드는 하이픈 · 띄어쓰기 없이 숫자만 넣어도 찾음
+let findQ = '';
+window.findLec = (v) => { findQ = String(v || '').trim(); renderClass(); };
+window.clearFind = () => { findQ = ''; $('clsQ').value = ''; renderClass(); $('clsQ').focus(); };
+const findKey = (t) => String(t || '').normalize('NFKC').toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎ]/g, '');
+function findRows() {
+  const k = findKey(findQ), num = /^\d+$/.test(k), out = [];
+  if (k) courses.forEach((c) => c.videos.forEach((v, i) => {
+    const code = num ? String(v.code || '').replace(/\D/g, '') : '';
+    const rank = code && code === k ? 0 : code && code.startsWith(k) ? 1 : code && code.includes(k) ? 2 : findKey(v.title).includes(k) ? 3 : -1;
+    if (rank >= 0) out.push({ c, v, i, rank });
+  }));
+  return out.sort((a, b) => a.rank - b.rank);
+}
+function renderFind(box) {
+  const all = findRows();
+  if (!all.length) { box.innerHTML = `<div class="card"><div class="empty">「${esc(findQ)}」 강의를 찾지 못했어요.<br>코드를 다시 확인해 주세요. 내 학년 강의만 검색돼요.</div></div>`; return; }
+  box.innerHTML = `<div class="ve-h">검색 결과 <em>${all.length}개</em></div>` + all.slice(0, 50).map(({ c, v, i }) => {
+    const sub = `<div class="m">${v.code ? `<span class="fd-c">${esc(v.code)}</span>` : ''}<span>${esc(c.label)}</span></div>`;
+    const row = isOpen(c) ? lecRow(v, i) : lockRow(v, i).replace('applyCourse()', `openPlayer('${esc(v.id)}')`);
+    return row.replace('<div class="bd">', () => '<div class="bd">' + sub);
+  }).join('') + (all.length > 50 ? '<div class="empty">결과가 많아 50개만 보여요. 코드를 더 입력해 주세요.</div>' : '');
+}
 function renderClass() {
   const box = $('classBody');
+  $('clsFind').style.display = courses.length && !classView.course ? '' : 'none';
+  $('clsQx').style.display = findQ ? '' : 'none';
   if (!courses.length) { box.innerHTML = '<div class="card"><div class="empty">아직 배정된 강의가 없어요.<br>학원에 문의해 주세요.</div></div>'; return; }
   if (classView.course) {
     const c = courses.find((x) => x.tag === classView.course);
@@ -917,6 +956,7 @@ function renderClass() {
       ${!open ? '<div class="ve-fix"><button class="ve-go" onclick="applyCourse()">수강신청</button></div>' : just ? `<div class="ve-fix ok" role="status"><b>수강신청 완료</b><span>${st.total}강이 모두 열렸어요. 「내 강의」에서 언제든 볼 수 있어요.</span><button class="ve-go" onclick="openPlayer('${esc((c.videos.find((v) => !prog.get(v.id)?.completed) || c.videos[0]).id)}')">${st.started ? '이어서 듣기' : '1강 듣기'}</button></div>` : ''}`;
     return;
   }
+  if (findQ) return renderFind(box);
   const opened = courses.filter(isOpen), locked = courses.filter((c) => !isOpen(c)), isAp = classView.tab === 'ap';
   const rule = `<div class="ve-rule"><b>강의는 수강신청을 해야 볼 수 있어요</b>${enroll.failed ? '신청한 강의를 불러오지 못했어요.<br><button onclick="reloadEnroll(this)">다시 불러오기</button>' : '보충강의는 신청 없이 바로 볼 수 있어요.'}</div>
     <div class="seg"><button class="${isAp ? '' : 'on'}" onclick="setClassTab('my')">내 강의 ${opened.length}</button><button class="${isAp ? 'on' : ''}" onclick="setClassTab('ap')">수강신청 ${locked.length}</button></div>`;
