@@ -3555,7 +3555,10 @@ function togGrp(k){ openGrp.has(k)?openGrp.delete(k):openGrp.add(k); renderStude
 function toggleAllGrp(){ const all=groups(STUDENTS).map(x=>x[0]); if(openGrp.size===all.length) openGrp.clear(); else all.forEach(k=>openGrp.add(k)); renderStudents(); }
 // --- 출제하기
 let assignW=null, assignSel=new Set(), assignBranch='';
-document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#m_assign .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');assignBranch=c.dataset.b;renderAssignList();});
+// (2027.01) 관을 바꾸면 화면에서 사라지는 다른 관 학생의 선택을 풀고 알려 줌. 두 관에 함께 낼 때는 「전체」에서 고름
+function brDrop(S,b){ if(!b) return; const off=[...S].map(id=>STUDENTS.find(s=>s.id===id)).filter(s=>s&&s.branch!==b); if(!off.length) return; off.forEach(s=>S.delete(s.id));
+  toast(`${b}만 보도록 바꿔서, 다른 학생 ${off.length}명은 선택을 풀었어요 (${off.slice(0,4).map(s=>s.name).join(', ')}${off.length>4?' …':''})`); }
+document.querySelectorAll('#m_assign .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#m_assign .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');assignBranch=c.dataset.b;brDrop(assignSel,assignBranch);renderAssignList();});
 // 출제 종류: 'hw' 숙제 / 'class' 수업 테스트(당일 학원에서 풀고 끝 — 학생 앱·숙제 목록에 안 뜸). 둘 다 학부모에게 결과는 안 보임, 월말보고서에는 둘 다 들어감
 let assignMode=null;
 // 출제 기록의 주인: 선생님·관리자는 본인. 조교는 선생님이 깜빡한 숙제를 대신 내는 것이라 학생 담당 선생님 이름으로 나눠 저장 (2026.12.10)
@@ -3595,7 +3598,7 @@ function pkNext(){ let bad=-1; PK.rows.forEach((r,i)=>{ if(!String(r.v).trim()||
   const w={ id:'', px:{ path:PK.path }, title:PK.title, grade:PK.grade, tags:['기출'], range:'', count:answers.length, kinds, labels, problemIds:[], items:answers.map((a,i)=>({n:i+1,answer:a,kind:kinds[i]==='o'?'객관식':'주관식'})) };
   $('m_pxkey').classList.remove('on'); openAssignW(w); }
 function openAssign(i){ openAssignW(WS[i]); }
-function openAssignW(w){ if(needLogin()) return; setAssignMode(null); { const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=w; if(!assignW.id&&!assignW.px){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
+function openAssignW(w){ if(needLogin()) return; setAssignMode(null); { const tn=$('a_tanote'); if(tn) tn.style.display=ME&&ME.ta?'':'none'; } assignW=w; if(!assignW.id&&!assignW.px){ toast('저장되지 않은 학습지는 출제할 수 없어요'); return; } assignSel=new Set(); if(assignW.forStudentId&&STUDENTS.some(s=>s.id===assignW.forStudentId)) assignSel.add(assignW.forStudentId); if(assignBranch&&[...assignSel].some(id=>(STUDENTS.find(s=>s.id===id)||{}).branch!==assignBranch)){ assignBranch=''; document.querySelectorAll('#m_assign .chip').forEach(x=>x.classList.toggle('on',x.dataset.b==='')); }   /* 미리 골라 둔 학생이 다른 관이라 안 보이는 일이 없게 */ $('a_title').textContent=assignW.title; $('a_date').value=todayStr(); $('a_due').value=''; $('a_q').value=''; $('printview').classList.remove('on'); renderAssignList(); $('m_assign').classList.add('on'); }
 // 학년 맞추기: '중1', '중학교 1학년', '1학년(중)' 등 → 「중1」
 function gradeKey(g){ g=String(g||''); const lv=/초/.test(g)?'초':/중/.test(g)?'중':/고|N수/.test(g)?'고':''; const n=(g.match(/\d/)||[''])[0]; return lv&&n?lv+n:''; }
 let ASGD=new Set();   // 지금 출제 창의 학습지를 이미 받은 학생
@@ -4635,7 +4638,7 @@ async function bkMakeWrong(){ if(!ME) return; const jobs=bkWrongJobs().filter(j=
 async function bkWrongSaved(bk,w){ try{ const d=bkDoc(bk.book,bk.sid,true); d.wrongSheets=(d.wrongSheets||[]).concat([{ from:bk.from, to:bk.to, date:todayStr(), count:bk.count, total:w.count||0, wsId:w.id||'' }]).slice(-20);
     await FB.saveBookMark(bkMarkId(bk.book,bk.sid),{ ...bkIdent(bk.book,bk.sid), wrongSheets:d.wrongSheets }); }catch(e){ console.warn('[교재] 오답 학습지 범위 기록',e); } }
 document.querySelectorAll('#v_book .bkstu .hd .chip').forEach(c=>c.onclick=()=>{ document.querySelectorAll('#v_book .bkstu .hd .chip').forEach(x=>x.classList.remove('on')); c.classList.add('on'); BK.branch=c.dataset.b; bkTchFill(); bkScopeFix(); });
-document.querySelectorAll('#m_bassign .chip[data-b]').forEach(c=>c.onclick=()=>{ document.querySelectorAll('#m_bassign .chip[data-b]').forEach(x=>x.classList.remove('on')); c.classList.add('on'); BA.branch=c.dataset.b; bkAsgList(); });
+document.querySelectorAll('#m_bassign .chip[data-b]').forEach(c=>c.onclick=()=>{ document.querySelectorAll('#m_bassign .chip[data-b]').forEach(x=>x.classList.remove('on')); c.classList.add('on'); BA.branch=c.dataset.b; brDrop(BA.sel,BA.branch); bkAsgList(); });
 
 // =================== 메뉴 ===================
 document.querySelectorAll('.nav .menu span[data-v]').forEach(s=>s.onclick=()=>{if(s.dataset.v==='db'&&REMOTE&&!(ME&&ME.role==='admin')) return; document.querySelectorAll('.nav .menu span').forEach(x=>x.classList.remove('on'));s.classList.add('on');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v_'+(s.dataset.v==='ns'?'ws':s.dataset.v))); if(s.dataset.v==='ns'||s.dataset.v==='ws') setArea(s.dataset.v==='ns'?'exam':''); if(s.dataset.v==='db'){renderDB(); if(!cur&&DB.length)openProblem(DB[0].id);} if(s.dataset.v==='lesson'){ renderStudents(); renderAsg(); } if(s.dataset.v==='book'){ bkEnter(); } if(window.LB&&(s.dataset.v==='lib'||s.dataset.v==='var')){ const t=s.dataset.t||''; s.dataset.t=''; s.dataset.v==='lib'?LB.enterLib(t):LB.enterVar(t); } });
