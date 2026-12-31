@@ -161,12 +161,13 @@ body{display:flex;height:100vh;overflow:hidden;background:#fff}
 <script type="module">
 import { app, auth, db, APP, IN_PROGRAM, requireStaff, signOut, collection, doc, getDocs, query, where, onSnapshot,
   esc, ymd, pad, normBr, openWork, openDeskWindow, toast } from './desk-fb.js?v=4';
-import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=10';
+import { ADMIN_GROUPS, ROLE_PRESETS, TEACHER_GROUPS, TA_GROUPS } from './menu.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 let P = null, GROUPS = [], PAGE = 'admin.html', view = 'all';
 const FAV_KEY = () => 'swc_desk_fav_' + P.uid, REC_KEY = () => 'swc_desk_recent_' + P.uid;
-const readArr = (k) => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+// (2027.01.01) 예전 「학생 관리」(students)를 나의 메뉴 · 최근 사용에 둔 컴퓨터 → 새 화면(roster)으로 이어 줌
+const readArr = (k) => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? [...new Set(a.map((x) => (x === 'students' ? 'roster' : x)))] : []; } catch (e) { return []; } };
 const writeArr = (k, a) => { try { localStorage.setItem(k, JSON.stringify(a)); } catch (e) {} };
 
 // 시계
@@ -186,8 +187,10 @@ requireStaff((p, user) => {
   PAGE = p.kind === 'admin' ? 'admin.html' : p.kind === 'ta' ? 'ta.html' : 'teacher.html';
   if (p.kind === 'admin') {
     const vis = p.menuGroups.length ? p.menuGroups : ROLE_PRESETS[p.role];
-    GROUPS = ADMIN_GROUPS.filter((g) => g.id === 'home' || !vis || vis.includes(g.id))
-      .map((g) => ({ ...g, items: g.items.filter((m) => !m.emails || m.emails.includes(p.email)) }));
+    // 권한은 메뉴마다 적힌 p(없으면 묶음 id)로 봄 — 관리자 화면(admin/js/nav.js)과 같은 규칙
+    const can = (k) => k === 'home' || k === 'tamgmt' || !vis || vis.includes(k);
+    GROUPS = ADMIN_GROUPS.map((g) => ({ ...g, items: g.items.filter((m) => can(m.p || g.id) && (!m.emails || m.emails.includes(p.email))) }))
+      .filter((g) => g.items.length);
   } else GROUPS = p.kind === 'ta' ? TA_GROUPS : TEACHER_GROUPS;
   // until: 이 시각(한국 시간)부터 메뉴를 숨김
   GROUPS = GROUPS.map((g) => ({ ...g, items: g.items.filter((m) => !m.until || Date.now() < new Date(m.until).getTime()) }));
