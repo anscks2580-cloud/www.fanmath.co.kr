@@ -189,6 +189,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, o
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { dueInfo, mdw as shMdw, canSubmitSheets } from "./sheet-core.js?v=1798710000";   // HCS 시험지 연동(기한·제출 여부)
+import { hwAuto, hwCounts, hwMonth } from "./hw-link.js?v=20270101";   // 시험지를 낸 숙제는 완료로 · 문제 수는 한 번만
 import { makeSignup } from "./class-signup.js?v=20261230e";   // 보충 · 추가 클리닉 시간 신청
 
 const app = initializeApp({ apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", authDomain: "songmath.firebaseapp.com", projectId: "songmath", storageBucket: "songmath.firebasestorage.app", messagingSenderId: "936295436575", appId: "1:936295436575:web:d1e201508719850cfbe02a" });
@@ -1014,21 +1015,33 @@ function pushHtml() {
 // ══ 이번 달 숙제 문제 수 (교재 숙제 + 출제된 시험지, 내준 문제 수 기준) ══
 function hwMonthHtml() {
   const now = new Date();
-  const ym = (d) => String(d || '').slice(0, 7);
   const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prev = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`;
-  const sum = (m) => {
-    const book = homework.filter((h) => !h.absent && ym(h.date) === m).reduce((a, h) => a + (+h.problemCount || 0), 0);
-    const sheet = pSheets.filter((x) => ym(x.date) === m).reduce((a, x) => a + (+x.count || 0), 0);
-    return { book, sheet, total: book + sheet };
-  };
+  const sum = (m) => hwMonth(homework, pSheets, m);   // (2027.01.01) 숙제에 연결된 시험지는 한 번만 셈
   const c = sum(cur), p = sum(prev);
   if (!c.total && !p.total) return '';
   return `<div class="card"><h2>${now.getMonth() + 1}월 숙제 문제 수</h2>
     <div style="display:flex;align-items:baseline;gap:8px;"><b style="font-size:30px;color:#5B3FA6;">${c.total.toLocaleString()}</b><span style="font-size:14px;color:var(--muted);">문제</span></div>
     <div style="font-size:13px;color:var(--muted);margin-top:4px;">교재 숙제 ${c.book.toLocaleString()}문제 · 시험지 ${c.sheet.toLocaleString()}문제${p.total ? ` · 지난달 ${p.total.toLocaleString()}문제` : ''}</div>
     <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">선생님이 내 준 문제 수 기준입니다.</div></div>`;
+}
+
+// 숙제 한 건의 완료 여부 줄 — 연결된 시험지를 다 냈으면 완료. 선생님이 매긴 결과가 있으면 그것(hwResultHtml)이 우선
+const pWhen = (t) => { const d = t?.toDate ? t.toDate() : t; return d ? ` · ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+function hwDoneHtml(h) {
+  const au = hwAuto(h, pSheets, hwResults[h.id]), ok = (t) => `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">${t}</div>`;
+  const sent = au.sent && !au.done ? ok(`📄 시험지 제출됨${pWhen(au.at)}`) : '';
+  if (hwChecks[h.id]) return ok(`✅ 학생이 완료 체크했어요${pWhen(hwChecks[h.id].checkedAt)}`) + sent;
+  if (au.by === 'sheet') return ok(`✅ 완료 · 시험지를 제출했어요${pWhen(au.at)}`);
+  if (sent || hwResults[h.id]) return sent;
+  return '<div style="margin-top:8px;font-size:12.5px;color:var(--muted);">⏳ 아직 완료 체크 안 함</div>';
+}
+// 숙제 한 건의 문제 수 표시 — 시험지는 시험지로, 교재는 교재로
+function hwCountHtml(h) {
+  const c = hwCounts(h, pSheets), book = c.own + c.book;
+  const pill = (t) => `<span class="pill" style="font-size:12px;">${t}</span>`;
+  return book || c.sheet ? `<div style="margin-top:6px;">${[book ? pill(`📘 교재 숙제 ${book}문제`) : '', c.sheet ? pill(`📄 시험지 ${c.sheet}문제`) : ''].filter(Boolean).join(' ')}</div>` : '';
 }
 
 function render() {
@@ -1070,9 +1083,9 @@ function render() {
         <div class="wk" style="${isToday ? 'border-color:var(--accent);' : ''}">
           <div class="t"><span>${d.getMonth() + 1}월 ${d.getDate()}일 (${dow})${isToday ? ' <span class="pill" style="font-size:11px;">오늘</span>' : ''}</span><small>${esc(h.teacherName || '')} 선생님 · ${esc(h.classGroup || '')}</small></div>
           <div style="font-size:14.5px;color:var(--ink);margin-top:6px;white-space:pre-wrap;">${esc(h.content)}</div>
-          ${!h.absent && h.problemCount ? `<div style="margin-top:6px;"><span class="pill" style="font-size:12px;">📘 교재 숙제 ${h.problemCount}문제</span></div>` : ''}
+          ${h.absent ? '' : hwCountHtml(h)}
           ${!h.absent && h.dueDate ? `<div style="margin-top:6px;font-size:12.5px;color:var(--muted);">기한 <b style="color:var(--ink);">${dueInfo(h.dueDate, true).text}</b>${h.extended ? ' (연장됨)' : ''}</div>` : ''}
-          ${h.absent ? '' : hwChecks[h.id] ? (() => { const t = hwChecks[h.id].checkedAt?.toDate ? hwChecks[h.id].checkedAt.toDate() : null; return `<div style="margin-top:8px;font-size:12.5px;font-weight:700;color:#2E8B57;">✅ 학생이 완료 체크했어요${t ? ` · ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''}</div>`; })() : '<div style="margin-top:8px;font-size:12.5px;color:var(--muted);">⏳ 아직 완료 체크 안 함</div>'}
+          ${h.absent ? '' : hwDoneHtml(h)}
           ${h.absent ? '' : hwResultHtml(hwResults[h.id])}
         </div>`; }).join('') : '<div class="empty">아직 등록된 숙제가 없습니다.</div>'}</div>` : ''}
     ${cur === 'monthly' ? `<div class="card"><h2>월간 학습보고서</h2>${monthly.length ? monthly.map((r, i) => { const open = i === 0 || openReports.has(r.id); return `

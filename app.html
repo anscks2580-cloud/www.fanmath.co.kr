@@ -470,6 +470,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, quer
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { dueInfo, canSubmitSheets, inSubmitPopupClass } from "./sheet-core.js?v=1798710000";   // HCS 시험지 연동(기한 표시)
+import { hwAuto } from "./hw-link.js?v=20270101";   // 시험지를 낸 숙제는 완료로
 
 import { makeEnroll, courseKey, isFree, LOCK } from "./video-enroll.js?v=20261230a";   // 영상강의 수강신청 (2026.12.30 · 홈페이지 동영상강의와 같은 파일)
 import { makeSignup } from "./class-signup.js?v=20261230e";   // 보충 · 방학특강 신청 (2026.12.29 · 학부모 앱과 같은 파일)
@@ -513,6 +514,8 @@ const prog = new Map();      // videoDocId -> { percent, completed, maxWatchedSe
 let homework = [];           // homeworkLogs
 let sheets = [];             // sheetTasks — HCS에서 출제된 시험지(답안 제출)
 let checks = {};             // logId -> { done, checkedAt }
+let allSheets = [];          // (2027.01.01) 학년과 상관없이 받은 시험지 전부 — 숙제가 끝났는지 계산할 때만 씀
+let hwRes = {};              // (2027.01.01) logId -> hwStatus 문서 (선생님·관리부가 매긴 숙제 결과)
 let study = {};              // 'YYYY-MM-DD' -> 초
 let cur = 'home';
 let examProg = [];          // 예전 기말고사 자료실(2026.12.25 없앰)에서 본 영상 기록 — 수강 강의와 섞이지 않게 따로 둠. videoProgress 중 videoId가 exam_ 로 시작하는 것
@@ -553,7 +556,7 @@ async function loadAll() {
   const uid = me.uid;
   if (!enroll) enroll = makeEnroll(db, uid);
   const enrollLoaded = enroll.load();
-  const [vs, gs, ps, hs, cs, ss, sh] = await Promise.all([
+  const [vs, gs, ps, hs, cs, ss, sh, rs] = await Promise.all([
     getDocs(collection(db, 'videos')),
     getDocs(collection(db, 'videoGroups')).catch(() => null),
     getDocs(query(collection(db, 'videoProgress'), where('studentUid', '==', uid))).catch(() => null),
@@ -561,9 +564,12 @@ async function loadAll() {
     getDocs(query(collection(db, 'homeworkChecks'), where('studentId', '==', uid))).catch(() => null),
     getDocs(query(collection(db, 'studyLogs'), where('studentUid', '==', uid))).catch(() => null),
     getDocs(query(collection(db, 'sheetTasks'), where('studentId', '==', uid))).catch(() => null),
+    getDocs(query(collection(db, 'hwStatus'), where('studentId', '==', uid))).catch(() => null),
   ]);
   await enrollLoaded;
   sheets = []; if (sh) sh.forEach((d) => sheets.push({ id: d.id, ...d.data() }));
+  allSheets = sheets;
+  hwRes = {}; if (rs) rs.forEach((d) => { const x = d.data(); if (x.logId) hwRes[x.logId] = x; });
   // (2026.12.22) 학원 공지 — 관리자가 받는 사람을 「학생」까지 고른 공지만. 대상: 전체 / 우리 관 / 우리 반 / 나
   notices = [];
   try {
@@ -719,7 +725,9 @@ function render() {
 
 // ── 숙제 계산 ──
 const hwActive = (h) => !h.absent && String(h.content || '').trim();
-const isDone = (h) => !!(checks[h.id] && checks[h.id].done);
+const selfDone = (h) => !!(checks[h.id] && checks[h.id].done);   // 학생이 네모를 직접 누른 것
+const autoOf = (h) => hwAuto(h, allSheets, hwRes[h.id]);          // 연결된 시험지를 냈거나 선생님이 매긴 것
+const isDone = (h) => selfDone(h) || autoOf(h).done;
 function todayHw() { return homework.filter((h) => h.date === TODAY() && hwActive(h)); }
 function pendingHw() { const from = ymd(addDays(new Date(), -14)); return homework.filter((h) => hwActive(h) && h.date >= from && h.date <= TODAY() && !isDone(h)); }
 // ── HCS 시험지 (답안 제출) ──
@@ -830,16 +838,23 @@ function weekSeconds() {
 // ══════════════════════════════════════
 function hwRow(h, showDate) {
   if (h.absent) return `<div class="hw abs"><div class="ck" style="border-color:var(--bad-soft);color:var(--bad);">–</div><div class="bd"><div class="who">${showDate ? `<span>${mdw(h.date)}</span>` : ''}<span>${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}</span></div><div class="ct">결석</div></div></div>`;
-  const done = isDone(h), c = checks[h.id];
-  let when = ''; if (done && c.checkedAt) { const d = c.checkedAt.toDate ? c.checkedAt.toDate() : new Date(c.checkedAt); if (!isNaN(d)) when = `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())} 완료`; }
+  const done = isDone(h), c = checks[h.id], au = autoOf(h);
+  let when = ''; if (selfDone(h) && c.checkedAt) { const d = c.checkedAt.toDate ? c.checkedAt.toDate() : new Date(c.checkedAt); if (!isNaN(d)) when = `${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())} 완료`; }
   return `<div class="hw ${done ? 'done' : ''}">
     <button class="ck ${done ? 'on' : ''}" onclick="toggleHw('${esc(h.id)}', this)" aria-label="${done ? '완료 취소' : '완료 체크'}">${done ? '✓' : ''}</button>
     <div class="bd"><div class="who">${showDate ? `<span style="color:var(--ink2)">${mdw(h.date)}</span>` : ''}<span>${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}</span>${h.classGroup ? `<span>${esc(h.classGroup)}</span>` : ''}${dueChip(h.dueDate, done)}</div>
-      <div class="ct">${esc(h.content)}</div>${when ? `<div class="st">✅ ${when}</div>` : ''}</div></div>`;
+      <div class="ct">${esc(h.content)}</div>${when ? `<div class="st">✅ ${when}</div>` : ''}${autoLine(au, !!when)}</div></div>`;
+}
+// 숙제 아래 한 줄: 선생님이 매긴 결과가 먼저, 없으면 시험지를 냈는지
+function autoLine(au, self) {
+  if (au.by === 'teacher') return au.done ? (self ? '' : '<div class="st">✅ 선생님 확인 완료</div>') : '<div class="st" style="color:var(--bad);">선생님 확인: 덜 한 숙제가 있어요</div>';
+  if (au.by === 'sheet') return self ? '' : '<div class="st">✅ 시험지를 제출해서 완료</div>';
+  return au.sent && !self ? '<div class="st">📄 시험지 제출됨 · 나머지 숙제도 끝내면 네모를 눌러 주세요</div>' : '';
 }
 window.toggleHw = async function (id, btn) {
   const h = homework.find((x) => x.id === id); if (!h) return;
-  const next = !isDone(h);
+  if (!selfDone(h) && isDone(h)) { toast(autoOf(h).by === 'teacher' ? '선생님이 완료로 확인한 숙제예요' : '시험지를 제출해서 완료된 숙제예요'); return; }
+  const next = !selfDone(h);
   btn.disabled = true;
   const data = { logId: id, studentId: me.uid, studentName: stu.name || '', teacherUid: h.teacherUid || '', branch: stu.branch || '', date: h.date || '', done: next, checkedAt: serverTimestamp() };
   try {
@@ -875,6 +890,7 @@ function renderHw() {
   $('hwBody').innerHTML = `
     <div class="card hw-sum" style="margin-bottom:12px;">${ringSvg(wkDone, wk.length)}<div><div class="t1">최근 7일 숙제 ${wk.length}개 중 ${wkDone}개 완료</div><div class="t2">숙제를 끝내면 왼쪽 네모를 눌러 체크하세요.<br>선생님·부모님 화면에도 바로 표시돼요.</div></div></div>
     <div class="seg"><button class="${hwView === 'todo' ? 'on' : ''}" onclick="setHwView('todo')">해야 할 숙제${pend.length + pSheets.length ? ` ${pend.length + pSheets.length}` : ''}</button><button class="${hwView === 'all' ? 'on' : ''}" onclick="setHwView('all')">날짜별 전체</button></div>
+    ${allSheets.length && !canSubmitSheets(stu) ? '<div style="font-size:12.5px;color:var(--ink2);line-height:1.6;margin:0 2px 10px;">선생님이 직접 채점하는 학년이라 앱에는 답 적는 칸이 없어요. 종이나 교재에 풀어서 수업에 가져오세요.</div>' : ''}
     ${body}`;
 }
 
