@@ -1358,7 +1358,9 @@ async function transfer() {
     const tags = [...new Set([...(Array.isArray(p.raw.assignedTags) ? p.raw.assignedTags : []), ...c.tags])];
     await updateDoc(doc(db, 'students', p.id), { classGroup: c.classGroup, teacherUid: c.teacherUid, teacherName: c.teacherName, days: c.days, branch: c.branch, grade, assignedTags: tags });
     await addMove(p, p.noteFrom || p.noteId, { type: '전반', date, from: p.classGroup, to: c.classGroup });
-    const key = p.key, oldClass = p.classGroup; await load(); renderAll(); showPerson(key);
+    const key = p.key, oldClass = p.classGroup;
+    if (formBase) { const n = formRaw(); ['f_branch', 'f_grade', 'days'].forEach((k) => { if (k in n) formBase[k] = n[k]; }); }   // 전반으로 바뀐 관 · 학년 · 요일은 쓰던 값 대신 새 값을 보여 줌
+    await load(); renderAll(); showPerson(key);
     const bNote = billTxt(await billAfterTransfer(p.id, oldClass, c, date)); renderBill();
     toast(`${p.name} 학생 전반 완료 — ${c.classGroup}${bNote}`);
   } catch (e) { alert('전반 실패: ' + e.message); $('bMove').disabled = false; }

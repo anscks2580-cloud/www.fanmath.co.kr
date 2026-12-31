@@ -139,6 +139,7 @@ window.cioEditTime = async function (sid, which) {
   const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid]; if (!s || !r) return;
   const cur = which === 'out' ? r.outTime : r.time; if (!cur) return;
   const time = cioAskTime(`${s.name} 학생 ${which === 'out' ? '하원' : '등원'} (지금 ${cur})`, cur); if (!time || time === cur || (cioParseTime(cur) || {}).hhmm === cioParseTime(time).hhmm) return;
+  if (!confirm(`${s.name} 학생의 ${which === 'out' ? '하원' : '등원'} 시간을 ${cur} → ${time} 으로 고칠까요?`)) return;
   try { await updateDoc(doc(db, 'attendance', r.id), which === 'out' ? { outTime: time, outAt: cioTs(time) } : { time, createdAt: cioTs(time) }); }
   catch (e) { alert('시간 수정 실패: ' + e.message); }
 };

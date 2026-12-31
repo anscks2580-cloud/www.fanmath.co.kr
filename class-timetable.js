@@ -1108,7 +1108,8 @@ export async function mountTimetable(el, opts = {}) {
   render();
   let rzT = 0, rzW = el.clientWidth;
   window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (!el.isConnected || el.clientWidth === rzW || !el.clientWidth) return; rzW = el.clientWidth; if (S.view !== 'set' && !document.querySelector('.ctt-ov')) render(); }, 200); });
-  return { reload: async () => { if (!setLeave()) return; S.noRules = []; await loadBase(); await loadWeekData(); render(); },
+  return { reload: async (auto) => { if (auto && S.view === 'set' && unsaved.size) return; if (!setLeave()) return;   // auto: 돌아왔을 때 저절로 새로 받기 — 저장 안 한 것이 있으면 묻지 않고 건너뜀
+    S.noRules = []; await loadBase(); await loadWeekData(); render(); },
     // 상담 전화 화면(call-desk.html)에서 씀 (2026.12.22): 관 · 학년 골라 보여 주기 · 반 목록
     show: (o = {}) => { if (!setLeave()) return; if (o.view) S.view = o.view; if (o.branch !== undefined) S.branch = o.branch; if (o.grade !== undefined) S.infoGrade = o.grade; if (o.q !== undefined) S.infoQ = o.q; render(); },
     classes: () => S.classes.filter((c) => !c.tutoring && !c.hidden).map((c) => ({ branch: c.branch, cls: c.cls, grade: c.grade, teacherName: c.teacherName, count: c.students.length, cap: c.cap, note: c.note, time: weekTimeRows(c).map((r) => r.days + ' ' + r.txt.replace(/<[^>]+>/g, '') + (r.est ? ' (추정)' : '')).join(' / '), prog: (() => { const p = progOf(c)[0]; return p ? [p.textbook, p.curprogress].filter(Boolean).join(' · ') : ''; })() })),

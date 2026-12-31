@@ -908,12 +908,12 @@ onAuthStateChanged(auth, async (user) => {
 <script type="module">
 // 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
 let cttApi = null, cttBusy = false;
-window.addEventListener('swc-fresh', () => { if (cttApi && !cttBusy && !document.querySelector('input:focus, textarea:focus')) cttApi.reload().catch(() => {}); });   // (2026.12.19) 돌아오면 시간표 · 숙제 다시 받기
+window.addEventListener('swc-fresh', () => { if (cttApi && !cttBusy && !document.querySelector('input:focus, textarea:focus')) cttApi.reload(true).catch(() => {}); });   // (2026.12.19) 돌아오면 시간표 · 숙제 다시 받기
 window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20270101'); cttApi = await m.mountTimetable(document.getElementById('cttTA')); }
+    else { const m = await import('/class-timetable.js?v=20270101b'); cttApi = await m.mountTimetable(document.getElementById('cttTA')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>

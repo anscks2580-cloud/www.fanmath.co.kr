@@ -7209,14 +7209,15 @@ onAuthStateChanged(auth, async (u) => {
 // (2027.01.01) 답글을 써야 「답글 완료」. 열어만 본 것은 「읽음 · 답글 전」으로 남고, 답글을 지우면 완료도 풀림.
 //   답글이 필요 없는 댓글은 「답글 없이 정리」 → readByTeacher 에 'noreply' 로 적음 (다른 화면에서는 지금처럼 읽은 것으로 보임)
 //   예전에 읽기만 한 댓글이 한꺼번에 쏟아지지 않게, 읽은 지 오래된 것(30일 넘은 댓글)은 「답글 필요」에 넣지 않음
-const PC_OLD = 30 * 86400;
+//   이 기능을 올린 날(2027.01.01) 전에 이미 읽은 댓글은 예전처럼 완료로 둠
+const PC_OLD = 30 * 86400, PC_FROM = 1798729200;
 function pcState(items) {
   let last = -1; items.forEach((c, i) => { if (c.authorRole === 'teacher') last = i; });
   const after = items.filter((c, i) => i > last && c.authorRole === 'parent');
-  const left = after.filter((c) => c.readByTeacher !== 'noreply');
+  const left = after.filter((c) => c.readByTeacher !== 'noreply' && !(c.readByTeacher && (c.createdAt?.seconds || Infinity) < PC_FROM));
   const old = Date.now() / 1000 - PC_OLD;
   const unread = items.filter((c) => c.authorRole === 'parent' && !c.readByTeacher).length;
-  return { unread, left, wait: unread || left.filter((c) => (c.createdAt?.seconds || Infinity) > old).length, st: unread ? 'new' : left.length ? 'read' : after.length ? 'skip' : 'done' };
+  return { unread, left, wait: unread || left.filter((c) => (c.createdAt?.seconds || Infinity) > old).length, st: unread ? 'new' : left.length ? 'read' : after.some((c) => c.readByTeacher === 'noreply') ? 'skip' : 'done' };
 }
 function pcThreads() {
   const map = {};

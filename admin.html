@@ -320,11 +320,11 @@
       });
     };
     window.addEventListener('resize', function () { window.placeRosterTab(); });
-    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20270101'; setTimeout(window.placeRosterTab, 300); };
-    window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20261223a'; setTimeout(window.placeRosterTab, 300); };
+    window.initRosterTab = function () { window.placeRosterTab(); var f = document.getElementById('rosterFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?v=20270101b'; setTimeout(window.placeRosterTab, 300); };
+    window.initCallDeskTab = function () { window.placeRosterTab(); var f = document.getElementById('callFrame'); if (f && !f.getAttribute('src')) f.src = '/call-desk.html?v=20270101a'; setTimeout(window.placeRosterTab, 300); };
     // 상담 전화 화면 → 학생 관리에서 그 학생 열기
     window.openRosterPerson = function (key) { try { sessionStorage.setItem('swc_roster_open', key); } catch (e) {} window.adminOpenMenu('roster'); var f = document.getElementById('rosterFrame'); try { f.contentWindow.postMessage('swc-roster-open', location.origin); } catch (e) {} };
-    window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20261228a'; setTimeout(window.placeRosterTab, 300); };
+    window.initClassesTab = function () { window.placeRosterTab(); var f = document.getElementById('classesFrame'); if (f && !f.getAttribute('src')) f.src = '/roster.html?view=classes&v=20270101a'; setTimeout(window.placeRosterTab, 300); };
   </script>
 
   <div class="tab-panel" id="tab-students">
@@ -3370,7 +3370,7 @@
 <script defer src="admin/js/videoenroll.js?v=20261230a"></script>
 <script type="module" src="parent-note.js?v=20261223a"></script>
 <script defer src="admin/js/absentsync.js?v=20270101a"></script>
-<script defer src="admin/js/checkinout.js?v=20270101"></script>
+<script defer src="admin/js/checkinout.js?v=20270101b"></script>
 <script defer src="admin/js/parentmsg.js?v=20261230b"></script>
 <script type="module" src="msg-alert.js?v=1796300000"></script>
 <script defer src="admin/js/weeklylog.js?v=1794700000"></script>
@@ -3399,13 +3399,13 @@
 <script type="module">
 // 반별 시간표 · 숙제 확인 (2026.12.11) — class-timetable.js (관리자 · 선생님 · 조교 공용)
 let cttApi = null, cttBusy = false;
-window.addEventListener('swc-fresh', () => { if (cttApi && !cttBusy && !document.querySelector('input:focus, textarea:focus')) cttApi.reload().catch(() => {}); });   // (2026.12.19) 돌아오면 시간표 · 숙제 다시 받기
+window.addEventListener('swc-fresh', () => { if (cttApi && !cttBusy && !document.querySelector('input:focus, textarea:focus')) cttApi.reload(true).catch(() => {}); });   // (2026.12.19) 돌아오면 시간표 · 숙제 다시 받기
 window.initClassTimetable = async function () {
   if (window.placeRosterTab) { window.placeRosterTab(); setTimeout(window.placeRosterTab, 300); }
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20270101'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20270101b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
