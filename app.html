@@ -847,7 +847,7 @@ function hwRow(h, showDate) {
 }
 // 숙제 아래 한 줄: 선생님이 매긴 결과가 먼저, 없으면 시험지를 냈는지
 function autoLine(au, self) {
-  if (au.by === 'teacher') return au.done ? (self ? '' : '<div class="st">✅ 선생님 확인 완료</div>') : '<div class="st" style="color:var(--bad);">선생님 확인: 덜 한 숙제가 있어요</div>';
+  if (au.by === 'teacher' && au.done) return self ? '' : '<div class="st">✅ 선생님 확인 완료</div>';
   if (au.by === 'sheet') return self ? '' : '<div class="st">✅ 시험지를 제출해서 완료</div>';
   return au.sent && !self ? '<div class="st">📄 시험지 제출됨 · 나머지 숙제도 끝내면 네모를 눌러 주세요</div>' : '';
 }

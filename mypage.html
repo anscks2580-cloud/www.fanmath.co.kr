@@ -160,7 +160,7 @@ function hwHtml(h) {
   const isToday = h.date === TODAY;
   const au = h.absent ? {} : hwAuto(h, allSheets, hwRes[h.id]);
   const chip = (t, ok) => `<small style="font-weight:800;padding:1px 8px;border-radius:99px;margin-left:6px;${ok ? 'background:#E6F7EE;color:#2E9E5B;' : 'background:#FDECEA;color:#D64545;'}">${t}</small>`;
-  const st = au.done ? chip('완료', true) : au.by === 'teacher' ? chip('선생님 확인: 덜 한 숙제가 있어요', false) : au.sent ? chip('시험지 제출됨', true) : '';
+  const st = au.done ? chip('완료', true) : au.sent ? chip('시험지 제출됨', true) : '';
   return `<div class="hw ${isToday ? 'today' : ''} ${h.absent ? 'abs' : ''}">
     <div class="t"><span>${esc(h.teacherName || '')}${h.teacherName ? ' 선생님' : ''}</span><small>${esc(h.classGroup || '')}</small>${h.absent ? '' : dueTag(h.dueDate, !!au.done) + st}</div>
     <div class="c">${h.absent ? '🚫 결석' : esc(h.content)}</div>
