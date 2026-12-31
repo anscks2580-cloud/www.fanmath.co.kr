@@ -90,13 +90,14 @@ window.createAdmin = async () => {
     const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pw);
     await setDoc(doc(db, 'admins', cred.user.uid), {
       name, email, branch,
-      role: (document.getElementById('adm-role')?.value || 'master'), // 'master' 원장(전체) · 'office' 관리부
+      role: (document.getElementById('adm-role')?.value || 'office'), // 'master' 원장(전체) · 'office' 관리부
       createdAt: new Date().toISOString()
     });
     showMsg('adminCreateMsg', `${name} 관리자 계정이 등록되었습니다.`, 'success');
     document.getElementById('adm-name').value  = '';
     document.getElementById('adm-email').value = '';
     document.getElementById('adm-pw').value    = '';
+    { const r = document.getElementById('adm-role'); if (r) r.value = 'office'; }   // 다음 계정도 「관리부」부터
     await loadAdmins();
   } catch(e) {
     const msg = e.code === 'auth/email-already-in-use'

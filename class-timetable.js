@@ -434,6 +434,12 @@ export async function mountTimetable(el, opts = {}) {
     }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
   }
   const attending = (c, date) => { const d = dowOf(date); return c.students.filter((s) => daysOf(s).includes(d)); };
+  // 그날 실제로 온 학생 — 등원 기록(attendance/{학생}_{날짜})이 있고, 숙제 기록에 「결석」으로 적히지 않은 학생
+  async function cameSet(sids, date) {
+    const absent = new Set(); S.logs.forEach((l) => { if (l.absent && l.date === date) (l.studentIds || []).forEach((x) => absent.add(x)); });
+    const snaps = await Promise.all(sids.map((x) => getDoc(doc(db, 'attendance', `${x}_${date}`))));
+    return new Set(sids.filter((x, i) => snaps[i].exists() && !absent.has(x)));
+  }
   function checkStat(c, date) {
     if (c.tutoring) return null;
     const logs = dueLogs(c, date); if (!logs.length) return null;
@@ -903,8 +909,27 @@ export async function mountTimetable(el, opts = {}) {
         tr.addEventListener('input', (e) => { const t = e.target.closest('input.rt'); if (!t) return; state[k].rt[t.dataset.i] = t.value; mark(k); });
         const mi = tr.querySelector('input.memo'); if (mi) mi.oninput = () => { state[k].memo = mi.value; mark(k); };
       });
-      mb.querySelectorAll('[data-allo]').forEach((b) => b.onclick = () => { const lid = b.dataset.allo; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items = Array.from({ length: itemsLen[lid] }, () => 'o'); st.r = st.items.map(() => ''); st.rt = st.items.map(() => ''); st.dirty = true; } }); drawHw(); updFt(); });
-      mb.querySelectorAll('[data-colo]').forEach((b) => b.onclick = () => { const lid = b.dataset.colo, i = +b.dataset.i; Object.entries(state).forEach(([k, st]) => { if (st.logId === lid && att.has(st.sid)) { st.items[i] = 'o'; st.r[i] = ''; st.rt[i] = ''; st.dirty = true; } }); drawHw(); updFt(); });
+      // (2026.12.31) 「모두 완료」는 등원 기록이 있는 학생의 빈칸만 채움 — 결석 · 미등원 학생과 이미 적은 칸(부분완료 · 미완료)은 그대로 둠
+      const fillDone = async (btn, lid, only) => {
+        const sids = [...new Set(Object.values(state).filter((st) => st.logId === lid && att.has(st.sid)).map((st) => st.sid))];
+        const label = btn.textContent; btn.disabled = true; btn.textContent = '등원 확인 중…';
+        let came;
+        try { came = await cameSet(sids, date); }
+        catch (e) { btn.disabled = false; btn.textContent = label; alert('등원 기록을 불러오지 못해 아무것도 바꾸지 않았습니다. 잠시 뒤 다시 눌러 주세요.\n' + e.message); return; }
+        if (!btn.isConnected) return;   // 그 사이 다른 날짜 · 탭으로 옮김
+        let n = 0;
+        Object.values(state).forEach((st) => {
+          if (st.logId !== lid || !came.has(st.sid)) return;
+          let ch = false;
+          for (let i = 0; i < itemsLen[lid]; i++) { if ((only == null || only === i) && !st.items[i]) { st.items[i] = 'o'; st.r[i] = ''; st.rt[i] = ''; ch = true; } }
+          if (ch) { st.dirty = true; n++; }
+        });
+        drawHw();
+        const out = sids.filter((x) => !came.has(x)).map((x) => (byId[x] || {}).name || '');
+        if (out.length) alert(`${n}명을 완료로 표시했습니다.\n\n등원 기록이 없거나 결석이라 뺀 학생 ${out.length}명: ${out.join(', ')}\n실제로 온 학생이면 직접 눌러 주세요.`);
+      };
+      mb.querySelectorAll('[data-allo]').forEach((b) => b.onclick = () => fillDone(b, b.dataset.allo, null));
+      mb.querySelectorAll('[data-colo]').forEach((b) => b.onclick = () => fillDone(b, b.dataset.colo, +b.dataset.i));
       updFt();
     }
     function updFt() {

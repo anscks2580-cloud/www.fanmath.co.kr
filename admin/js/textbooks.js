@@ -31,7 +31,7 @@ function tbaParse(fullPath) {
   if (rest.length && TBA_GRADE_RE.test(rest[0])) { grade = rest[0]; rest = rest.slice(1); }
   return { level, grade, book: rest[0] || '(분류 없음)', sub: rest.slice(1).join(' / '), name, path: fullPath };
 }
-const tbaBookKey = f => [f.level, f.grade, f.book].join('\u0000');
+const tbaBookKey = f => [f.level, f.grade, f.book].join('\u001f');   // \u0000은 화면(data-key)에 넣으면 다른 글자로 바뀌어 「교재 삭제」가 안 됐음
 function tbaBookLabel(f) { return [f.level, f.grade, f.book].filter(Boolean).join(' › '); }
 function tbaSortFiles(a, b) {
   return pxaOrder(TBA_LEVELS)(a.level, b.level) || pxaOrder(PXA_GRADES)(a.grade, b.grade) ||
