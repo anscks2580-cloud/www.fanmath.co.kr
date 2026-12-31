@@ -116,7 +116,7 @@ async function loadTaTasks() {
   const rows = [];
   snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
   document.getElementById('ttCount').textContent = rows.length;
-  const el = document.getElementById('ttList');
+  const el = document.getElementById('ttTaskList');
   if (!rows.length) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;">등록된 작업 내용이 없습니다.</div>'; return; }
   el.innerHTML = rows.map(r => `
     <div class="student-item">
@@ -129,9 +129,9 @@ async function loadTaTasks() {
 window.addTaTask = async () => {
   const taName = document.getElementById('tt-name').value.trim();
   const note = document.getElementById('tt-note').value.trim();
-  if (!taName || !note) { showMsg('ttMsg', '조교 이름과 작업 내용을 모두 입력해주세요.', 'error'); return; }
+  if (!taName || !note) { showMsg('ttTaskMsg', '조교 이름과 작업 내용을 모두 입력해주세요.', 'error'); return; }
   await addDoc(collection(db, 'taTasks'), { taName, note, createdAt: new Date().toISOString() });
-  showMsg('ttMsg', '작업 내용 등록 완료!', 'success');
+  showMsg('ttTaskMsg', '작업 내용 등록 완료!', 'success');
   document.getElementById('tt-name').value = '';
   document.getElementById('tt-note').value = '';
   await loadTaTasks();

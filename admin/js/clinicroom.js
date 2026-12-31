@@ -162,7 +162,7 @@ async function loadTimetables() {
 }
 
 function renderTimetableList() {
-  const el = document.getElementById('ttList');
+  const el = document.getElementById('ttSchedList');
   if (!timetablesCache.length) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;">등록된 시간표가 없습니다.</div>'; return; }
   el.innerHTML = timetablesCache.map(t => `
     <div class="student-item" style="align-items:flex-start;flex-direction:column;gap:6px;">
