@@ -2403,7 +2403,7 @@ async function hcsWipe(){
   const ca=(async()=>{ try{ if(!window.caches) return; for(const n of await caches.keys()){ const c=await caches.open(n); for(const r of await c.keys()) if(new URL(r.url).pathname.startsWith('/hcs/')) await c.delete(r); } }catch(e){ console.warn('[지우기]',e); } })();
   await Promise.race([Promise.all([clr('hcs-cache','files'),clr('hcs-shell','s'),ca]),new Promise(r=>setTimeout(r,5000))]); }
 const isOn=id=>{ const e=$(id); return !!(e&&e.classList.contains('on')); };
-function hcsUnsaved(){ return gDirty()||(isOn('wiz')&&!!(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size)))||(isOn('wkb')&&!!(WK&&WK.sets.length))||(isOn('m_pxkey')&&!!PK&&PK.rows.some(r=>String(r.v||'').trim()))||bkDirty.size>0||bkDirtyR.size>0; }
+function hcsUnsaved(){ return gDirty()||(isOn('wiz')&&!!(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size)))||(isOn('wkb')&&!!(WK&&WK.sets.length))||(isOn('m_pxkey')&&!!PK&&PK.rows.some(r=>String(r.v||'').trim()))||bkDirty.size>0||bkDirtyR.size>0||bkSaving>0; }
 const IDLE_MSG='8시간 동안 쓰지 않아 자동으로 로그아웃했어요. 다시 로그인해 주세요.';
 async function hcsAfterOut(was,keep){ const idle=HCS_BYE==='idle'; HCS_BYE=''; window.HCS_WIPE=hcsWipe();
   if(keep){ LOCKU=was.uid; document.body.classList.add('hcslock'); openLogin(); $('l_err').textContent=(idle?IDLE_MSG:'로그아웃됐어요.')+' 저장하지 않은 작업은 남아 있어요. 같은 계정으로 로그인하면 이어서 할 수 있어요.'; return; }
@@ -4080,7 +4080,7 @@ function togCell(ri,n){ const r=G.rows[ri]; setCell(ri,n,r.wrong.has(n)?'o':'x')
 function rowAll(ri,v){ const r=G.rows[ri]; const N=G.test.questionCount; r.wrong.clear(); r.review.clear(); if(v==='x') for(let n=1;n<=N;n++) r.wrong.add(n); r.absent=false; r.graded=true; renderGrade(); }
 // 취소: 앱으로 제출한 학생은 저장돼 있던 채점으로 되돌리고, 아니면 미채점으로
 function rowReset(ri){ const r=G.rows[ri], o=r.res; if(o.submitted){ r.wrong=new Set(o.wrong||[]); r.review=new Set(o.needReview||[]); r.graded=!!o.graded; r.absent=!!o.absent; } else { r.wrong.clear(); r.review.clear(); r.graded=false; r.absent=false; } renderGrade(); }
-function rowAbsent(ri){ const r=G.rows[ri]; r.absent=!r.absent; if(r.absent){ r.wrong.clear(); r.graded=true; } renderGrade(); }
+function rowAbsent(ri){ const r=G.rows[ri]; r.absent=!r.absent; if(r.absent){ r._pre={w:[...r.wrong],g:r.graded}; r.wrong.clear(); r.graded=true; } else if(r._pre){ r.wrong=new Set(r._pre.w); r.graded=r._pre.g; r._pre=null; } renderGrade(); }
 function gradeAll(v){ const L=G.rows.filter(r=>!r.absent), had=L.filter(r=>r.res.submitted||r.graded).length; if(!L.length){ toast('채점할 학생이 없어요'); return; }
   if(!confirm(`학생 ${L.length}명을 모두 「전체 ${v==='x'?'오답':'정답'}」으로 바꿀까요?${had?`\n\n이미 앱으로 답을 냈거나 채점된 학생이 ${had}명 있어요. 이 학생들의 채점도 모두 바뀌어요.`:''}\n\n「저장」을 누르기 전에는, 닫았다가 다시 열면 원래대로 돌아와요.`)) return;
   G.rows.forEach((r,i)=>{ if(!r.absent) rowAll(i,v); }); renderGrade(); }
@@ -4364,7 +4364,7 @@ async function bkUnassign(book){ const stu=bkStuOf(); if(!stu) return; const s=b
   try{ await FB.saveBookMark(bkMarkId(book,stu.id),{ ...bkIdent(book,stu.id), assigned:false }); bkDoc(book,stu.id,true).assigned=false; toast('출제를 취소했어요'); bkRender(); }catch(e){ toast('실패: '+(e.code||e.message)); } }
 
 // ── 채점(누르는 즉시 저장) ──
-const bkDirty=new Set(), bkDirtyR=new Map(); let bkTimer=0;
+const bkDirty=new Set(), bkDirtyR=new Map(); let bkTimer=0, bkSaving=0;   // bkSaving: 서버 답을 기다리는 저장 수 (인터넷이 끊기면 끝나지 않음)
 const bkSaveNote=t=>{ const e=$('bkSave'); if(e) e.textContent=t; };
 // 숙제로 채점된 문제는 그 채점 결과를 고치고(선생님 페이지 점수·오답 시험지에 그대로 반영), 아니면 직접 채점 기록에 적음
 function bkPut(pid,v,st){ const s=st.get(pid);
@@ -4383,12 +4383,13 @@ function bkAll(v){ if(!BK.stu) return; const g=BKPG.find(x=>x.page===BK.page); i
 function bkRest(){ if(!BK.stu) return; const g=BKPG.find(x=>x.page===BK.page); if(!g) return; const st=bkStat(BK.stu,BK.book); let n=0; g.ps.forEach(p=>{ const s=st.get(p.id); if((!s||s.v==='p')&&bkPut(p.id,'o',st)) n++; }); BK.wasX.clear();
   if(n){ bkRenderBody(); bkQueueSave(); } else toast('미채점인 번호가 없어요'); }
 function bkQueueSave(){ clearTimeout(bkTimer); bkSaveNote('저장 중…'); bkTimer=setTimeout(bkFlush,500); }
-async function bkFlush(){ clearTimeout(bkTimer); if(!ME||(!bkDirty.size&&!bkDirtyR.size)) return; const ks=[...bkDirty], rs=[...bkDirtyR.values()]; bkDirty.clear(); bkDirtyR.clear();
+async function bkFlush(){ clearTimeout(bkTimer); if(!ME||(!bkDirty.size&&!bkDirtyR.size)) return; const ks=[...bkDirty], rs=[...bkDirtyR.values()]; bkDirty.clear(); bkDirtyR.clear(); bkSaving++;
   try{ await Promise.all([...ks.map(k=>{ const d=MK.get(k); if(!d) return null; if(d.assigned===undefined){ d.assigned=true; d.assignedAt=todayStr(); }
         return FB.saveBookMark(bkMarkId(d.book,d.studentId),{ ...bkIdent(d.book,d.studentId), assigned:d.assigned, assignedAt:d.assignedAt||todayStr(), marks:d.marks||{}, updatedBy:ME.name||'' }); }),
       ...rs.map(r=>FB.patchResult(r.id,{ wrong:r.wrong, needReview:r.needReview, score:r.score, percentage:r.percentage, total:r.total, graded:true }))]);
     bkSaveNote('저장됨'); BK.err=''; if(rs.length){ renderAsg(); autoWrongSheets(); } }
-  catch(e){ console.warn('[교재] 저장',e); ks.forEach(k=>bkDirty.add(k)); rs.forEach(r=>bkDirtyR.set(r.id,r)); bkSaveNote('저장 실패'); toast('저장 실패: '+(e.code||e.message)+(/permission/i.test(e.code||e.message||'')?' — Firebase 규칙(bookMarks)을 올려야 해요':'')); } }
+  catch(e){ console.warn('[교재] 저장',e); ks.forEach(k=>bkDirty.add(k)); rs.forEach(r=>bkDirtyR.set(r.id,r)); bkSaveNote('저장 실패'); toast('저장 실패: '+(e.code||e.message)+(/permission/i.test(e.code||e.message||'')?' — Firebase 규칙(bookMarks)을 올려야 해요':'')); }
+  finally{ bkSaving--; } }
 window.addEventListener('beforeunload',()=>{ if(bkDirty.size||bkDirtyR.size) bkFlush(); });
 
 // ── 숙제 내기(학생 앱으로 답 받기) ──
@@ -4542,6 +4543,7 @@ async function bkAssignCore(book,ps,stusAll,date,dueIn,range,keep){   // keep: �
   const answers=ps.map(p=>String(p.answer||'')); const kinds=answers.map(a=>/^\s*[①②③④⑤](\s*,\s*[①②③④⑤])*\s*$/.test(a)?'o':'s');
   const labels=ps.map(p=>`${p.page}쪽 ${bkLabel(p)}`); const pages=[...new Set(ps.map(p=>p.page))];
   const title=`${book} ${range}`; const grade=bkGradeKey(book);
+  if(dueIn&&dueIn<date) dueIn='';   // 출제일보다 앞선 기한은 쓰지 않음 (출제일만 뒤로 옮긴 경우) → 다음 수업일
   const dueOf=s=>dueIn||(keep&&keep.has(s.id)&&!(keep.get(s.id)&&keep.get(s.id)<date)?keep.get(s.id):window.SC?SC.nextClassDate(SC.daysOf(s),date):'');
   for(const own of asgOwners(await freshStus(stusAll))){ const stus=own.stus;
     const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', '); const sessionId=`${own.uid}_${Date.now()}`;

@@ -137,6 +137,17 @@ function showDraftStatus(type, msg, isErr=false) {
   setTimeout(() => { el.textContent = ''; }, 3000);
 }
 
+// 출결을 통째로 저장할 때 이미 적힌 「직접 바꾼 학생」 · 「사유서로 들어간 결석」 표시가 지워지지 않게 이어 붙임 (2027.01.01)
+async function keepAttMarks(type, docId, payload) {
+  if (type !== 'att') return payload;
+  try {
+    const s = await getDoc(doc(db, 'dailyDrafts', docId)); if (!s.exists()) return payload;
+    const o = s.data(), touched = Object.assign({}, o.touched, payload.touched), fromAbs = Object.assign({}, o.fromAbs);
+    Object.keys(payload.touched || {}).forEach((k) => { if (k in fromAbs) fromAbs[k] = ''; });
+    return { ...payload, touched, ...(Object.keys(fromAbs).length ? { fromAbs } : {}) };
+  } catch (e) { return payload; }
+}
+
 window.saveDraft = async function(type) {
   let payload;
   if (type === 'dr')  payload = getDrData();
@@ -146,6 +157,7 @@ window.saveDraft = async function(type) {
 
   const docId = draftDocId(type);
   try {
+    payload = await keepAttMarks(type, docId, payload);
     await setDoc(doc(db, 'dailyDrafts', docId), {
       ...payload,
       savedAt: new Date().toISOString(),
@@ -169,6 +181,7 @@ window.recordClosing = async function(type, canvas) {
   const nowIso = new Date().toISOString();
   const a = window.currentAdmin || {};
   try {
+    payload = await keepAttMarks(type, draftDocId(type), payload);
     await setDoc(doc(db, 'dailyDrafts', draftDocId(type)), {
       ...payload,
       savedAt: nowIso,

@@ -10,12 +10,11 @@
    - (2026.12.22) 학부모 알림은 등원 · 하원 · 선생님 답글만 바로 감 — 주간성취도 · 월말보고서 · 숙제 확인 결과 · 결석 사유서 확인 · 공지는
      다음 날 오전 10시에 숙제 안내와 함께 한 번으로 묶여 감 (서버 parentDigest.js)
    - (2026.12.14) 그날 「결석」으로 기록된 학생은 다른 숙제 · 시험지가 있어도 알림을 보내지 않음 (서버에서 빼고 마감만 함)
-     (2027.01.01) 「학생 출결」의 결석도 같이 봄. 마감한 뒤에 지우거나 고친 숙제 · 시험지, 결석으로 바뀐 학생은 서버가 보내기 직전에 다시 확인해 반영함
    ═══════════════════════════════════════════════════════════ */
 const pcEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pcYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const pcHm = (ts) => { try { const d = ts && ts.toDate ? ts.toDate() : null; return d ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : ''; } catch (e) { return ''; } };
-let pcDate = '', pcBranch = '', pcHw = [], pcSheets = [], pcAttAbsent = new Set(), pcBusy = false, pcPick = new Set(), pcShown = [];
+let pcDate = '', pcBranch = '', pcHw = [], pcSheets = [], pcBusy = false, pcPick = new Set(), pcShown = [];
 
 window.initPushCloseTab = async function () {
   if (!pcDate) pcDate = pcYmd(new Date());
@@ -27,31 +26,15 @@ window.initPushCloseTab = async function () {
 window.pcSetDate = (v) => { pcDate = v || pcYmd(new Date()); pcPick.clear(); pcLoad(); };
 window.pcSetBranch = (v) => { pcBranch = v; try { localStorage.setItem('swc_pc_branch', v); } catch (e) {} pcPick.clear(); pcRender(); };
 
-// 「학생 출결」에 결석으로 저장된 학생 (2027.01.01) — 등원 기록이 있으면 온 것으로 봄. 서버 appNotify.js absentOn 과 같은 기준
-async function pcAbsentOn(date) {
-  const st = {}, out = new Set();
-  try {
-    const snaps = await Promise.all(['all', '평촌관', '산본관'].map((b) => getDoc(doc(db, 'dailyDrafts', `att_${b}_${date}`))));
-    snaps.forEach((s) => { if (s.exists()) Object.assign(st, s.data().status || {}); });
-    const ids = Object.keys(st).filter((k) => st[k] === 'absent');
-    if (!ids.length) return out;
-    const came = new Set(); (await getDocs(query(collection(db, 'attendance'), where('date', '==', date)))).forEach((d) => { const u = (d.data() || {}).uid; if (u) came.add(u); });
-    ids.forEach((k) => { if (!came.has(k)) out.add(k); });
-  } catch (e) { console.warn('출결 결석 불러오기 실패', e); }
-  return out;
-}
-
 async function pcLoad() {
   const box = document.getElementById('pcBody'); if (!box || pcBusy) return;
   pcBusy = true; box.innerHTML = '<div style="color:var(--muted);padding:18px;text-align:center;">불러오는 중…</div>';
   try {
     if (!studentsCache.length) await loadStudents();
-    const [h, s, ab] = await Promise.all([
+    const [h, s] = await Promise.all([
       getDocs(query(collection(db, 'homeworkLogs'), where('date', '==', pcDate))),
       getDocs(query(collection(db, 'sheetTasks'), where('date', '==', pcDate))),
-      pcAbsentOn(pcDate),
     ]);
-    pcAttAbsent = ab;
     pcHw = []; h.forEach((d) => pcHw.push({ id: d.id, ...d.data() }));
     pcSheets = []; s.forEach((d) => pcSheets.push({ id: d.id, ...d.data() }));
     pcRender();
@@ -64,7 +47,7 @@ function pcGroups() {
   const stuMap = Object.fromEntries(studentsCache.map((s) => [s.id, s]));
   const clsOf = (s) => String((s && s.classGroup) || '').trim() || '(반 미배정)';
   const G = new Map();
-  const absent = new Set(pcAttAbsent); pcHw.forEach((h) => { if (h.absent) (h.studentIds || []).forEach((sid) => absent.add(sid)); });
+  const absent = new Set(); pcHw.forEach((h) => { if (h.absent) (h.studentIds || []).forEach((sid) => absent.add(sid)); });
   const g = (cls) => { if (!G.has(cls)) G.set(cls, { cls, hw: [], sheets: [], teachers: new Set(), stu: new Map() }); return G.get(cls); };
   const row = (grp, sid) => { if (!grp.stu.has(sid)) grp.stu.set(sid, { sid, name: (stuMap[sid] || {}).name || '', hw: [], sheets: [] }); return grp.stu.get(sid); };
   pcHw.forEach((h) => {

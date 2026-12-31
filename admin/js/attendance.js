@@ -30,7 +30,10 @@ function attAutoSave(uid, statusOnly) {
     try {
       // 확인한 사유서의 자동 결석 — 직원이 직접 바꾼 것(touched)과 섞이지 않게 따로 저장 (2027.01.01, absentsync.js)
       const abs = statusOnly ? attCurAbsMap()[uid] : null;
-      if (abs) { await absMarkDay(abs, date, s.branch); return; }
+      if (statusOnly) {   // 그사이 학부모가 취소한 사유서면 저장하지 않음 (켜 둔 화면이 풀린 결석을 되살리지 않게)
+        if (abs && abs.id && (await getDoc(doc(db, 'absences', abs.id))).exists()) await absMarkDay(abs, date, s.branch);
+        return;
+      }
       const data = { date, branch: s.branch, status: { [uid]: attStatus[uid] || 'none' }, touched: { [uid]: true }, savedAt: new Date().toISOString() };   // touched = 관리부가 직접 바꾼 학생 (2026.12.11)
       if (window.attTouched.has(uid)) data.fromAbs = { [uid]: '' };   // 직원이 직접 누른 출결 — 학부모가 사유서를 취소해도 그대로 둠
       if (!statusOnly) data.reasons = { [uid]: (attReasons[date] || {})[uid] || '' };   // 사유서 자동 결석 저장 때는 입력해 둔 사유를 건드리지 않음
