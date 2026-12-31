@@ -514,6 +514,8 @@ async function loadExamMaterials() {
                     ${YEAR_FILTERABLE_TYPES.includes(v.materialType) ? `
                     <select style="font-size:12px;" onchange="updateExamMaterialField('${v.id}','year',this.value)">
                       <option value="" ${!v.year ? 'selected' : ''}>연도 미지정</option>
+                      <option value="2027" ${v.year==='2027' ? 'selected' : ''}>2027년</option>
+                      <option value="2026" ${v.year==='2026' ? 'selected' : ''}>2026년</option>
                       <option value="2025" ${v.year==='2025' ? 'selected' : ''}>2025년</option>
                       <option value="2024" ${v.year==='2024' ? 'selected' : ''}>2024년</option>
                     </select>` : ''}
