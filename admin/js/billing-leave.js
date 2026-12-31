@@ -18,6 +18,16 @@
   const who = () => { const a = window.currentAdmin || {}; return a.name || (a.email || '').split('@')[0] || '관리자'; };
   const rid = () => Math.random().toString(36).slice(2, 10);
 
+  // 퇴원일 뒤가 기한인 수강료 가운데 아직 남아 있는 낸 돈 = 낸 금액 − 형제에게 이월한 금액 (이월한 돈을 또 환불하지 않게)
+  const netOf = (c) => Math.max(0, (Number(c.paid) || 0) - (Number(c.carried) || 0));
+  function paidAfter(charges, d) {
+    const out = { n: 0, amount: 0 };
+    (charges || []).forEach((c) => {
+      if (c.item !== '수강료' || c.status === '취소' || !c.dueDate || c.dueDate <= d) return;
+      const a = netOf(c); if (a > 0) { out.n++; out.amount += a; }
+    });
+    return out;
+  }
   // 퇴원일 뒤가 기한인 수강료: 한 푼도 안 냈으면 취소, 낸 돈이 있으면 그대로 두고 금액만 알려 줌(환불 확인)
   async function cancelAfterLeave(prefix, bsId, d) {
     const out = { canceled: 0, amount: 0, paidN: 0, paidAmount: 0, ids: [] };
@@ -25,7 +35,7 @@
     for (const sn of snap.docs) {
       const c = sn.data();
       if (c.item !== '수강료' || c.status === '취소' || !c.dueDate || c.dueDate <= d) continue;
-      if ((Number(c.paid) || 0) > 0) { out.paidN++; out.paidAmount += Number(c.paid) || 0; continue; }
+      if ((Number(c.paid) || 0) > 0) { const a = netOf(c); if (a > 0) { out.paidN++; out.paidAmount += a; } continue; }
       await updateDoc(doc(db, prefix + 'billCharges', sn.id), { status: '취소', cancelReason: '퇴원으로 취소', leaveCancel: d,
         history: (c.history || []).concat([{ at: today(), by: who(), text: '퇴원(' + d + ')으로 취소 · 납입 기한이 퇴원일 뒤' }]) });
       out.canceled++; out.amount += Number(c.amount) || 0; out.ids.push(sn.id);
@@ -105,5 +115,5 @@
     return forLinked(studentId, (p, bs) => bs.status === '퇴원' ? restoreBillStudent(p, bs) : null);
   }
 
-  window.billLeave = { last: null, leaveText, leaveBillStudent, restoreBillStudent, leaveByHomepageStudent, restoreByHomepageStudent, today };
+  window.billLeave = { last: null, leaveText, paidAfter, leaveBillStudent, restoreBillStudent, leaveByHomepageStudent, restoreByHomepageStudent, today };
 })();

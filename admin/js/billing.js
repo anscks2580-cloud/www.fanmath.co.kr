@@ -2458,6 +2458,11 @@
         if (use > 0) await payCharges(to, open, { amount: use, date: d, method: '이월', memo: '형제 이월 ← ' + s.name + (memo ? ' · ' + memo : ''), biz: '' });
         const rest = X - use;
         if (rest > 0) { await updateDoc(doc(db, C.students, to.id), { credit: F.increment(rest), creditFrom: '형제 이월 ← ' + s.name }); to.credit = (Number(to.credit) || 0) + rest; to.creditFrom = '형제 이월 ← ' + s.name; }
+        // 이미 퇴원한 학생이면 「퇴원일 뒤 낸 수강료 · 환불 확인」 금액에서 이월한 돈을 뺌
+        if (s.status === '퇴원' && s.leaveDate && window.billLeave && window.billLeave.paidAfter) {
+          const v = window.billLeave.paidAfter(mine, s.leaveDate).amount;
+          if (v !== (Number(s.leavePaidAfter) || 0)) { await updateDoc(doc(db, C.students, s.id), { leavePaidAfter: v }); s.leavePaidAfter = v; }
+        }
         toast(to.name + ' 학생에게 ' + won(X) + '원 이월' + (use ? ' · 미납 ' + won(use) + '원 처리' : '') + (rest ? ' · 이월 잔액 ' + won(rest) + '원' : ''));
         after && after();
       } }] });
