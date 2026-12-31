@@ -238,6 +238,11 @@ let stuBy = {}, staffBy = {};
 // (2026.12.11) 오늘 출결 · 출퇴근 기록을 미리 받아 둠 → 번호를 누르면 서버를 기다리지 않고 바로 등원 / 하원 판단
 let todayAtt = {}, todayStaff = {}, cacheDate = '', attReady = false, staffReady = false;   // 학생 · 조교 따로 받아서 합침
 const mergeBy = () => { const m = {}; [stuBy, staffBy].forEach((src) => Object.entries(src).forEach(([k, arr]) => { (m[k] = m[k] || []).push(...arr); })); byLast4 = m; };
+// (2027.01.01) 학생은 서버가 필요한 칸만 뽑아 둔 패드용 명단(kioskStudents)에서 먼저 찾음
+//   명단이 비었거나 덜 찼거나 못 읽으면 예전처럼 students 를 읽음 → 어느 쪽이든 출결은 계속됨
+let rosterBy = {}, rosterN = 0, rosterFull = false, rosterAt = 0;   // 패드용 명단
+let allBy = null, allWait = null, allErr = '';                      // 예전 방식 (students 전체)
+let stuFrom = '';                                                    // 지금 쓰는 쪽 — 설정 화면에 표시
 let minOut = 30;           // 등원 후 이 시간(분)이 지나야 하원으로 처리
 let unsubs = [];
 let code = '';
@@ -345,12 +350,56 @@ function showPop(html, cls, ms) {
 $('pop').addEventListener('click', (e) => { if (Date.now() - popShownAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('pop').addEventListener('click', (e) => { if (popLocked()) return; if (e.target.id === 'pop' || !e.target.closest('.pick')) closePop(); });
 
+// ── 학생 명단 ──
+// 번호 뒷자리로 묶은 명단 정리: 같은 번호면 이 관 학생이 먼저
+const sortBy4 = (m) => { Object.values(m).forEach((arr) => arr.sort((a, b) => ((a.branch === kiosk.branch) ? 0 : 1) - ((b.branch === kiosk.branch) ? 0 : 1) || String(a.name).localeCompare(String(b.name), 'ko'))); return m; };
+// 패드용 명단이 다 찼고(서버의 전체 대조가 3시간 안에 끝남) 그대로면 그것을, 아니면 예전 방식을 씀
+function useStudents() {
+  const ok = rosterFull && Date.now() - rosterAt < 3 * 3600000;
+  if (!ok) needAll();
+  const old = !ok && allBy;
+  stuBy = old ? allBy : rosterBy;
+  stuFrom = old ? '예전 방식(학생 자료 전체)' : rosterN ? `패드용 명단 ${rosterN}명${ok ? '' : ' (서버 확인 늦음)'}` : '아직 못 받음';
+  mergeBy();
+}
+// 예전 방식: students 를 실시간으로 받음 (한 번만 시작) → 첫 결과가 오거나 실패하면 끝나는 약속
+function needAll() {
+  if (allWait) return allWait;
+  allErr = '';
+  return allWait = new Promise((done) => {
+    unsubs.push(onSnapshot(collection(db, 'students'), (snap) => {
+      const m = {};
+      snap.forEach((d) => {
+        const s = d.data(); if (s.status === '퇴원') return;
+        const keys = new Set([s.phone, s.parentPhone, s.parentPhone2].map(digits).filter((p) => p.length >= 4).map((p) => p.slice(-4)));
+        keys.forEach((key) => { (m[key] = m[key] || []).push({ uid: d.id, ...s }); });
+      });
+      allBy = snap.size ? sortBy4(m) : null;
+      useStudents(); done();
+    }, (e) => {
+      allBy = null; allErr = e && e.code === 'permission-denied' ? 'denied' : 'fail';
+      console.warn('[학생 자료 전체]', e);
+      useStudents(); done();
+      if (!rosterN) setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+    }));
+  });
+}
+// 명단에 없는 번호 → 「없다」고 하기 전에 예전 방식으로 한 번 더 찾음 (최대 3초)
+async function lookAgain(k) {
+  if (allErr !== 'denied') {
+    busy = true;
+    try { await Promise.race([needAll(), sleep(3000)]); } finally { busy = false; }
+  }
+  return byLast4[k] || (allBy && allBy[k]) || [];
+}
+
 // ── 체크 ──
 async function submit() {
   if (code.length !== 4) { setErr('4자리를 모두 입력해 주세요.'); return; }
-  const list = byLast4[code] || [];
   const entered = code;
   code = ''; drawSlots();
+  let list = byLast4[entered] || [];
+  if (!list.length) { $('err').textContent = '확인하고 있어요…'; list = await lookAgain(entered); if (!kiosk) return; setErr(''); }
   if (!list.length) {
     setErr('등록된 번호가 없어요. 선생님께 말씀해 주세요.');
     showPop(`<div class="ic">!</div><div class="msg">등록된 번호가 없어요</div><div class="sub">입력한 번호 뒷자리 ${esc(entered)}<br>번호를 다시 확인하거나 선생님께 말씀해 주세요.</div>`, 'err', 3000);
@@ -516,6 +565,7 @@ function showLogin(err) {
 function showSettings() {
   showPanel(`<h2>출결체크 설정</h2><p>${esc(kiosk ? (kiosk.label || kiosk.branch) : '')}</p>
     <div class="opt">출석 안내 음성<div class="sw ${opts.voice ? 'on' : ''}" data-o="voice"></div></div>
+    <p style="margin-top:14px;">학생 명단: ${esc(stuFrom || '아직 못 받음')}</p>
     <button id="sClose" style="margin-top:18px;">닫기</button>
     <button id="sOut" class="ghost">로그아웃</button>`);
   $('panel').querySelectorAll('.sw').forEach((el) => el.onclick = () => {
@@ -535,6 +585,7 @@ $('logo').addEventListener('click', () => {
 onAuthStateChanged(auth, async (user) => {
   unsubs.forEach((u) => { try { u(); } catch (e) {} }); unsubs = [];
   kiosk = null; byLast4 = {}; stuBy = {}; staffBy = {}; cacheDate = ''; attReady = false; staffReady = false;
+  rosterBy = {}; rosterN = 0; rosterFull = false; rosterAt = 0; allBy = null; allWait = null; allErr = ''; stuFrom = '';
   if (!user) { showLogin(); return; }
   const k = await getDoc(doc(db, 'kiosks', user.uid)).catch(() => null);
   if (!k || !k.exists()) {
@@ -552,21 +603,26 @@ onAuthStateChanged(auth, async (user) => {
   }, () => {}));
   // 학생 명단 (실시간) → 학생 번호 · 학부모 번호 뒷자리 둘 다로 묶기 (2026.12.11 — 둘 중 아무거나 입력)
   //   (2026.12.12) 평촌관 · 산본관 학생 모두 — 다른 관 학생이 이 관에서 찍는 경우도 있어서. 같은 번호면 이 관 학생이 먼저
-  //   규칙이 아직 예전이면(다른 관 못 읽음) 이 관 학생만으로 돌아감
-  const subStudents = (allBranches) => onSnapshot(allBranches ? collection(db, 'students') : query(collection(db, 'students'), where('branch', '==', kiosk.branch)), (snap) => {
-    const m = {};
+  //   (2027.01.01) 패드용 명단(kioskStudents)을 먼저 쓰고, 4초 안에 안 오거나 덜 찼으면 예전 방식(students)도 받음
+  let rosterCame = false;
+  unsubs.push(onSnapshot(collection(db, 'kioskStudents'), (snap) => {
+    rosterCame = true;
+    const m = {}; let n = 0, meta = null;
     snap.forEach((d) => {
-      const s = d.data(); if (s.status === '퇴원') return;
-      const keys = new Set([s.phone, s.parentPhone, s.parentPhone2].map(digits).filter((p) => p.length >= 4).map((p) => p.slice(-4)));
-      keys.forEach((key) => { (m[key] = m[key] || []).push({ uid: d.id, ...s }); });
+      const s = d.data();
+      if (d.id === '_meta') { meta = s; return; }
+      n++;
+      (Array.isArray(s.keys) ? s.keys : []).forEach((key) => { (m[key] = m[key] || []).push({ uid: d.id, ...s }); });
     });
-    Object.values(m).forEach((arr) => arr.sort((a, b) => ((a.branch === kiosk.branch) ? 0 : 1) - ((b.branch === kiosk.branch) ? 0 : 1) || String(a.name).localeCompare(String(b.name), 'ko')));
-    stuBy = m; mergeBy();
-  }, (e) => {
-    if (allBranches && e && e.code === 'permission-denied') { console.warn('[학생 명단] 다른 관 읽기 권한 없음 → 이 관만'); unsubs.push(subStudents(false)); return; }
-    setErr('학생 명단을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); console.warn(e);
-  });
-  unsubs.push(subStudents(true));
+    rosterBy = sortBy4(m); rosterN = n;
+    // 다 찼는지: 서버가 전체 대조를 끝냈다는 표시가 있고 사람 수도 맞음 (그 뒤 퇴원 처리로 몇 명 줄 수 있어 5명까지는 봐줌)
+    rosterFull = !!(meta && meta.complete === true && n > 0 && n >= Number(meta.count) - 5);
+    rosterAt = meta && meta.at && meta.at.toDate ? meta.at.toDate().getTime() : 0;
+    useStudents();
+  }, (e) => { rosterCame = true; rosterFull = false; console.warn('[패드용 명단]', e); useStudents(); }));
+  const rosterT = setTimeout(() => { if (!rosterCame) needAll(); }, 4000); unsubs.push(() => clearTimeout(rosterT));
+  // 1분마다 다시 판단 (서버 확인이 오래 멈춘 경우 · 예전 방식이 잠깐 실패한 경우)
+  const stuTimer = setInterval(() => { if (allErr === 'fail') allWait = null; if (rosterCame) useStudents(); }, 60000); unsubs.push(() => clearInterval(stuTimer));
   // 조교 출퇴근 번호 — (2026.12.14) 평촌관 · 산본관 · 공통 조교 모두 (다른 관 조교가 이 관에서 근무하는 경우)
   unsubs.push(onSnapshot(collection(db, 'padStaff'), (snap) => {
     const m = {};
