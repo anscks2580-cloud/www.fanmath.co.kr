@@ -635,7 +635,7 @@
         '<td class="r"><b>' + won(p.amount) + '</b></td><td>' + methodBadge(p.method) + (p.cardCompany ? ' <small>' + esc(p.cardCompany) + '</small>' : '') + (p.biz ? ' <small class="bl-tag gray">' + esc(p.biz) + '</small>' : '') + onlineCell(p) + '</td>' +
         '<td class="wrap">' + esc((p.allocations || []).map((a) => a.title).join(', ') || p.memo || '') + '</td>' +
         '<td>' + cashCell(p) + '</td><td>' + esc(p.by || '') + '</td>' +
-        (showStudent ? '' : '<td>' + (p.canceled ? '<small style="color:var(--muted)">' + esc(p.canceledBy || '') + ' 취소</small>' : '<button class="bl-mini red" onclick="BL.cancelPay(\'' + p.id + '\')">납입 취소</button>') + '</td>') +
+        (showStudent ? '' : '<td>' + (p.canceled ? '<small style="color:var(--muted)">' + esc(p.canceledBy || '') + ' 취소</small>' : '<button class="bl-mini red" onclick="BL.cancelPay(\'' + p.id + '\')">' + (p.kind === '환불' ? '환불 취소' : '납입 취소') + '</button>') + '</td>') +
         '</tr>').join('') + '</tbody></table></div>';
   }
   // 온라인 결제(토스) 표시 — 영수증 링크 · 토스에서 취소된 결제 경고 · 초과 납입 경고
@@ -705,7 +705,7 @@
   BL.cancelPay = async (id) => {
     try {
       const p = await payDoc(id);
-      if (!confirm(p.studentName + ' ' + won(p.amount) + '원 ' + (p.kind === '환불' ? '환불 기록' : '납입') + '을 취소할까요?\n연결된 청구는 다시 미납으로 돌아가요.')) return;
+      if (!confirm(p.studentName + ' ' + won(p.amount) + '원 ' + (p.kind === '환불' ? '환불 기록' : '납입') + '을 취소할까요?' + (p.kind === '환불' ? '\n환불한 돈이 납입 합계에 다시 더해져요.' : '\n연결된 청구는 다시 미납으로 돌아가요.'))) return;
       await cancelPayment(p); toast('취소했어요'); rerenderAll();
     } catch (e) { fail(e); }
   };
@@ -1226,18 +1226,25 @@
   };
   BL.refund = () => {
     const s = studentById(S.cur.student); if (!s) return;
+    const lim0 = BLC.refundable(S.cur.pays);
     modal({ title: '환불 기록 · ' + s.name, body:
       '<div class="row"><label class="bl-f"><span>환불일</span><input type="date" class="bl-in" data-k="d" value="' + today() + '"></label>' +
       '<label class="bl-f"><span>환불액</span><input class="bl-in num" data-k="a"></label></div>' +
       '<div class="row"><label class="bl-f"><span>환불 형태</span><select class="bl-in" data-k="m">' + opts(METHODS, '계좌이체') + '</select></label>' +
       '<label class="bl-f"><span>카드사 (카드 취소일 때)</span><select class="bl-in" data-k="c">' + opts(S.settings.cardCompanies || [], '', '-') + '</select></label></div>' +
-      '<label class="bl-f"><span>환불 사유</span><input class="bl-in" data-k="r" placeholder="예: 10/20 퇴원 · 잔여 수업분"></label>' +
+      '<label class="bl-f"><span>환불 사유 (꼭 입력)</span><input class="bl-in" data-k="r" placeholder="예: 10/20 퇴원 · 잔여 수업분"></label>' +
+      '<div class="bl-note">낸 돈 ' + won(lim0.paid) + '원' + (lim0.back ? ' − 이미 환불 · 이월한 돈 ' + won(lim0.back) + '원' : '') + ' → <b>환불할 수 있는 돈 ' + won(lim0.max) + '원</b></div>' +
       '<div class="bl-note">환불은 납입 합계에서 빠져요. 청구 자체는 그대로 두고, 앞으로 받을 청구는 "취소"하세요.</div>',
       buttons: [{ label: '취소' }, { label: '환불 기록', cls: 'btn-danger', onClick: async (r) => {
-        const a = num(val(r, '[data-k=a]')); if (!a) { alert('환불액을 넣어 주세요'); return false; }
+        const a = num(val(r, '[data-k=a]')); if (a <= 0) { alert('환불액을 넣어 주세요'); return false; }
+        const why = val(r, '[data-k=r]'); if (!why) { alert('환불 사유를 넣어 주세요'); return false; }
+        // 창을 열어 둔 사이 바뀌었을 수 있어 납입 기록을 다시 읽어서 견줌
+        const lim = BLC.refundable((await getDocs(query(collection(db, C.payments), where('bsId', '==', s.id)))).docs.map((d) => d.data()));
+        if (a > lim.max) { alert('환불액(' + won(a) + '원)이 환불할 수 있는 돈(' + won(lim.max) + '원)보다 많아요.\n\n낸 돈 ' + won(lim.paid) + '원 · 이미 환불하거나 이월한 돈 ' + won(lim.back) + '원'); return false; }
+        if (!confirm(s.name + ' 학생에게 ' + won(a) + '원을 환불한 것으로 기록할까요?\n\n· 형태: ' + val(r, '[data-k=m]') + '\n· 사유: ' + why + '\n· 기록 뒤 남는 납입 합계: ' + won(lim.max - a) + '원')) return false;
         const F = await fsx();
         await addDoc(collection(db, C.payments), { bsId: s.id, studentName: s.name, branch: s.branch || '', kind: '환불', date: val(r, '[data-k=d]') || today(), amount: -a,
-          method: val(r, '[data-k=m]'), cardCompany: val(r, '[data-k=c]'), allocations: [], memo: val(r, '[data-k=r]'), cash: { need: false, issued: false }, by: who(), createdAt: F.serverTimestamp(), canceled: false });
+          method: val(r, '[data-k=m]'), cardCompany: val(r, '[data-k=c]'), allocations: [], memo: why, cash: { need: false, issued: false }, by: who(), createdAt: F.serverTimestamp(), canceled: false });
         toast('환불 ' + won(a) + '원 기록했어요'); renderScard();
       } }] });
   };
