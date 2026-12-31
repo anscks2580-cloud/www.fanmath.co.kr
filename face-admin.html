@@ -303,6 +303,26 @@ window.faStartCapture = async () => {
 };
 
 // ── 입구 기기(키오스크) 계정 ──
+// 출결 패드용 명단(kioskStudents)이 재원생과 같은지 확인해서 보여 줌 (2027.01.01)
+async function showRoster() {
+  let html = '';
+  try {
+    const [ss, rs] = await Promise.all([getDocs(collection(db, 'students')), getDocs(collection(db, 'kioskStudents'))]);
+    const last4 = (s) => [...new Set([s.phone, s.parentPhone, s.parentPhone2].map((t) => String(t || '').replace(/\D/g, '')).filter((p) => p.length >= 4).map((p) => p.slice(-4)))].sort();
+    const line = (s, keys) => JSON.stringify([s.name, s.branch, s.grade, s.classGroup].map((x) => String(x || '')).concat(keys));
+    const have = {}; let meta = null;
+    rs.forEach((d) => { if (d.id === '_meta') meta = d.data(); else have[d.id] = d.data(); });
+    const live = []; ss.forEach((d) => { const s = d.data(); if (s.status !== '퇴원') live.push({ id: d.id, ...s }); });
+    const miss = live.filter((s) => !have[s.id]), diff = live.filter((s) => have[s.id] && line(s, last4(s)) !== line(have[s.id], have[s.id].keys || []));
+    const ids = new Set(live.map((s) => s.id)), extra = Object.keys(have).filter((id) => !ids.has(id));
+    const ok = meta && meta.complete === true && !miss.length && !diff.length && !extra.length;
+    const at = meta && meta.at && meta.at.toDate ? meta.at.toDate().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '아직 없음';
+    html = `<b style="color:${ok ? '#1E8A5F' : '#C8341F'};">${ok ? '명단이 다 찼어요' : '명단이 아직 덜 찼어요'}</b>
+      · 재원생 ${live.length}명(${BRANCHES.map((b) => `${b} ${live.filter((s) => s.branch === b).length}명`).join(' · ')}) · 명단 ${Object.keys(have).length}명
+      · 빠짐 ${miss.length} · 내용 다름 ${diff.length} · 남아 있는 퇴원생 ${extra.length}<br><span class="fa-note">서버가 마지막으로 전체를 확인한 때: ${esc(at)}${ok ? '' : ' — 10분쯤 뒤에 다시 열어 보세요. 그동안 패드는 예전 방식으로 그대로 돼요.'}</span>`;
+  } catch (e) { html = `<span class="fa-note">명단을 확인하지 못했어요: ${esc(e.message)}</span>`; }
+  const el = document.getElementById('kRoster'); if (el) el.innerHTML = html;
+}
 function renderKiosk() {
   const el = document.getElementById('faBody');
   el.innerHTML = `
@@ -313,6 +333,11 @@ function renderKiosk() {
         ${kiosks.map((k) => `<tr><td><b class="bd ${k.branch === '평촌관' ? 'pc' : 'sb'}">${esc(k.branch)}</b></td><td>${k.mode === 'pad' ? '번호 입력 출결' : '얼굴 인식'}</td><td>${esc(k.email || '')}</td><td>${esc(k.label || '')}</td><td>${fmtDate(k.createdAt)}</td>
           <td style="text-align:right;"><button class="fa-btn red" onclick="faKioskOff('${k.id}')">사용 중지</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);">아직 없어요. 아래에서 관마다 하나씩 만들어 주세요.</td></tr>'}
       </tbody></table>
+    </div>
+    <div class="fa-card">
+      <h3>출결 패드용 학생 명단</h3>
+      <div class="fa-note">출결 패드는 전화번호 전체 대신 이름 · 관 · 학년 · 반 · 번호 뒷자리 4자리만 담은 명단을 씁니다. 명단은 서버가 자동으로 맞춥니다.</div>
+      <div id="kRoster" style="margin-top:8px;">확인 중…</div>
     </div>
     <div class="fa-card">
       <h3>새로 만들기</h3>
@@ -326,6 +351,7 @@ function renderKiosk() {
       </div>
       <div class="fa-err" id="kErr"></div>
     </div>`;
+  showRoster();
   const br = document.getElementById('kBr'), md = document.getElementById('kMode'), id = document.getElementById('kId'), lb = document.getElementById('kLabel');
   const fill = () => {
     const pad = md.value === 'pad', bc = br.value === '평촌관' ? 'pc' : 'sb';
