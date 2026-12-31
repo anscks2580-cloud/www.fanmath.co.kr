@@ -199,17 +199,20 @@
     }
     return fixed;
   }
-  function autoTargets() {
+  //   opt (반 이동 때 미리 셈): students 이 학생들만 · until 이 날짜까지 · ignore 없는 것으로 칠 청구 번호
+  function autoTargets(opt) {
+    opt = opt || {};
     const t = today();
     // 매월 genDay일(기본 20일)이 되면 다음 달 수강료까지 미리 만듦 (아카와 같은 방식)
     const gd = Math.min(28, Math.max(1, Number(S.settings.genDay) || 20));
-    const limit = Number(t.slice(8, 10)) >= gd ? dueOf(addMonths(ymOf(t), 1), 31) : dueOf(ymOf(t), 31);
+    let limit = Number(t.slice(8, 10)) >= gd ? dueOf(addMonths(ymOf(t), 1), 31) : dueOf(ymOf(t), 31);
+    if (opt.until && opt.until > limit) limit = opt.until;
     const lower = [S.settings.autoStartMonth || ymOf(t), addMonths(ymOf(t), -2)].sort().pop();
     const out = [];
     // 아카 등에서 이미 들어온 같은 반·같은 달 수강료가 있으면 자동으로 또 만들지 않음 (중복 방지 · 복귀로 되살린 자동 청구도 포함)
     const have = new Set();
-    S.charges.forEach((c) => { if (c.item === '수강료' && c.status !== '취소') have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
-    S.students.forEach((s) => {
+    S.charges.forEach((c) => { if (c.item === '수강료' && c.status !== '취소' && !(opt.ignore && opt.ignore.has(c.id))) have.add(c.bsId + '|' + nk(c.className) + '|' + c.month); });
+    (opt.students || S.students).forEach((s) => {
       if (s.status !== '재원') return;
       if (!s.payDay && !(s.enrollments || []).some((e) => e.payDay || BLC.modeOf(e, classById(e.classId)) === 'session')) return;
       // 아카에서 옮겨 온 학생은 아카 마지막 청구 다음 달부터 (autoFrom)
@@ -1495,6 +1498,30 @@
     } catch (e) { fail(e); }
   };
   function moveTargets() { return [...document.querySelectorAll('#blMove .blMk:checked')].map((x) => studentById(x.value)).filter(Boolean); }
+  // 한 학생의 반 이동 뒤 수강반 목록 (아직 저장 안 함)
+  function moveEnroll(s, from, to, d, keep) {
+    let disc = 0, reason = '', fromId = null;
+    const enr = (s.enrollments || []).map((e) => { if (e.classId === from.id && !e.end) { disc = e.discount || 0; reason = e.discountReason || ''; fromId = e.id; return { ...e, end: addDays(d, -1), endReason: '전반' }; } return e; });
+    const ne = { id: uid(), fromEnrollId: fromId, classId: to.id, className: to.name, fee: to.fee || 0, discount: keep ? disc : 0, discountReason: keep ? reason : '', start: d, end: '', auto: true };
+    enr.push(ne);
+    return { s, enr, ne, fromId };
+  }
+  /* 반을 옮기면 겹치는 예전 반 수강료 찾기 (저장된 것은 바꾸지 않음)
+     · open: 안 낸 예전 반 수강료 — over 면 새 반에서도 같은 달 수강료가 생김
+     · paid: 이미 (일부라도) 낸 예전 반 수강료인데 새 반에서도 같은 달이 생김 → 새 반은 그 달을 건너뜀 (학생 관리 「전반」과 같은 규칙) */
+  function moveOverlap(mv, from, d, charges) {
+    const olds = charges.filter((c) => c.item === '수강료' && c.status !== '취소' && (c.enrollId ? c.enrollId === mv.fromId : c.classId ? c.classId === from.id : nk(c.className) === nk(from.name)));
+    const out = { open: [], paid: [] }; if (!olds.length) return out;
+    const until = dueOf(olds.map((c) => c.month).sort().pop(), 31);
+    const made = new Set(autoTargets({ students: [{ ...mv.s, status: '재원', enrollments: mv.enr }], until, ignore: new Set(olds.map((c) => c.id)) }).filter((x) => x.data.enrollId === mv.ne.id).map((x) => x.data.month));
+    olds.forEach((c) => {
+      const per = BLC.chargePeriod(c), over = made.has(c.month);
+      if ((c.paid || 0) > 0) { if (over && per.end >= d) out.paid.push(c); return; }
+      if (c.auto && c.feeMode === 'session' && (from.days || []).length) return;   // 횟수제 자동 청구는 종료일에 맞춰 회차 · 금액이 저절로 다시 계산됨
+      if (remain(c) > 0 && (c.dueDate >= d || over)) out.open.push({ c, over, pick: over && per.start >= d });
+    });
+    return out;
+  }
   BL.bulkMove = async () => {
     const from = classById(S.ui.classes.moveCls), to = classById(val(document, '#blMto')), d = val(document, '#blMd') || today(), keep = chk(document, '#blMkeep');
     const list = moveTargets();
@@ -1503,14 +1530,45 @@
     if (!list.length) { alert('학생을 체크해 주세요'); return; }
     if (!confirm(list.length + '명을 ' + from.name + ' → ' + to.name + '(으)로 ' + d + '에 옮길까요?\n' + from.name + ' 수강은 전날로 종료되고, ' + to.name + ' 수강료(' + won(to.fee) + '원)로 새로 시작해요.')) return;
     try {
-      const F = await fsx(); const batch = F.writeBatch(db);
-      list.forEach((s) => {
-        let disc = 0, reason = '', fromId = null;
-        const enr = (s.enrollments || []).map((e) => { if (e.classId === from.id && !e.end) { disc = e.discount || 0; reason = e.discountReason || ''; fromId = e.id; return { ...e, end: addDays(d, -1), endReason: '전반' }; } return e; });
-        enr.push({ id: uid(), fromEnrollId: fromId, classId: to.id, className: to.name, fee: to.fee || 0, discount: keep ? disc : 0, discountReason: keep ? reason : '', start: d, end: '', auto: true });
-        batch.update(doc(db, C.students, s.id), { enrollments: enr }); s.enrollments = enr;
-      });
-      await batch.commit(); toast(list.length + '명 반 이동했어요'); renderClasses();
+      // 예전 반 수강료가 남아 있으면 먼저 알려 주고 고르게 함 (저절로 지우지 않음)
+      const moves = [];
+      for (const s of list) {
+        const cs = await chargesOfStudent(s); cs.forEach((c) => S.charges.set(c.id, c));
+        const mv = moveEnroll(s, from, to, d, keep); mv.ov = moveOverlap(mv, from, d, cs); moves.push(mv);
+      }
+      const run = async (cancelIds) => {
+        const F = await fsx(); const batch = F.writeBatch(db); let nCancel = 0; const late = [], done = [];
+        for (const mv of moves) {
+          const skip = mv.ov.paid.map((c) => c.month);
+          for (const { c, over } of mv.ov.open) {
+            if (!cancelIds.has(c.id)) { if (over) skip.push(c.month); continue; }
+            // 고르는 사이에 낸 것은 취소하지 않음
+            const sn = await getDoc(doc(db, C.charges, c.id)), now = sn.exists() ? sn.data() : null;
+            if (!now || now.status === '취소') continue;
+            if ((now.paid || 0) > 0) { late.push(mv.s.name + ' ' + (c.title || '')); if (over) skip.push(c.month); continue; }
+            const patch = { status: '취소', cancelReason: '반 이동', history: (now.history || []).concat([{ at: today(), by: who(), text: '청구 취소 · 반 이동 ' + from.name + ' → ' + to.name + ' (' + d + ')' }]) };
+            batch.update(doc(db, C.charges, c.id), patch); done.push([c.id, { id: c.id, ...now, ...patch }]); nCancel++;
+          }
+          if (skip.length) mv.ne.skipMonths = [...new Set(skip)];
+          batch.update(doc(db, C.students, mv.s.id), { enrollments: mv.enr });
+        }
+        await batch.commit();
+        moves.forEach((mv) => { mv.s.enrollments = mv.enr; }); done.forEach(([id, c]) => S.charges.set(id, c));
+        let made = 0; try { made = (await autoGenerate(F)).made; } catch (e) { console.error('[수납] 자동 발생 실패', e); }
+        toast(list.length + '명 반 이동했어요' + (nCancel ? ' · 예전 반 청구 ' + nCancel + '건 취소' : '') + (made ? ' · 수강료 ' + made + '건 발생' : ''));
+        if (late.length) alert('그 사이에 납입된 청구라 취소하지 않았어요.\n' + late.join('\n'));
+        renderClasses();
+      };
+      const hit = moves.filter((mv) => mv.ov.open.length || mv.ov.paid.length);
+      if (!hit.length) { await run(new Set()); return; }
+      const nOpen = hit.reduce((a, mv) => a + mv.ov.open.length, 0);
+      modal({ title: '예전 반 수강료가 남아 있어요', wide: true, body:
+        '<div class="bl-note" style="margin-bottom:8px;">' + esc(from.name) + ' 반으로 이미 만든 수강료예요. ' + (nOpen ? '<b>체크한 것은 취소</b>하고, 체크를 풀면 그대로 두고 받아요. 그대로 둔 달은 ' + esc(to.name) + ' 반 수강료를 또 만들지 않아요.' : '이미 낸 달이라 ' + esc(to.name) + ' 반 수강료를 또 만들지 않아요.') + '</div>' +
+        '<div class="bl-tw mid"><table class="bl-t"><thead><tr><th class="c">취소</th><th>학생</th><th>예전 반 수강료</th><th>납입기한</th><th class="r">금액</th><th>안내</th></tr></thead><tbody>' +
+        hit.map((mv) => mv.ov.open.map((x) => '<tr><td class="c"><input type="checkbox" data-mvc="' + esc(x.c.id) + '"' + (x.pick ? ' checked' : '') + '></td><td><b>' + esc(mv.s.name) + '</b></td><td>' + esc(x.c.title || '') + '</td><td>' + shortD(x.c.dueDate) + '</td><td class="r">' + won(x.c.amount) + '</td><td class="wrap">' +
+            (x.over ? '취소하면 ' + esc(to.name) + ' 반 수강료로 새로 생겨요' : '이 달은 ' + esc(to.name) + ' 반 수강료가 저절로 생기지 않아요. 취소하면 이 달 수강료를 직접 만들어야 해요') + '</td></tr>').join('') +
+          mv.ov.paid.map((c) => '<tr><td class="c">-</td><td><b>' + esc(mv.s.name) + '</b></td><td>' + esc(c.title || '') + '</td><td>' + shortD(c.dueDate) + '</td><td class="r">' + won(c.amount) + '</td><td class="wrap">' + won(c.paid) + '원을 이미 내서 그대로 둬요</td></tr>').join('')).join('') + '</tbody></table></div>',
+        buttons: [{ label: '옮기지 않기' }, { label: nOpen ? '고른 대로 옮기기' : '옮기기', cls: 'btn-primary', onClick: async (r) => { await run(new Set([...r.querySelectorAll('[data-mvc]')].filter((x) => x.checked).map((x) => x.dataset.mvc))); } }] });
     } catch (e) { fail(e); }
   };
   BL.bulkEnd = async (leave) => {
