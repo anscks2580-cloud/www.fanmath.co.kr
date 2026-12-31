@@ -252,9 +252,9 @@ window.closeConsultRecord = function() {
 
 // ══════ 상담 결과 이미지 (카카오톡 전달용) ══════
 // 학부모(·학생) 설문 결과만 세로형 PNG 한 장으로 만들어 관리부에서 학부모님께 전달
-// (2026.12.04) 상담신청서에 기입한 기본 정보(학교·학년·연락처·진도·시험 점수 등)를 맨 위에 모두 넣습니다.
+// (2026.12.04) 상담신청서에 기입한 기본 정보(진도·시험 점수 등)를 맨 위에 넣습니다. (2026.12.31) 학교·연락처는 프린트에만.
 // 내부용 정보(방문 경로·진행 상태·문항별 응답)는 넣지 않습니다.
-const CI = { blob: null, name: '', visit: null };
+const CI = { blob: null, name: '', visit: null, full: null };
 function ciLoadLib() {
   if (window.html2canvas) return Promise.resolve();
   return new Promise((res, rej) => {
@@ -312,7 +312,8 @@ function selfCheckLine(s) {
   return [['연산', s.calcScore], ['정확도', s.accuracyScore], ['흥미', s.interestScore]]
     .filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${k} ${escapeConsultHtml(v)}`).join(' · ');
 }
-function ciCardHtml(d, prof, CF) {
+// full=true: 학원 보관용 프린트 (학교 · 연락처 포함) / false: 학부모께 보내는 이미지 (2026.12.31 학교 · 연락처 뺌)
+function ciCardHtml(d, prof, CF, full) {
   const e = escapeConsultHtml;
   const join = (a) => (a && a.length ? a.map(e).join(', ') : '');
   const progress = d.level === '고등'
@@ -322,9 +323,9 @@ function ciCardHtml(d, prof, CF) {
   const exams = [ex.round1, ex.round2, ex.round3, ex.round4].map((x, i) => (x ? `${i + 1}회 ${e(x)}` : '')).filter(Boolean).join(' / ');
   const selfRows = selfCheckGroups(d.selfCheck).map((g) => [g.who ? `자가진단 (${g.who})` : '자가진단', selfCheckLine(g.s), 'f']);
   const rows = [
-    ['학생 이름', e(d.studentName || '')], ['학교 / 학년', e(d.schoolGrade || '')],
+    ['학생 이름', e(d.studentName || '')], ['학교 / 학년', full ? e(d.schoolGrade || '') : ''],
     ['과정', [d.level ? e(d.level) + '부' : '', e(d.branch || '')].filter(Boolean).join(' · ')],
-    ['학부모 연락처', e(d.parentPhone || '')], ['학생 연락처', e(d.studentPhone || '')],
+    ['학부모 연락처', full ? e(d.parentPhone || '') : ''], ['학생 연락처', full ? e(d.studentPhone || '') : ''],
     [d.level === '고등' ? '수강 희망 과목' : '현재 진도', progress, 'f'],
     ['최근 시험 점수', exams, 'f'],
     ['자신 있는 영역', join(d.strongAreas), 'f'], ['어려워하는 영역', join(d.weakAreas), 'f'],
@@ -362,29 +363,34 @@ async function ciLoadRecord(cid) {
   }));
   return { d, prof };
 }
+async function ciRender(html) {
+  const host = document.createElement('div');
+  host.className = 'ci-host';
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  try {
+    try { await document.fonts.load('700 16px Pretendard'); await document.fonts.load('800 16px Pretendard'); await document.fonts.ready; } catch (e) {}
+    await Promise.all([...host.querySelectorAll('img')].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+    const canvas = await window.html2canvas(host.firstElementChild, { scale: 1.5, backgroundColor: '#F6F3EC', logging: false, useCORS: true, windowWidth: 760, scrollX: 0, scrollY: 0 });
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('이미지를 만들지 못했습니다.');
+    return blob;
+  } finally { host.remove(); }
+}
 window.saveConsultImage = async function(cid) {
   const modal = document.getElementById('consultImgModal');
   const prev = document.getElementById('ciPrev');
-  CI.blob = null; CI.visit = null;
+  CI.blob = null; CI.visit = null; CI.full = null;
   ['ciSave', 'ciCopy', 'ciPrint', 'ciShare'].forEach((id) => { document.getElementById(id).disabled = true; });
   prev.innerHTML = '<div class="ci-wait">이미지를 만드는 중…</div>';
   modal.classList.add('open');
   document.body.classList.add('ck-lock');
-  let host = null;
   try {
     ciLoadFont();
     const CF = await consultFlowModule();
     const [{ d, prof }] = await Promise.all([ciLoadRecord(cid), ciLoadLib()]);
-    host = document.createElement('div');
-    host.className = 'ci-host';
-    host.innerHTML = ciCardHtml(d, prof, CF);
-    document.body.appendChild(host);
-    try { await document.fonts.load('700 16px Pretendard'); await document.fonts.load('800 16px Pretendard'); await document.fonts.ready; } catch (e) {}
-    await Promise.all([...host.querySelectorAll('img')].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
-    const card = host.firstElementChild;
-    const canvas = await window.html2canvas(card, { scale: 1.5, backgroundColor: '#F6F3EC', logging: false, useCORS: true, windowWidth: 760, scrollX: 0, scrollY: 0 });
-    CI.blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-    if (!CI.blob) throw new Error('이미지를 만들지 못했습니다.');
+    CI.blob = await ciRender(ciCardHtml(d, prof, CF, false));
+    CI.full = () => ciRender(ciCardHtml(d, prof, CF, true));   // 프린트를 누를 때 만듦
     const ymd = (d.createdAt?.toDate ? d.createdAt.toDate() : new Date()).toISOString().slice(0, 10).replace(/-/g, '');
     CI.visit = { paths: d.visitPath || [], etc: consultVisitEtc(d) };   // 프린트 전용(반배정 칸) — 이미지에는 넣지 않음
     CI.name = `상담결과_${String(d.studentName || '학생').replace(/[\\/:*?"<>|\s]/g, '')}_${ymd}.png`;
@@ -403,7 +409,7 @@ window.saveConsultImage = async function(cid) {
   } catch (e) {
     console.error('[상담 결과 이미지]', e);
     prev.innerHTML = `<div class="ci-wait" style="color:#D64545;">${escapeConsultHtml(e.message || '이미지를 만들지 못했습니다.')}</div>`;
-  } finally { if (host) host.remove(); }
+  }
 };
 window.closeConsultImage = function() {
   document.getElementById('consultImgModal').classList.remove('open');
@@ -444,9 +450,10 @@ window.ciCopy = async function() {
 // 프린트: 만든 이미지를 A4 한 장에 맞춰 출력 (관리자 페이지 화면과 분리된 숨은 창에서 인쇄)
 // 프린트할 때만 남는 빈 공간에 '반배정' 기입란을 붙임 — 이미지 저장·복사·공유에는 들어가지 않음
 window.ciPrint = async function() {
-  if (!CI.blob) return;
+  if (!CI.blob || !CI.full) return;
   try {
-    const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(CI.blob); });
+    const blob = await CI.full();
+    const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
     // 이미지 비율 → 반배정 칸을 아래에 둘지 옆에 둘지 결정 (이미지가 더 크게 나오는 쪽)
     const nat = await new Promise((res) => { const t = new Image(); t.onload = () => res({ w: t.naturalWidth, h: t.naturalHeight }); t.onerror = () => res({ w: 720, h: 1000 }); t.src = url; });
     const r = nat.h / nat.w;

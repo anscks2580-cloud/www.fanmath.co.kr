@@ -2718,7 +2718,7 @@
               <button type="button" class="btn btn-sm btn-secondary" data-r="여행" onclick="absFormSetReason('여행')">여행</button>
               <button type="button" class="btn btn-sm btn-secondary" data-r="기타" onclick="absFormSetReason('기타')">기타</button>
             </div>
-            <textarea id="absFormDetail" rows="3" placeholder="통화 내용 메모 (선택)"
+            <textarea id="absFormDetail" rows="3" placeholder="통화 내용 메모 (선택 · 학원에서만 보임, 학부모 앱에는 안 나옴)"
               style="width:100%;padding:8px 12px;border:1px solid rgba(91,63,166,0.25);border-radius:8px;font-family:inherit;font-size:13px;resize:vertical;"></textarea>
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button class="btn btn-sm btn-primary" id="absFormGo" onclick="absSubmitForm()">결석 입력</button>
@@ -2834,7 +2834,7 @@
           <label>역할 (보이는 메뉴)</label>
           <select id="adm-role">
             <option value="master">원장 — 모든 메뉴</option>
-            <option value="office">관리부 — 학생 · 상담 · 관리부 · 공지·일정</option>
+            <option value="office" selected>관리부 — 학생 · 상담 · 관리부 · 공지·일정</option>
           </select>
         </div>
       </div>
@@ -3321,7 +3321,7 @@
 <script defer src="admin/js/reports.js?v=20261230a"></script>
 <script defer src="admin/js/studyreport.js?v=1796240000"></script>
 <script defer src="admin/js/parents.js?v=1797010000f"></script>
-<script defer src="admin/js/homeworklog.js?v=1798620000"></script>
+<script defer src="admin/js/homeworklog.js?v=20261231a"></script>
 <script defer src="admin/js/sheetstatus.js?v=1794660000"></script>
 <script defer src="admin/js/pushclose.js?v=20261222b"></script>
 <script defer src="admin/js/satclinic.js?v=1797040000"></script>
@@ -3343,10 +3343,10 @@
 <script defer src="admin/js/promotion.js"></script>
 <script defer src="admin/js/watchstatus.js?v=20261205c"></script>
 <script defer src="admin/js/records.js?v=1794700000"></script>
-<script defer src="admin/js/adminmgmt.js"></script>
+<script defer src="admin/js/adminmgmt.js?v=20261231a"></script>
 <script defer src="admin/js/apex-promo.js"></script>
 <script defer src="admin/js/notice.js?v=20261222b"></script>
-<script defer src="admin/js/consult.js?v=20261230e"></script>
+<script defer src="admin/js/consult.js?v=20261231a"></script>
 <script defer src="admin/js/consultedit.js?v=20261230e"></script>
 <script defer src="admin/js/homepopup.js"></script>
 <script defer src="admin/js/consult-qr.js"></script>
@@ -3355,7 +3355,7 @@
 <script defer src="admin/js/schedule.js?v=20261230a"></script>
 <script defer src="admin/js/meetings.js"></script>
 <script defer src="admin/js/pastexams.js?v=1794000000"></script>
-<script defer src="admin/js/textbooks.js"></script>
+<script defer src="admin/js/textbooks.js?v=20261231a"></script>
 <script defer src="admin/js/covers.js?v=1794000000"></script>
 <script defer src="admin/js/vimeo-upload.js?v=1793190000"></script>
 <script defer src="admin/js/weeklyclear.js?v=20261223w"></script>
@@ -3369,7 +3369,7 @@ window.initClassTimetable = async function () {
   if (cttBusy) return; cttBusy = true;
   try {
     if (cttApi) await cttApi.reload();
-    else { const m = await import('/class-timetable.js?v=20261230b'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
+    else { const m = await import('/class-timetable.js?v=20261231a'); cttApi = await m.mountTimetable(document.getElementById('cttAdmin')); }
   } catch (e) { console.error('[시간표]', e); } finally { cttBusy = false; }
 };
 </script>
@@ -3451,7 +3451,7 @@ window.addEventListener('admin:ready', start); if (window.__adminReady) start();
   <div class="ci-box">
     <button class="cq-close" onclick="closeConsultImage()" aria-label="닫기">✕</button>
     <h3>상담 결과 이미지</h3>
-    <p class="ci-hint">설문 결과만 한 장의 이미지로 만들었습니다. (연락처·학교 등 개인정보는 들어가지 않습니다)<br>
+    <p class="ci-hint">설문 결과만 한 장의 이미지로 만들었습니다. (연락처·학교는 이미지에 넣지 않습니다. [프린트]는 학원 보관용이라 들어갑니다)<br>
       <b style="color:var(--off-white);">PC</b>: [이미지 복사] 후 PC 카카오톡 채팅창에 <b style="color:var(--purple, #5B3FA6);">Ctrl+V</b> 하거나, 저장한 파일을 끌어다 놓으세요.<br>
       <b style="color:var(--off-white);">휴대폰</b>: [공유하기] → 카카오톡을 고르면 바로 보낼 수 있습니다.</p>
     <div class="ci-prev" id="ciPrev"><div class="ci-wait">이미지를 만드는 중…</div></div>

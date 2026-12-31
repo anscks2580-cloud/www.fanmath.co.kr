@@ -213,7 +213,7 @@ window.hlCopyPrev = async function () {
   rows = rows.filter((r) => r.date === last);
   if (!confirm(`${hlBranch} ${last} 기록 ${rows.length}건을 ${date}로 복사할까요? (내용은 그대로 복사되니 수정해 주세요)`)) return;
   for (const r of rows) {
-    const { id, dueExt, ...rest } = r;   // 학생별 연장은 복사하지 않음
+    const { id, dueExt, pushSentAt, pushClosedBy, ...rest } = r;   // 학생별 연장 · 알림 마감 표시는 복사하지 않음 (마감 표시가 따라오면 새 날짜 알림을 못 보냄)
     await addDoc(collection(db, 'homeworkLogs'), { ...rest, branch: hlBranch, date, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), copiedFrom: last });
   }
   showMsg('hlMsg', `${rows.length}건 복사했습니다. 내용을 고쳐주세요.`, 'success');

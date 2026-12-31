@@ -2258,9 +2258,18 @@ window.filterByGrade = function(grade, btn) {
   renderWeeklyStudentSelect();
 };
 
+let weeklyMemoSid = '';   // 지금 적는 말씀 · 평점이 누구 것인지 (다른 학생에게 잘못 저장되는 것 막기)
 window.selectStudentCard = function(sid, btn) {
   // 선택 토글
   const already = btn.dataset.selected === 'true';
+  if (!already && !editingWeeklyDoc) {
+    const memoEl = document.getElementById('w-memo');
+    if (weeklyMemoSid && weeklyMemoSid !== sid && memoEl.value.trim()) {
+      const nm = (id) => (studentsCache.find(s => s.id === id) || {}).name || '다른';
+      if (!confirm(`${nm(weeklyMemoSid)} 학생을 고르고 적은 말씀이 남아 있습니다.\n이 글을 ${nm(sid)} 학생 것으로 쓸까요?\n\n확인: 글을 그대로 두고 ${nm(sid)} 학생으로 바꾸기\n취소: 학생을 바꾸지 않기`)) return;
+    }
+    weeklyMemoSid = sid;
+  }
   document.querySelectorAll('#studentCardList button').forEach(b => {
     b.dataset.selected = 'false';
     b.style.background = 'rgba(30,24,56,0.05)';
@@ -2425,6 +2434,14 @@ window.cancelEditWeekly = function() {
 
 window.resetWeekly = function() {
   document.getElementById('w-student').value = '';
+  weeklyMemoSid = '';
+  // 학생 카드의 노란 선택 표시도 함께 끔 (남아 있으면 고른 줄 알고 다음 글을 적게 됨)
+  document.querySelectorAll('#studentCardList button').forEach(b => {
+    b.dataset.selected = 'false';
+    b.style.background = 'rgba(30,24,56,0.05)';
+    b.style.borderColor = 'rgba(30,24,56,0.15)';
+    b.style.color = 'var(--off-white)';
+  });
   document.getElementById('w-memo').value = '';
   Object.keys(weeklyRatings).forEach(k => weeklyRatings[k] = null);
   document.querySelectorAll('.rating-btn').forEach(b => { if (!b.id?.startsWith('day-')) b.classList.remove('selected'); });
