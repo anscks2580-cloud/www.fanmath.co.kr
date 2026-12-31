@@ -1773,7 +1773,7 @@ const firebaseConfig = { apiKey: "AIzaSyD_eYNKzfa-aT41E3Dqt_HyJc6UeSR5ErA", auth
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app, (() => { try { return localStorage.getItem('fmDemo') === '1' ? 'demo' : '(default)'; } catch (e) { return '(default)'; } })()); const storage = getStorage(app);
 // (2026.11.15) 여기서 로그인 저장 방식을 다시 정하면 같은 브라우저에 열려 있는 선생님·관리자 페이지가 로그아웃됨 → 홈페이지 로그인 상태를 그대로 이어 씀
 // HCS ↔ 학원 시스템 연동 공용 모듈(답 비교·자동 채점·기한 계산). 로컬(file://)에서는 홈페이지 것을 불러옴
-let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1798250000'); } catch (e) { console.warn('sheet-core', e); }
+let SC = null; try { SC = await import(location.protocol === 'file:' ? 'https://www.fanmath.co.kr/sheet-core.js' : '../sheet-core.js?v=1798710000'); } catch (e) { console.warn('sheet-core', e); }
 window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -1848,6 +1848,12 @@ window.FB = {
   async updateWorksheet(id, data) { await updateDoc(doc(db, 'worksheets', id), { ...data, updatedAt: serverTimestamp() }); },
   async saveTeacherSetting(uid, patch) { await updateDoc(doc(db, 'teachers', uid), patch); },
   async tests(me) { return byOwner(me, 'dailyTests', [where('source', '==', 'worksheet')]); },
+  // (2027.01) 교재 진도용 — 전체를 보는 계정(조교 · 관리자)은 담당 선생님이 낸 교재 숙제 결과도 읽음. key: 'studentId' 또는 'book'
+  async bookRuns(key, v) { const T = new Map(), R = new Map(); const add = (m, s) => s.forEach((d) => m.set(d.id, { id: d.id, ...d.data() })); const chunk = (a) => { const o = []; for (let i = 0; i < a.length; i += 30) o.push(a.slice(i, i + 30)); return o; };
+    if (key === 'book') { add(T, await getDocs(query(collection(db, 'dailyTests'), where('book', '==', v)))); for (const c of chunk([...T.keys()])) add(R, await getDocs(query(collection(db, 'dailyTestResults'), where('testId', 'in', c)))); }
+    else { add(R, await getDocs(query(collection(db, 'dailyTestResults'), where('studentId', '==', v)))); const ids = [...new Set([...R.values()].filter((r) => r.source === 'worksheet').map((r) => r.testId).filter(Boolean))];
+      for (const d of await Promise.all(ids.map((id) => getDoc(doc(db, 'dailyTests', id))))) if (d.exists()) T.set(d.id, { id: d.id, ...d.data() }); }
+    return { T: [...T.values()].filter((t) => t.kind === 'book' && t.source === 'worksheet'), R: [...R.values()] }; },
   async results(me) { return (await byOwner(me, 'dailyTestResults', [])).filter((r) => r.source === 'worksheet'); },
   // (2026.12.19) 채점 결과 실시간 — 화면을 연 뒤 바뀐 것만 받음 (학생 앱 제출 → 서버 자동 채점)
   //  (2026.12.21) 선생님은 내 채점 기록만 지켜봄 (처음 한 번 받은 목록은 건너뜀 — 이미 화면에 있음)
@@ -2348,7 +2354,7 @@ function subjectOf(code){ const s=SEC_BY_CODE[code]; return s?s.subject:''; }
 const subjShort=n=>(n||'').replace('(22개정)','');
 // 유사 문제 기준: 둘 다 주제유형(dTopic)이 있으면 같은 유형·주제유형, 아니면 예전처럼 같은 단원·같은 매쓰플랫 유형
 function sameKind(x,b){ return (x.dTopic&&b.dTopic)?(x.dTopic===b.dTopic&&x.dType===b.dType&&x.unit.split('-')[0]===b.unit.split('-')[0]):(x.unit===b.unit&&mfOf(x)===mfOf(b)); }
-function levelOf(p){ return p.level==='중하'?'하':p.level; }
+function levelOf(p){ return p.level==='중하'?'하':LV.includes(p.level)?p.level:'중'; }   // (2027.01) 난이도가 빈 문제는 중으로 봄 — 빈 이름이 levelDist 에 들어가 저장이 통째로 실패했음
 const diffOf=l=>({'하':1,'중하':2,'중':3,'상':4,'최상':5}[l]||3);
 // 유형별 문항 수(원본/변형)
 const CNT={};
@@ -2377,7 +2383,7 @@ window.onLogin=async function(me){
 function dbMenuShow(on){ const m=$('dbMenu'); if(!m) return; m.style.display=on?'':'none'; if(!on&&$('v_db').classList.contains('on')) document.querySelector('.nav .menu span[data-v="ws"]').click(); }
 if(!REMOTE) dbMenuShow(true);   // 문제DB 폴더에서 바로 여는 작업용 화면은 그대로 보임
 if(REMOTE) setTimeout(()=>{ shellLoad(); },0);   // (2026.12.25) 지난번 틀로 과목·단원 목록을 먼저 띄움
-window.onLogout=function(){ liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
+window.onLogout=function(){ liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; BKX.T.clear(); BKX.R.clear(); $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
 function openLogin(){ $('m_login').classList.add('on'); $('l_err').textContent=''; setTimeout(()=>$('l_email').focus(),50); }
 async function doLogin(){ $('l_err').textContent=''; const id=$('l_email').value.trim(); const email=id.includes('@')?id:id+'@songmath.kr'; // 홈페이지 login.html과 같은 규칙: 이름 → 이름@songmath.kr
   try{ await FB.login(email,$('l_pw').value); }catch(e){ $('l_err').textContent='로그인 실패: 아이디(이름)·비밀번호를 확인해 주세요.'; } }
@@ -3281,6 +3287,7 @@ async function saveWeekly(){ if(!WK) return; const b=wkW(); if(!b.problemIds.len
     problemIds:b.problemIds, items:sel.map((p,i)=>({n:i+1,label:lb[i],id:p.id,type:mfOf(p),subType:p.type,unit:p.unit,unitName:unitNameOf(p),level:lvOfSel(p),diff:diffOf(lvOfSel(p)),kind:p.kind,answer:String(p.answer||'')})),
     opts:b.opts, createdAtStr:todayStr(), createdAtMs:Date.now() };
   const ed=WK.edit;
+  { const n=ed&&ed.id?sentCount(ed.id):0; if(n&&!confirm(`이미 ${n}번 낸 시험지예요. 고쳐도 먼저 낸 학생의 시험지와 채점은 바뀌지 않아요. 저장할까요?`)) return; }
   try{
     if(ed&&ed.id){ w.createdAtStr=ed.createdAtStr||w.createdAtStr; w.createdAtMs=ed.createdAtMs||w.createdAtMs; w.updatedAtStr=todayStr(); w.id=ed.id; const {id,...data}=w; await FB.updateWorksheet(ed.id,data); const k=WS.indexOf(ed); if(k>=0) WS.splice(k,1); toast('위클리 테스트를 수정했어요'); }
     else { w.id=await FB.saveWorksheet(w); toast('위클리 테스트를 저장했어요'); }
@@ -3375,9 +3382,17 @@ function fitMath(root){
   tb.forEach(([t,a,n])=>{ const r=Math.max(.55,a/n*0.97); t.style.fontSize=(r*0.95).toFixed(3)+'em'; t.querySelectorAll('td').forEach(td=>{ td.style.padding='1px 4px'; }); });
 }
 // 바둑판형: 두 문제씩 한 줄, 한 장에 rows줄. 긴 문제는 그 줄만 높이고 그만큼 줄 수를 줄임. 한 장보다 긴 문제는 혼자 두 칸 너비로
+// (2027.01) 바둑판형 칸은 재 둔 너비보다 좁아 긴 보기가 겹치고 잘렸음 → 칸에 넣은 뒤 보기 칸 수와 수식 크기를 다시 맞춤
+function refitChoices(bx){ const cs=[...bx.querySelectorAll('.choices')], wide=c=>[...c.children].some(d=>d.scrollWidth>d.clientWidth+1);
+  cs.forEach(c=>c.classList.add('measure'));
+  for(let k=0;k<2;k++) cs.filter(c=>c.style.gridTemplateColumns!=='1fr'&&wide(c)).forEach(c=>{ c.style.gridTemplateColumns=c.style.gridTemplateColumns?'1fr':'repeat(2,1fr)'; });
+  const ws=cs.map(c=>[...c.children].map(d=>d.scrollWidth>d.clientWidth+1));
+  cs.forEach((c,i)=>{ [...c.children].forEach((d,j)=>{ d.style.whiteSpace=ws[i][j]?'normal':'nowrap'; }); c.classList.remove('measure'); });
+  const ks=[...bx.querySelectorAll('.q .katex')].filter(k=>!k.parentElement.closest('.katex')).map(k=>{ const b=k.closest('.choices>div')||k.closest('.txt'); if(!b) return null; const R=b.getBoundingClientRect(), r=k.getBoundingClientRect(), pad=b.matches('.choices>div')?parseFloat(getComputedStyle(b).paddingLeft)*(R.width/(b.offsetWidth||1)):0; return [k,(R.width-pad)/r.width]; }).filter(x=>x&&x[1]<1);
+  ks.forEach(([k,q])=>{ k.style.fontSize=(parseFloat(getComputedStyle(k).fontSize)*Math.max(.55,q*.97)).toFixed(2)+'px'; }); }
 function gridPages(items,page,rows){ let i=0, nat=null;
   while(i<items.length){ const bx=page(), H=bx.clientHeight-2;
-    if(!nat){ bx.style.gridAutoRows='max-content'; const f=document.createDocumentFragment(); items.forEach(x=>f.appendChild(x)); bx.appendChild(f); nat=items.map(x=>{ x.style.alignSelf='start'; return x; }).map(x=>x.offsetHeight); items.forEach(x=>{ x.style.alignSelf=''; x.remove(); }); bx.style.gridAutoRows=''; }
+    if(!nat){ bx.style.gridAutoRows='max-content'; const f=document.createDocumentFragment(); items.forEach(x=>f.appendChild(x)); bx.appendChild(f); refitChoices(bx); nat=items.map(x=>{ x.style.alignSelf='start'; return x; }).map(x=>x.offsetHeight); items.forEach(x=>{ x.style.alignSelf=''; x.remove(); }); bx.style.gridAutoRows=''; }
     const min=Math.floor(H/rows), hs=[]; let used=0;
     while(i<items.length){ const wide=nat[i]>H, two=!wide&&i+1<items.length&&nat[i+1]<=H, h=wide?H:Math.max(min,nat[i],two?nat[i+1]:0); if(hs.length&&used+h>H) break;
       const a=[items[i]]; if(two) a.push(items[i+1]); a.forEach((x,k)=>{ x.classList.add(k?'gr2':'gr1'); if(hs.length) x.classList.add('grt'); if(wide) x.classList.add('grw'); bx.appendChild(x); }); hs.push(h); used+=h; i+=a.length; }
@@ -3471,12 +3486,14 @@ function paginateDoc(doc){
   doc.classList.remove('paging');
 }
 function renderPreview(){ renderSheets($('pv3'),sheetHTML()); $('cnt3').textContent=SEL.length; }
+const sentCount=id=>id?new Set(TESTS.filter(t=>t.worksheetId===id&&!t.pxPath).map(t=>t.id)).size:0;   // 이 학습지를 낸 횟수 (2027.01)
 function makeSheet(){
   if(!SEL.length){ toast('문제가 없어요'); return; }
   if(!$('f_title').value.trim()){ toast('학습지명을 넣어 주세요'); $('f_title').focus(); return; }
   const nt=$('f_title').value.trim();
   if(EDIT&&EDIT.copy&&nt===EDIT.w.title){ toast('복제본은 새 이름으로 저장해 주세요'); $('f_title').focus(); return; }
   $('mk_msg').textContent=EDIT&&!EDIT.copy?`「${nt}」 (${SEL.length}문제) 수정한 내용으로 저장하시겠습니까?`:EDIT?`「${nt}」 (${SEL.length}문제) 새 학습지로 저장하시겠습니까?`:`「${nt}」 (${SEL.length}문제) 학습지를 만드시겠습니까?`;
+  { const n=EDIT&&!EDIT.copy?sentCount(EDIT.w.id):0; if(n) $('mk_msg').textContent+=` 이미 ${n}번 낸 학습지예요. 먼저 낸 학생의 시험지와 채점은 바뀌지 않아요.`; }
   $('mk_assign').disabled=!ME; $('mk_assignNote').style.display=ME?'none':'inline';
   $('m_make').classList.add('on');
 }
@@ -3493,10 +3510,10 @@ async function confirmMake(){
   const ed=EDIT; EDIT=null;
   if(ed&&!ed.copy){ // 수정: 같은 학습지에 덮어쓰기(만든 날짜는 그대로)
     const old=ed.w; w.createdAtStr=old.createdAtStr||w.createdAtStr; w.createdAtMs=old.createdAtMs||w.createdAtMs; w.updatedAtStr=todayStr(); w.id=old.id;
-    if(ME&&old.id){ try{ const {id,...data}=w; await FB.updateWorksheet(old.id,data); toast('학습지를 수정했어요'); }catch(e){ console.warn(e); toast('수정 저장 실패: '+e.message); return; } }
+    if(ME&&old.id){ try{ const {id,...data}=w; await FB.updateWorksheet(old.id,data); toast('학습지를 수정했어요'); }catch(e){ console.warn(e); toast('수정 저장 실패: '+e.message); EDIT=ed; window.WRONG_SRC=wsrc; return; } }
     const k=WS.indexOf(old); if(k>=0) WS.splice(k,1); WS.unshift(w);
   } else {
-    if(ME){ try{ w.id=await FB.saveWorksheet(w); toast('학습지를 저장했어요'); if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetId:w.id, wrongSheetAt:new Date().toISOString() }); const rr=RESULTS.find(x=>x.id===w.sourceResultId); if(rr) rr.wrongSheetId=w.id; }catch(e){ console.warn(e); } } }catch(e){ console.warn(e); toast('저장 실패(화면에만 남아요): '+e.message); } }
+    if(ME){ try{ w.id=await FB.saveWorksheet(w); toast('학습지를 저장했어요'); if(w.sourceResultId){ try{ await FB.patchResult(w.sourceResultId,{ wrongSheetId:w.id, wrongSheetAt:new Date().toISOString() }); const rr=RESULTS.find(x=>x.id===w.sourceResultId); if(rr) rr.wrongSheetId=w.id; }catch(e){ console.warn(e); } } }catch(e){ console.warn(e); toast('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요: '+e.message); EDIT=ed; window.WRONG_SRC=wsrc; return; } }   // (2027.01) 실패했는데 「목록에 추가됐어요」가 함께 뜨던 것
     WS.unshift(w);
   }
   renderWS(); step=1; closeWiz(true); document.querySelector(`.nav .menu span[data-v="${wizArea==='exam'?'ns':'ws'}"]`).click(); toast(wizArea==='exam'?'내신대비 목록에 추가됐어요':'학습지가 목록에 추가됐어요');
@@ -3621,7 +3638,7 @@ async function saveAssign(){
   for(const own of asgOwners(await freshStus(stus0))){ const stus=own.stus;
   const cls=[...new Set(stus.map(clsOf))].join(', '); const branches=[...new Set(stus.map(s=>s.branch).filter(Boolean))].join(', ');
   // (2026.12.12) 추가 출제: 같은 날·같은 학습지·같은 반·같은 종류로 이미 낸 출제가 있으면 새로 만들지 않고 그 출제에 학생만 더함 → 목록에 한 줄로
-  const prev=!w.sourceResultId&&w.id?TESTS.find(x=>asgKey(x)===asgKey({worksheetId:w.id,title:w.title,date,mode,teacherUid:own.uid,classGroup:cls,branch:branches,kind:''})):null;
+  const prev=!w.sourceResultId&&w.id?TESTS.find(x=>asgKey(x)===asgKey({worksheetId:w.id,title:w.title,date,mode,teacherUid:own.uid,classGroup:cls,branch:branches,kind:'',problemIds:w.problemIds})):null;
   if(prev){ const have=new Set(RESULTS.filter(r=>r.testId===prev.id).map(r=>r.studentId)); const add=stus.filter(s=>!have.has(s.id));
     if(add.length){ const testId=prev.id, sessionId=prev.sessionId||`${own.uid}_${Date.now()}`;
       await FB.writeResults(add.map(s=>({ id:`${testId}_${s.id}`, data:{ testId, mode, source:'worksheet', worksheetId:w.id||'', ...(w.px?{pxPath:w.px.path}:{}), teacherUid:own.uid, teacherName:own.name, ...own.by, studentId:s.id, studentName:s.name||'', studentGrade:s.grade||'', branch:s.branch||'', date, grade:w.grade||'', classGroup:clsOf(s), testTitle:w.title, sessionId, sheetLabel:'A', total:w.count, wrong:[], absent:false, graded:false, score:null, percentage:null, submitted:false, dueDate:dueOf(s), logId:'', retakeOf:'' } })));
@@ -3831,13 +3848,15 @@ async function autoAssignWrong(w,r){
 function showTestPrint(id,dl){ id=String(id).split(',')[0]; if(REMOTE&&!DB.length){ whenCore(()=>showTestPrint(id,dl)); return; }
   const t=TESTS.find(x=>x.id===id); if(!t) return;
   if(t.pxPath){ if(window.LB&&LB.openPath) LB.openPath({ path:t.pxPath, title:`${t.title} · ${shortDate(t.date)} 출제`, dl }); return; }   // 기출문제 PDF로 낸 시험
-  const w=WS.find(x=>x.id&&x.id===t.worksheetId)||{ title:t.title, problemIds:t.problemIds||[], opts:{ title:t.title, author:t.teacherName||'' }, createdAtStr:t.date };
+  let w=WS.find(x=>x.id&&x.id===t.worksheetId)||{ title:t.title, problemIds:t.problemIds||[], opts:{ title:t.title, author:t.teacherName||'' }, createdAtStr:t.date };
+  // (2027.01) 낸 뒤에 학습지를 고쳤으면 낼 때의 문제로 보여 줌 — 채점은 낼 때의 정답으로 하므로 종이 번호와 어긋나지 않게
+  if((t.problemIds||[]).length&&(w.problemIds||[]).join()!==t.problemIds.join()){ const {wk,...op}=w.opts||{}; if(op.frame==='weekly') delete op.frame; w={...w,problemIds:t.problemIds,items:null,opts:{...op,title:t.title}}; toast('낸 뒤에 고친 학습지라, 낼 때의 문제로 보여 드려요'); }
   if(!(w.problemIds||[]).length){ toast('이 시험지의 문제 정보가 없어요'); return; }
   needProbs(w.problemIds,async()=>{
     PVWS=[w]; $('pv_title').textContent=`${t.title} · ${shortDate(t.date)} 출제`; $('pv_assign').style.display='none';
     $('printview').classList.add('on'); const ok=await renderSheets($('printbody'),pvHTML(w)); if(ok&&dl) setTimeout(()=>window.print(),300); }); }
 // 출제 묶음 기준 (2026.12.12): 같은 날·같은 학습지·같은 반·같은 종류(숙제/수업 테스트/교재)·같은 선생님
-const asgKey=t=>[t.date,t.worksheetId||('t:'+t.title),t.mode||'',t.kind||'',t.teacherUid||'',t.classGroup||'',String(t.branch||'').split(', ').filter(Boolean).sort().join(',')].join('|');
+const asgKey=t=>[(t.problemIds||[]).join(','),t.date,t.worksheetId||('t:'+t.title),t.mode||'',t.kind||'',t.teacherUid||'',t.classGroup||'',String(t.branch||'').split(', ').filter(Boolean).sort().join(',')].join('|');
 function renderAsg(){
   if(!ME){ $('asgrows').innerHTML=''; $('asgnote').textContent='로그인하면 출제한 학습지가 보여요.'; return; }
   const who=$('asgWho');
@@ -4132,7 +4151,7 @@ function bkIdent(book,sid){ const s=STUDENTS.find(x=>x.id===sid)||{}; return { b
 function bkTake(list){ list.forEach(d=>{ if(!d.book||!d.studentId) return; const k=bkKey(d.book,d.studentId); if(bkDirty.has(k)) return; MK.set(k,d); }); }
 // 이 학생에게 출제된 교재: 출제 기록이 있거나(취소한 것은 빼고), 이 교재로 낸 숙제가 있는 것
 function bkAssigned(sid){ const out=new Set(); MK.forEach(d=>{ if(d.studentId===sid&&d.assigned!==false) out.add(d.book); });
-  const ri=bkRI||(bkRI=new Map(RESULTS.map(r=>[r.id,r]))); TESTS.forEach(t=>{ if(t.kind==='book'&&t.book&&ri.has(`${t.id}_${sid}`)){ const d=MK.get(bkKey(t.book,sid)); if(!d||d.assigned!==false) out.add(t.book); } }); return out; }
+  const ri=bkRI||(bkRI=bkResults()); bkTests().forEach(t=>{ if(t.kind==='book'&&t.book&&ri.has(`${t.id}_${sid}`)){ const d=MK.get(bkKey(t.book,sid)); if(!d||d.assigned!==false) out.add(t.book); } }); return out; }
 const bkClassmates=stu=>STUDENTS.filter(s=>sameCls(s,stu));
 
 function bkEnter(){
@@ -4140,8 +4159,13 @@ function bkEnter(){
   if(REMOTE&&!DB.length){ $('bkBody').innerHTML='<div class="empty-note" style="flex:1">문제 데이터를 받는 중…</div>'; if(BK.tried) return; BK.tried=true; loadCore().then(()=>{ BK.tried=false; if(DB.length) bkEnter(); },e=>{ BK.tried=false; toast('문제 데이터를 못 받았어요: '+e.message); }); return; }
   bkRender(); if(BK.stu) bkLoadStu(BK.stu).then(bkRender);
 }
-async function bkLoadStu(sid){ if(!ME||!sid) return; try{ bkTake(await FB.bookMarksOf(sid)); BK.err=''; }catch(e){ console.warn('[교재] 학생 기록',e); BK.err=e.code||e.message; } }
-async function bkLoadBook(book){ if(!ME||!book) return; try{ bkTake(await FB.bookMarks(book)); BK.err=''; }catch(e){ console.warn('[교재] 교재 기록',e); BK.err=e.code||e.message; } }
+// (2027.01) 다른 사람이 낸 교재 숙제(조교·관리자 화면에서만): 목록(TESTS·RESULTS)에는 섞지 않고 진도·채점 표시에만 씀
+const BKX={T:new Map(),R:new Map()};
+async function bkMore(key,v){ if(!SEEALL()||!FB.bookRuns) return; try{ const x=await FB.bookRuns(key,v); if(key==='book'){ BKX.T.forEach((t,id)=>{ if(t.book===v) BKX.T.delete(id); }); } x.T.forEach(t=>BKX.T.set(t.id,t)); x.R.forEach(r=>{ if(BKX.T.has(r.testId)&&!OUT.has(r.studentId)) BKX.R.set(r.id,r); }); bkRI=null; }catch(e){ console.warn('[교재] 다른 사람이 낸 숙제',e); } }
+const bkTests=()=>BKX.T.size?TESTS.concat([...BKX.T.values()].filter(t=>!TESTS.some(x=>x.id===t.id))):TESTS;
+const bkResults=()=>new Map([...BKX.R.values(),...RESULTS].map(r=>[r.id,r]));
+async function bkLoadStu(sid){ if(!ME||!sid) return; await bkMore('studentId',sid); try{ bkTake(await FB.bookMarksOf(sid)); BK.err=''; }catch(e){ console.warn('[교재] 학생 기록',e); BK.err=e.code||e.message; } }
+async function bkLoadBook(book){ if(!ME||!book) return; await bkMore('book',book); try{ bkTake(await FB.bookMarks(book)); BK.err=''; }catch(e){ console.warn('[교재] 교재 기록',e); BK.err=e.code||e.message; } }
 async function bkReload(){ if(needLogin()) return; await bkFlush(); await loadAssignments(); if(BK.stu) await bkLoadStu(BK.stu); if(BK.book) await bkLoadBook(BK.book); bkRender(); toast('새로 불러왔어요'); }
 async function bkPickStu(id){ await bkFlush(); BK.stu=BK.stu===id?'':id; if(BK.stu) BK.cls=''; BK.wasX.clear(); BK.pv=''; bkRI=null;
   if(BK.stu){ const g=groups(bkStuList()).find(x=>x[1].some(s=>s.id===BK.stu)); if(g) BK.open.add(g[0]); }
@@ -4157,14 +4181,14 @@ async function bkOpenBook(book){ if(!BK.stu) return; await bkFlush(); BK.book=bo
   await bkLoadBook(book); if(BK.book===book) bkRender(); }
 async function bkCloseBook(){ await bkFlush(); BK.book=''; BK.sel.clear(); bkRender(); }
 function bkSetMode(m){ BK.mode=m; bkRender(); }
-// 정답은 이 교재 파일(세쌍둥이 폴더)만 받아 옴 — 같은 단원의 시중교재 파일까지 받지 않음
-function bkNeedFull(cb){ const fs=[...new Set(BKP.filter(p=>!p._full).flatMap(p=>(FILES[p.unit]||[]).filter(f=>/^세쌍둥이/.test(f))))].filter(f=>!LOADED.has(f));
+// 정답은 이 교재 파일만 받아 옴 — 같은 단원의 시중교재 파일까지 받지 않음 (2027.01: 폴더 이름이 「세쌍둥이」가 아닌 자체교재도 색인의 교재→폴더로 찾음)
+function bkNeedFull(cb){ const fs=[...new Set(BKP.filter(p=>!p._full).flatMap(p=>{ const f=fileOf(p); return f?[f]:(FILES[p.unit]||[]).filter(f=>/^세쌍둥이/.test(f)); }))].filter(f=>!LOADED.has(f));
   if(!fs.length){ cb&&cb(); return; } Promise.all(fs.map(loadFile)).then(()=>cb&&cb()); }
 
 // ── 학생별 문항 상태: Map(문항id → {v:'o'|'x'|'r'(확인 필요)|'p'(숙제 중), src:'test'|'mark', r, t, n, sa}) ──
 let bkRI=null;   // dailyTestResults 색인(그릴 때마다 한 번 만듦)
-const bkBookTests=book=>TESTS.filter(t=>t.kind==='book'&&t.book===book).sort((a,b)=>((a.date||'')+a.id).localeCompare((b.date||'')+b.id));
-function bkStat(sid,book,tests){ const m=new Map(); const ri=bkRI||(bkRI=new Map(RESULTS.map(r=>[r.id,r])));
+const bkBookTests=book=>bkTests().filter(t=>t.kind==='book'&&t.book===book).sort((a,b)=>((a.date||'')+a.id).localeCompare((b.date||'')+b.id));
+function bkStat(sid,book,tests){ const m=new Map(); const ri=bkRI||(bkRI=bkResults());
   (tests||bkBookTests(book)).forEach(t=>{ const r=ri.get(`${t.id}_${sid}`); if(!r||r.absent) return; const w=new Set(r.wrong||[]), rv=new Set(r.needReview||[]), sa=r.studentAnswers||[];
     (t.problemIds||[]).forEach((pid,i)=>{ const n=i+1; if(r.graded) m.set(pid,{v:rv.has(n)?'r':w.has(n)?'x':'o',src:'test',r,t,n,sa:String(sa[i]||''),k:(t.kinds||[])[i]}); else if(!m.has(pid)) m.set(pid,{v:'p',src:'test',r,t,n,sa:''}); }); });
   const d=MK.get(bkKey(book,sid)); const mk=(d&&d.marks)||{}; for(const pid in mk){ const c=m.get(pid); if(!c||c.v==='p') m.set(pid,{v:mk[pid],src:'mark',sa:''}); }
@@ -4280,7 +4304,7 @@ const bkDirty=new Set(), bkDirtyR=new Map(); let bkTimer=0;
 const bkSaveNote=t=>{ const e=$('bkSave'); if(e) e.textContent=t; };
 // 숙제로 채점된 문제는 그 채점 결과를 고치고(선생님 페이지 점수·오답 시험지에 그대로 반영), 아니면 직접 채점 기록에 적음
 function bkPut(pid,v,st){ const s=st.get(pid);
-  if(s&&s.src==='test'&&s.v!=='p'){ if(!v) return false; const r=s.r, n=s.n; const w=new Set(r.wrong||[]), rv=new Set(r.needReview||[]); rv.delete(n); v==='x'?w.add(n):w.delete(n);
+  if(s&&s.src==='test'&&s.v!=='p'){ if(!v) return false; const r=s.r, n=s.n; if(ME.ta&&r.assignedByUid!==ME.uid){ toast('담당 선생님이 낸 숙제라 조교 화면에서는 고칠 수 없어요'); return false; } const w=new Set(r.wrong||[]), rv=new Set(r.needReview||[]); rv.delete(n); v==='x'?w.add(n):w.delete(n);
     r.wrong=[...w].sort((a,b)=>a-b); r.needReview=[...rv].sort((a,b)=>a-b); const N=r.total||(s.t.problemIds||[]).length; r.total=N; r.score=N-r.wrong.length; r.percentage=N?Math.round(r.score/N*100):null; r.graded=true; bkDirtyR.set(r.id,r); return true; }
   const d=bkDoc(BK.book,BK.stu,true); if(v) d.marks[pid]=v; else { if(!(pid in d.marks)) return false; delete d.marks[pid]; } bkDirty.add(bkKey(BK.book,BK.stu)); return true; }
 // 번호 줄을 누를 때마다: 오답 → 미채점 → 정답 → 오답 … (처음 누르면 오답). 숙제로 채점된 문제는 정답 ↔ 오답만

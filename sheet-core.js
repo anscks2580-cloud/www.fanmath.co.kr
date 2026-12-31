@@ -60,13 +60,14 @@ function texToPlain(s) {
   s = s.replace(/(^|[^0-9a-zA-Z.^_{])(\d+)\s*\\[dt]?frac\{(\d+)\}\{(\d+)\}/g, '$1($2+($3)/($4))');   // 대분수 1⅒ (2026.12.17)
   s = s.replace(/\\[dt]?frac\s*(\d)\s*(\d)/g, '($1)/($2)');   // \dfrac38 처럼 중괄호 없이 쓴 분수
   s = s.replace(/\\(text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, '$2');
+  s = s.replace(/\\not\s*\\?(subset|in|supset)\b/g, (m, k) => ({ subset: '⊄', in: '∉', supset: '⊅' }[k])).replace(/\\dot\s*\{?(\d)\}?/g, '$1\u0307');   // (2027.01) 부정 기호 · 순환소수 점이 지워져 반대 뜻이 정답이 되던 것
   for (let i = 0; i < 6; i++) {
     s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\sqrt(\[[^\][]*\])?\{([^{}]*)\}/g, (m, n, a) => `√${n && !/^\[2?\]$/.test(n) ? n : ''}(${a})`)
       .replace(/\^\{([^{}]*)\}/g, '^($1)').replace(/_\{([^{}]*)\}/g, '_($1)');
   }
   const map = { times: '×', div: '÷', pm: '±', mp: '∓', pi: 'π', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', cdot: '×', circ: '°', square: '□', triangle: '△', angle: '∠', therefore: '', '%': '%',
     sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', infty: '∞', ldots: '…', cdots: '…',
-    in: '∈', notin: '∉', ni: '∋', varnothing: '∅', emptyset: '∅', mid: '|', lvert: '|', rvert: '|', vert: '|', subset: '⊂', subseteq: '⊆', supset: '⊃', cup: '∪', cap: '∩', to: '→', rightarrow: '→', Rightarrow: '⇒', iff: '⇔' };
+    in: '∈', notin: '∉', ni: '∋', varnothing: '∅', emptyset: '∅', mid: '|', lvert: '|', rvert: '|', vert: '|', subset: '⊂', subseteq: '⊆', supset: '⊃', cup: '∪', cap: '∩', to: '→', rightarrow: '→', Rightarrow: '⇒', iff: '⇔', bigcirc: '○', sim: '~', nsubset: '⊄' };
   s = s.replace(/\\([a-zA-Z]+|%)/g, (m, k) => (k in map ? map[k] : ''));
   return korMath(s.replace(/[{}]/g, ''));
 }
@@ -81,7 +82,7 @@ function korMath(s) {
     .replace(/\s*네\s*제곱(?!근)/g, '^4').replace(/\s*세\s*제곱(?!근)/g, '^3').replace(/\s*제곱(?!근)/g, '^2');
 }
 export function canon(s) {
-  return texToPlain(s).replace(/√\[([^\][]*)\]/g, 'ⁿ$1√').replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/\*/g, '×')
+  return texToPlain(s).replace(/√\[([^\][]*)\]/g, 'ⁿ$1√').replace(/／/g, '/').toLowerCase().replace(/\s+/g, '').replace(/[()[\]]/g, '').replace(/[−–—]/g, '-').replace(/[∼～〜˜]/g, '~').replace(/->/g, '→').replace(/\*/g, '×')
     .replace(/<=|≦/g, '≤').replace(/>=|≧/g, '≥').replace(/!=/g, '≠').replace(/루트/g, '√').replace(/파이/g, 'π')
     .replace(/(^|[,=])\+/g, '$1').replace(/[.。]$/, '');
 }
@@ -123,7 +124,8 @@ function answerParts(src) {
 function judgeBasic(correct, given) {   // 예전 채점(수·표기 비교). 판정 못 하면 null → judgeWhy가 이어서 봄
   const b = canon(given); if (!b) return false;
   const a = canon(correct);
-  if (a === b || parts(a) === parts(b)) return true;
+  if (a === b) return true;
+  if (parts(a) === parts(b)) { const o = orderOf(correct); return o === 'free' ? true : o === 'strict' ? false : null; }   // (2027.01) 차례가 있는 답
   const A = answerParts(correct), B = answerParts(given);
   if (A.length && A.every((x) => x.num)) {             // 정답이 수(들)인 문제 → 값으로 비교, 다르면 확실한 오답
     if (!B.every((x) => x.num)) {                      // 학생이 「276명」처럼 단위를 붙였으면 떼고 다시
@@ -148,7 +150,46 @@ function judgeBasic(correct, given) {   // 예전 채점(수·표기 비교). �
   // (2026.12.12) 단위를 뗀 정답·학생 답이 둘 다 수이기만 하면 값으로 비교해 확정 — 「49개」 ↔ 「999」는 선생님 확인 없이 오답
   const nums = (t) => t.split(',').filter(Boolean).map((x) => numVal(x));
   if (!/\s\/\s/.test(texToPlain(correct))) { const x = numVal(a2), y = numVal(b2); if (!isNaN(x) && !isNaN(y)) return Math.abs(x - y) < 1e-9 * Math.max(1, Math.abs(x)); }   // (2026.12.17) 대분수 등
-  if (/^[-\d.,/]+$/.test(a2) && /^[-\d.,/]+$/.test(b2)) { const A2 = nums(a2), B2 = nums(b2); if (A2.every((v) => !isNaN(v)) && B2.every((v) => !isNaN(v))) return same(A2.map((v) => String(Math.round(v * 1e9) / 1e9)), B2.map((v) => String(Math.round(v * 1e9) / 1e9))); }
+  if (/\d/.test(a2) && /^[-\d.,/]+$/.test(a2) && /^[-\d.,/]+$/.test(b2)) { const A2 = nums(a2), B2 = nums(b2); if (A2.every((v) => !isNaN(v)) && B2.every((v) => !isNaN(v))) return same(A2.map((v) => String(Math.round(v * 1e9) / 1e9)), B2.map((v) => String(Math.round(v * 1e9) / 1e9))); }
+  return null;
+}
+// (2027.01) 쉼표로 이은 답에서 차례가 뜻을 갖는지 — 문제 글은 안 보므로 답 모양으로만 정함
+//   strict: 참·거짓, 충분·필요, ○×, 부호·부등호처럼 빈칸마다 하나씩 고르는 말 → 차례가 다르면 오답
+//   ask: 그 밖의 글(수직, 일치)이나 가나다·번호 차례로 적혀 있지 않은 답(㉢, ㉠, ㉡) → 차례가 다르면 선생님 확인
+//   free: 수(해 여러 개), 「또는」, 차례대로 적힌 기호·선분(ㄱ, ㄷ / AB, CD) → 순서 상관없음
+const PICK_WORD = /^(참|거짓|충분|필요|필요충분|충분조건|필요조건|필요충분조건|증가|감소|유|무|양|음|[○×●+\-<>=≤≥≠∈∉⊂⊄∩∪])$/;
+function orderOf(correct) {
+  const t = texToPlain(correct); if (/또는|\sor\s/.test(t)) return 'free';
+  const p = topSplit(t, /,|，/).map((x) => x.replace(/[\s.。]/g, '')); if (p.length < 2 || p.some((x) => !isNaN(numVal(x)) || /^[a-zA-Z]=/.test(x))) return 'free';
+  if (p.every((x) => PICK_WORD.test(x))) return 'strict';
+  if (/\d/.test(p[0]) && new Set(p.map((x) => x.replace(/\d+/g, '#'))).size === 1) return 'free';   // 제2사분면, 제4사분면
+  if (p.some((x) => /[가-힣]{2,}|^[가-힣]$/.test(x))) return 'ask';
+  return p.every((x, k) => !k || p[k - 1] <= x) ? 'free' : 'ask';
+}
+// (2027.01) 순환소수: 0.\dot{8} · 0.8̇ → { value, digits(늘어놓은 소수 자리), need(점 대신 … 로 썼을 때 꼭 있어야 할 자리 수) }
+function repeating(src) {
+  const m = /^(-?)(\d+)\.(\d*?)(\d)\u0307(?:(\d*)(\d)\u0307)?$/.exec(texToPlain(src).replace(/\s+/g, '')); if (!m) return null;
+  const pre = m[3], cyc = m[4] + (m[6] !== undefined ? m[5] + m[6] : ''), den = (Math.pow(10, cyc.length) - 1) * Math.pow(10, pre.length);
+  return { value: (m[1] ? -1 : 1) * (+m[2] + (+(pre || 0) * (Math.pow(10, cyc.length) - 1) + +cyc) / den), head: m[1] + m[2] + '.', digits: pre + cyc.repeat(40), need: pre.length + cyc.length * 2 };
+}
+function judgeRepeating(R, given) {
+  const g = texToPlain(given).replace(/\s+/g, ''), G = repeating(given); if (G) return { ok: Math.abs(G.value - R.value) < 1e-12, why: '' };
+  const d = /^(-?\d+\.)(\d+)(?:\.{2,}|…|⋯)$/.exec(g);
+  if (d) { if (d[1] !== R.head || !R.digits.startsWith(d[2])) return { ok: false, why: '' }; return d[2].length >= R.need ? { ok: true, why: '' } : { ok: null, why: 'sim' }; }
+  const v = numVal(given); if (isNaN(v)) return { ok: null, why: 'diff' };
+  return Math.abs(v - R.value) < 1e-12 ? { ok: null, why: 'form' } : { ok: false, why: '' };   // 8/9 처럼 값은 같은데 분수로 쓴 답은 확인
+}
+// (2027.01) 글자를 곱셈으로 보면 안 되는 답: ○× 나열 · 합동 조건 · 방향이 있는 반직선 · 행렬의 곱. 해당 없으면 null
+const OX = (t) => { const x = texToPlain(t).replace(/[\s,，.·/()]/g, '').replace(/[oOㅇ0◯〇]/g, '○').replace(/[xXㄨ✕✖]/g, '×'); return /^[○×]+$/.test(x) ? x : ''; };
+function judgeLetters(correct, given) {
+  const raw = String(correct ?? ''), c = texToPlain(raw).replace(/\s+/g, ''), g = texToPlain(given).replace(/\s+/g, '');
+  if (/^[○×](,[○×])+$/.test(c)) { const x = OX(given); return x ? { ok: x === OX(raw), why: '' } : { ok: null, why: 'diff' }; }
+  const cg = /^(SSS|SAS|ASA|RHA|RHS)(합동|닮음)?$/.exec(c);
+  if (cg) { const x = g.toUpperCase().replace(/(합동|닮음)(조건)?$/, ''); return /^[A-Z]+$/.test(x) ? { ok: x === cg[1], why: '' } : { ok: null, why: 'diff' }; }
+  if (/^\$?\s*\\overrightarrow\s*\{(?:[^{}$,]|\{[^{}]*\})*\}\s*\$?$/.test(raw)) { const x = g.replace(/반직선|벡터|→/g, '').toUpperCase(); return /^[A-Z]{2}$/.test(x) ? { ok: x === c.toUpperCase(), why: '' } : { ok: null, why: 'diff' }; }
+  if (/^[A-Z+\-0-9]+$/.test(c) && /[A-Z]{2}/.test(c) && /.[+-]/.test(c)) {   // AB-AC: 항의 차례만 바뀐 것은 같음, 글자 차례가 다르면 확인
+    const T = (t) => (/^[+-]/.test(t) ? t : '+' + t).match(/[+-][^+-]+/g).sort().join(''); const x = g.replace(/[−–—]/g, '-');
+    if (/^[A-Z+\-0-9]+$/.test(x) && /[A-Z]/.test(x) && !/[+-]$|[+-]{2}/.test(x)) { if (T(x) === T(c)) return { ok: true, why: '' }; return sameValue(correct, given) === false ? { ok: false, why: '' } : { ok: null, why: 'form' }; } }
   return null;
 }
 const same = (x, y) => x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');
@@ -311,6 +352,8 @@ export function judgeWhy(correct, given) {
     let ok = true, why = '';
     for (let a = 0; a < mc.length; a++) for (let b = 0; b < mc[a].length; b++) { const r = judgeWhy(mc[a][b], g[a][b]); if (r.ok === false) return { ok: false, why: '' }; if (r.ok === null) { ok = null; why = worse(why, r.why); } }
     return { ok, why: ok ? '' : why }; }
+  const rep = repeating(correct); if (rep) return judgeRepeating(rep, given);
+  const lt = judgeLetters(correct, given); if (lt) return lt;
   const base = judgeBasic(correct, given);
   if (base !== null) return { ok: base, why: '' };
   // 이름표 답
@@ -329,6 +372,9 @@ export function judgeWhy(correct, given) {
   // 여러 답 (또는 · 쉼표) — 순서 상관없이
   const lc = topSplit(texToPlain(correct), /,|，|또는|\s+or\s+/), lg = topSplit(texToPlain(given), /,|，|또는|\s+or\s+/);
   if (lc.length > 1 && lc.length === lg.length) {
+    const od = orderOf(correct);
+    if (od !== 'free') { let ok = true, why = ''; for (let k = 0; k < lc.length; k++) { const r = judgeWhy(lc[k], lg[k]); if (r.ok === false) { ok = od === 'strict' || !(lc.every((x) => lg.some((y) => judgeWhy(x, y).ok !== false)) && lg.every((y) => lc.some((x) => judgeWhy(x, y).ok !== false))) ? false : null; why = 'diff'; if (ok === false) break; } else if (r.ok === null && ok) { ok = null; why = worse(why, r.why); } }
+      return { ok, why: ok === null ? why : '' }; }
     const used = new Set(); let allOk = true, why = '';
     for (const cp of lc) { let hit = -1, best = null;
       lg.forEach((gp, k) => { if (used.has(k) || hit >= 0) return; const r = judgeWhy(cp, gp); if (r.ok === true) hit = k; else if (r.ok === null && (!best || WHY_RANK[r.why] < WHY_RANK[best.why])) best = { k, why: r.why }; });
@@ -369,7 +415,7 @@ export function formsOf(answer) {
   return f.some(Boolean) ? f.join('‖') : '';
 }
 // 출제할 때 sheetTasks 에 넣는 소문제 수·입력 틀 (HCS·선생님 페이지 공용) — fv: 틀 만든 판
-export const FORM_VER = 5;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18) / 4: ○× · 부등호 · 도형 이름 같은 글 답도 누르기 (2026.12.23) / 5: 거듭제곱근 (2026.12.26)
+export const FORM_VER = 6;   // 2: 답안 틀 T (2026.12.17) / 3: 5개 중 골라서 누르기 B (2026.12.18) / 4: ○× · 부등호 · 도형 이름 같은 글 답도 누르기 (2026.12.23) / 5: 거듭제곱근 (2026.12.26) / 6: 쓸 칸이 없는 틀 빼기 (2027.01)
 export function subsFormsOf(answers) {
   const a = (answers || []).map((x) => subCount(x)), fm = (answers || []).map((x) => formsOf(x));
   return { ...(a.some((x) => x >= 2) ? { subs: a } : {}), ...(fm.some(Boolean) ? { forms: fm } : {}), fv: FORM_VER };
@@ -470,7 +516,7 @@ export function gradeAnswers(test, given) {
 // ── 제출된 답안 자동 채점 ──
 // who: { teacherUid } 선생님(본인 출제분) / { admin:true } 관리자·원장(전체)
 // 돌려주는 값: 이번에 새로 채점한 건수
-export const GRADE_VER = 5;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬 / 4: x제곱·2분에 9 같은 말 수식 / 5: 거듭제곱근
+export const GRADE_VER = 6;   // (2026.12.17) 3: 답안 틀·모르겠어요·($1$) 소문제·행렬 / 4: x제곱·2분에 9 같은 말 수식 / 5: 거듭제곱근 / 6: 차례가 있는 답 · ○× · ~ ⊄ · 순환소수 · 합동 조건 · 행렬 곱
 export async function syncSubmitted(db, who) {
   let snap;
   try {
@@ -731,7 +777,8 @@ function templateOf0(answer) {
 }
 // 노드에서 정답 값 v 를 빼고 저장용 글자열로
 const stripV = (ns) => ns.map((x) => { const y = { ...x }; delete y.v; if (x.t === 'f') { y.n = stripV(x.n); y.d = stripV(x.d); } if (x.t === 'r') { if (x.i) y.i = stripV(x.i); y.a = stripV(x.a); } if (x.t === 'p') { y.b = stripV(x.b); y.e = stripV(x.e); } if (x.t === 'm') y.cells = x.cells.map((r) => r.map(stripV)); if (x.t === 'l') { if (x.v) y.v = x.v; } return y; });
-export function tFormOf(answer) { const t = templateOf(answer); return t ? 'T' + JSON.stringify(stripV(t)) : ''; }
+// (2027.01) 부호 단추만 있고 쓸 칸이 없는 틀(정답 i · -i · π cm)은 틀을 안 씀 → 글 칸. 순환소수도 점을 찍을 수 없어 글 칸
+export function tFormOf(answer) { if (/\\dot\s*\{?\d/.test(String(answer))) return ''; const t = templateOf(answer); return t && tSlots(t).some((x) => x.t !== 'sg' && x.t !== 'op') ? 'T' + JSON.stringify(stripV(t)) : ''; }
 // 값을 받는 자리(빈칸·단추) 차례대로
 export function tSlots(nodes, out = []) {
   for (const x of nodes) { if (['b', 'sg', 'op', 'rel', 'pk'].includes(x.t)) out.push(x);
