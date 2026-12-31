@@ -12,12 +12,12 @@ export const ADMIN_GROUPS = [
     { id: '@chat', label: '메신저' },
   ] },
   { id: 'student', label: '학생', color: '#2F7FD6', items: [
-    { id: 'roster', label: '학생 관리', k: '학생 원생 등록 정보 계정 명단 삭제 퇴원' },   // (2027.01.01) 예전 화면(students) → 새 「학생 관리」(roster)
-    // { id: 'classassign', label: '반 배정', k: '반 반편성 분반' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
-    // { id: 'assign', label: '강의 배정', k: '수강 권한 태그' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
-    // { id: 'excel', label: '엑셀 일괄 등록', k: '엑셀 일괄 업로드' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
-    // { id: 'promotion', label: '일괄 진급', k: '학년 새학기' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
-    // { id: 'pwissue', label: '비밀번호 발급', k: '비번 암호 재발급' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
+    { id: 'roster', label: '학생 관리', k: '학생 원생 등록 정보 계정 명단 삭제 퇴원' },   // (2027.01.01) 눌렀을 때 새 「학생 관리」가 열리게
+    { id: 'classassign', label: '반 배정', k: '반 반편성 분반' },
+    { id: 'assign', label: '강의 배정', k: '수강 권한 태그' },
+    { id: 'excel', label: '엑셀 일괄 등록', k: '엑셀 일괄 업로드' },
+    { id: 'promotion', label: '일괄 진급', k: '학년 새학기' },
+    { id: 'pwissue', label: '비밀번호 발급', k: '비번 암호 재발급' },
   ] },
   { id: 'reports', label: '수업 보고', color: '#159A8C', items: [
     { id: 'weekly', label: '주간성취도', k: '성취도 주간 점수' },
@@ -25,7 +25,7 @@ export const ADMIN_GROUPS = [
     { id: 'monthly', label: '월말보고서', k: '월말 보고서 리포트' },
     { id: 'studyreport', label: '학습보고서 생성', k: '일일테스트 오답' },
     { id: 'satclinic', label: '토요클리닉', k: '토요 클리닉 보충' },
-    // { id: 'clinicroom', label: '클리닉실', k: '클리닉 시간표' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
+    { id: 'clinicroom', label: '클리닉실', k: '클리닉 시간표' },
   ] },
   { id: 'office', label: '관리부', color: '#E0457B', items: [
     { id: 'attendance', label: '학생 출결', k: '출석 결석 지각 등원 하원' },
@@ -59,10 +59,10 @@ export const ADMIN_GROUPS = [
   { id: 'video', label: '영상', color: '#DC2626', items: [
     { id: 'videos', label: '강의 목록', k: '강의 영상 비메오 업로드' },
     { id: 'weeklyclear', label: '주간 클리어', k: '주간클리어 weekly' },
-    // { id: 'videocode', label: '영상 코드 조회', k: '코드 강의번호' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
-    // { id: 'watchstatus', label: '시청현황', k: '시청 수강현황' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
+    { id: 'videocode', label: '영상 코드 조회', k: '코드 강의번호' },
+    { id: 'watchstatus', label: '시청현황', k: '시청 수강현황' },
     { id: 'apexvideo', label: '에이펙스 영상', k: '에이펙스 apex' },
-    // { id: 'promo', label: '홍보영상', k: '홍보 로비' }, // (2027.01.01) 숨김 — 홈페이지 관리자 메뉴에서 뺀 화면이라 눌러도 메뉴판만 뜸 (admin/js/nav.js HIDDEN_MENUS)
+    { id: 'promo', label: '홍보영상', k: '홍보 로비' },
     { id: 'exammaterials', label: '기말고사 자료', k: '기말 시험대비 exam 연합' },
   ] },
   { id: 'library', label: '자료실', color: '#D97706', items: [
