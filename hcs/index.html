@@ -519,6 +519,8 @@ table.ratio td.sum.bad{color:var(--bad)}
 /* 채점 */
 .grade{position:fixed;inset:0;background:var(--bg);z-index:35;display:none;flex-direction:column}
 .grade.on{display:flex}
+/* 로그아웃됐지만 저장 안 한 작업이 남아 있을 때: 다시 로그인할 때까지 내용을 가림 */
+body.hcslock main,body.hcslock .wiz,body.hcslock .grade,body.hcslock .printview,body.hcslock .wkb,body.hcslock .modal:not(#m_login){visibility:hidden!important}
 .grade .top{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:14px}
 .grade .top h2{margin:0;font-size:19px}
 .grade .top .r{margin-left:auto;display:flex;gap:8px;align-items:center}
@@ -1779,7 +1781,7 @@ window.SC = SC;
 // IndexedDB 캐시 (문제 데이터 파일)
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hcs-cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 const idbGet = async (k) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('files').objectStore('files').get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }); };
-const idbPut = async (k, v) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('files', 'readwrite').objectStore('files').put(v, k); t.onsuccess = () => res(); t.onerror = () => rej(t.error); }); };
+const idbPut = async (k, v) => { const d = await idb(); if (!auth.currentUser) return; /* 로그아웃한 뒤 늦게 도착한 자료는 저장하지 않음 */ return new Promise((res, rej) => { const t = d.transaction('files', 'readwrite').objectStore('files').put(v, k); t.onsuccess = () => res(); t.onerror = () => rej(t.error); }); };
 // (2026-12-12) 원장·선생님을 겸하는 관리자(송문찬·송우찬·조현주)는 조교처럼 출제를 학생 담당 선생님 이름으로 저장 → 담당 선생님 HCS·포털에도 뜸
 //  이 세 계정은 예전에 본인 이름으로 낸 것(teacherUid)과 새로 낸 것(assignedByUid)을 함께 봄
 const DUAL_ADMIN = ['송문찬', '송우찬', '조현주'];
@@ -1934,10 +1936,14 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) { window.onLogout && onLogout(); return; }
   const info = await window.FB.whoami(user.uid);
   if (!info) { toast('선생님·조교·관리자 계정이 아니에요'); await signOut(auth); return; }
+  if (window.HCS_WIPE) await window.HCS_WIPE;   // 앞사람 자료를 다 지운 뒤에 시작
+  const signedAt = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
+  if (window.hcsIdleOver && hcsIdleOver(signedAt)) { await hcsLogout('idle'); return; }   // 마지막 사용 뒤 8시간이 지난 로그인
+  if (window.hcsUse) hcsUse(true);
   if (info.role === 'admin' && !info.uids) { try { const tu = await window.FB.linkTwin({ uid: user.uid, email: user.email }); if (tu) info.uids = [user.uid, tu]; } catch (e) { console.warn(e); } }
   window.ME_UIDS = info.uids || [user.uid];
   window.HCS_SCOPE = (info.role === 'teacher' && !info.ta) ? user.uid : '';
-  window.onLogin && onLogin({ uid: user.uid, email: user.email, ...info });
+  window.onLogin && onLogin({ uid: user.uid, email: user.email, signedAt, ...info });
 });
 </script>
 <script>
@@ -1970,7 +1976,7 @@ function applyFixesAll(){ if(!Object.keys(window.HCS_FIX).length) return; DB.for
 //   다음에 열 때는 그 틀로 먼저 그림. 색인은 뒤에서 읽고, 다 읽으면 최신 내용으로 다시 그림. 문제를 고르는 2단계부터는 예전처럼 색인을 기다림
 let SUBJ_HAS=null, SHELL_ON=false;
 function shellDB(){ return new Promise((res,rej)=>{ const q=indexedDB.open('hcs-shell',1); q.onupgradeneeded=()=>q.result.createObjectStore('s'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
-async function shellPut(){ try{ if(!REMOTE||!window.UNITS_||!SUBJ_HAS) return; const txt=JSON.stringify({t:Date.now(),UNITS_:window.UNITS_,FILES_:window.FILES_||{},BOOKDIR_:window.BOOKDIR_||{},MF_:window.MF_||null,CNT,DTK,subj:[...SUBJ_HAS]});
+async function shellPut(){ try{ if(!ME||!REMOTE||!window.UNITS_||!SUBJ_HAS) return; const txt=JSON.stringify({t:Date.now(),UNITS_:window.UNITS_,FILES_:window.FILES_||{},BOOKDIR_:window.BOOKDIR_||{},MF_:window.MF_||null,CNT,DTK,subj:[...SUBJ_HAS]});
     const d=await shellDB(); await new Promise((res,rej)=>{ const tx=d.transaction('s','readwrite'); tx.objectStore('s').put(txt,'shell'); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }catch(e){ console.warn('틀 저장',e); } }
 async function shellLoad(){ if(!REMOTE||DB.length||UNITS.length) return false;
   try{ const d=await shellDB(); const txt=await new Promise((res,rej)=>{ const q=d.transaction('s').objectStore('s').get('shell'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); if(!txt) return false;
@@ -2365,7 +2371,8 @@ applyData();
 // =================== 로그인 ===================
 let ME=null, STUDENTS=[], WS=[], TESTS=[], RESULTS=[];
 window.onLogin=async function(me){
-  ME=me; $('whoami').textContent=`${me.name} · ${me.role==='admin'?'관리자':(me.ta?'조교':'선생님')}${me.branch?' · '+me.branch:''}`; $('loginBtn').textContent='로그아웃'; $('loginBtn').onclick=()=>FB.logout();
+  if(LOCKU){ if(LOCKU!==me.uid){ location.reload(); return; } LOCKU=''; document.body.classList.remove('hcslock'); }   // 다른 사람이면 앞사람이 하던 것을 비우고 새로 시작
+  ME=me; $('whoami').textContent=`${me.name} · ${me.role==='admin'?'관리자':(me.ta?'조교':'선생님')}${me.branch?' · '+me.branch:''}`; $('loginBtn').textContent='로그아웃'; $('loginBtn').onclick=()=>hcsLogout();
   $('m_login').classList.remove('on'); $('f_author').value=me.name;
   $('wkBtn').style.display=me.role==='admin'?'':'none';   // 위클리 테스트 만들기는 관리자만
   dbMenuShow(me.role==='admin');   // 문항 DB 관리는 관리자만(선생님 계정에는 메뉴 자체가 안 보임)
@@ -2377,17 +2384,55 @@ window.onLogin=async function(me){
   const pW=loadWorksheets();
   if(REMOTE) setTimeout(()=>loadCore().catch(e=>{ console.warn(e); toast('문제 데이터를 못 받았어요: '+e.message); }),400);
   const pS=FB.students(me).then(l=>{ STUDENTS=l.sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko')); renderStudents(); }).catch(e=>{ console.warn(e); toast('학생 목록 오류: '+e.message); });
-  await Promise.all([pW,pS,loadAssignments()]); renderAsg(); liveStart(); autoWrongSheets();   // (2026.12.23) 학생 명단 · 학습지까지 다 받은 뒤 한 번 더 — 오답 시험지 자동 출제
+  await Promise.all([pW,pS,loadAssignments()]); bkFlush(); renderAsg(); liveStart(); autoWrongSheets();   // (2026.12.23) 학생 명단 · 학습지까지 다 받은 뒤 한 번 더 — 오답 시험지 자동 출제
   if($('v_book').classList.contains('on')) bkEnter();
 };
 // 문항 DB 관리 메뉴: 관리자만 보임. 선생님이면 숨기고, 그 화면이 열려 있었으면 수업 준비로 돌림
 function dbMenuShow(on){ const m=$('dbMenu'); if(!m) return; m.style.display=on?'':'none'; if(!on&&$('v_db').classList.contains('on')) document.querySelector('.nav .menu span[data-v="ws"]').click(); }
 if(!REMOTE) dbMenuShow(true);   // 문제DB 폴더에서 바로 여는 작업용 화면은 그대로 보임
 if(REMOTE) setTimeout(()=>{ shellLoad(); },0);   // (2026.12.25) 지난번 틀로 과목·단원 목록을 먼저 띄움
-window.onLogout=function(){ liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; BKX.T.clear(); BKX.R.clear(); $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; };
+window.onLogout=function(){ const was=ME, keep=!!was&&HCS_BYE!=='me'&&hcsUnsaved(); liveStop(); dbMenuShow(!REMOTE); ME=null; TCH=null; wsTeacher=''; STUDENTS=[]; WS=WS.filter(w=>!w.id); WSSEL.clear(); try{ localStorage.removeItem('hcs:lastUid'); }catch(e){} TESTS=[]; RESULTS=[]; BKX.T.clear(); BKX.R.clear(); $('whoami').textContent='로그인 안 됨'; $('loginBtn').textContent='로그인'; $('loginBtn').onclick=openLogin; renderWS(); renderStudents(); renderAsg(); BK.stu=''; BK.book=''; if(!(keep&&(bkDirty.size||bkDirtyR.size))) MK.clear(); BK.sel.clear(); BK.open.clear(); bkRender(); $('bkBody').innerHTML='<div class="empty-note" style="flex:1">로그인하면 교재가 보여요.</div>'; if(REMOTE) hcsAfterOut(was,keep); else HCS_BYE=''; };
+// ══ (2027.01) 로그아웃하면 이 컴퓨터에 받아 둔 문제 · 정답을 지움 ══
+//   지우는 것: 문제 파일(IndexedDB hcs-cache) · 과목 틀(hcs-shell) · 학습지 목록(hcs:ws:*) · 마지막 사람(hcs:lastUid) · 서비스워커가 담아 둔 HCS 화면. 화면 설정(간격 · 색 · 확대 · 즐겨찾기 …)은 남김
+//   저장 안 한 채점 · 만들던 학습지가 있는데 자동으로(8시간 · 다른 창에서) 로그아웃되면 화면만 가리고 남겨 둠 → 같은 사람이 다시 로그인하면 이어서 함. 직접 로그아웃할 때는 먼저 물음
+let HCS_BYE='', LOCKU=''; window.HCS_WIPE=null;
+async function hcsWipe(){
+  const clr=(name,st)=>new Promise(res=>{ try{ const q=indexedDB.open(name,1); q.onupgradeneeded=()=>q.result.createObjectStore(st); q.onerror=q.onblocked=()=>res();
+    q.onsuccess=()=>{ const d=q.result, end=()=>{ d.close(); res(); }; try{ const t=d.transaction(st,'readwrite'); t.objectStore(st).clear(); t.oncomplete=t.onerror=t.onabort=end; }catch(e){ end(); } }; }catch(e){ res(); } });
+  try{ Object.keys(localStorage).filter(k=>k.startsWith('hcs:ws:')||k==='hcs:lastUid').forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  const ca=(async()=>{ try{ if(!window.caches) return; for(const n of await caches.keys()){ const c=await caches.open(n); for(const r of await c.keys()) if(new URL(r.url).pathname.startsWith('/hcs/')) await c.delete(r); } }catch(e){ console.warn('[지우기]',e); } })();
+  await Promise.race([Promise.all([clr('hcs-cache','files'),clr('hcs-shell','s'),ca]),new Promise(r=>setTimeout(r,5000))]); }
+const isOn=id=>{ const e=$(id); return !!(e&&e.classList.contains('on')); };
+function hcsUnsaved(){ return gDirty()||(isOn('wiz')&&!!(SEL.length||checked.size||(srcTab==='mock'&&MO.ids.size)))||(isOn('wkb')&&!!(WK&&WK.sets.length))||(isOn('m_pxkey')&&!!PK&&PK.rows.some(r=>String(r.v||'').trim()))||bkDirty.size>0||bkDirtyR.size>0; }
+const IDLE_MSG='8시간 동안 쓰지 않아 자동으로 로그아웃했어요. 다시 로그인해 주세요.';
+async function hcsAfterOut(was,keep){ const idle=HCS_BYE==='idle'; HCS_BYE=''; window.HCS_WIPE=hcsWipe();
+  if(keep){ LOCKU=was.uid; document.body.classList.add('hcslock'); openLogin(); $('l_err').textContent=(idle?IDLE_MSG:'로그아웃됐어요.')+' 저장하지 않은 작업은 남아 있어요. 같은 계정으로 로그인하면 이어서 할 수 있어요.'; return; }
+  await window.HCS_WIPE;
+  if(was){ if(idle) try{ sessionStorage.setItem('hcs:idleOut','1'); }catch(e){} location.reload(); return; }   // 메모리에 있는 문제 · 학생 자료까지 비움
+  let m=idle; try{ if(sessionStorage.getItem('hcs:idleOut')){ m=true; sessionStorage.removeItem('hcs:idleOut'); } }catch(e){} if(m&&!ME){ openLogin(); $('l_err').textContent=IDLE_MSG; } }
+async function hcsLogout(how){ if(HCS_BYE) return; const idle=how==='idle';
+  if(!idle&&hcsUnsaved()&&!confirm('저장하지 않은 채점이나 만들던 학습지가 있어요.\n로그아웃하면 사라져요. 로그아웃할까요?')) return;
+  HCS_BYE=idle?'idle':'me';
+  try{ await Promise.race([bkFlush(),new Promise(r=>setTimeout(r,8000))]); }catch(e){}
+  if(!idle&&(bkDirty.size||bkDirtyR.size)&&!confirm('교재 채점 일부를 아직 저장하지 못했어요.\n로그아웃하면 사라져요. 그래도 로그아웃할까요?')){ HCS_BYE=''; return; }
+  try{ await FB.logout(); }catch(e){ HCS_BYE=''; console.warn(e); toast('로그아웃하지 못했어요: '+e.message); } }
+// ══ (2027.01) 자동 로그아웃 — 마지막으로 쓴 뒤(누르기 · 입력 · 스크롤) 8시간 ══
+//   · 마지막 사용 시각은 localStorage 에 적어 여러 HCS 탭이 함께 씀. 시각으로 재므로 컴퓨터가 잠들었다 깨어나도 바로 판단
+//   · 기록이 없으면(처음 배포된 날) 그때부터 셈. 방금 로그인한 사람은 옛 기록이 있어도 로그인 시각부터 셈
+//   · session-limit.js(선생님 · 관리자 화면)는 「로그인한 뒤 8시간」이고 HCS 에는 없음. 로그인 뒤 8시간 전에는 여기서도 로그아웃하지 않으므로 그 화면들을 더 일찍 끊지 않음
+//   · 개인 휴대폰의 학원 앱은 session-limit.js 와 같이 제외
+const IDLE_MAX=8*60*60*1000, IDLE_KEY='hcs:lastUse'; let idleW=0;
+const IDLE_OFF=!REMOTE||(()=>{ try{ return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/SongmathApp/.test(navigator.userAgent)||!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()); }catch(e){ return false; } })();
+function hcsUse(now){ const n=Date.now(); if(!now&&Math.abs(n-idleW)<30000) return; idleW=n; try{ localStorage.setItem(IDLE_KEY,String(n)); }catch(e){} }
+function hcsIdleOver(signedAt){ if(IDLE_OFF) return false; const n=Date.now(); let l=idleW; try{ l=Math.max(l,+localStorage.getItem(IDLE_KEY)||0); }catch(e){}
+  if(!l||l>n+60000){ idleW=0; hcsUse(true); return false; }   // 기록이 없거나 컴퓨터 시계가 뒤로 맞춰졌으면 지금부터
+  return n-Math.max(l,signedAt||0)>=IDLE_MAX; }
+function hcsIdleCheck(){ if(!ME||HCS_BYE||!hcsIdleOver(ME.signedAt)) return false; hcsLogout('idle'); return true; }
+['pointerdown','keydown','input','wheel','touchstart','touchmove'].forEach(t=>window.addEventListener(t,e=>{ if(!ME||!e.isTrusted||Math.abs(Date.now()-idleW)<30000) return; if(!hcsIdleCheck()) hcsUse(); },{capture:true,passive:true}));
+['focus','pageshow'].forEach(t=>window.addEventListener(t,hcsIdleCheck)); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) hcsIdleCheck(); }); setInterval(hcsIdleCheck,60000);
 function openLogin(){ $('m_login').classList.add('on'); $('l_err').textContent=''; setTimeout(()=>$('l_email').focus(),50); }
 async function doLogin(){ $('l_err').textContent=''; const id=$('l_email').value.trim(); const email=id.includes('@')?id:id+'@songmath.kr'; // 홈페이지 login.html과 같은 규칙: 이름 → 이름@songmath.kr
-  try{ await FB.login(email,$('l_pw').value); }catch(e){ $('l_err').textContent='로그인 실패: 아이디(이름)·비밀번호를 확인해 주세요.'; } }
+  hcsUse(true); try{ await FB.login(email,$('l_pw').value); }catch(e){ $('l_err').textContent='로그인 실패: 아이디(이름)·비밀번호를 확인해 주세요.'; } }
 const needLogin=()=>{ if(!ME){ toast('먼저 로그인해 주세요'); openLogin(); return true; } return false; };
 
 // =================== 학습지 목록 ===================
@@ -4642,7 +4687,7 @@ document.querySelectorAll('#m_bassign .chip[data-b]').forEach(c=>c.onclick=()=>{
 
 // =================== 메뉴 ===================
 document.querySelectorAll('.nav .menu span[data-v]').forEach(s=>s.onclick=()=>{if(s.dataset.v==='db'&&REMOTE&&!(ME&&ME.role==='admin')) return; document.querySelectorAll('.nav .menu span').forEach(x=>x.classList.remove('on'));s.classList.add('on');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v_'+(s.dataset.v==='ns'?'ws':s.dataset.v))); if(s.dataset.v==='ns'||s.dataset.v==='ws') setArea(s.dataset.v==='ns'?'exam':''); if(s.dataset.v==='db'){renderDB(); if(!cur&&DB.length)openProblem(DB[0].id);} if(s.dataset.v==='lesson'){ renderStudents(); renderAsg(); } if(s.dataset.v==='book'){ bkEnter(); } if(window.LB&&(s.dataset.v==='lib'||s.dataset.v==='var')){ const t=s.dataset.t||''; s.dataset.t=''; s.dataset.v==='lib'?LB.enterLib(t):LB.enterVar(t); } });
-window.addEventListener('DOMContentLoaded',()=>{ const l=localStorage.getItem('wsDiffRatio'); if(l){ try{ RATIO=JSON.parse(l); }catch(e){} } try{ const u=localStorage.getItem('hcs:lastUid'); const c=u&&wsCacheGet(u); if(c&&!ME&&!WS.length){ WS=c; } }catch(e){} renderWS(); renderDB(); drawRatioBar(); if(REMOTE){ $('wsnote').textContent='로그인하면 문제 데이터를 불러와요.'; setTimeout(()=>{ if(!ME) openLogin(); },localStorage.getItem('hcs:lastUid')?3500:1200); } });
+window.addEventListener('DOMContentLoaded',()=>{ const l=localStorage.getItem('wsDiffRatio'); if(l){ try{ RATIO=JSON.parse(l); }catch(e){} } try{ const u=localStorage.getItem('hcs:lastUid'); const c=u&&wsCacheGet(u); if(c&&!ME&&!WS.length){ WS=c; } }catch(e){} renderWS(); renderDB(); drawRatioBar(); if(REMOTE){ $('wsnote').textContent='로그인하면 문제 데이터를 불러와요.'; setTimeout(()=>{ if(!ME&&!isOn('m_login')) openLogin(); },localStorage.getItem('hcs:lastUid')?3500:1200); } });
 </script>
 <script>
 /* ═══ 뒤로가기 — 2026.12.09
