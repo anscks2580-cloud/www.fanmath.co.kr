@@ -444,8 +444,22 @@ function getCheckedValues(groupId) {
 const form = document.getElementById('consultForm');
 const submitBtn = document.getElementById('submitBtn');
 
+// 전화번호 확인 (2027.01.01) — 자릿수가 모자란 번호는 막음 (010 은 11자리, 031 같은 일반전화는 9~11자리)
+function phoneOk(v) {
+  const d = String(v || '').replace(/[^0-9]/g, '').replace(/^82(?=1)/, '0');
+  return /^010/.test(d) ? d.length === 11 : /^0\d{8,10}$/.test(d);
+}
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  for (const [id, name, must] of [['fld-3', '학부모', true], ['fld-4', '학생', false]]) {
+    const el = document.getElementById(id), v = el.value.trim();
+    if ((must || v) && !phoneOk(v)) {
+      alert(`${name} 연락처를 다시 확인해 주세요.\n예: 010-1234-5678`);
+      el.focus(); el.scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
   submitBtn.disabled = true;
   submitBtn.textContent = '제출 중...';
 

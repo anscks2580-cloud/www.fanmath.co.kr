@@ -391,6 +391,9 @@ h2.card-title { margin-top: 0; }
   </button></div>
 </nav>
 <div class="mobile-menu" id="mobileMenu" style="top:96px;">
+    <a href="consult.html" style="color:var(--purple, #5B3FA6);font-weight:600;">상담신청</a>
+    <a href="admission.html">입학안내</a>
+    <a href="fee.html">수강료</a>
     <a href="about.html" >학원소개</a>
     <a href="videos.html" >동영상강의</a>
     <a href="videos.html?cat=weekly">주간 클리어</a>
@@ -398,7 +401,6 @@ h2.card-title { margin-top: 0; }
     <a href="curriculum.html" >커리큘럼</a>
     <a href="interview.html" >졸업생 인터뷰</a>
     <a href="press.html" >언론보도</a>
-    <a href="consult.html" style="color:var(--purple, #5B3FA6);font-weight:600;">상담신청</a>
     <a href="https://www.attheapex.co.kr/" target="_blank" rel="noopener" style="color:#C9A84C;font-weight:600;">✦ APEX관</a>
     <a href="https://apps.apple.com/kr/app/%EC%86%A1%EC%9A%B0%EC%B0%AC%EC%88%98%ED%95%99%ED%95%99%EC%9B%90/id6842344462" target="_blank" rel="noopener" class="store-menu-link" style="color:#5B3FA6;font-weight:600;">📲 앱스토어에서 앱 받기</a>
     <a href="https://play.google.com/store/apps/details?id=kr.co.fanmath.app&amp;pcampaignid=web_share" target="_blank" rel="noopener" class="store-menu-link" style="color:#5B3FA6;font-weight:600;">📲 플레이스토어에서 앱 받기</a>
@@ -872,9 +874,9 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
+<script src="/seminar-when.js?v=20270101"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-<script src="/seminar-when.js?v=20270101"></script>
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -958,6 +960,7 @@ window.closeNoticePopup = function() {
 };
 
 // 설명회 배너 — 관리자 '설명회 신청' 설정(seminarConfig/current) 반영
+//   (2027.01.01) 날짜가 지난 관은 빼고, 남은 관이 없으면 숨김. 배너는 처음에 숨겨 두고 보여 줄 것이 있을 때만 켬
 async function syncSeminarBanner() {
   const el = document.getElementById('seminarBanner');
   if (!el) return;
