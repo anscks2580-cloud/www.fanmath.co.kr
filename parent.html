@@ -574,7 +574,8 @@ window.pAbsSubmit = async () => {
   }
 };
 window.pAbsCancel = async (id) => {
-  if (!confirm('이 결석 사유서 제출을 취소할까요?')) return;
+  const a = absences.find((x) => x.id === id);
+  if (!confirm('이 결석 사유서 제출을 취소할까요?' + (a && a.verified ? '\n학원에서 이미 확인한 결석입니다. 취소하면 학원에 취소 알림이 갑니다.' : ''))) return;
   try { await deleteDoc(doc(db, 'absences', id)); await loadAbsences(); render(); }
   catch (e) { alert('취소하지 못했어요: ' + e.message); }
 };
