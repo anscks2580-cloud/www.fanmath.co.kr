@@ -391,6 +391,9 @@ h2.card-title { margin-top: 0; }
   </button></div>
 </nav>
 <div class="mobile-menu" id="mobileMenu" style="top:96px;">
+    <a href="consult.html" style="color:var(--purple, #5B3FA6);font-weight:600;">상담신청</a>
+    <a href="admission.html">입학안내</a>
+    <a href="fee.html">수강료</a>
     <a href="about.html" >학원소개</a>
     <a href="videos.html" >동영상강의</a>
     <a href="videos.html?cat=weekly">주간 클리어</a>
@@ -398,7 +401,6 @@ h2.card-title { margin-top: 0; }
     <a href="curriculum.html" >커리큘럼</a>
     <a href="interview.html" >졸업생 인터뷰</a>
     <a href="press.html" >언론보도</a>
-    <a href="consult.html" style="color:var(--purple, #5B3FA6);font-weight:600;">상담신청</a>
     <a href="https://www.attheapex.co.kr/" target="_blank" rel="noopener" style="color:#C9A84C;font-weight:600;">✦ APEX관</a>
     <a href="https://apps.apple.com/kr/app/%EC%86%A1%EC%9A%B0%EC%B0%AC%EC%88%98%ED%95%99%ED%95%99%EC%9B%90/id6842344462" target="_blank" rel="noopener" class="store-menu-link" style="color:#5B3FA6;font-weight:600;">📲 앱스토어에서 앱 받기</a>
     <a href="https://play.google.com/store/apps/details?id=kr.co.fanmath.app&amp;pcampaignid=web_share" target="_blank" rel="noopener" class="store-menu-link" style="color:#5B3FA6;font-weight:600;">📲 플레이스토어에서 앱 받기</a>
@@ -459,9 +461,10 @@ h2.card-title { margin-top: 0; }
       })();
     </script>
 
-    <!-- 설명회 참석 신청 메인 배너 (2026.12.23 학부모 설명회 · 관리자 '설명회 신청'에서 접수를 끄면 즉시 숨김 / 제목·일정은 관리자 설정 그대로) -->
+    <!-- 설명회 참석 신청 메인 배너 (2026.12.23 학부모 설명회 · 관리자 '설명회 신청'에서 접수를 끄면 즉시 숨김 / 제목·일정은 관리자 설정 그대로)
+         (2027.01.01) 날짜가 지난 설명회는 관별로 저절로 빠지고, 남은 것이 없으면 배너를 숨김. 관리부가 새 날짜를 넣으면 다시 보임 — seminar-when.js -->
     <a href="seminar.html" id="seminarBanner" style="
-      display:flex; align-items:center; justify-content:space-between;
+      display:none; align-items:center; justify-content:space-between;
       width:100%; max-width:720px;
       margin: 0 0 20px;
       padding: 0;
@@ -528,7 +531,6 @@ h2.card-title { margin-top: 0; }
               <span style="font-size:11px;color:rgba(91,63,166,1);letter-spacing:1px;">Seminar</span>
             </div>
             <div class="seminar-sessions" id="seminarBannerSessions">
-              <span><b>산본관</b> 12월 23일(수) 오후 6시</span><span><b>평촌관</b> 12월 23일(수) 오후 8시</span>
             </div>
           </div>
         </div>
@@ -872,6 +874,7 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
+<script src="/seminar-when.js?v=20270101"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -902,8 +905,9 @@ onAuthStateChanged(auth, async (user) => {
     if (studentDoc.exists()) {
       const d = studentDoc.data();
       nameHtml = `${d.branch || ''} | ${d.grade || ''} <b style="color:var(--off-white);font-weight:700;">${d.name}</b> 학생`;
-      // 학생: 화면 아래 「출석 체크」 버튼
-      if (!document.getElementById('ckFab')) {
+      // 학생: 화면 아래 「출석 체크」 버튼 — (2027.01.01) 숨김: 등원 · 하원 코드를 쓰지 않음(입구 출결 패드 사용). 다시 쓰려면 USE_CODE 를 true 로
+      const USE_CODE = false;
+      if (USE_CODE && !document.getElementById('ckFab')) {
         const fab = document.createElement('a');
         fab.id = 'ckFab'; fab.href = 'checkin.html';
         fab.innerHTML = '✅ 등원 · 하원 체크';
@@ -956,16 +960,18 @@ window.closeNoticePopup = function() {
 };
 
 // 설명회 배너 — 관리자 '설명회 신청' 설정(seminarConfig/current) 반영
+//   (2027.01.01) 날짜가 지난 관은 빼고, 남은 관이 없으면 숨김. 배너는 처음에 숨겨 두고 보여 줄 것이 있을 때만 켬
 async function syncSeminarBanner() {
   const el = document.getElementById('seminarBanner');
   if (!el) return;
   try {
     const snap = await getDoc(doc(db, 'seminarConfig', 'current'));
-    if (!snap.exists()) return;
-    const c = snap.data();
+    const c = snap.exists() ? snap.data() : {};
     if (c.open === false) { el.remove(); return; }
     if (c.title) document.getElementById('seminarBannerTitle').textContent = c.title + ' 참석 신청';
-    const sessions = Array.isArray(c.sessions) ? c.sessions.filter(x => x && x.branch && x.when) : [];
+    const ended = (x) => !!(window.swcSeminarEnded && window.swcSeminarEnded(x.when, c.updatedAt));
+    const sessions = (Array.isArray(c.sessions) ? c.sessions : []).filter(x => x && x.branch && x.when && !ended(x));
+    el.style.display = sessions.length ? 'flex' : 'none';
     if (sessions.length) {
       document.getElementById('seminarBannerSessions').innerHTML = sessions
         .map(x => `<span><b>${noticeEsc(x.branch)}</b> ${noticeEsc(x.when)}</span>`).join('');

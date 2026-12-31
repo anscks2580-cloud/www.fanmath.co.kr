@@ -84,22 +84,33 @@ window.generateOutCode = async function () {
 // (2026.12.11) 「알림 없이 처리」를 켜면 학부모 알림이 가지 않음 (silent · outSilent → 서버 msgOnAttendance 가 건너뜀)
 const cioSilentOn = () => !!document.getElementById('cioSilent')?.checked;
 // (2026.12.11) 시간을 직접 넣기 — 비워 두면 지금 시각. 「18:05」「1805」「6시 5분」 모두 됨
+// (2027.01.01) 「오전 02:55」 「오후 6시 5분」 「6:05 pm」 도 됨 — 처음 채워지는 값이 이 모양이라 그대로 확인하면 끝없이 되묻던 것을 고침
+//   저장 형식은 학생 앱 · 출결 패드와 같은 「오후 06:05」 (ko-KR 두 자리)
+function cioParseTime(v) {
+  let t = String(v ?? '').trim();
+  const pm = /오후|p\.?\s*m\.?/i.test(t), am = /오전|a\.?\s*m\.?/i.test(t);
+  t = t.replace(/오전|오후|[ap]\.?\s*m\.?/gi, '').trim();
+  const m = /^(\d{1,2})\s*[:시.]\s*(\d{1,2})?\s*분?$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t) || (pm || am ? /^(\d{1,2})$/.exec(t) : null);
+  if (!m) return null;
+  let h = +m[1]; const mi = +(m[2] || 0);
+  if (pm && h < 12) h += 12;
+  if (am && h === 12) h = 0;
+  if (h > 23 || mi > 59 || (am && h > 12)) return null;
+  return { h, mi, hhmm: `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}` };
+}
+const cioFmt = (p) => `${p.h < 12 ? '오전' : '오후'} ${String(p.h % 12 || 12).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`;
 function cioAskTime(label, def) {
   for (;;) {
     const v = prompt(`${label} 시간을 넣어 주세요 (예: 18:05)\n그대로 확인을 누르면 ${def}`, def);
     if (v === null) return null;
     const t = String(v).trim();
-    if (!t) return def;
-    let m = /^(\d{1,2})\s*[:시.]\s*(\d{1,2})?\s*분?$/.exec(t) || /^(\d{2})(\d{2})$/.exec(t);
-    if (m) {
-      let h = +m[1], mi = +(m[2] || 0);
-      if (h >= 1 && h <= 11 && /오후|pm/i.test(v)) h += 12;
-      if (h <= 23 && mi <= 59) return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
-    }
+    if (!t || t === String(def).trim()) return def;
+    const p = cioParseTime(t);
+    if (p) return cioFmt(p);
     alert('시간을 「18:05」처럼 넣어 주세요.');
   }
 }
-const cioTs = (hhmm) => Timestamp.fromDate(new Date(`${cioToday}T${hhmm}:00+09:00`));
+const cioTs = (time) => { const p = cioParseTime(time); return p ? Timestamp.fromDate(new Date(`${cioToday}T${p.hhmm}:00+09:00`)) : Timestamp.now(); };
 window.cioManualIn = async function (sid) {
   const s = studentsCache.find((x) => x.id === sid); if (!s) return;
   if (cioAtt[sid]) return;
@@ -127,7 +138,7 @@ window.cioManualOut = async function (sid) {
 window.cioEditTime = async function (sid, which) {
   const s = studentsCache.find((x) => x.id === sid); const r = cioAtt[sid]; if (!s || !r) return;
   const cur = which === 'out' ? r.outTime : r.time; if (!cur) return;
-  const time = cioAskTime(`${s.name} 학생 ${which === 'out' ? '하원' : '등원'} (지금 ${cur})`, cur); if (!time || time === cur) return;
+  const time = cioAskTime(`${s.name} 학생 ${which === 'out' ? '하원' : '등원'} (지금 ${cur})`, cur); if (!time || time === cur || (cioParseTime(cur) || {}).hhmm === cioParseTime(time).hhmm) return;
   try { await updateDoc(doc(db, 'attendance', r.id), which === 'out' ? { outTime: time, outAt: cioTs(time) } : { time, createdAt: cioTs(time) }); }
   catch (e) { alert('시간 수정 실패: ' + e.message); }
 };

@@ -169,6 +169,7 @@ body { display:flex; align-items:flex-start; justify-content:center; min-height:
   </div>
 </div>
 
+<script src="/login-next.js?v=20270101"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithCustomToken, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, signOut, deleteUser, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -248,11 +249,12 @@ let LOGIN_ID = '';         // 아이디로 가입한 경우 그 아이디
 // ── 로그인된 계정을 보고 어디로 보낼지 ──
 async function route(user) {
   const uid = user.uid;
+  const next = () => (window.swcLoginNext ? window.swcLoginNext.take() : '');   // (2027.01.01) 보고서를 보려다 로그인한 경우 그 보고서로 — login-next.js
   const get = async (c) => { try { return await getDoc(doc(db, c, uid)); } catch (e) { return null; } };
-  const ad = await get('admins'); if (ad && ad.exists()) { location.replace('admin.html'); return; }
-  const te = await get('teachers'); if (te && te.exists()) { location.replace(te.data().role === 'ta' ? 'ta.html' : 'teacher.html'); return; }
-  const stu = await get('students'); if (stu && stu.exists()) { location.replace(IN_APP ? 'app.html' : 'index.html'); return; }
-  const pa = await get('parents'); if (pa && pa.exists()) { location.replace('parent.html'); return; }
+  const ad = await get('admins'); if (ad && ad.exists()) { location.replace(next() || 'admin.html'); return; }
+  const te = await get('teachers'); if (te && te.exists()) { location.replace(te.data().role === 'ta' ? 'ta.html' : (next() || 'teacher.html')); return; }
+  const stu = await get('students'); if (stu && stu.exists()) { location.replace(next() || (IN_APP ? 'app.html' : 'index.html')); return; }
+  const pa = await get('parents'); if (pa && pa.exists()) { location.replace(next() || 'parent.html'); return; }
   const su = await get('signups');
   if (su && su.exists()) {
     const d = su.data();

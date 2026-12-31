@@ -72,6 +72,13 @@ function smFillConfigForm() {
   const sw = document.getElementById('sm-open');
   sw.classList.toggle('on', c.open !== false);
   document.getElementById('sm-open-label').textContent = c.open !== false ? '홈페이지에서 신청 받는 중' : '접수 마감 (신청 페이지에 마감 안내 표시)';
+  // (2027.01.01) 날짜가 지난 관은 홈페이지에서 저절로 닫힘 — 관리부에 알려 줌 (seminar-when.js)
+  const past = (c.sessions || []).filter(x => x && x.when && window.swcSeminarEnded && window.swcSeminarEnded(x.when, c.updatedAt)).map(x => x.branch);
+  const pn = document.getElementById('sm-past-note');
+  if (pn) {
+    pn.style.display = past.length && c.open !== false ? '' : 'none';
+    pn.textContent = `${past.join(' · ')} 설명회는 날짜가 지나 홈페이지에서 저절로 닫혔습니다. 새 날짜를 넣고 저장하면 다시 보입니다.`;
+  }
 }
 
 window.toggleSeminarOpen = function() {

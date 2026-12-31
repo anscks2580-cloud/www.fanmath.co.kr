@@ -7,6 +7,18 @@
 <meta name="description" content="송우찬수학학원 평촌관·산본관 교습비(수강료)와 교재비, 납부 방법 안내">
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="stylesheet" href="legal.css?v=20261216">
+<style>
+  /* (2027.01.01) 휴대폰에서 교습비 금액이 잘리던 것 — 좁은 화면에서는 총 교습시간을 교습시간 아래에 작게 넣고 칸을 줄임 */
+  .feet .tt { display:none; }
+  .feet .u { white-space:nowrap; }
+  @media (max-width:640px) {
+    .feet { font-size:12.5px; }
+    .feet th, .feet td { padding:7px 6px; }
+    .feet .c3 { display:none; }
+    .feet .tt { display:block; font-size:11.5px; color:var(--mute); }
+    .branch { padding-left:14px; padding-right:14px; }
+  }
+</style>
 <script src="native-app.js?v=1794940000"></script>
 <script src="/app-back.js?v=1796600000"></script>
 </head>
@@ -82,8 +94,8 @@
         '<a class="btn2" href="' + BOARD[b] + '" target="_blank" rel="noopener">' + b + ' 교습비 게시표 보기</a>';
       return;
     }
-    box.innerHTML = '<table><tr><th>교습과정</th><th>교습시간</th><th>총 교습시간</th><th>징수 단위</th><th class="r">교습비</th></tr>' +
-      rows.map(function (r) { return '<tr><td><b>' + esc(r.course) + '</b></td><td>' + esc(r.time) + '</td><td>' + esc(r.total) + '</td><td>' + esc(r.unit || '월') + '</td><td class="r"><b>' + won(r.fee) + '</b></td></tr>'; }).join('') +
+    box.innerHTML = '<table class="feet"><tr><th>교습과정</th><th>교습시간</th><th class="c3">총 교습시간</th><th class="u"><span class="c3">징수 </span>단위</th><th class="r">교습비</th></tr>' +
+      rows.map(function (r) { return '<tr><td><b>' + esc(r.course) + '</b></td><td>' + esc(r.time) + (r.total ? '<span class="tt">총 ' + esc(r.total) + '</span>' : '') + '</td><td class="c3">' + esc(r.total) + '</td><td class="u">' + esc(r.unit || '월') + '</td><td class="r"><b>' + won(r.fee) + '</b></td></tr>'; }).join('') +
       '</table><p style="margin-top:8px;font-size:12.5px;color:var(--mute)">' + (ASOF[b] ? ASOF[b] + ' 기준, 관할 교육지원청에 등록한 교습비등 게시표와 같습니다. ' : '') + '게시표에 등록한 기타경비(모의고사비 · 재료비 등)는 없으며, 교습비가 곧 합계입니다. 반별 교습과정은 상담 때 안내해 드립니다.</p>';
   });
 })();

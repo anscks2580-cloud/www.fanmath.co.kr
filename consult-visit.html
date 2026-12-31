@@ -510,7 +510,8 @@ function validate() {
   if (!(sel('ckLevel')[0])) return '과정 구분(초등/중등/고등)을 선택해 주세요.';
   if (!val('ckName')) return '학생 이름을 입력해 주세요.';
   if (!val('ckSchool')) return '학교 / 학년을 입력해 주세요.';
-  if (val('ckParentPhone').replace(/\D/g, '').length < 10) return '학부모 연락처를 정확히 입력해 주세요.';
+  const pp = val('ckParentPhone').replace(/\D/g, '');
+  if (pp.length < 10 || (pp.startsWith('010') && pp.length !== 11)) return '학부모 연락처를 정확히 입력해 주세요.';
   if (!$('ckAgree').checked) return '개인정보 수집·이용에 동의해 주세요.';
   return '';
 }
