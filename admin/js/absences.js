@@ -84,7 +84,7 @@ const absTabOpen = () => !!document.getElementById('tab-absences')?.classList.co
 
 window.initAbsences = async function () {
   await absLoad(true);
-  /* absMemoMove(); — 옛 메모 옮기기는 원장님 확인 뒤에 켬 (2027.01.01) */
+  absMemoMove();   // 옛 통화 메모를 직원 전용(absenceMemos)으로 옮김 — 한 건씩 옮겨진 것을 확인하고 원래 칸을 비움
   if (absFocusId) {
     absMarkId = absFocusId; absFocusId = '';
     try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
