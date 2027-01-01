@@ -156,13 +156,39 @@ function resetLoginBtn() {
 function showLogin()  { document.getElementById('portalScreen').style.display='none'; resetLoginBtn(); location.replace('login.html'); }
 function showPortal() { document.getElementById('loginScreen').style.display='none';  document.getElementById('portalScreen').style.display='block'; }
 
+// (2027.01.01) 서버 응답이 늦거나 인터넷이 잠깐 끊긴 것인지 — 로그인이 풀린 것이 아니므로 로그인 화면으로 보내지 않음
+const isNetErr = (e) => !!e && (['unavailable', 'deadline-exceeded', 'auth/network-request-failed'].includes(e.code) || /offline|network/i.test(e.message || ''));
+function netWait(on) {
+  let w = document.getElementById('netWait');
+  if (!on) { if (w) w.remove(); return Promise.resolve(); }
+  if (!w) {
+    w = document.createElement('div'); w.id = 'netWait'; w.setAttribute('role', 'status');
+    w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#F7F6FB;color:#1E1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-size:16px;font-weight:700;line-height:1.7;';
+    w.innerHTML = '<div>서버 연결이 늦어지고 있습니다.<br>로그인은 그대로이고, 자동으로 다시 연결합니다.</div><button type="button" style="border:0;background:#5B3FA6;color:#fff;border-radius:10px;padding:12px 24px;font:700 15px inherit;font-family:inherit;cursor:pointer;">지금 다시 시도</button>';
+    document.body.appendChild(w);
+  }
+  return new Promise((r) => { const t = setTimeout(r, 3000); w.querySelector('button').onclick = () => { clearTimeout(t); r(); }; });
+}
+async function getAdminDoc(user) {
+  for (;;) {
+    try { const d = await getDoc(doc(db, 'admins', user.uid)); netWait(false); return d; }
+    catch (e) {
+      if (!isNetErr(e)) { netWait(false); throw e; }
+      console.warn('관리자 확인: 서버 응답이 늦어 다시 시도', e.code || e.message);
+      await netWait(true);
+      if (!auth.currentUser) { netWait(false); return null; }   // 기다리는 사이 로그아웃됨
+    }
+  }
+}
+
 // 관리자 확인
 onAuthStateChanged(auth, async (user) => {
   if (!user) { showLogin(); return; }
   // 로그인 8시간 지나면 자동 로그아웃 (session-limit.js)
   if (window.swcSessionGuard && swcSessionGuard(user, () => signOut(auth))) return;
   try {
-    const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+    const adminDoc = await getAdminDoc(user);
+    if (!adminDoc) return;
     if (!adminDoc.exists()) {
       // 같은 브라우저에서 선생님/학생 페이지에 로그인돼 있던 세션이 넘어온 경우:
       // 에러를 띄우거나 로그아웃시키지 않고 조용히 로그인 화면만 보여줌

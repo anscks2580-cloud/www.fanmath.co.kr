@@ -111,8 +111,11 @@ body { display:flex; align-items:center; justify-content:center; min-height:100v
 /* 간편 로그인 · 회원가입 (signup.html) */
 .sns-or { display:flex; align-items:center; gap:10px; margin:20px 0 12px; color:var(--muted); font-size:12px; }
 .sns-or::before, .sns-or::after { content:''; flex:1; height:1px; background:rgba(30,24,56,0.1); }
-.sns-row { display:flex; gap:8px; }
-.sns-row a { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 4px; border-radius:8px; font-size:13px; font-weight:700; text-decoration:none; border:1px solid transparent; }
+.sns-row { display:flex; flex-direction:column; gap:9px; }
+.sns-row a { position:relative; display:flex; align-items:center; justify-content:center; padding:14px 44px; border-radius:8px; font-size:15px; font-weight:700; text-decoration:none; border:1px solid transparent; }
+.sns-row a svg { position:absolute; left:16px; top:50%; width:20px; height:20px; margin-top:-10px; }
+.sns-row a.last { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--purple, #5B3FA6); margin-top:8px; }
+.sns-row a.last::after { content:'지난번에 쓴 로그인'; position:absolute; right:10px; top:-11px; padding:3px 9px; border-radius:999px; background:var(--purple, #5B3FA6); color:#fff; font-size:11px; font-weight:700; line-height:1.3; }
 .sns-row .k { background:#FEE500; color:#191600; }
 .sns-row .n { background:#03C75A; color:#fff; }
 .sns-row .g { background:#fff; color:#1E1838; border-color:rgba(30,24,56,0.15); }
@@ -189,19 +192,20 @@ html.pwa-splashing,html.pwa-splashing body{overflow:hidden!important;background:
       <div class="error-msg" id="s-err"></div>
 
       <!-- 간편 로그인 · 회원가입 (새로 온 학생 · 학부모 본인 가입 → 관리자 승인) -->
-      <div class="sns-or" id="snsOr">카카오 · 네이버 · 구글로 로그인 · 회원가입</div>
+      <div class="sns-or" id="snsOr">카카오 · 네이버 · 구글로 가입했다면</div>
       <div class="sns-row" id="snsRow">
-        <a class="k" href="signup.html?sns=kakao">카카오</a>
-        <a class="n" href="signup.html?sns=naver">네이버</a>
-        <a class="g" href="#" onclick="loginGoogle();return false;">구글</a>
+        <a class="k" href="signup.html?sns=kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.8 4.9 4.4 6.2l-.9 3.3c-.1.3.3.6.6.4l3.9-2.6c.5.1.9.1 1.4.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z"/></svg>카카오로 로그인</a>
+        <a class="n" href="signup.html?sns=naver"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M15.4 12.6 8.3 3H3v18h5.6v-9.6L15.7 21H21V3h-5.6z"/></svg>네이버로 로그인</a>
+        <a class="g" href="#" onclick="loginGoogle();return false;"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.9 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>구글로 로그인</a>
       </div>
-      <a class="btn-join" href="signup.html">회원가입하기</a>
+      <a class="btn-join" href="signup.html">처음이신가요? 회원가입하기</a>
       <div class="join-hint">원래 다니던 분도 회원가입하면 학원에서 기존 기록과 합쳐 드려요</div>
 
       <!-- 비밀번호 변경 폼 (로그인 버튼 아래 펼쳐짐) -->
       <div class="pw-change-wrap">
         <div class="pw-change-body" id="pw-change-body">
-          <div style="font-size:12px;color:var(--purple, #5B3FA6);font-weight:600;margin-bottom:12px;padding-top:4px;">🔑 비밀번호 변경</div>
+          <div style="font-size:12px;color:var(--purple, #5B3FA6);font-weight:600;margin-bottom:6px;padding-top:4px;">🔑 비밀번호 변경</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:12px;">지금 비밀번호가 생각나지 않으면 학원에 「비밀번호 초기화」를 부탁해 주세요.<br>카카오 · 네이버 · 구글로 가입했다면 비밀번호가 따로 없어요.</div>
           <div class="form-group">
             <label for="pc-name">아이디</label>
             <input type="text" id="pc-name" placeholder="" autocomplete="off">
@@ -391,6 +395,10 @@ if (IN_APP) {
   });
 }
 
+// (2027.01.01) 지난번에 카카오 · 네이버 · 구글로 들어왔으면 그 버튼에 표시 — 어느 방법으로 가입했는지 헷갈리지 않게 (이 기기에만 남음)
+const lastLogin = (v) => { try { if (v) localStorage.setItem('swcLastLogin', v); return localStorage.getItem('swcLastLogin') || ''; } catch (e) { return ''; } };
+{ const b = document.querySelector({ kakao: '#snsRow .k', naver: '#snsRow .n', google: '#snsRow .g' }[lastLogin()] || '#none'); if (b) b.classList.add('last'); }
+
 // 저장된 아이디 불러오기
 const savedId = localStorage.getItem('swc_saved_id');
 if (savedId) {
@@ -440,11 +448,12 @@ window.loginStudent = async function() {
         catch (e) {
           lastErr = e;
           if (e.code === 'auth/user-disabled') { disabledErr = e; break; }   // 퇴원한 같은 이름 계정 → 다음 계정 계속 시도
-          if (e.code === 'auth/too-many-requests') break outer;
+          if (e.code === 'auth/too-many-requests' || e.code === 'auth/network-request-failed') break outer;
         }
       }
     }
-    if (!cred) throw (lastErr && lastErr.code === 'auth/too-many-requests') ? lastErr : (disabledErr || lastErr);
+    if (!cred) throw (lastErr && ['auth/too-many-requests', 'auth/network-request-failed'].includes(lastErr.code)) ? lastErr : (disabledErr || lastErr);
+    lastLogin('id');
     // (2026.12.07) 학원이 만들어 준 학생·학부모 계정(휴대폰 번호 비밀번호)은 여기서 한 번 비밀번호를 바꾸고 들어감 — pw-force.js
     if (window.swcPwForce && !(await window.swcPwForce(cred.user, usedPw))) { btn.disabled = false; btn.textContent = '로그인'; return; }
     if (await routeUser(cred.user)) return;
@@ -455,7 +464,8 @@ window.loginStudent = async function() {
     showErr('s-err', e && e.code === 'auth/user-disabled'
       ? '퇴원 처리되어 사용이 중지된 계정입니다. 학원으로 문의해주세요.'
       : e && e.code === 'auth/too-many-requests' ? '로그인 시도가 너무 많아요. 잠시 뒤 다시 해 주세요.'
-      : '아이디 또는 비밀번호가 올바르지 않습니다.');
+      : e && e.code === 'auth/network-request-failed' ? '인터넷 연결이 불안정해요. 잠시 뒤 다시 해 주세요.'
+      : '아이디 또는 비밀번호가 올바르지 않습니다. 카카오 · 네이버 · 구글로 가입했다면 아래 버튼으로 로그인해 주세요.');
     btn.disabled = false; btn.textContent = '로그인';
   }
 };
@@ -466,6 +476,7 @@ window.loginGoogle = async function() {
   try {
     await setPersistence(auth, browserLocalPersistence);
     const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    lastLogin('google');
     if (await routeUser(cred.user)) return;
     window.location.replace('signup.html');
   } catch (e) {
@@ -478,14 +489,21 @@ window.loginGoogle = async function() {
 window.togglePwChange = function() {
   const body = document.getElementById('pw-change-body');
   body.classList.toggle('open');
+  // 휴대폰에서는 펼쳐진 칸이 화면 아래에 있어 안 눌린 것처럼 보임 → 그 자리로 내려 주고, 적어 둔 아이디를 옮겨 줌
+  if (body.classList.contains('open')) {
+    const n = document.getElementById('pc-name'); if (!n.value) n.value = document.getElementById('s-name').value.trim();
+    body.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 };
 
 // 비밀번호 변경
 window.changePassword = async function() {
   const name   = document.getElementById('pc-name').value.trim();
-  const curPw  = padPw(document.getElementById('pc-cur').value.trim().replace(/-/g,''));
-  const newPw  = document.getElementById('pc-new').value;
-  const newPw2 = document.getElementById('pc-new2').value;
+  const curRaw = document.getElementById('pc-cur').value.trim();
+  // (2027.01.01) 로그인할 때와 똑같이: 적은 그대로 먼저, 안 되면 '-' 를 뺀 번호로 — 전에는 늘 '-' 를 빼서, '-' 가 든 비밀번호는 맞게 적어도 틀렸다고 나왔음
+  const curList = !curRaw ? [] : curRaw.length < 6 ? [padPw(curRaw)] : curRaw.includes('-') ? [curRaw, padPw(curRaw.replace(/-/g, ''))] : [curRaw];
+  const newPw  = document.getElementById('pc-new').value.trim();    // 로그인 칸이 앞뒤 빈칸을 빼므로 여기서도 뺌
+  const newPw2 = document.getElementById('pc-new2').value.trim();
   const btn    = document.getElementById('pc-btn');
   const errEl  = document.getElementById('pc-err');
   const okEl   = document.getElementById('pc-ok');
@@ -493,7 +511,7 @@ window.changePassword = async function() {
   errEl.style.display = 'none';
   okEl.style.display  = 'none';
 
-  if (!name || !curPw || !newPw || !newPw2) {
+  if (!name || !curRaw || !newPw || !newPw2) {
     showErr('pc-err', '모든 항목을 입력해주세요.'); return;
   }
   if (newPw.length < 6) {
@@ -502,17 +520,27 @@ window.changePassword = async function() {
   if (newPw !== newPw2) {
     showErr('pc-err', '새 비밀번호가 일치하지 않습니다.'); return;
   }
+  if (newPw === curRaw) {
+    showErr('pc-err', '지금 비밀번호와 다르게 정해주세요.'); return;
+  }
 
   btn.disabled = true; btn.textContent = '변경 중...';
 
   try {
     // 1) 현재 비밀번호로 재인증 — 학생 계정 먼저, 안 열리면 학부모 계정(이름.p@songmath.kr)
     const emails = name.includes('@') ? [name] : [name + '@songmath.kr', ...PARENT_SUFFIX.map(x => name + x + '@songmath.kr'), ...STUDENT_SUFFIX.map(x => name + x + '@songmath.kr')];
-    let cred = null, email = '', lastErr = null;
-    for (const em of emails) {
-      try { cred = await signInWithEmailAndPassword(auth, em, curPw); email = em; break; } catch (e) { lastErr = e; }
+    let cred = null, email = '', curPw = '', lastErr = null, disabledErr = null;
+    find: for (const em of emails) {
+      for (const pw of curList) {
+        try { cred = await signInWithEmailAndPassword(auth, em, pw); email = em; curPw = pw; break find; }
+        catch (e) {
+          lastErr = e;
+          if (e.code === 'auth/user-disabled') { disabledErr = e; break; }
+          if (e.code === 'auth/too-many-requests' || e.code === 'auth/network-request-failed') break find;   // 더 해 봐야 잠금만 길어짐
+        }
+      }
     }
-    if (!cred) throw lastErr;
+    if (!cred) throw ['auth/too-many-requests', 'auth/network-request-failed'].includes(lastErr.code) ? lastErr : (disabledErr || lastErr);
     const credential = EmailAuthProvider.credential(email, curPw);
     await reauthenticateWithCredential(cred.user, credential);
     // 학생과 학부모가 같은 비밀번호를 쓰면 로그인 때 항상 학생으로 들어가므로 막음
@@ -538,10 +566,18 @@ window.changePassword = async function() {
   } catch(e) {
     const msg = e.code === 'same-as-other' ? e.message
       : e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential'
-      ? '현재 비밀번호가 올바르지 않습니다.'
-      : e.code === 'auth/user-not-found'
+      ? '아이디 또는 현재 비밀번호가 맞지 않습니다. 전에 비밀번호를 바꿨다면 휴대폰 번호가 아니라 그때 정한 비밀번호를 적어 주세요. 생각나지 않으면 학원에 「비밀번호 초기화」를 부탁해 주세요.'
+      : e.code === 'auth/user-not-found' || e.code === 'auth/invalid-email'
       ? '아이디를 확인해주세요.'
-      : '오류가 발생했습니다: ' + e.message;
+      : e.code === 'auth/too-many-requests'
+      ? '비밀번호를 여러 번 틀려서 잠시 잠겼습니다. 10분쯤 뒤에 다시 하거나, 학원에 「비밀번호 초기화」를 부탁해 주세요.'
+      : e.code === 'auth/network-request-failed'
+      ? '인터넷 연결이 불안정합니다. 잠시 뒤 다시 해 주세요.'
+      : e.code === 'auth/user-disabled'
+      ? '사용이 중지된 계정입니다. 학원으로 문의해주세요.'
+      : e.code === 'auth/weak-password' || e.code === 'auth/password-does-not-meet-requirements'
+      ? '새 비밀번호가 너무 쉽습니다. 영문과 숫자를 섞어 정해주세요.'
+      : '비밀번호를 바꾸지 못했습니다. 이 화면을 찍어 학원에 보여 주세요. (' + (e.code || e.message) + ')';
     showErr('pc-err', msg);
   } finally {
     btn.disabled = false; btn.textContent = '비밀번호 변경';
@@ -551,6 +587,7 @@ window.changePassword = async function() {
 function showErr(id, msg) {
   const el = document.getElementById(id);
   el.textContent = msg; el.style.display = 'block';
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
 }
 
 // 엔터키
