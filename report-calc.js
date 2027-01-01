@@ -59,6 +59,31 @@ export function unitOf(type, fallback) {
   return fallback || '기타';
 }
 
+// ── 보고서 「단원」 칸 이름: 교과서 큰 단원으로 모음. 문항 단원 → 유형명 → 시험 범위 → 제목 순으로 찾고, 없으면 '기타'(시험지 제목은 단원으로 쓰지 않음) ──
+const BIG_UNITS = [
+  [/순환소수|유한소수|소수점 아래/, '유리수와 순환소수'], [/제곱근표|분모의 유리화|근호를 포함한|근호가 있는 식|제곱근의 (덧셈|곱셈|나눗셈|계산)/, '근호를 포함한 식의 계산'], [/제곱근|무리수|실수|√/, '제곱근과 실수'],
+  [/이차방정식/, '이차방정식'], [/이차함수/, '이차함수'], [/인수분해(?<!소인수분해)|공통인수|완전제곱식/, '인수분해'], [/곱셈 공식|^다항식의 곱셈$|전개식/, '다항식의 곱셈'],
+  [/피타고라스|직각삼각형이 되기|각의 크기에 따른 삼각형|삼각형의 변의 길이 구하기|반원|이등변삼각형의 높이/, '피타고라스 정리'], [/닮음|닮은|무게중심|평행선 사이의|평행선과 선분의 길이의 비|중점을 연결|[내외]각의 이등분선/, '도형의 닮음'], [/경우의 수|확률|자연수의 개수|삼각형의 개수|명중률/, '경우의 수와 확률'],
+  [/부등식/, '일차부등식'], [/연립/, '연립방정식'], [/정비례|반비례/, '정비례와 반비례'], [/일차함수|^함수|함숫값|y=ax/, '일차함수'],
+  [/지수법칙|단항식|식의 계산|^다항식의 (계산|곱셈과|덧셈)|이차식의/, '단항식과 다항식의 계산'],
+  [/삼각비|sin|cos|tan/, '삼각비'], [/원주각|접선|내접하는 사각형|현의 (길이|수직)/, '원의 성질'], [/대푯값|산포도|분산|표준편차|산점도|상관관계/, '통계'],
+  [/^(평행사변형|여러 가지 사각형)|사각형의 성질|마름모|등변사다리꼴/, '사각형의 성질'], [/이등변삼각형|외심|내심|내접원|삼각형의 성질|직각삼각형의 합동/, '삼각형의 성질'],
+  [/\(소수\)|소수의 나눗셈|몫을 소수로|몫의 소수점|몫을 어림/, '소수의 나눗셈'], [/\((분수|대분수)\)|분수의 나눗셈|몫을 분수로/, '분수의 나눗셈'], [/비례식|비례배분/, '비례식과 비례배분'], [/비와 비율|백분율|비율/, '비와 비율'],
+  [/각기둥과|각기둥의 (전개도|구성)/, '각기둥과 각뿔'], [/직육면체의 (부피|겉넓이)/, '직육면체의 부피와 겉넓이'], [/띠그래프|원그래프|여러 가지 그래프/, '여러 가지 그래프'],
+  [/소인수|공약수|공배수|약수|배수|서로소|소수와 합성수|거듭제곱으로|제곱인 수|분수를 자연수로|자연수(를|로) 나누기/, '소인수분해'], [/문자|식의 값|일차식|동류항|다항식/, '문자와 식'], [/방정식|등식/, '일차방정식'],
+  [/정수|유리수|절댓값|부호|부등호|혼합 계산|수직선|거듭제곱/, '정수와 유리수'], [/좌표|사분면/, '좌표평면과 그래프'], [/작도|합동/, '작도와 합동'],
+  [/줄기와 잎|도수|히스토그램|자료의 정리/, '자료의 정리와 해석'], [/다면체|회전체|겉넓이|부피|입체도형/, '입체도형'], [/다각형|부채꼴|평면도형|원과/, '평면도형'], [/위치 관계|동위각|엇각|평행선|기본 도형|점, 선, 면|반직선|점과 직선/, '기본 도형'],
+];
+const UNIT_NAMES = new Set(BIG_UNITS.map((x) => x[1]).concat(['공간과 입체', '원의 넓이', '원기둥, 원뿔, 구']));
+export function bigUnit(...names) {
+  for (const n of names) {
+    const s = String(n || '').trim(); if (!s) continue;
+    if (UNIT_NAMES.has(s)) return s;
+    const hit = BIG_UNITS.find(([re]) => re.test(s)); if (hit) return hit[1];
+  }
+  return '기타';
+}
+
 // 날짜 → 그 달의 몇째 주 (월요일 시작)
 function weekIndex(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
@@ -163,7 +188,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
       if (ok) tc++;
       const it = itemMap[n], type = it?.type || '', natRate = it?.natRate ?? null;
       const diff = Number(it?.diff) || diffOf(natRate);                 // 붙어 있는 난이도가 있으면 그걸 우선
-      const unit = it?.unit ? it.unit : type ? unitOf(type, t.range || t.title) : (t.range || t.title || '기타');   // 단원도 마찬가지, 없으면 유형명→범위→제목
+      const unit = bigUnit(it?.unit, type, t.range, t.title);   // 단원도 마찬가지, 없으면 유형명→범위→제목
       add({ date: t.date, unit, type, diff, natRate, ok, kind });
     });
     testRows.push({ testId: t.id, date: t.date, title: t.title || '', range: t.range || '', kind, total: ms.length, correct: tc, pct: pctOf(tc, ms.length) });
@@ -171,7 +196,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
   // 교재 직접 채점 — 숙제 채점 결과에 이미 들어간 문제는 빼고, 교재·날짜별 한 줄
   const bk = {}; let bookTotal = 0;
   bookItems(books, month, graded).forEach((x) => {
-    bookTotal++; add({ ...x, natRate: null, kind: 'hw' });
+    bookTotal++; add({ ...x, unit: bigUnit(x.unit, x.type, x.book), natRate: null, kind: 'hw' });
     const k = `${x.date}|${x.book}`, b = bk[k] || (bk[k] = { testId: '', date: x.date, title: x.book, range: '', kind: 'book', total: 0, correct: 0 });
     b.total++; if (x.ok) b.correct++;
   });
