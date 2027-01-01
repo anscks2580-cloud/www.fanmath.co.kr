@@ -181,6 +181,13 @@ async function getAdminDoc(user) {
   }
 }
 
+// (2027.01.01) 다른 화면 파일(students.js 등)이 다 준비된 뒤에 시작 — 관리자 확인이 더 빨리 끝나면 「loadStudents 없음」 오류로 로그인 화면에 튕기던 것
+const pageReady = new Promise((r) => {
+  if (document.readyState === 'complete') { r(); return; }
+  document.addEventListener('DOMContentLoaded', () => r(), { once: true });
+  window.addEventListener('load', () => r(), { once: true });
+});
+
 // 관리자 확인
 onAuthStateChanged(auth, async (user) => {
   if (!user) { showLogin(); return; }
@@ -203,6 +210,7 @@ onAuthStateChanged(auth, async (user) => {
       showLogin();
       return;
     }
+    await pageReady;
     window.__adminLoginAttempt = false;
     document.getElementById('adminName').textContent = user.email;
     // 역할·메뉴 노출 (admin/js/nav.js) — admins 문서의 role('master'|'office') · menuGroups[]
@@ -222,6 +230,16 @@ onAuthStateChanged(auth, async (user) => {
     window.dispatchEvent(new CustomEvent('admin:ready'));
   } catch(e) {
     console.error('관리자 확인 중 오류:', e);
+    // 관리자 확인은 끝났고 자료를 불러오다 난 오류 → 로그인 화면으로 보내지 않고 새로고침을 안내
+    if (window.currentAdmin) {
+      if (document.getElementById('loadFail')) return;
+      const w = document.createElement('div'); w.id = 'loadFail'; w.setAttribute('role', 'alert');
+      w.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;background:#1E1838;color:#fff;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px;font-size:14px;font-weight:700;max-width:92vw;';
+      w.innerHTML = '<span>자료를 다 불러오지 못했습니다.</span><button type="button" style="border:0;background:#F5C518;color:#1E1838;border-radius:8px;padding:9px 14px;font:700 14px inherit;font-family:inherit;cursor:pointer;white-space:nowrap;">새로고침</button>';
+      w.querySelector('button').onclick = () => location.reload();
+      document.body.appendChild(w);
+      return;
+    }
     const err = document.getElementById('a-err');
     err.textContent = '관리자 확인 중 오류가 발생했습니다: ' + e.code + ' / ' + e.message;
     err.style.display = 'block';
