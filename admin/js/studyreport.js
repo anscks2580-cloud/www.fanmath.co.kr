@@ -92,10 +92,11 @@ window.srGenerate = async function (silent = false) {
 
     let made = 0, skipped = 0, kept = 0; const failed = [];
     const targets = all.filter((x) => !teacherUid || x.student.teacherUid === teacherUid);
-    for (const { student: s, rep } of targets) {
+    for (const { student: s, rep: rep0 } of targets) {
       const id = `${month}_${s.id}`;
       const prev = existing[id];
       if (prev && prev.status === 'sent') { skipped++; continue; }
+      const rep = srCalc.keepBonus(rep0, prev);   // 손으로 고친 가산점 유지
       const keepComment = prev && prev.status === 'reviewed' && prev.comment;
       const data = {
         ...rep,
@@ -187,11 +188,20 @@ window.srLoad = async function () {
         <td class="r">${r.summary?.pct ?? '-'}%</td>
         <td class="r">${r.summary?.gradeBand ?? '-'}${r.summary?.score != null ? ` <span style="font-size:11px;color:var(--muted);">${r.summary.score}점</span>` : ''}</td>
         <td><span class="sr-st ${r.status || 'none'}">${stLabel[r.status] || r.status || '-'}</span></td>
-        <td style="white-space:nowrap;"><a class="sr-link" href="report.html?id=${encodeURIComponent(r.id)}" target="_blank">미리보기</a> <a class="sr-link" href="#" onclick="srReportPdfOne('${r.id}');return false;">PDF</a>${r.status === 'sent' ? ` <a class="sr-link" href="#" style="color:#D97B1A;border-color:rgba(255,179,92,0.4);" onclick="srUnpublish('${r.id}');return false;">공개 취소</a>` : ''} <a class="sr-link" href="#" style="color:#D64545;border-color:rgba(214,69,69,0.3);" onclick="srDeleteReport('${r.id}');return false;">삭제</a></td>
+        <td style="white-space:nowrap;"><a class="sr-link" href="report.html?id=${encodeURIComponent(r.id)}" target="_blank">미리보기</a> <a class="sr-link" href="#" onclick="srReportPdfOne('${r.id}');return false;">PDF</a> <a class="sr-link" href="#" onclick="srBonus('${r.id}');return false;">가산점${r.summary?.bonusEdited ? ' ✎' : ''}</a>${r.status === 'sent' ? ` <a class="sr-link" href="#" style="color:#D97B1A;border-color:rgba(255,179,92,0.4);" onclick="srUnpublish('${r.id}');return false;">공개 취소</a>` : ''} <a class="sr-link" href="#" style="color:#D64545;border-color:rgba(214,69,69,0.3);" onclick="srDeleteReport('${r.id}');return false;">삭제</a></td>
       </tr>`).join('');
   } catch (e) {
     body.innerHTML = `<tr><td colspan="9" style="color:#D64545;padding:20px;text-align:center;">오류: ${srEsc(e.message)}</td></tr>`;
   }
+};
+
+// ── 가산점 고치기 (자동 값이 기본, 학생별로 자유롭게) ──
+window.srBonus = async function (id) {
+  const r = srRows.find((x) => x.id === id); if (!r) return;
+  try {
+    const m = await import(new URL('report-bonus.js?v=1798900000', location.href).href);
+    m.openBonusEditor({ rep: r, save: async (patch) => { await updateDoc(doc(db, 'studentReports', id), patch); srMsg(`${r.studentName} 학생 가산점을 저장했습니다.`, 'success'); srLoad(); } });
+  } catch (e) { srMsg('가산점 화면 오류: ' + e.message, 'error'); }
 };
 
 // ── ④ 학부모 공개: 검수 완료(reviewed) → 발송(sent). 학부모 페이지·학생 계정에서 열람 가능해짐 ──

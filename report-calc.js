@@ -13,9 +13,9 @@ export const CRITERIA = {
   // 유형 판정: 그 유형을 minItems문항 이상 풀었을 때만
   strongPct: 90, weakPct: 70, minItems: 2,
   topN: 3,
-  // 등급 점수 = 기본 점수 + 가산점(최대 10점), 100점까지 (2027.01)
+  // 등급 점수 = 기본 점수 + 가산점, 100점까지 (2027.01). 가산점 합계에는 상한이 없고, 아래 자동 값은 기본값 — 선생님·관리자가 학생별로 고칠 수 있음(report-bonus.js)
   //   기본 점수: 테스트 정답률 70% + 숙제·교재 정답률 30%. 한쪽이 10문항 미만이면 전체 정답률
-  testWeight: 0.7, minPart: 10, bonusMax: 10, fewItems: 20,
+  testWeight: 0.7, minPart: 10, fewItems: 20,
 };
 // 이 달부터는 선생님 포털 일일테스트를 빼고 HCS 채점 결과만 씀 (12월분까지는 둘 다)
 export const HCS_ONLY_FROM = '2027-01';
@@ -96,7 +96,21 @@ function bookItems(books, month, skip) {
   return out;
 }
 
-// ── 가산점 (빼는 점수는 없음, 합계 최대 10점) ──
+// 가산점을 넣은 종합 점수 · 등급
+export function scoreWith(s, items) {
+  const bonus = Math.round((items || []).reduce((a, b) => a + (Number(b.point) || 0), 0) * 10) / 10;
+  const score = s.base == null ? null : Math.min(100, Math.round((s.base + bonus) * 10) / 10);
+  return { bonus, score, gradeBand: score == null ? null : gradeOf(score) };
+}
+// 다시 집계할 때: 손으로 고친 가산점은 그대로 두고 새 기본 점수에 더함
+export function keepBonus(rep, prev) {
+  const p = prev && prev.summary;
+  if (!p || !p.bonusEdited || rep.summary.base == null) return rep;
+  const items = p.bonusItems || [];
+  return { ...rep, summary: { ...rep.summary, bonusItems: items, bonusEdited: true, ...scoreWith(rep.summary, items) } };
+}
+
+// ── 가산점 기본값 (빼는 점수는 없음) ──
 export function bonusOf({ hard, rows, hwAssigned, hwDone, testCount, absent, retake }) {
   const out = [];
   // ① 심화 도전 3점: 「상」 이상 5문항 이상
@@ -192,8 +206,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
     ? Math.round(100 * (CRITERIA.testWeight * part.test.correct / part.test.total + (1 - CRITERIA.testWeight) * part.hw.correct / part.hw.total))
     : pct;
   const bonusItems = acc.total ? bonusOf({ hard, rows: testRows, hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
-  const bonus = Math.min(CRITERIA.bonusMax, bonusItems.reduce((a, b) => a + b.point, 0));
-  const score = base == null ? null : Math.min(100, base + bonus);
+  const { bonus, score, gradeBand } = scoreWith({ base }, bonusItems);
 
   // 반 평균 (같은 반 학생들의 전체 정답률 평균)
   let classAvg = null;
@@ -214,8 +227,8 @@ export function buildStudentReport({ student, month, tests, results, classResult
       tests: mine.length, testCount, hwCount, bookTotal, total: acc.total, correct: acc.correct, pct,
       testPct: pctOf(part.test.correct, part.test.total), testTotal: part.test.total,
       hwPct: pctOf(part.hw.correct, part.hw.total), hwTotal: part.hw.total,
-      base, weighted: both, bonus, bonusItems, score, few: acc.total < CRITERIA.fewItems,
-      gradeBand: score == null ? null : gradeOf(score),
+      base, weighted: both, bonus, bonusItems, bonusAuto: bonusItems, bonusEdited: false, score, few: acc.total < CRITERIA.fewItems,
+      gradeBand,
       avgDiff: acc.total ? Math.round(acc.diffSum / acc.total * 10) / 10 : null,
       classAvgPct: classAvg,
       absent,
@@ -267,8 +280,7 @@ export function draftComment(rep) {
   const code = given.charCodeAt(given.length - 1) - 0xAC00, name = code >= 0 && code < 11172 && code % 28 ? given + '이' : given;   // 받침 있으면 「민준이는」, 없으면 「은서는」
   if (!s.total) return `${rep.studentName} 학생은 이번 달 채점된 기록이 없어 집계되지 않았습니다.`;
   const parts = [];
-  parts.push(`${name}는 이번 달 ${countText(s)}, 총 ${s.total}문항을 풀어 정답률 ${s.pct}%를 기록했고, 종합 ${s.score}점으로 ${s.gradeBand}등급입니다.`);
-  if (s.bonusItems.length) parts.push(`${s.bonusItems.map((x) => x.name).join(' · ')} 부분에서 가산점을 받았습니다.`);
+  parts.push(`${name}는 이번 달 ${countText(s)}, 총 ${s.total}문항을 풀어 정답률 ${s.pct}%를 기록했습니다.`);   // 점수·등급은 가산점을 고치면 바뀌므로 의견에는 적지 않음
   if (s.classAvgPct != null) {
     const d = s.pct - s.classAvgPct;
     parts.push(d >= 5 ? `반 평균(${s.classAvgPct}%)보다 높은 정답률로 안정적인 흐름을 보였습니다.` : d <= -5 ? `반 평균(${s.classAvgPct}%)에는 다소 못 미쳐 보완이 필요합니다.` : `반 평균(${s.classAvgPct}%)과 비슷한 수준을 유지했습니다.`);

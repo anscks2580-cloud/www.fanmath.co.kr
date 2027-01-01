@@ -83,7 +83,7 @@
 <div class="wrap" id="app"><div class="empty">보고서를 불러오는 중...</div></div>
 
 <script type="module">
-import { buildStudentReport, draftComment, countText, CRITERIA } from './report-calc.js?v=1798800000';
+import { buildStudentReport, draftComment, countText, CRITERIA } from './report-calc.js?v=1798900000';
 const $app = document.getElementById('app');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const params = new URLSearchParams(location.search);
@@ -155,7 +155,7 @@ function render(rep) {
     </div>
 
     ${s.score != null ? `<div class="card">
-      <h2>등급 점수 <small>기본 점수 + 가산점 (최대 ${CRITERIA.bonusMax}점)</small></h2>
+      <h2>등급 점수 <small>기본 점수 + 가산점</small></h2>
       <table class="tests"><tbody>
         <tr><td><b>기본 점수</b></td><td>${s.weighted ? `테스트 정답률 ${s.testPct}% × 70% + 숙제·교재 정답률 ${s.hwPct}% × 30%` : '전체 정답률'}</td><td class="r"><b>${s.base}점</b></td></tr>
         ${(s.bonusItems || []).map((b) => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.why)}</td><td class="r" style="color:var(--good);font-weight:700;">+${b.point}점</td></tr>`).join('')}
@@ -195,7 +195,7 @@ function render(rep) {
       <tbody>${rep.tests.map((t) => `<tr><td>${t.date.slice(5).replace('-', '/')}</td><td>${t.kind ? `<span class="badge">${{ test: '테스트', hw: '숙제', book: '교재' }[t.kind]}</span> ` : ''}${esc(t.range || t.title)}</td><td class="r">${t.correct}/${t.total}</td><td class="r"><b>${t.pct}%</b></td></tr>`).join('')}</tbody></table>
     </div>
 
-    <p class="foot">${s.score != null ? '* 등급은 기본 점수에 심화 도전 · 성장(꾸준함) · 성실 · 오답 극복 가산점을 더한 종합 점수로 산정합니다. 1등급 90점 이상 · 2등급 80점 이상 · 3등급 70점 이상 · 4등급 50점 이상 · 5등급 50점 미만.' : '* 등급은 보고서 기간에 푼 일일테스트 정답률로 산정합니다. 1등급 90% 이상 · 2등급 80% 이상 · 3등급 70% 이상 · 4등급 50% 이상 · 5등급 50% 미만.'}<br>
+    <p class="foot">${s.score != null ? '* 등급은 기본 점수에 학습 과정과 노력을 반영한 가산점을 더한 종합 점수로 산정합니다. 1등급 90점 이상 · 2등급 80점 이상 · 3등급 70점 이상 · 4등급 50점 이상 · 5등급 50점 미만.' : '* 등급은 보고서 기간에 푼 일일테스트 정답률로 산정합니다. 1등급 90% 이상 · 2등급 80% 이상 · 3등급 70% 이상 · 4등급 50% 이상 · 5등급 50% 미만.'}<br>
     * 난이도는 문항별 전국 정답률을 기준으로 하(1)~최상(5)으로 나눈 학원 자체 기준입니다. 잘하는 유형은 정답률 ${CRITERIA.strongPct}% 이상, 보완할 유형은 ${CRITERIA.weakPct}% 미만입니다.<br>
     * 송우찬수학학원 ${BR} · 문의 ${PHONE}</p>`;
   setTimeout(reportHeight, 50);
