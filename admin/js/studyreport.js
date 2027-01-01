@@ -199,7 +199,7 @@ window.srLoad = async function () {
 window.srBonus = async function (id) {
   const r = srRows.find((x) => x.id === id); if (!r) return;
   try {
-    const m = await import(new URL('report-bonus.js?v=1798900000', location.href).href);
+    const m = await import(new URL('report-bonus.js?v=1799000000', location.href).href);
     m.openBonusEditor({ rep: r, save: async (patch) => { await updateDoc(doc(db, 'studentReports', id), patch); srMsg(`${r.studentName} 학생 가산점을 저장했습니다.`, 'success'); srLoad(); } });
   } catch (e) { srMsg('가산점 화면 오류: ' + e.message, 'error'); }
 };
