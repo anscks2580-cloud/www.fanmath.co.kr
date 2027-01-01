@@ -83,7 +83,7 @@
 <div class="wrap" id="app"><div class="empty">보고서를 불러오는 중...</div></div>
 
 <script type="module">
-import { buildStudentReport, draftComment, CRITERIA } from './report-calc.js';
+import { buildStudentReport, draftComment, countText, CRITERIA } from './report-calc.js?v=1798800000';
 const $app = document.getElementById('app');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const params = new URLSearchParams(location.search);
@@ -140,26 +140,35 @@ function render(rep) {
       <div class="brand">SONGMATH · ${BR}</div>
       <h1>${y}년 ${parseInt(m, 10)}월 학습 보고서</h1>
       <div class="who">${esc(rep.studentName)} 학생 <span style="opacity:.6">·</span> ${esc(rep.grade)} ${rep.classGroup ? `<span class="badge" style="background:rgba(255,255,255,.12);color:#F0C040;">${esc(rep.classGroup)}</span>` : ''}</div>
-      <div class="period">학습 반영 기간 ${y}.${m}.01 – ${y}.${m}.${last} · 일일테스트 ${s.tests}회 기준</div>
+      <div class="period">학습 반영 기간 ${y}.${m}.01 – ${y}.${m}.${last} · ${countText(s)} 기준</div>
     </div>
 
     <div class="card">
       <h2>이번 달 한눈에 <small>학원 자체 기준</small></h2>
       ${s.total ? `
       <div class="tiles">
-        <div class="tile gold"><div class="k">등급</div><div class="v">${s.gradeBand}<small>등급</small></div><div class="s">정답률 ${CRITERIA.gradeBands.find(([,g]) => g === s.gradeBand)[0]}% 이상</div></div>
+        <div class="tile gold"><div class="k">등급</div><div class="v">${s.gradeBand}<small>등급</small></div><div class="s">${s.score != null ? `종합 ${s.score}점${s.few ? ' · 참고용' : ''}` : `정답률 ${CRITERIA.gradeBands.find(([,g]) => g === s.gradeBand)[0]}% 이상`}</div></div>
         <div class="tile"><div class="k">정답률</div><div class="v">${s.pct}<small>%</small></div><div class="s">${s.classAvgPct != null ? `반 평균 ${s.classAvgPct}%` : '&nbsp;'}</div></div>
         <div class="tile"><div class="k">푼 문항</div><div class="v">${s.total}</div><div class="s">${s.correct}문항 정답</div></div>
         <div class="tile"><div class="k">평균 난이도</div><div class="v">${s.avgDiff}</div><div class="s">${diffLb[Math.round(s.avgDiff)]} 수준 (1~5)</div></div>
       </div>` : '<div class="empty">이번 달 채점된 테스트가 없습니다.</div>'}
     </div>
 
+    ${s.score != null ? `<div class="card">
+      <h2>등급 점수 <small>기본 점수 + 가산점 (최대 ${CRITERIA.bonusMax}점)</small></h2>
+      <table class="tests"><tbody>
+        <tr><td><b>기본 점수</b></td><td>${s.weighted ? `테스트 정답률 ${s.testPct}% × 70% + 숙제·교재 정답률 ${s.hwPct}% × 30%` : '전체 정답률'}</td><td class="r"><b>${s.base}점</b></td></tr>
+        ${(s.bonusItems || []).map((b) => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.why)}</td><td class="r" style="color:var(--good);font-weight:700;">+${b.point}점</td></tr>`).join('')}
+        <tr><td><b>종합</b></td><td>${s.gradeBand}등급${s.few ? ' (푼 문항이 적어 참고용)' : ''}</td><td class="r"><b style="color:var(--accent);font-size:15px;">${s.score}점</b></td></tr>
+      </tbody></table>
+    </div>` : ''}
+
     ${rep.comment ? `<div class="card"><h2>선생님 의견</h2><div class="comment">${esc(rep.comment)}<div class="by">${esc(rep.teacherName || '')} 선생님</div></div></div>` : ''}
 
     <div class="card">
       <h2>주차별 정답률 <small>주 단위 흐름</small></h2>
       ${rep.weekly.length ? `<div class="cols">${rep.weekly.map((w) => `
-        <div class="col"><span class="pc">${w.pct}%</span><div class="st" style="height:${Math.max(3, w.pct / maxW * 80)}%"></div><span class="lb">${parseInt(m,10)}월 ${w.week}주<small>${w.total}문항</small></span></div>`).join('')}</div>` : '<div class="empty">자료 없음</div>'}
+        <div class="col"><span class="pc">${w.pct}%</span><div class="st" style="height:${Math.max(3, Math.round(w.pct / maxW * 60))}px;flex-shrink:0"></div><span class="lb">${parseInt(m,10)}월 ${w.week}주<small>${w.total}문항</small></span></div>`).join('')}</div>` : '<div class="empty">자료 없음</div>'}
     </div>
 
     <div class="card">
@@ -181,12 +190,12 @@ function render(rep) {
     </div>
 
     <div class="card">
-      <h2>이번 달 테스트 <small>${rep.tests.length}회${s.absent ? ` · 결시 ${s.absent}회` : ''}</small></h2>
+      <h2>이번 달 학습 기록 <small>${countText(s)}${s.absent ? ` · 결시 ${s.absent}회` : ''}</small></h2>
       <table class="tests"><thead><tr><th>날짜</th><th>범위</th><th class="r">문항</th><th class="r">정답률</th></tr></thead>
-      <tbody>${rep.tests.map((t) => `<tr><td>${t.date.slice(5).replace('-', '/')}</td><td>${esc(t.range || t.title)}</td><td class="r">${t.correct}/${t.total}</td><td class="r"><b>${t.pct}%</b></td></tr>`).join('')}</tbody></table>
+      <tbody>${rep.tests.map((t) => `<tr><td>${t.date.slice(5).replace('-', '/')}</td><td>${t.kind ? `<span class="badge">${{ test: '테스트', hw: '숙제', book: '교재' }[t.kind]}</span> ` : ''}${esc(t.range || t.title)}</td><td class="r">${t.correct}/${t.total}</td><td class="r"><b>${t.pct}%</b></td></tr>`).join('')}</tbody></table>
     </div>
 
-    <p class="foot">* 등급은 보고서 기간에 푼 일일테스트 정답률로 산정합니다. 1등급 90% 이상 · 2등급 80% 이상 · 3등급 70% 이상 · 4등급 50% 이상 · 5등급 50% 미만.<br>
+    <p class="foot">${s.score != null ? '* 등급은 기본 점수에 심화 도전 · 성장(꾸준함) · 성실 · 오답 극복 가산점을 더한 종합 점수로 산정합니다. 1등급 90점 이상 · 2등급 80점 이상 · 3등급 70점 이상 · 4등급 50점 이상 · 5등급 50점 미만.' : '* 등급은 보고서 기간에 푼 일일테스트 정답률로 산정합니다. 1등급 90% 이상 · 2등급 80% 이상 · 3등급 70% 이상 · 4등급 50% 이상 · 5등급 50% 미만.'}<br>
     * 난이도는 문항별 전국 정답률을 기준으로 하(1)~최상(5)으로 나눈 학원 자체 기준입니다. 잘하는 유형은 정답률 ${CRITERIA.strongPct}% 이상, 보완할 유형은 ${CRITERIA.weakPct}% 미만입니다.<br>
     * 송우찬수학학원 ${BR} · 문의 ${PHONE}</p>`;
   setTimeout(reportHeight, 50);

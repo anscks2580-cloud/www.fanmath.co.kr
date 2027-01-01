@@ -62,6 +62,7 @@ async function srFetchMonth(month) {
   // 학년은 시험지 학년(r.grade)이 아니라 반 이름 앞의 학년(예: '고1 3-A' → 고1)을 우선 — 고등반이 중1 시험지를 풀어도 고등으로 판단
   const gradeOfClass = (c) => { const m = /^(초|중|고)\s*(\d)/.exec(String(c || '').trim()); return m ? m[1] + m[2] : ''; };
   results.forEach((r) => { if (!monthInfo[r.studentId] || r.date > monthInfo[r.studentId].date) monthInfo[r.studentId] = { grade: gradeOfClass(r.classGroup) || r.grade || '', classGroup: r.classGroup || '', date: r.date }; });
+  const books = []; (await getDocs(query(collection(db, 'bookMarks'), where('updatedAt', '>=', new Date(`${from}T00:00:00+09:00`))))).forEach((d) => books.push(d.data()));   // HCS 교재 직접 채점
   const sSnap = await getDocs(collection(db, 'students'));
   const students = [];
   sSnap.forEach((d) => {
@@ -70,7 +71,7 @@ async function srFetchMonth(month) {
     if (m && m.grade) { if (srIsMiddle(m)) students.push({ ...s, grade: m.grade, classGroup: m.classGroup || s.classGroup }); }   // 그 달 학년·반으로 보고서 작성
     else if (srIsMiddle(s)) students.push(s);
   });
-  return { tests, results, students };
+  return { tests, results, students, books };
 }
 
 // ── ① 생성 ──
@@ -82,32 +83,22 @@ window.srGenerate = async function (silent = false) {
   if (!silent && !confirm(`${month} 보고서를 생성할까요?\n이미 있는 초안은 숫자가 다시 계산됩니다. (검수 완료된 의견은 유지)`)) return;
   srMsg('집계 중...', 'success');
   try {
-    const { tests, results, students } = await srFetchMonth(month);
-    if (!tests.length) { srMsg(`${month}에 HCS로 출제·채점한 기록(또는 일일테스트)이 없습니다.`, 'error'); return; }
-    const byStudent = {};
-    results.forEach((r) => (byStudent[r.studentId] = byStudent[r.studentId] || []).push(r));
-    const byClass = {};
-    results.forEach((r) => { const t = tests.find((x) => x.id === r.testId); const c = t?.classGroup || ''; (byClass[c] = byClass[c] || []).push(r); });
+    const { tests, results, students, books } = await srFetchMonth(month);
+    const all = srCalc.buildAll({ month, tests, results, students, books });
+    if (!all.length) { srMsg(`${month}에 HCS로 출제·채점한 기록(또는 일일테스트)이 없습니다.`, 'error'); return; }
     const existing = {};
     const eSnap = await getDocs(query(collection(db, 'studentReports'), where('month', '==', month)));
     eSnap.forEach((d) => { existing[d.id] = d.data(); });
 
     let made = 0, skipped = 0, kept = 0; const failed = [];
-    const targets = students.filter((s) => byStudent[s.id] && (!teacherUid || s.teacherUid === teacherUid));
-    for (const s of targets) {
-      const myRes = byStudent[s.id];
-      const myTests = tests.filter((t) => myRes.some((r) => r.testId === t.id));
-      const cls = myTests[0]?.classGroup || s.classGroup || '';
-      const rep = srCalc.buildStudentReport({ student: s, month, tests, results: myRes, classResults: byClass[cls] || [] });
+    const targets = all.filter((x) => !teacherUid || x.student.teacherUid === teacherUid);
+    for (const { student: s, rep } of targets) {
       const id = `${month}_${s.id}`;
       const prev = existing[id];
       if (prev && prev.status === 'sent') { skipped++; continue; }
       const keepComment = prev && prev.status === 'reviewed' && prev.comment;
       const data = {
         ...rep,
-        classGroup: cls || rep.classGroup,
-        teacherUid: s.teacherUid || myTests[0]?.teacherUid || '',
-        teacherName: s.teacherName || myTests[0]?.teacherName || '',
         comment: keepComment ? prev.comment : srCalc.draftComment(rep),
         commentAuto: keepComment ? (prev.commentAuto || '') : srCalc.draftComment(rep),
         status: keepComment ? 'reviewed' : 'draft',
@@ -176,7 +167,9 @@ window.srLoad = async function () {
     srRows = srRows.filter((r) => !/과외/.test(String(r.classGroup || '')));   // 반이 과외인 학생은 월말보고서 해당 없음
     srRenderReview(srRows);   // 선생님 필터와 상관없이 전체 기준
     if (teacherUid) srRows = srRows.filter((r) => r.teacherUid === teacherUid);
-    srRows.sort((a, b) => (a.classGroup || '').localeCompare(b.classGroup || '', 'ko') || (a.studentName || '').localeCompare(b.studentName || '', 'ko'));
+    const brOf = (r) => { const b = r.branch || srBranchOfTeacher(r.teacherUid, r.teacherName); return /산본/.test(b) ? '산본관' : /평촌/.test(b) ? '평촌관' : '미지정'; };
+    const brNo = (r) => ['평촌관', '산본관', '미지정'].indexOf(brOf(r));
+    srRows.sort((a, b) => brNo(a) - brNo(b) || (a.classGroup || '').localeCompare(b.classGroup || '', 'ko') || (a.studentName || '').localeCompare(b.studentName || '', 'ko'));
     const st = { draft: 0, reviewed: 0, sent: 0 };
     srRows.forEach((r) => { st[r.status] = (st[r.status] || 0) + 1; });
     document.getElementById('srStat').innerHTML = srRows.length
@@ -184,7 +177,7 @@ window.srLoad = async function () {
       : '';
     if (!srRows.length) { body.innerHTML = `<tr><td colspan="9" style="color:var(--muted);padding:20px;text-align:center;">${srEsc(month)} 보고서가 없습니다${teacherUid ? ' (이 선생님 담당 학생 없음)' : ''}. ① 내보내기 → Claude 정리 → ② 가져오기로 만들어 주세요.</td></tr>`; return; }
     const stLabel = { draft: '초안', reviewed: '검수 완료', sent: '발송됨' };
-    body.innerHTML = srRows.map((r) => `
+    body.innerHTML = srRows.map((r, i) => `${!i || brOf(srRows[i - 1]) !== brOf(r) ? `<tr><td colspan="9" style="font-weight:700;background:rgba(91,63,166,0.07);">${brOf(r)} ${srRows.filter((x) => brOf(x) === brOf(r)).length}명</td></tr>` : ''}
       <tr>
         <td style="font-weight:600;color:var(--off-white);">${srEsc(r.studentName)} <span style="font-size:11px;color:var(--muted);">${srEsc(r.grade)}</span></td>
         <td>${srEsc(r.classGroup || '-')}</td>
@@ -192,7 +185,7 @@ window.srLoad = async function () {
         <td class="r">${r.summary?.tests ?? 0}회</td>
         <td class="r">${r.summary?.total ?? 0}</td>
         <td class="r">${r.summary?.pct ?? '-'}%</td>
-        <td class="r">${r.summary?.gradeBand ?? '-'}</td>
+        <td class="r">${r.summary?.gradeBand ?? '-'}${r.summary?.score != null ? ` <span style="font-size:11px;color:var(--muted);">${r.summary.score}점</span>` : ''}</td>
         <td><span class="sr-st ${r.status || 'none'}">${stLabel[r.status] || r.status || '-'}</span></td>
         <td style="white-space:nowrap;"><a class="sr-link" href="report.html?id=${encodeURIComponent(r.id)}" target="_blank">미리보기</a> <a class="sr-link" href="#" onclick="srReportPdfOne('${r.id}');return false;">PDF</a>${r.status === 'sent' ? ` <a class="sr-link" href="#" style="color:#D97B1A;border-color:rgba(255,179,92,0.4);" onclick="srUnpublish('${r.id}');return false;">공개 취소</a>` : ''} <a class="sr-link" href="#" style="color:#D64545;border-color:rgba(214,69,69,0.3);" onclick="srDeleteReport('${r.id}');return false;">삭제</a></td>
       </tr>`).join('');
@@ -221,6 +214,9 @@ window.srUnpublish = async function (id) {
   srLoad();
 };
 
+// 유형이 빠진 문항이 있는 포털 시험지만 (HCS 출제분은 유형이 이미 들어 있음)
+const srNeedsItems = (t) => t.source !== 'worksheet' && (t.items || []).filter((it) => it.type).length < (t.questionCount || 1);
+
 // ── ② 내보내기: Claude에게 줄 파일 (숫자 요약 + 자동 의견) ──
 window.srExport = async function () {
   const month = document.getElementById('srMonth').value;
@@ -229,19 +225,19 @@ window.srExport = async function () {
   try {
     const [from, to] = srMonthRange(month);
     const tSnap = await getDocs(query(collection(db, 'dailyTests'), where('date', '>=', from), where('date', '<=', to)));
-    tSnap.forEach((d) => { const t = d.data(); tests.push({ id: d.id, date: t.date, title: t.title, fileName: t.fileName, grade: t.grade, classGroup: t.classGroup, teacherName: t.teacherName, range: t.range || '', questionCount: t.questionCount, itemsParsed: !!t.itemsParsed, items: t.items || [], downloadURL: t.downloadURL || '' }); });
+    tSnap.forEach((d) => { const t = d.data(); tests.push({ id: d.id, source: t.source || '', needsItems: srNeedsItems(t), date: t.date, title: t.title, fileName: t.fileName, grade: t.grade, classGroup: t.classGroup, teacherName: t.teacherName, range: t.range || '', questionCount: t.questionCount, itemsParsed: !!t.itemsParsed, items: t.items || [], downloadURL: t.downloadURL || '' }); });
     tests.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     const rSnap = await getDocs(query(collection(db, 'dailyTestResults'), where('date', '>=', from), where('date', '<=', to)));
-    rSnap.forEach((d) => { const r = d.data(); results.push({ testId: r.testId, studentId: r.studentId, studentName: r.studentName, grade: r.studentGrade || r.grade, classGroup: r.classGroup || '', teacherName: r.teacherName, date: r.date, total: r.total, wrong: r.wrong || [], absent: !!r.absent }); });
+    rSnap.forEach((d) => { const r = d.data(); results.push({ source: r.source || '', mode: r.mode || '', graded: !!r.graded, retakeOf: r.retakeOf || '', needReview: r.needReview || [], testId: r.testId, studentId: r.studentId, studentName: r.studentName, grade: r.studentGrade || r.grade, classGroup: r.classGroup || '', teacherName: r.teacherName, date: r.date, total: r.total, wrong: r.wrong || [], absent: !!r.absent }); });
   } catch (e) { /* 시험지 없이도 내보냄 */ }
-  const needs = tests.filter((t) => !t.itemsParsed).map((t) => `${t.date} ${t.fileName || t.title}`);
+  const needs = tests.filter((t) => t.needsItems).map((t) => `${t.date} ${t.fileName || t.title}`);
   const out = srRows.map((r) => ({
-    id: r.id, month: r.month, studentName: r.studentName, grade: r.grade, classGroup: r.classGroup, teacherName: r.teacherName, status: r.status,
+    id: r.id, month: r.month, branch: r.branch || '', studentName: r.studentName, grade: r.grade, classGroup: r.classGroup, teacherName: r.teacherName, status: r.status,
     summary: r.summary, weekly: r.weekly, units: r.units, strong: r.strong, weak: r.weak, diffs: r.diffs, tests: r.tests,
     comment: r.comment,
   }));
   const blob = new Blob([JSON.stringify({ month, exportedAt: new Date().toISOString(),
-    note: 'tests[].items 가 비어 있는 시험지(itemsParsed=false)는 PDF를 보고 items=[{n,type,unit,diff(1~5),natRate?}] 를 채워서 ③ 가져오기로 올리면 다시 집계됩니다.',
+    note: 'needsItems=true 인 시험지는 PDF를 보고 items=[{n,type,unit,diff(1~5),natRate?}] 를 채워서 ③ 가져오기로 올리면 다시 집계됩니다.',
     testsNeedingClassification: needs, tests, results, reports: out }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `학습보고서_${month}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -260,8 +256,8 @@ window.srDownloadPdfZip = async function () {
   try {
     const [from, to] = srMonthRange(month);
     const tSnap = await getDocs(query(collection(db, 'dailyTests'), where('date', '>=', from), where('date', '<=', to)));
-    const tests = []; tSnap.forEach((d) => tests.push({ id: d.id, ...d.data() }));
-    if (!tests.length) { srMsg('이 달에 등록된 시험지가 없습니다.', 'error'); return; }
+    const tests = []; tSnap.forEach((d) => { const t = { id: d.id, ...d.data() }; if (srNeedsItems(t)) tests.push(t); });
+    if (!tests.length) { srMsg('유형을 채울 시험지가 없습니다. PDF는 받지 않아도 됩니다.', 'error'); return; }
     const zip = new JSZip(); let n = 0; const fail = [];
     const safe = (x) => String(x || '').replace(/[\\/:*?"<>|]/g, '_');
     for (const t of tests) {

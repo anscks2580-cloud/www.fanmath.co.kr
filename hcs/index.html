@@ -4370,7 +4370,8 @@ const bkSaveNote=t=>{ const e=$('bkSave'); if(e) e.textContent=t; };
 function bkPut(pid,v,st){ const s=st.get(pid);
   if(s&&s.src==='test'&&s.v!=='p'){ if(!v) return false; const r=s.r, n=s.n; if(ME.ta&&r.assignedByUid!==ME.uid){ toast('담당 선생님이 낸 숙제라 조교 화면에서는 고칠 수 없어요'); return false; } const w=new Set(r.wrong||[]), rv=new Set(r.needReview||[]); rv.delete(n); v==='x'?w.add(n):w.delete(n);
     r.wrong=[...w].sort((a,b)=>a-b); r.needReview=[...rv].sort((a,b)=>a-b); const N=r.total||(s.t.problemIds||[]).length; r.total=N; r.score=N-r.wrong.length; r.percentage=N?Math.round(r.score/N*100):null; r.graded=true; bkDirtyR.set(r.id,r); return true; }
-  const d=bkDoc(BK.book,BK.stu,true); if(v) d.marks[pid]=v; else { if(!(pid in d.marks)) return false; delete d.marks[pid]; } bkDirty.add(bkKey(BK.book,BK.stu)); return true; }
+  const d=bkDoc(BK.book,BK.stu,true); const at=d.marksAt||(d.marksAt={});   // (2027.01) 채점한 날짜|난이도|단원|유형 — 월간 보고서용. 날짜 없이 채점돼 있던 것은 고쳐도 날짜를 새로 붙이지 않음
+  if(v){ if(!(pid in d.marks)){ const p=BKP.find(x=>x.id===pid); at[pid]=[todayStr(),p?diffOf(levelOf(p)):3,(p?unitNameOf(p)||'':'').replace(/\|/g,' '),p?mfOf(p)||p.type||'':''].join('|'); } d.marks[pid]=v; } else { if(!(pid in d.marks)) return false; delete d.marks[pid]; delete at[pid]; } bkDirty.add(bkKey(BK.book,BK.stu)); return true; }
 // 번호 줄을 누를 때마다: 오답 → 미채점 → 정답 → 오답 … (처음 누르면 오답). 숙제로 채점된 문제는 정답 ↔ 오답만
 function bkTap(pid){ if(!BK.stu||!BK.book) return; const st=bkStat(BK.stu,BK.book); const s=st.get(pid); const cur=s?s.v:''; let v;
   if(s&&s.src==='test'&&cur!=='p') v=cur==='o'?'x':cur==='x'?'o':'x';
@@ -4385,7 +4386,7 @@ function bkRest(){ if(!BK.stu) return; const g=BKPG.find(x=>x.page===BK.page); i
 function bkQueueSave(){ clearTimeout(bkTimer); bkSaveNote('저장 중…'); bkTimer=setTimeout(bkFlush,500); }
 async function bkFlush(){ clearTimeout(bkTimer); if(!ME||(!bkDirty.size&&!bkDirtyR.size)) return; const ks=[...bkDirty], rs=[...bkDirtyR.values()]; bkDirty.clear(); bkDirtyR.clear(); bkSaving++;
   try{ await Promise.all([...ks.map(k=>{ const d=MK.get(k); if(!d) return null; if(d.assigned===undefined){ d.assigned=true; d.assignedAt=todayStr(); }
-        return FB.saveBookMark(bkMarkId(d.book,d.studentId),{ ...bkIdent(d.book,d.studentId), assigned:d.assigned, assignedAt:d.assignedAt||todayStr(), marks:d.marks||{}, updatedBy:ME.name||'' }); }),
+        return FB.saveBookMark(bkMarkId(d.book,d.studentId),{ ...bkIdent(d.book,d.studentId), assigned:d.assigned, assignedAt:d.assignedAt||todayStr(), marks:d.marks||{}, marksAt:d.marksAt||{}, updatedBy:ME.name||'' }); }),
       ...rs.map(r=>FB.patchResult(r.id,{ wrong:r.wrong, needReview:r.needReview, score:r.score, percentage:r.percentage, total:r.total, graded:true }))]);
     bkSaveNote('저장됨'); BK.err=''; if(rs.length){ renderAsg(); autoWrongSheets(); } }
   catch(e){ console.warn('[교재] 저장',e); ks.forEach(k=>bkDirty.add(k)); rs.forEach(r=>bkDirtyR.set(r.id,r)); bkSaveNote('저장 실패'); toast('저장 실패: '+(e.code||e.message)+(/permission/i.test(e.code||e.message||'')?' — Firebase 규칙(bookMarks)을 올려야 해요':'')); }

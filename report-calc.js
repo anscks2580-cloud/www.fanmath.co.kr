@@ -13,7 +13,13 @@ export const CRITERIA = {
   // 유형 판정: 그 유형을 minItems문항 이상 풀었을 때만
   strongPct: 90, weakPct: 70, minItems: 2,
   topN: 3,
+  // 등급 점수 = 기본 점수 + 가산점(최대 10점), 100점까지 (2027.01)
+  //   기본 점수: 테스트 정답률 70% + 숙제·교재 정답률 30%. 한쪽이 10문항 미만이면 전체 정답률
+  testWeight: 0.7, minPart: 10, bonusMax: 10, fewItems: 20,
 };
+// 이 달부터는 선생님 포털 일일테스트를 빼고 HCS 채점 결과만 씀 (12월분까지는 둘 다)
+export const HCS_ONLY_FROM = '2027-01';
+export const branchOf = (b) => /산본/.test(String(b || '')) ? '산본관' : /평촌/.test(String(b || '')) ? '평촌관' : '';
 
 export const gradeOf = (pct) => (CRITERIA.gradeBands.find(([min]) => pct >= min) || [0, 5])[1];
 export const diffOf = (natRate) => natRate == null ? CRITERIA.diffDefault : (CRITERIA.diffBands.find(([min]) => natRate >= min) || [0, 5])[1];
@@ -61,40 +67,102 @@ function weekIndex(dateStr) {
   return Math.floor((d.getDate() - 1 + offset) / 7) + 1;
 }
 
+// ── 집계에 쓰는 기록인지 ──
+// HCS 출제분(source 'worksheet')은 채점을 끝낸 것만. 오답 시험지·다시 출제(retakeOf)는 같은 문제를 또 푼 것이라 정답률에서 뺌(가산점에만 씀)
+const isHcs = (r) => r.source === 'worksheet';
+const isTest = (r, t) => !isHcs(r) || (r.mode || t.mode) === 'class';   // 포털 일일테스트 · HCS 수업 테스트 = 테스트, 나머지 = 숙제
+const sizeOf = (r, t) => t.questionCount || r.total || 0;
+// 채점에 넣는 문항의 정오. 「확인 필요」(자동 채점이 판정하지 못한 주관식)는 맞음·틀림 어느 쪽으로도 세지 않음
+function marksOf(r, t) {
+  const wrong = new Set(r.wrong || []), rv = new Set(r.needReview || []), out = [];
+  for (let n = 1; n <= sizeOf(r, t); n++) if (!rv.has(n)) out.push([n, !wrong.has(n)]);
+  return out;
+}
+// 학생 한 명의 기록 중 쓸 것만. 같은 날 같은 시험을 포털과 HCS 양쪽에 넣은 것(문항 수·틀린 번호가 똑같음)은 HCS 것만 남김
+function pickUsable(results, testById) {
+  const ok = results.filter((r) => !r.absent && testById[r.testId] && !(isHcs(r) && !r.graded) && !r.retakeOf && !testById[r.testId].retakeOf);
+  const sig = (r) => `${r.date || testById[r.testId].date}|${sizeOf(r, testById[r.testId])}|${[...(r.wrong || [])].sort((a, b) => a - b).join(',')}`;
+  const hcs = new Set(ok.filter((r) => isHcs(r) && (r.wrong || []).length).map(sig));
+  return ok.filter((r) => isHcs(r) || !(r.wrong || []).length || !hcs.has(sig(r)));
+}
+// HCS 교재 직접 채점(bookMarks) 중 그 달에 채점한 것. marksAt[문항id] = '날짜|난이도|단원|유형'
+function bookItems(books, month, skip) {
+  const out = [];
+  (books || []).forEach((b) => Object.entries(b.marksAt || {}).forEach(([pid, v]) => {
+    const m = (b.marks || {})[pid]; if ((m !== 'o' && m !== 'x') || skip.has(pid)) return;
+    const [date, diff, unit, ...type] = String(v).split('|');
+    if (date.slice(0, 7) === month) out.push({ book: b.book || '교재', date, diff: Number(diff) || CRITERIA.diffDefault, unit: unit || b.book || '기타', type: type.join('|'), ok: m === 'o' });
+  }));
+  return out;
+}
+
+// ── 가산점 (빼는 점수는 없음, 합계 최대 10점) ──
+export function bonusOf({ hard, rows, hwAssigned, hwDone, testCount, absent, retake }) {
+  const out = [];
+  // ① 심화 도전 3점: 「상」 이상 5문항 이상
+  const hp = pctOf(hard.correct, hard.total);
+  if (hard.total >= 5 && hp >= 40) out.push({ name: '심화 도전', point: hp >= 60 ? 3 : 2, why: `상 이상 난이도 ${hard.total}문항 중 ${hard.correct}문항 정답` });
+  // ② 성장 3점: 날짜순으로 앞 절반과 뒤 절반 비교 (각 10문항 이상)
+  const sum = (l) => l.reduce((a, r) => ({ t: a.t + r.total, c: a.c + r.correct }), { t: 0, c: 0 });
+  const k = Math.floor(rows.length / 2), A = sum(rows.slice(0, k)), B = sum(rows.slice(k));
+  if (A.t >= 10 && B.t >= 10) {
+    const a = pctOf(A.c, A.t), b = pctOf(B.c, B.t);
+    if (b - a >= 5) out.push({ name: '성장', point: b - a >= 10 ? 3 : 2, why: `앞부분 ${a}% → 뒷부분 ${b}%` });
+    else if (a >= 90 && b >= 90) out.push({ name: '꾸준함', point: 2, why: '한 달 내내 정답률 90% 이상' });
+  }
+  // ③ 성실 2점: 숙제 제출률 (숙제가 3건 미만이면 테스트 빠짐없이 응시)
+  if (hwAssigned >= 3) { const p = pctOf(hwDone, hwAssigned); if (p >= 80) out.push({ name: '성실', point: p >= 90 ? 2 : 1, why: `숙제 ${hwAssigned}건 중 ${hwDone}건 완료` }); }
+  else if (testCount >= 3 && !absent) out.push({ name: '성실', point: 2, why: `테스트 ${testCount}회 빠짐없이 응시` });
+  // ④ 오답 극복 2점: 오답 학습지를 다시 푼 결과 (3문항 이상)
+  const rp = pctOf(retake.correct, retake.total);
+  if (retake.total >= 3 && rp >= 60) out.push({ name: '오답 극복', point: rp >= 80 ? 2 : 1, why: `다시 푼 오답 ${retake.total}문항 중 ${retake.correct}문항 해결` });
+  return out;
+}
+
 // ── 핵심: 학생 한 명 집계 ──
-// tests: [{id,date,title,range,grade,classGroup,questionCount,items}], results: 그 학생의 [{testId,wrong,absent,total}]
-export function buildStudentReport({ student, month, tests, results, classResults }) {
+// tests: [{id,date,title,range,questionCount,items}], results: 그 학생의 [{testId,wrong,absent,total}], books: 그 학생의 bookMarks, classResults: 같은 반 학생들의 results
+export function buildStudentReport({ student, month, tests, results, classResults, books }) {
   const testById = Object.fromEntries(tests.map((t) => [t.id, t]));
-  // HCS 출제분(source 'worksheet')은 선생님이 채점(오답 입력)을 끝낸 것만 — 채점 전 기록(wrong 빈칸)이 '다 맞음'으로 잡히지 않게.
-  // 오답 시험지·다시 출제(retakeOf)는 같은 문제를 또 푼 것이라 정답률에서 뺌 (2026.12.10)
-  const usable = (r) => !r.absent && testById[r.testId] && !(r.source === 'worksheet' && !r.graded) && !r.retakeOf;
-  const mine = results.filter(usable);
-  const acc = { total: 0, correct: 0, diffSum: 0 };
+  const mine = pickUsable(results, testById);
+  const acc = { total: 0, correct: 0, diffSum: 0 }, part = { test: { total: 0, correct: 0 }, hw: { total: 0, correct: 0 } }, hard = { total: 0, correct: 0 };
   const weeks = {}, units = {}, types = {}, diffs = {};
   const bump = (bag, key, ok, extra) => { const b = bag[key] || (bag[key] = { total: 0, correct: 0, ...extra }); b.total++; if (ok) b.correct++; };
-  const testRows = [];
+  const add = ({ date, unit, type, diff, natRate, ok, kind }) => {
+    acc.total++; if (ok) acc.correct++; acc.diffSum += diff;
+    part[kind].total++; if (ok) part[kind].correct++;
+    if (diff >= 4) { hard.total++; if (ok) hard.correct++; }
+    bump(weeks, weekIndex(date), ok, { week: weekIndex(date) });
+    bump(units, unit, ok, { name: unit });
+    if (type) bump(types, type, ok, { name: type, unit, natRate, diff });
+    bump(diffs, diff, ok, { diff });
+  };
+  const testRows = [], graded = new Set();
+  let testCount = 0, hwCount = 0;
 
   mine.forEach((r) => {
-    const t = testById[r.testId];
-    const N = t.questionCount || r.total || 0;
-    const wrong = new Set(r.wrong || []);
+    const t = testById[r.testId], kind = isTest(r, t) ? 'test' : 'hw';
+    kind === 'test' ? testCount++ : hwCount++;
     const itemMap = Object.fromEntries((t.items || []).map((it) => [it.n, it]));
-    let tc = 0;
-    for (let n = 1; n <= N; n++) {
-      const ok = !wrong.has(n); if (ok) tc++;
-      const it = itemMap[n];
-      const type = it?.type || '';
-      const natRate = it?.natRate ?? null;
-      const diff = it?.diff ? Number(it.diff) : diffOf(natRate);                 // Claude가 붙인 난이도가 있으면 그걸 우선
-      const unit = it?.unit ? it.unit : type ? unitOf(type, t.range || t.title) : (t.range || t.title || '기타'); // 단원도 마찬가지, 없으면 유형명→범위→제목
-      acc.total++; if (ok) acc.correct++; acc.diffSum += diff;
-      bump(weeks, weekIndex(t.date), ok, { week: weekIndex(t.date) });
-      bump(units, unit, ok, { name: unit });
-      if (type) bump(types, type, ok, { name: type, unit, natRate, diff });
-      bump(diffs, diff, ok, { diff });
-    }
-    testRows.push({ testId: t.id, date: t.date, title: t.title || '', range: t.range || '', total: N, correct: tc, pct: pctOf(tc, N) });
+    (t.problemIds || []).forEach((pid) => graded.add(pid));
+    let tc = 0; const ms = marksOf(r, t);
+    ms.forEach(([n, ok]) => {
+      if (ok) tc++;
+      const it = itemMap[n], type = it?.type || '', natRate = it?.natRate ?? null;
+      const diff = Number(it?.diff) || diffOf(natRate);                 // 붙어 있는 난이도가 있으면 그걸 우선
+      const unit = it?.unit ? it.unit : type ? unitOf(type, t.range || t.title) : (t.range || t.title || '기타');   // 단원도 마찬가지, 없으면 유형명→범위→제목
+      add({ date: t.date, unit, type, diff, natRate, ok, kind });
+    });
+    testRows.push({ testId: t.id, date: t.date, title: t.title || '', range: t.range || '', kind, total: ms.length, correct: tc, pct: pctOf(tc, ms.length) });
   });
+  // 교재 직접 채점 — 숙제 채점 결과에 이미 들어간 문제는 빼고, 교재·날짜별 한 줄
+  const bk = {}; let bookTotal = 0;
+  bookItems(books, month, graded).forEach((x) => {
+    bookTotal++; add({ ...x, natRate: null, kind: 'hw' });
+    const k = `${x.date}|${x.book}`, b = bk[k] || (bk[k] = { testId: '', date: x.date, title: x.book, range: '', kind: 'book', total: 0, correct: 0 });
+    b.total++; if (x.ok) b.correct++;
+  });
+  Object.values(bk).forEach((b) => testRows.push({ ...b, pct: pctOf(b.correct, b.total) }));
+  testRows.sort((a, b) => a.date.localeCompare(b.date));
 
   const fin = (bag, sortFn) => Object.values(bag).map((b) => ({ ...b, pct: pctOf(b.correct, b.total) })).sort(sortFn);
   const typeList = fin(types, (a, b) => b.total - a.total);
@@ -111,30 +179,48 @@ export function buildStudentReport({ student, month, tests, results, classResult
   }
   const pct = pctOf(acc.correct, acc.total);
 
+  // ── 등급 점수 ──
+  const endDay = `${month}-31`;
+  const hw = results.filter((r) => isHcs(r) && testById[r.testId] && !isTest(r, testById[r.testId]) && !r.absent && !r.retakeOf && !testById[r.testId].retakeOf);
+  const done = (r) => !!(r.graded || r.submitted);
+  const hwDue = hw.filter((r) => done(r) || !r.dueDate || r.dueDate <= endDay);   // 기한이 다음 달인 숙제는 아직 안 냈어도 미제출로 보지 않음
+  const retake = { total: 0, correct: 0 };
+  results.filter((r) => testById[r.testId] && (r.retakeOf || testById[r.testId].retakeOf) && r.graded && !r.absent).forEach((r) => marksOf(r, testById[r.testId]).forEach(([, ok]) => { retake.total++; if (ok) retake.correct++; }));
+  const absent = results.filter((r) => r.absent && testById[r.testId]).length;
+  const both = part.test.total >= CRITERIA.minPart && part.hw.total >= CRITERIA.minPart;
+  const base = !acc.total ? null : both
+    ? Math.round(100 * (CRITERIA.testWeight * part.test.correct / part.test.total + (1 - CRITERIA.testWeight) * part.hw.correct / part.hw.total))
+    : pct;
+  const bonusItems = acc.total ? bonusOf({ hard, rows: testRows, hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
+  const bonus = Math.min(CRITERIA.bonusMax, bonusItems.reduce((a, b) => a + b.point, 0));
+  const score = base == null ? null : Math.min(100, base + bonus);
+
   // 반 평균 (같은 반 학생들의 전체 정답률 평균)
   let classAvg = null;
   if (classResults && classResults.length) {
     const per = {};
-    classResults.filter(usable).forEach((r) => {
-      const N = testById[r.testId].questionCount || r.total || 0;
-      const p = per[r.studentId] || (per[r.studentId] = { t: 0, c: 0 });
-      p.t += N; p.c += N - (r.wrong || []).length;
-    });
-    const vals = Object.values(per).filter((p) => p.t).map((p) => p.c / p.t * 100);
-    if (vals.length) classAvg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    classResults.forEach((r) => (per[r.studentId] = per[r.studentId] || []).push(r));
+    const vals = Object.values(per).map((l) => {
+      let t = 0, c = 0; pickUsable(l, testById).forEach((r) => marksOf(r, testById[r.testId]).forEach(([, ok]) => { t++; if (ok) c++; }));
+      return t ? c / t * 100 : null;
+    }).filter((v) => v != null);
+    if (vals.length > 1) classAvg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);   // 혼자뿐이면 평균이 아니라 본인 점수라 뺌
   }
 
   return {
-    studentId: student.id, studentName: student.name || '', grade: student.grade || '', classGroup: student.classGroup || '',
+    studentId: student.id, studentName: student.name || '', grade: student.grade || '', classGroup: student.classGroup || '', branch: branchOf(student.branch),
     month,
     summary: {
-      tests: mine.length, total: acc.total, correct: acc.correct, pct,
-      gradeBand: pct == null ? null : gradeOf(pct),
+      tests: mine.length, testCount, hwCount, bookTotal, total: acc.total, correct: acc.correct, pct,
+      testPct: pctOf(part.test.correct, part.test.total), testTotal: part.test.total,
+      hwPct: pctOf(part.hw.correct, part.hw.total), hwTotal: part.hw.total,
+      base, weighted: both, bonus, bonusItems, score, few: acc.total < CRITERIA.fewItems,
+      gradeBand: score == null ? null : gradeOf(score),
       avgDiff: acc.total ? Math.round(acc.diffSum / acc.total * 10) / 10 : null,
       classAvgPct: classAvg,
-      absent: results.filter((r) => r.absent).length,
+      absent,
     },
-    tests: testRows.sort((a, b) => a.date.localeCompare(b.date)),
+    tests: testRows,
     weekly: fin(weeks, (a, b) => a.week - b.week),
     units: fin(units, (a, b) => b.total - a.total),
     types: typeList,
@@ -146,12 +232,43 @@ export function buildStudentReport({ student, month, tests, results, classResult
   };
 }
 
+// ── 그 달 보고서 전부 만들기 — 관리자 버튼(admin/js/studyreport.js)과 새벽 자동 생성(songmath-functions officeTodo.js)이 같이 씀 ──
+// students: 대상 학생(초·중등, 과외 제외), books: bookMarks 문서들. 반 평균은 같은 관 · 같은 반끼리만
+export function buildAll({ month, tests: allTests, results: allResults, students, books }) {
+  const tests = month >= HCS_ONLY_FROM ? allTests.filter((t) => t.source === 'worksheet') : allTests;
+  const testById = Object.fromEntries(tests.map((t) => [t.id, t]));
+  const results = allResults.filter((r) => testById[r.testId]);
+  const stu = Object.fromEntries(students.map((s) => [s.id, s]));
+  const group = (list, key) => list.reduce((o, x) => { const k = key(x); (o[k] = o[k] || []).push(x); return o; }, {});
+  const clsKey = (sid, cls) => `${branchOf((stu[sid] || {}).branch)}|${cls}`;
+  const byStudent = group(results, (r) => r.studentId);
+  const byClass = group(results.filter((r) => stu[r.studentId]), (r) => clsKey(r.studentId, r.classGroup || ''));
+  const byBook = group((books || []).filter((b) => b.studentId), (b) => b.studentId);
+  const hasBook = (sid) => bookItems(byBook[sid], month, new Set()).length > 0;
+  return students.filter((s) => byStudent[s.id] || hasBook(s.id)).map((s) => {
+    const mine = byStudent[s.id] || [];
+    const last = mine.filter((r) => r.classGroup).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+    const cls = (last && last.classGroup) || s.classGroup || '';
+    const rep = buildStudentReport({ student: { ...s, classGroup: cls }, month, tests, results: mine, classResults: byClass[clsKey(s.id, cls)] || [], books: byBook[s.id] });
+    const t0 = mine.length ? testById[mine[0].testId] : null;
+    return { student: s, rep: { ...rep, teacherUid: s.teacherUid || (t0 && t0.teacherUid) || '', teacherName: s.teacherName || (t0 && t0.teacherName) || '' } };
+  });
+}
+
+// 푼 횟수 문구: 「테스트 4회 · 숙제 6회」
+export function countText(s) {
+  if (s.testCount == null) return `일일테스트 ${s.tests ?? 0}회`;   // 예전 보고서
+  return [s.testCount ? `테스트 ${s.testCount}회` : '', s.hwCount ? `숙제 ${s.hwCount}회` : '', s.bookTotal ? `교재 ${s.bookTotal}문항` : ''].filter(Boolean).join(' · ') || '기록 없음';
+}
+
 // ── 선생님 의견 초안 (규칙 기반). 선생님이 검수하며 고침 ──
 export function draftComment(rep) {
-  const s = rep.summary, name = rep.studentName.replace(/^[가-힣]/, '') || rep.studentName; // 성 빼고 이름
-  if (!s.total) return `${rep.studentName} 학생은 이번 달 채점된 일일테스트가 없어 집계되지 않았습니다.`;
+  const s = rep.summary, given = rep.studentName.replace(/^[가-힣]/, '') || rep.studentName; // 성 빼고 이름
+  const code = given.charCodeAt(given.length - 1) - 0xAC00, name = code >= 0 && code < 11172 && code % 28 ? given + '이' : given;   // 받침 있으면 「민준이는」, 없으면 「은서는」
+  if (!s.total) return `${rep.studentName} 학생은 이번 달 채점된 기록이 없어 집계되지 않았습니다.`;
   const parts = [];
-  parts.push(`${name}(이)는 이번 달 일일테스트 ${s.tests}회, 총 ${s.total}문항을 풀어 정답률 ${s.pct}%(${s.gradeBand}등급)를 기록했습니다.`);
+  parts.push(`${name}는 이번 달 ${countText(s)}, 총 ${s.total}문항을 풀어 정답률 ${s.pct}%를 기록했고, 종합 ${s.score}점으로 ${s.gradeBand}등급입니다.`);
+  if (s.bonusItems.length) parts.push(`${s.bonusItems.map((x) => x.name).join(' · ')} 부분에서 가산점을 받았습니다.`);
   if (s.classAvgPct != null) {
     const d = s.pct - s.classAvgPct;
     parts.push(d >= 5 ? `반 평균(${s.classAvgPct}%)보다 높은 정답률로 안정적인 흐름을 보였습니다.` : d <= -5 ? `반 평균(${s.classAvgPct}%)에는 다소 못 미쳐 보완이 필요합니다.` : `반 평균(${s.classAvgPct}%)과 비슷한 수준을 유지했습니다.`);
@@ -159,8 +276,8 @@ export function draftComment(rep) {
   const w = rep.weekly.filter((x) => x.pct != null);
   if (w.length >= 2) {
     const d = w[w.length - 1].pct - w[0].pct;
-    if (d >= 8) parts.push(`월초보다 월말 정답률이 ${d}%p 올라 성장 흐름이 분명합니다.`);
-    else if (d <= -8) parts.push(`월말로 갈수록 정답률이 ${-d}%p 내려가 집중도 점검이 필요합니다.`);
+    if (d >= 8) parts.push(`월초보다 월말 정답률이 ${d}점 올라 성장 흐름이 분명합니다.`);
+    else if (d <= -8) parts.push(`월말로 갈수록 정답률이 ${-d}점 내려가 집중도 점검이 필요합니다.`);
   }
   if (rep.strong.length) parts.push(`'${rep.strong.map((x) => x.name).join("', '")}' 유형은 안정적으로 해결했습니다.`);
   if (rep.weak.length) parts.push(`반면 '${rep.weak.map((x) => x.name).join("', '")}' 유형은 정답률이 낮아 다음 달 클리닉에서 집중 보완하겠습니다.`);

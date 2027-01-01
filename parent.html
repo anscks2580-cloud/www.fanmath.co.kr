@@ -1092,10 +1092,10 @@ function render() {
     ${cur === 'monthly' ? `<div class="card"><h2>월간 학습보고서</h2>${monthly.length ? monthly.map((r, i) => { const open = i === 0 || openReports.has(r.id); return `
         <div class="item-wrap ${i === 0 ? 'latest' : ''}">
         <a class="item" href="#" onclick="${i === 0 ? 'return false;' : `pToggleReport('${r.id}');return false;`}">
-          <div><div class="t">${r.month.replace('-', '년 ')}월 보고서${i === 0 ? '<span class="rep-tag">최신</span>' : ''}</div><div class="s">일일테스트 ${r.summary?.tests ?? 0}회 · ${r.summary?.total ?? 0}문항 · ${r.summary?.gradeBand ?? '-'}등급</div></div>
+          <div><div class="t">${r.month.replace('-', '년 ')}월 보고서${i === 0 ? '<span class="rep-tag">최신</span>' : ''}</div><div class="s">${r.summary?.testCount == null ? `일일테스트 ${r.summary?.tests ?? 0}회` : [r.summary.testCount ? `테스트 ${r.summary.testCount}회` : '', r.summary.hwCount ? `숙제 ${r.summary.hwCount}회` : ''].filter(Boolean).join(' · ') || '교재 채점'} · ${r.summary?.total ?? 0}문항 · ${r.summary?.gradeBand ?? '-'}등급</div></div>
           <div class="r"><div class="pct">${r.summary?.pct ?? '-'}%</div><div class="go">${i === 0 ? '' : open ? '접기 ▲' : '보기 ▼'}</div></div>
         </a>
-        ${open ? `<iframe class="rep-frame" id="rf-${r.id}" src="report.html?id=${encodeURIComponent(r.id)}&embed=1" style="height:${(frameHeights[r.id] || 900) + 4}px" title="보고서"></iframe>` : ''}
+        ${open ? `<iframe class="rep-frame" id="rf-${r.id}" src="report.html?id=${encodeURIComponent(r.id)}&embed=1&branch=${encodeURIComponent(child.branch || '')}" style="height:${(frameHeights[r.id] || 900) + 4}px" title="보고서"></iframe>` : ''}
         ${threadHtml('monthly', r.id, r.teacherUid, r.teacherName, `${r.month.replace('-', '년 ')}월 보고서`)}
         </div>`; }).join('') : '<div class="empty">아직 공개된 보고서가 없습니다.<br><small>매달 초에 지난달 보고서가 올라옵니다.</small></div>'}</div>`
     : cur === 'weekly' ? `<div class="card"><h2>주간 성취도</h2>${weekly.length ? weekly.map((w) => { const rl = w.ratingsLabel || {}, rt = w.ratings || {}; return `
