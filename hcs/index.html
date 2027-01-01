@@ -6,7 +6,7 @@
 <title>송우찬수학학원 HCS</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="fan-types.js?v=1795270000"></script>
-<script src="wk-concepts.js?v=1797500000"></script>
+<script src="wk-concepts.js?v=1798802000"></script>
 <script src="../hw-books.js?v=1798563000"></script>
 <script src="paper.js?v=20261230r"></script>
 <script type="module" src="lib.js?v=1797700000"></script>
@@ -3220,7 +3220,7 @@ function sheetHTMLFrom(w){
 // 주간 클리어(Weekly Clear) PDF 모양: 가운데 제목·범위 + 실시일자/학년/이름 표, 한 장에 4문항(2단×2), 「| 유형 |」 꼬리표·분홍 번호,
 // 아래 「제목 · n / N · 송우찬 수학학원」, 정답과 해설은 빠른 정답 표(위) + 1단 해설(정답 칸 + 해설, 점선 구분)
 // 유형별 개념 정리(wk-concepts.js) — 매쓰플랫 유형 이름으로 찾음
-const wkC=con=>((window.WK_CONCEPTS||{})[con]||'');
+const wkC=(con,lit)=>{ const C=window.WK_CONCEPTS||{}; return (lit&&C[lit.replace(/\s+/g,' ').trim()+'/'+con])||C[con]||''; };   // 이름이 같은 유형(나이에 대한 문제 등)은 '소단원/유형이름' 열쇠를 먼저 봄
 const wkCK=c=>kHTML('wc:'+c,esc(c).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^참고 /gm,'<span class="ck">참고</span>'));
 function weeklyHTMLFrom(w){
   const o=w.opts||{}, wk=o.wk||null;
@@ -3287,7 +3287,7 @@ function wkFill(x,from){ const used=wkUsed(); x.ids.forEach(id=>used.delete(id))
   const c=wkSims(x).filter(p=>!used.has(p.id)&&!keep.has(p.id)&&!gs.has(p.dg||p.id));
   for(let k=Math.max(1,from);k<4;k++){ const p=c.shift(); x.ids[k]=p?p.id:null; } x.ids=x.ids.slice(0,4); }
 function wkAdd(nid){ const n=wkNodes().find(z=>z.id===nid); if(!n||!n.types.length) return; const units=[...new Set(n.types.map(unitOfType))];
-  needUnits(units,()=>{ const x={name:n.con,types:n.types.slice(),concept:wkC(n.con),ids:[null,null,null,null]}; const used=wkUsed(); const o=wkOrigs(x).find(p=>!used.has(p.id));
+  needUnits(units,()=>{ const x={name:n.con,types:n.types.slice(),concept:wkC(n.con,n.lit),ids:[null,null,null,null]}; const used=wkUsed(); const o=wkOrigs(x).find(p=>!used.has(p.id));
     if(!o){ toast('이 유형은 원본 문항이 없어요'); return; } x.ids[0]=o.id; WK.sets.push(x); wkFill(x,1);
     if(!WK.title) WK.title=''; wkRender(); wkPreview(); }); }
 function wkSwap(si,k){ const x=WK.sets[si]; if(!x) return; const used=wkUsed(x.ids[k]); x.ids.forEach((id,j)=>{ if(j!==k&&id) used.add(id); });
