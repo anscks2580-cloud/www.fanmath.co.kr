@@ -19,8 +19,6 @@ export const CRITERIA = {
 };
 // 이 달부터는 선생님 포털 일일테스트를 빼고 HCS 채점 결과만 씀 (12월분까지는 둘 다)
 export const HCS_ONLY_FROM = '2027-01';
-// HCS 교재 직접 채점에 날짜(marksAt)를 남긴 것은 2027.01.01부터. 선생님들이 HCS를 2026.12.09부터 썼으므로 날짜 없는 채점은 이 달 것으로 봄
-export const UNDATED_MONTH = '2026-12';
 export const branchOf = (b) => /산본/.test(String(b || '')) ? '산본관' : /평촌/.test(String(b || '')) ? '평촌관' : '';
 
 export const gradeOf = (pct) => (CRITERIA.gradeBands.find(([min]) => pct >= min) || [0, 5])[1];
@@ -97,6 +95,9 @@ function weekIndex(dateStr) {
 // ── 집계에 쓰는 기록인지 ──
 // HCS 출제분(source 'worksheet')은 채점을 끝낸 것만. 오답 시험지·다시 출제(retakeOf)는 같은 문제를 또 푼 것이라 정답률에서 뺌(가산점에만 씀)
 const isHcs = (r) => r.source === 'worksheet';
+// HCS 시험지를 선생님 페이지 「일일테스트」에서 채점하면 점수만 있고 graded 표시가 없었음(2026.12) → 점수가 있으면 채점한 것으로 봄.
+//   HCS 채점창에서 저장한 것(manual)은 표시가 정확하므로 graded 만 봄 (미채점 학생도 점수 칸이 채워짐)
+const isGraded = (r) => !!(r.graded || (!r.manual && typeof r.score === 'number'));
 const isTest = (r, t) => !isHcs(r) || (r.mode || t.mode) === 'class';   // 포털 일일테스트 · HCS 수업 테스트 = 테스트, 나머지 = 숙제
 const sizeOf = (r, t) => t.questionCount || r.total || 0;
 // 채점에 넣는 문항의 정오. 「확인 필요」(자동 채점이 판정하지 못한 주관식)는 맞음·틀림 어느 쪽으로도 세지 않음
@@ -107,24 +108,18 @@ function marksOf(r, t) {
 }
 // 학생 한 명의 기록 중 쓸 것만. 같은 날 같은 시험을 포털과 HCS 양쪽에 넣은 것(문항 수·틀린 번호가 똑같음)은 HCS 것만 남김
 function pickUsable(results, testById) {
-  const ok = results.filter((r) => !r.absent && testById[r.testId] && !(isHcs(r) && !r.graded) && !r.retakeOf && !testById[r.testId].retakeOf);
+  const ok = results.filter((r) => !r.absent && testById[r.testId] && !(isHcs(r) && !isGraded(r)) && !r.retakeOf && !testById[r.testId].retakeOf);
   const sig = (r) => `${r.date || testById[r.testId].date}|${sizeOf(r, testById[r.testId])}|${[...(r.wrong || [])].sort((a, b) => a - b).join(',')}`;
   const hcs = new Set(ok.filter((r) => isHcs(r) && (r.wrong || []).length).map(sig));
   return ok.filter((r) => isHcs(r) || !(r.wrong || []).length || !hcs.has(sig(r)));
 }
 // HCS 교재 직접 채점(bookMarks) 중 그 달에 채점한 것. marksAt[문항id] = '날짜|난이도|단원|유형'
-// 날짜 없는 채점은 UNDATED_MONTH 에만 넣음(date 빈칸 — 주별 추이·성장 비교에는 쓰지 않음). info[문항id] = { diff, unit, type } 는 관리자 화면이 문제 파일에서 채워 줌
 function bookItems(books, month, skip) {
   const out = [];
   (books || []).forEach((b) => Object.entries(b.marksAt || {}).forEach(([pid, v]) => {
     const m = (b.marks || {})[pid]; if ((m !== 'o' && m !== 'x') || skip.has(pid)) return;
     const [date, diff, unit, ...type] = String(v).split('|');
     if (date.slice(0, 7) === month) out.push({ book: b.book || '교재', date, diff: Number(diff) || CRITERIA.diffDefault, unit: unit || b.book || '기타', type: type.join('|'), ok: m === 'o' });
-  }));
-  if (month === UNDATED_MONTH) (books || []).forEach((b) => Object.entries(b.marks || {}).forEach(([pid, m]) => {
-    if ((m !== 'o' && m !== 'x') || skip.has(pid) || (b.marksAt || {})[pid]) return;
-    const f = (b.info || {})[pid] || {};
-    out.push({ book: b.book || '교재', date: '', diff: Number(f.diff) || CRITERIA.diffDefault, unit: f.unit || b.book || '기타', type: f.type || '', ok: m === 'o' });
   }));
   return out;
 }
@@ -178,7 +173,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
     acc.total++; if (ok) acc.correct++; acc.diffSum += diff;
     part[kind].total++; if (ok) part[kind].correct++;
     if (diff >= 4) { hard.total++; if (ok) hard.correct++; }
-    if (date) bump(weeks, weekIndex(date), ok, { week: weekIndex(date) });
+    bump(weeks, weekIndex(date), ok, { week: weekIndex(date) });
     bump(units, unit, ok, { name: unit });
     if (type) bump(types, type, ok, { name: type, unit, natRate, diff });
     bump(diffs, diff, ok, { diff });
@@ -209,7 +204,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
     b.total++; if (x.ok) b.correct++;
   });
   Object.values(bk).forEach((b) => testRows.push({ ...b, pct: pctOf(b.correct, b.total) }));
-  testRows.sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));   // 날짜 없는 교재 채점은 맨 아래
+  testRows.sort((a, b) => a.date.localeCompare(b.date));
 
   const fin = (bag, sortFn) => Object.values(bag).map((b) => ({ ...b, pct: pctOf(b.correct, b.total) })).sort(sortFn);
   const typeList = fin(types, (a, b) => b.total - a.total);
@@ -229,16 +224,16 @@ export function buildStudentReport({ student, month, tests, results, classResult
   // ── 등급 점수 ──
   const endDay = `${month}-31`;
   const hw = results.filter((r) => isHcs(r) && testById[r.testId] && !isTest(r, testById[r.testId]) && !r.absent && !r.retakeOf && !testById[r.testId].retakeOf);
-  const done = (r) => !!(r.graded || r.submitted);
+  const done = (r) => !!(isGraded(r) || r.submitted);
   const hwDue = hw.filter((r) => done(r) || !r.dueDate || r.dueDate <= endDay);   // 기한이 다음 달인 숙제는 아직 안 냈어도 미제출로 보지 않음
   const retake = { total: 0, correct: 0 };
-  results.filter((r) => testById[r.testId] && (r.retakeOf || testById[r.testId].retakeOf) && r.graded && !r.absent).forEach((r) => marksOf(r, testById[r.testId]).forEach(([, ok]) => { retake.total++; if (ok) retake.correct++; }));
+  results.filter((r) => testById[r.testId] && (r.retakeOf || testById[r.testId].retakeOf) && isGraded(r) && !r.absent).forEach((r) => marksOf(r, testById[r.testId]).forEach(([, ok]) => { retake.total++; if (ok) retake.correct++; }));
   const absent = results.filter((r) => r.absent && testById[r.testId]).length;
   const both = part.test.total >= CRITERIA.minPart && part.hw.total >= CRITERIA.minPart;
   const base = !acc.total ? null : both
     ? Math.round(100 * (CRITERIA.testWeight * part.test.correct / part.test.total + (1 - CRITERIA.testWeight) * part.hw.correct / part.hw.total))
     : pct;
-  const bonusItems = acc.total ? bonusOf({ hard, rows: testRows.filter((r) => r.date), hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
+  const bonusItems = acc.total ? bonusOf({ hard, rows: testRows, hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
   const { bonus, score, gradeBand } = scoreWith({ base }, bonusItems);
 
   // 반 평균 (같은 반 학생들의 전체 정답률 평균)

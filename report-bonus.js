@@ -1,7 +1,7 @@
 // ══ 월간 보고서 가산점 고치기 (2027.01) — 선생님 「보고서 검수」 · 관리자 「월간 보고서 만들기」 공용 ══
 // 자동으로 계산된 가산점이 기본값. 항목 이름 · 이유 · 점수를 자유롭게 고치고, 더하고, 뺄 수 있음 (개수 · 점수 제한 없음)
 // openBonusEditor({ rep, save }) — save(patch): studentReports 문서에 그대로 updateDoc 할 값
-import { scoreWith } from './report-calc.js?v=1799100000';
+import { scoreWith } from './report-calc.js?v=1799200000';
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function openBonusEditor({ rep, save }) {
