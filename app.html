@@ -617,6 +617,9 @@ const wcGradeOf = (s) => {
   const g = String((s && s.grade) || '').replace(/\s+/g, '') || (String((s && s.classGroup) || '').replace(/[()\s]/g, '').match(/^[초중고][1-6]/) || [''])[0];
   return WC_GRADES.includes(g) ? g : '';
 };
+// (2027.1.2) 중등부(중1·중2·중3)는 학년 구분 없이 중등 주간 클리어를 모두 봄. 고1·고2 는 자기 학년 것만
+const WC_JR = ['중1', '중2', '중3'];
+const wcCanSee = (g, tag) => !!g && (WC_JR.includes(g) ? WC_JR : [g]).some((x) => tag === '주간클리어_' + x);
 function filterMine(all) {
   const grade = String(stu.grade || '').trim(), branch = String(stu.branch || '').trim(), teacherName = String(stu.teacherName || '').trim();
   let list;
@@ -634,9 +637,9 @@ function filterMine(all) {
       if (junior) return subj.includes(tag) || tTags.includes(tag);
       return subj.some((p) => tag === p || tag.startsWith(p + '_')) || (ex && tag.startsWith(ex)) || extra.includes(tag) || tTags.includes(tag); });
   }
-  // 주간 클리어: 내 학년 것은 배정 없이 자동
+  // 주간 클리어: 배정 없이 자동 (중등부는 중1~중3 전체, 고1·고2는 자기 학년)
   const wcG = wcGradeOf(stu);
-  const wc = wcG ? all.filter((v) => v.tag === '주간클리어_' + wcG) : [];
+  const wc = all.filter((v) => wcCanSee(wcG, v.tag));
   const ids = new Set(list.map((v) => v.id));
   wc.forEach((v) => { if (!ids.has(v.id)) list.push(v); });
   return list.filter((v) => v.vimeoId);
