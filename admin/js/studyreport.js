@@ -74,6 +74,32 @@ async function srFetchMonth(month) {
   return { tests, results, students, books };
 }
 
+// ── 날짜 없이 채점된 교재 문항(2026년 12월)의 단원 · 유형 · 난이도를 문제 파일에서 채움 ──
+//   못 찾은 문항은 난이도 「중」, 단원 「기타」로 집계 (정답률에는 영향 없음)
+async function srFillBookInfo(month, books) {
+  const out = { marks: 0, missing: 0 };
+  if (!srCalc || month !== srCalc.UNDATED_MONTH) return out;
+  const undated = (b) => Object.keys(b.marks || {}).filter((id) => !(b.marksAt || {})[id]);
+  const need = books.filter((b) => undated(b).length);
+  if (!need.length) return out;
+  if (!window.HW_BOOKS) await new Promise((ok) => { const s = document.createElement('script'); s.src = 'hw-books.js?v=1798563000'; s.onload = s.onerror = ok; document.head.appendChild(s); });
+  const DIFF = { '하': 1, '중하': 1, '중': 3, '상': 4, '최상': 5 };   // HCS levelOf · diffOf 와 같은 값
+  const files = [...new Set(need.flatMap((b) => ((window.HW_BOOKS || []).find((x) => x.db === b.book) || {}).files || []))];
+  const info = {};
+  await Promise.all(files.map(async (path) => {
+    try {
+      const res = await fetch(await getDownloadURL(ref(storage, 'worksheetDB/' + path)));
+      if (!res.ok) throw new Error('status ' + res.status);
+      let buf = new Uint8Array(await res.arrayBuffer());
+      if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const t = new TextDecoder().decode(buf).trim();
+      JSON.parse(t.slice(t.indexOf('(') + 1, t.lastIndexOf(')'))).forEach((p) => { info[p.id] = { diff: DIFF[p.level] || 3, unit: p.unitName || '', type: p.type || '' }; });
+    } catch (e) { console.warn('[월간 보고서] 문제 파일', path, e.message); }
+  }));
+  need.forEach((b) => { b.info = {}; undated(b).forEach((id) => { out.marks++; if (info[id]) b.info[id] = info[id]; else out.missing++; }); });
+  return out;
+}
+
 // ── ① 생성 ──
 window.srGenerate = async function (silent = false) {
   const month = document.getElementById('srMonth').value;
@@ -84,6 +110,7 @@ window.srGenerate = async function (silent = false) {
   srMsg('집계 중...', 'success');
   try {
     const { tests, results, students, books } = await srFetchMonth(month);
+    const undatedInfo = await srFillBookInfo(month, books);
     const all = srCalc.buildAll({ month, tests, results, students, books });
     if (!all.length) { srMsg(`${month}에 HCS로 출제·채점한 기록(또는 일일테스트)이 없습니다.`, 'error'); return; }
     const existing = {};
@@ -109,7 +136,7 @@ window.srGenerate = async function (silent = false) {
       try { await setDoc(doc(db, 'studentReports', id), srSanitize(data)); made++; if (keepComment) kept++; }
       catch (e) { failed.push(`${s.name || id}: ${e.message}`); }
     }
-    srMsg(`${failed.length ? '※' : ''} ${month} 보고서 ${made}명 생성 (대상 ${targets.length}명 · 검수 의견 유지 ${kept}명 · 발송 완료라 건너뜀 ${skipped}명)${failed.length ? ` · 저장 실패 ${failed.length}명 — ${failed.slice(0, 3).join(' / ')}` : ''}`, failed.length ? 'error' : 'success');
+    srMsg(`${failed.length ? '※' : ''} ${month} 보고서 ${made}명 생성 (대상 ${targets.length}명 · 검수 의견 유지 ${kept}명 · 발송 완료라 건너뜀 ${skipped}명)${undatedInfo.marks ? ` · 날짜 없는 교재 채점 ${undatedInfo.marks}문항을 12월분으로 봄${undatedInfo.missing ? ` (그중 ${undatedInfo.missing}문항은 단원을 찾지 못함)` : ''}` : ''}${failed.length ? ` · 저장 실패 ${failed.length}명 — ${failed.slice(0, 3).join(' / ')}` : ''}`, failed.length ? 'error' : 'success');
     srLoad();
     return { made, failed, targets: targets.length };
   } catch (e) {

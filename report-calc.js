@@ -19,6 +19,8 @@ export const CRITERIA = {
 };
 // 이 달부터는 선생님 포털 일일테스트를 빼고 HCS 채점 결과만 씀 (12월분까지는 둘 다)
 export const HCS_ONLY_FROM = '2027-01';
+// HCS 교재 직접 채점에 날짜(marksAt)를 남긴 것은 2027.01.01부터. 선생님들이 HCS를 2026.12.09부터 썼으므로 날짜 없는 채점은 이 달 것으로 봄
+export const UNDATED_MONTH = '2026-12';
 export const branchOf = (b) => /산본/.test(String(b || '')) ? '산본관' : /평촌/.test(String(b || '')) ? '평촌관' : '';
 
 export const gradeOf = (pct) => (CRITERIA.gradeBands.find(([min]) => pct >= min) || [0, 5])[1];
@@ -111,12 +113,18 @@ function pickUsable(results, testById) {
   return ok.filter((r) => isHcs(r) || !(r.wrong || []).length || !hcs.has(sig(r)));
 }
 // HCS 교재 직접 채점(bookMarks) 중 그 달에 채점한 것. marksAt[문항id] = '날짜|난이도|단원|유형'
+// 날짜 없는 채점은 UNDATED_MONTH 에만 넣음(date 빈칸 — 주별 추이·성장 비교에는 쓰지 않음). info[문항id] = { diff, unit, type } 는 관리자 화면이 문제 파일에서 채워 줌
 function bookItems(books, month, skip) {
   const out = [];
   (books || []).forEach((b) => Object.entries(b.marksAt || {}).forEach(([pid, v]) => {
     const m = (b.marks || {})[pid]; if ((m !== 'o' && m !== 'x') || skip.has(pid)) return;
     const [date, diff, unit, ...type] = String(v).split('|');
     if (date.slice(0, 7) === month) out.push({ book: b.book || '교재', date, diff: Number(diff) || CRITERIA.diffDefault, unit: unit || b.book || '기타', type: type.join('|'), ok: m === 'o' });
+  }));
+  if (month === UNDATED_MONTH) (books || []).forEach((b) => Object.entries(b.marks || {}).forEach(([pid, m]) => {
+    if ((m !== 'o' && m !== 'x') || skip.has(pid) || (b.marksAt || {})[pid]) return;
+    const f = (b.info || {})[pid] || {};
+    out.push({ book: b.book || '교재', date: '', diff: Number(f.diff) || CRITERIA.diffDefault, unit: f.unit || b.book || '기타', type: f.type || '', ok: m === 'o' });
   }));
   return out;
 }
@@ -170,7 +178,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
     acc.total++; if (ok) acc.correct++; acc.diffSum += diff;
     part[kind].total++; if (ok) part[kind].correct++;
     if (diff >= 4) { hard.total++; if (ok) hard.correct++; }
-    bump(weeks, weekIndex(date), ok, { week: weekIndex(date) });
+    if (date) bump(weeks, weekIndex(date), ok, { week: weekIndex(date) });
     bump(units, unit, ok, { name: unit });
     if (type) bump(types, type, ok, { name: type, unit, natRate, diff });
     bump(diffs, diff, ok, { diff });
@@ -201,7 +209,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
     b.total++; if (x.ok) b.correct++;
   });
   Object.values(bk).forEach((b) => testRows.push({ ...b, pct: pctOf(b.correct, b.total) }));
-  testRows.sort((a, b) => a.date.localeCompare(b.date));
+  testRows.sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));   // 날짜 없는 교재 채점은 맨 아래
 
   const fin = (bag, sortFn) => Object.values(bag).map((b) => ({ ...b, pct: pctOf(b.correct, b.total) })).sort(sortFn);
   const typeList = fin(types, (a, b) => b.total - a.total);
@@ -230,7 +238,7 @@ export function buildStudentReport({ student, month, tests, results, classResult
   const base = !acc.total ? null : both
     ? Math.round(100 * (CRITERIA.testWeight * part.test.correct / part.test.total + (1 - CRITERIA.testWeight) * part.hw.correct / part.hw.total))
     : pct;
-  const bonusItems = acc.total ? bonusOf({ hard, rows: testRows, hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
+  const bonusItems = acc.total ? bonusOf({ hard, rows: testRows.filter((r) => r.date), hwAssigned: hwDue.length, hwDone: hwDue.filter(done).length, testCount, absent, retake }) : [];
   const { bonus, score, gradeBand } = scoreWith({ base }, bonusItems);
 
   // 반 평균 (같은 반 학생들의 전체 정답률 평균)
